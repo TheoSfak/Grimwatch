@@ -1,5 +1,5 @@
--- Everything the player sees and hears that is not HUD: time of day, the Gloom,
--- creature movement, particles, screen effects and sound. No gameplay here.
+-- Everything the player sees that is not HUD: time of day, the Gloom, creature
+-- movement, particles and screen effects. No gameplay here. Sound is in Audio.
 
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -7,11 +7,9 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
-local Sounds = require(ReplicatedStorage:WaitForChild("Sounds"))
 local run = ReplicatedStorage:WaitForChild("RunState")
 local fx = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
 local player = Players.LocalPlayer
@@ -21,69 +19,6 @@ local camera = workspace.CurrentCamera
 task.spawn(function()
 	ContentProvider:PreloadAsync({ ReplicatedStorage:WaitForChild("Models") })
 end)
-
--- Sound -------------------------------------------------------------------
-
-local output = Instance.new("AudioDeviceOutput")
-output.Name = "GrimwatchOutput"
-output.Parent = SoundService
-
-local function wire(source, target)
-	local link = Instance.new("Wire")
-	link.SourceInstance = source
-	link.TargetInstance = target
-	link.Parent = source
-end
-
-local function newPlayer(info)
-	local audio = Instance.new("AudioPlayer")
-	audio.Asset = info.Asset
-	audio.Volume = info.Volume or 0.5
-	audio.PlaybackSpeed = (info.Speed or 1) * (0.94 + math.random() * 0.12)
-	return audio
-end
-
-local function playSound(name, position)
-	local info = Sounds[name]
-	if not info then
-		return
-	end
-	local audio = newPlayer(info)
-	if position and not info.Everywhere then
-		local spot = Instance.new("Attachment")
-		spot.WorldPosition = position
-		spot.Parent = workspace.Terrain
-		local emitter = Instance.new("AudioEmitter")
-		emitter.Parent = spot
-		audio.Parent = spot
-		wire(audio, emitter)
-		task.delay(info.Length or 4, spot.Destroy, spot)
-	else
-		audio.Parent = SoundService
-		wire(audio, output)
-		task.delay(info.Length or 8, audio.Destroy, audio)
-	end
-	audio:Play()
-end
-
-local loops = {}
-local function loop(name)
-	local info = Sounds[name]
-	if not info then
-		return
-	end
-	local audio = newPlayer(info)
-	audio.PlaybackSpeed = info.Speed or 1
-	audio.Looping = true
-	audio.Volume = 0
-	audio.Parent = SoundService
-	wire(audio, output)
-	audio:Play()
-	loops[name] = audio
-end
-for _, name in { "DayLoop", "NightLoop", "HuntLoop", "FireLoop" } do
-	loop(name)
-end
 
 -- Lighting ------------------------------------------------------------------
 
@@ -329,7 +264,10 @@ local bursts = {
 	fell = { Color3.fromRGB(64, 96, 60), 22 },
 	hit = { Color3.fromRGB(190, 40, 34), 10 },
 	hurt = { Color3.fromRGB(190, 40, 34), 8 },
-	enemyDown = { Color3.fromRGB(90, 84, 90), 24 },
+	hitMetal = { Color3.fromRGB(255, 214, 140), 10 },
+	wolfDown = { Color3.fromRGB(90, 84, 90), 24 },
+	raiderDown = { Color3.fromRGB(90, 84, 90), 24 },
+	wallBreak = { Color3.fromRGB(150, 108, 68), 22 },
 	feed = { Color3.fromRGB(255, 160, 70), 26 },
 	levelUp = { Color3.fromRGB(255, 190, 100), 70 },
 	forge = { Color3.fromRGB(255, 170, 70), 24 },
@@ -368,7 +306,6 @@ end
 
 fx.OnClientEvent:Connect(function(name, position)
 	burst(name, position)
-	playSound(name, position)
 	local distance = position and (camera.CFrame.Position - position).Magnitude or math.huge
 	if name == "hurt" and distance < 26 then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -386,27 +323,10 @@ end)
 
 -- Loop -------------------------------------------------------------------------------
 
-local function updateLoops(dt)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local fireDistance = root and Vector2.new(root.Position.X, root.Position.Z).Magnitude or 200
-	local lit = (run:GetAttribute("BeaconFuel") or 0) > 0
-	local goals = {
-		DayLoop = 1 - nightAmount,
-		NightLoop = nightAmount,
-		HuntLoop = player:GetAttribute("Hunted") and 1 or 0,
-		FireLoop = lit and math.clamp(1 - fireDistance / 55, 0, 1) or 0,
-	}
-	for name, audio in loops do
-		local goal = goals[name] * (Sounds[name].Volume or 0.5)
-		audio.Volume += (goal - audio.Volume) * math.min(dt * 2, 1)
-	end
-end
-
 RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
 	updateLight(dt)
 	shadeGloom()
 	updateScreen(dt)
 	updateRigs(dt)
-	updateLoops(dt)
 end)

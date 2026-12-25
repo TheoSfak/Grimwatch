@@ -152,7 +152,7 @@ function Enemies.damage(model, amount, attacker)
 	enemy.AngryUntil = os.clock() + 8
 	enemy.Bar.Enabled = true
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.Stats.Health, 0, 1), 1)
-	State.fx("hit", enemy.Root.Position)
+	State.fx(enemy.Kind == "Wolf" and "hit" or "hitMetal", enemy.Root.Position)
 	-- Small knockback
 	local root = State.rootOf(attacker)
 	if root then
@@ -164,7 +164,7 @@ function Enemies.damage(model, amount, attacker)
 	end
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
-		State.fx("enemyDown", at)
+		State.fx(enemy.Kind == "Wolf" and "wolfDown" or "raiderDown", at)
 		if enemy.Kind == "Wolf" then
 			Items.drop("RawMeat", at, 1)
 			Items.drop("Pelt", at, 1)
@@ -210,6 +210,7 @@ local function stepWolf(enemy)
 		end
 	end
 	target = target or nearestPlayer(at, enemy.Stats.Sight * (night and 1.5 or 1), true)
+	enemy.Model:SetAttribute("Hunting", target ~= nil) -- the clients growl on this
 	if target then
 		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
 		local goal = State.rootOf(target).Position
@@ -278,6 +279,7 @@ local function stepRaider(enemy)
 		wall:SetAttribute("Health", health)
 		State.fx("chop", wall:GetPivot().Position)
 		if health <= 0 then
+			State.fx("wallBreak", wall:GetPivot().Position)
 			wall:Destroy()
 		end
 	end
@@ -314,7 +316,7 @@ end
 function Enemies.endRaid()
 	for _, enemy in active do
 		if enemy.Kind == "Oathbroken" then
-			State.fx("enemyDown", enemy.Root.Position)
+			State.fx("raiderDown", enemy.Root.Position)
 			remove(enemy)
 		end
 	end

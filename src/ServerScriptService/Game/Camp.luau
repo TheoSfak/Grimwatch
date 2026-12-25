@@ -40,6 +40,7 @@ function actions.Swing(player)
 
 	local root = State.rootOf(player)
 	local centre = root.Position + root.CFrame.LookVector * (weapon.Range * 0.45)
+	State.fx("swing", root.Position)
 	local bestModel, bestKind, bestScore = nil, nil, math.huge
 	local seen = {}
 	for _, part in workspace:GetPartBoundsInRadius(centre, weapon.Range * 0.65, hitParams) do
