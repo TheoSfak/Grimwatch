@@ -7,13 +7,13 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
+local Models = require(script.Parent.Models)
 
 local PlayerSystem = {}
 
 local P = Config.Player
-local WOOD = Color3.fromRGB(92, 64, 42)
-local STEEL = Color3.fromRGB(170, 176, 186)
 
+-- parts: { Name, Model, Scale, Offset } for meshes, or { Name, Size, Color, Material, Offset }
 local function attach(character, name, limbName, parts)
 	local limb = character:FindFirstChild(limbName)
 	if not limb then
@@ -24,11 +24,17 @@ local function attach(character, name, limbName, parts)
 	local model = Instance.new("Model")
 	model.Name = name
 	for _, info in parts do
-		local part = Instance.new("Part")
+		local part
+		if info.Model then
+			part = Models.place(nil, info.Model, CFrame.new(), info.Scale)
+			part.Anchored = false
+		else
+			part = Instance.new("Part")
+			part.Size = info.Size
+			part.Color = info.Color
+			part.Material = info.Material
+		end
 		part.Name = info.Name
-		part.Size = info.Size
-		part.Color = info.Color
-		part.Material = info.Material
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
@@ -55,26 +61,23 @@ local function updateHeld(player)
 			old:Destroy()
 		end
 	end
-	local metal, wood = Enum.Material.Metal, Enum.Material.Wood
+	local turned = CFrame.Angles(0, math.pi / 2, 0) -- the edge points forward
 	if player:GetAttribute("Equipped") == "Sword" then
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Grip", Size = Vector3.new(0.3, 1.1, 0.3), Offset = CFrame.new(), Color = WOOD, Material = wood },
-			{ Name = "Guard", Size = Vector3.new(0.35, 0.25, 1.5), Offset = CFrame.new(0, 0.6, 0), Color = STEEL, Material = metal },
-			{ Name = "Blade", Size = Vector3.new(0.16, 3.8, 0.55), Offset = CFrame.new(0, 2.6, 0), Color = STEEL, Material = metal },
+			{ Name = "Blade", Model = "Sword", Scale = 1.15, Offset = CFrame.new(0, 1.8, 0) * turned * CFrame.Angles(math.pi, 0, 0) },
 		})
 	else
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Handle", Size = Vector3.new(0.3, 3.4, 0.3), Offset = CFrame.new(0, 0.9, 0), Color = WOOD, Material = wood },
-			{ Name = "Head", Size = Vector3.new(0.3, 1.1, 1.4), Offset = CFrame.new(0, 2.2, -0.6), Color = STEEL, Material = metal },
+			{ Name = "Head", Model = "Axe", Scale = 1.15, Offset = CFrame.new(0, 0.9, 0) * turned },
 		})
 	end
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
-		{ Name = "Cage", Size = Vector3.new(0.7, 0.9, 0.7), Offset = CFrame.new(0, 0, -0.5), Color = Color3.fromRGB(52, 52, 58), Material = metal },
+		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
 		{
 			Name = "Flame",
-			Size = Vector3.new(0.8, 0.5, 0.8),
-			Offset = CFrame.new(0, 0, -0.5),
+			Size = Vector3.new(0.6, 0.55, 0.6),
+			Offset = CFrame.new(0, -0.15, -0.5),
 			Color = on and Color3.fromRGB(255, 196, 110) or Color3.fromRGB(70, 60, 50),
 			Material = on and Enum.Material.Neon or Enum.Material.Glass,
 		},

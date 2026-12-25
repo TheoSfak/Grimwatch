@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Models = require(script.Parent.Models)
 local Resources = require(script.Parent.Resources)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -112,16 +113,7 @@ local function buildPalisade(cframe)
 	local model = Instance.new("Model")
 	model.Name = "Palisade"
 	model:SetAttribute("Health", Config.PalisadeHealth)
-	for i = 0, 5 do
-		local stake = Instance.new("Part")
-		stake.Name = "Stake"
-		stake.Size = Vector3.new(1.7, 8 + (i % 2) * 0.8, 1.7)
-		stake.Color = Color3.fromRGB(104, 74, 48)
-		stake.Material = Enum.Material.Wood
-		stake.Anchored = true
-		stake.CFrame = cframe * CFrame.new(i * 1.75 - 4.4, 3.6, 0)
-		stake.Parent = model
-	end
+	Models.place(model, "Palisade", cframe * CFrame.new(0, -0.4, 0), Vector3.new(2.06, 2.2, 1.2), true)
 	model.WorldPivot = cframe
 	model.Parent = workspace
 end

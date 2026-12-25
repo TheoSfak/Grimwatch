@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Models = require(script.Parent.Models)
 
 local Beacon = {}
 
@@ -35,7 +36,8 @@ end
 local function updateLook()
 	local ratio = State.get("BeaconFuel") / Config.Beacon.MaxFuel
 	local lit = ratio > 0
-	flame.Transparency = lit and 0 or 1
+	model.Coals.Material = lit and Enum.Material.CrackedLava or Enum.Material.Slate
+	model.Coals.Color = lit and Color3.fromRGB(226, 92, 30) or Color3.fromRGB(40, 36, 36)
 	fire.Enabled = lit
 	fire.Size = 6 + 12 * ratio
 	glow.Enabled = lit
@@ -174,20 +176,7 @@ function Beacon.addTorch(position)
 	pole.Anchored = true
 	pole.CanCollide = false
 	pole.CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0))
-	local head = Instance.new("Part")
-	head.Name = "Head"
-	head.Size = Vector3.new(1, 1.2, 1)
-	head.Color = Color3.fromRGB(255, 150, 60)
-	head.Material = Enum.Material.Neon
-	head.Anchored = true
-	head.CanCollide = false
-	head.CFrame = pole.CFrame * CFrame.new(0, 3, 0)
-	head.Parent = pole
-	local source = Instance.new("PointLight")
-	source.Color = head.Color
-	source.Range = Config.TorchStake.Radius + 8
-	source.Brightness = 2
-	source.Parent = head
+	Models.flame(pole, "Head", pole.CFrame * CFrame.new(0, 2.8, 0), Config.TorchStake.Radius + 8, 2)
 	pole.Parent = workspace
 	table.insert(torches, { Part = pole, Position = position, Expires = os.clock() + Config.TorchStake.Seconds })
 end

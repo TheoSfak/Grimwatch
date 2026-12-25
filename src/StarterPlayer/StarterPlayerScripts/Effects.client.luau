@@ -2,6 +2,7 @@
 -- creature movement, particles, screen effects and sound. No gameplay here.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,11 @@ local run = ReplicatedStorage:WaitForChild("RunState")
 local fx = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
+
+-- Load every model early, so creatures do not appear white
+task.spawn(function()
+	ContentProvider:PreloadAsync({ ReplicatedStorage:WaitForChild("Models") })
+end)
 
 -- Sound -------------------------------------------------------------------
 
@@ -92,7 +98,7 @@ local DAY = {
 	Ambient = Color3.fromRGB(96, 92, 88),
 	Outdoor = Color3.fromRGB(132, 128, 120),
 	Brightness = 2.4,
-	Density = 0.3,
+	Density = 0.27,
 	Fog = Color3.fromRGB(196, 190, 176),
 }
 local NIGHT = {
@@ -100,7 +106,7 @@ local NIGHT = {
 	Outdoor = Color3.fromRGB(64, 76, 112),
 	Brightness = 1.1,
 	Density = 0.36,
-	Fog = Color3.fromRGB(16, 20, 32),
+	Fog = Color3.fromRGB(30, 40, 64),
 }
 
 local nightAmount = 0
@@ -170,11 +176,23 @@ local function placeGloom()
 	for _, entry in gloomParts do
 		local radius = gloomRadius.Value + (entry.Layer - 1) * 14 + 4
 		local width = 2 * radius * math.tan(math.pi / SEGMENTS) -- edges meet, no overlap stripes
-		entry.Part.Size = Vector3.new(width, 90, 1)
+		entry.Part.Size = Vector3.new(width, 90, 0.05) -- thin, so neighbours do not overlap at the seams
 		entry.Part.CFrame = CFrame.Angles(0, entry.Angle, 0) * CFrame.new(0, 34, radius)
 	end
 end
 gloomRadius.Changed:Connect(placeGloom)
+
+-- Thinner by day, so the forest is not in dusk all the time
+local shownGloom = -1
+local function shadeGloom()
+	if math.abs(nightAmount - shownGloom) < 0.01 then
+		return
+	end
+	shownGloom = nightAmount
+	for _, entry in gloomParts do
+		entry.Part.Transparency = entry.Layer == 1 and 0.82 - 0.32 * nightAmount or 0.6 - 0.3 * nightAmount
+	end
+end
 gloomRadius.Value = run:GetAttribute("WorldRadius") or 140
 run:GetAttributeChangedSignal("WorldRadius"):Connect(function()
 	TweenService:Create(gloomRadius, TweenInfo.new(4, Enum.EasingStyle.Sine), {
@@ -387,6 +405,7 @@ end
 RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
 	updateLight(dt)
+	shadeGloom()
 	updateScreen(dt)
 	updateRigs(dt)
 	updateLoops(dt)

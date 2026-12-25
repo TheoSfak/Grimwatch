@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+local Models = require(script.Parent.Models)
 
 local Resources = {}
 
@@ -15,8 +16,6 @@ folder.Parent = workspace
 Resources.folder = folder
 
 local TREE_COUNT = 430
-local TRUNK = Color3.fromRGB(78, 56, 40)
-local LEAVES = { Color3.fromRGB(44, 74, 50), Color3.fromRGB(54, 86, 54), Color3.fromRGB(38, 64, 52) }
 
 local rng = Random.new()
 local felled = {} -- positions waiting to regrow
@@ -58,35 +57,30 @@ local function spawnTree(ground)
 	local base = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	local distance = Vector2.new(ground.X, ground.Z).Magnitude
 	local dead = distance > 220 and rng:NextNumber() < 0.45
-	local height = 13 * scale
-	local trunk = make(
+	-- Only the trunk blocks players and axes
+	local trunk = Models.collider(
 		model,
 		"Trunk",
-		Vector3.new(1.7 * scale, height, 1.7 * scale),
-		base * CFrame.new(0, height / 2 - 0.5, 0),
-		TRUNK,
-		Enum.Material.Wood,
-		true
+		Vector3.new(1.8 * scale, 12 * scale, 1.8 * scale),
+		base * CFrame.new(0, 6 * scale - 0.5, 0)
 	)
 	model.PrimaryPart = trunk
+	local stretch = Vector3.new(1, rng:NextNumber(0.9, 1.2), 1) * scale
 	if dead then
-		for i = 1, 3 do
-			local branch = CFrame.new(0, height * (0.45 + i * 0.14), 0) * CFrame.Angles(0, i * 2.2, 0.9)
-			make(model, "Branch", Vector3.new(0.6, 5 * scale, 0.6), base * branch * CFrame.new(0, 2.2, 0), TRUNK, Enum.Material.Wood, false)
-		end
+		Models.place(model, "DeadTree", base * CFrame.new(0, -0.4, 0), stretch * 1.25)
 	else
-		local color = LEAVES[rng:NextInteger(1, #LEAVES)]
-		for i, width in { 10, 7.6, 4.8 } do
-			make(
-				model,
-				"Leaves",
-				Vector3.new(width * scale, 3.4 * scale, width * scale),
-				base * CFrame.new(0, height * 0.42 + i * 3.1 * scale, 0) * CFrame.Angles(0, i * 0.5, 0),
-				color:Lerp(Color3.new(0, 0, 0), 0.08 * (3 - i)),
-				Enum.Material.Grass,
-				false
-			)
-		end
+		-- Raised on a bare stem, so the branches do not hide the player
+		local stem = make(
+			model,
+			"Stem",
+			Vector3.new(6 * scale, 1.9 * scale, 1.9 * scale),
+			base * CFrame.new(0, 2.5 * scale, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(70, 48, 36),
+			Enum.Material.Wood,
+			false
+		)
+		stem.Shape = Enum.PartType.Cylinder
+		Models.place(model, "Spruce", base * CFrame.new(0, 3.2 * scale, 0), stretch)
 	end
 	return model
 end
@@ -97,7 +91,7 @@ local function spawnRock(kind, ground)
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("Hits", 3)
 	local base = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
-	local rock = make(model, "Rock", Vector3.new(5, 4, 4.4), base * CFrame.new(0, 1.2, 0) * CFrame.Angles(0.3, 0, 0.25), Color3.fromRGB(86, 86, 92), Enum.Material.Slate, true)
+	local rock = Models.place(model, "Rock", base * CFrame.new(0, -0.4, 0), 1.05, true)
 	model.PrimaryPart = rock
 	local vein = Config.Items[kind].Color
 	for i = 1, 4 do
@@ -105,8 +99,8 @@ local function spawnRock(kind, ground)
 		make(
 			model,
 			"Vein",
-			Vector3.new(1.3, 1.3, 1.3),
-			base * CFrame.new(math.cos(angle) * 2.1, 1.4 + i * 0.4, math.sin(angle) * 1.9) * CFrame.Angles(i, i, 0),
+			Vector3.new(0.8, 1.5, 0.8),
+			base * CFrame.new(math.cos(angle) * 1.7, 1.3 + i * 0.4, math.sin(angle) * 1.5) * CFrame.Angles(i, i, 0),
 			vein,
 			kind == "Iron" and Enum.Material.Metal or Enum.Material.Slate,
 			false
@@ -134,7 +128,10 @@ local function openChest(player, model)
 	end
 	model:SetAttribute("Opened", true)
 	model.Prompt.Value.Enabled = false
-	model.Lid.CFrame *= CFrame.new(0, 0.8, 1.1) * CFrame.Angles(1.1, 0, 0)
+	-- Swing the lid up around its back edge
+	local lid = model.Lid
+	local hinge = CFrame.new(0, -lid.Size.Y / 2, lid.Size.Z / 2)
+	lid.CFrame *= hinge * CFrame.Angles(1.2, 0, 0) * hinge:Inverse()
 	local at = model.PrimaryPart.Position + Vector3.new(0, -0.5, 0)
 	local front = at + model.PrimaryPart.CFrame.LookVector * 3
 	Items.drop("Iron", front, rng:NextInteger(2, 4))
@@ -150,10 +147,18 @@ local function spawnChest(spot)
 	local model = Instance.new("Model")
 	model.Name = "Chest"
 	local base = CFrame.new(spot.Position)
-	local wood, iron = Color3.fromRGB(110, 74, 44), Color3.fromRGB(180, 140, 60)
-	local body = make(model, "Body", Vector3.new(4, 2, 2.6), base * CFrame.new(0, 1, 0), wood, Enum.Material.WoodPlanks, true)
-	make(model, "Lid", Vector3.new(4.2, 0.9, 2.8), base * CFrame.new(0, 2.4, 0), wood, Enum.Material.WoodPlanks, false)
-	make(model, "Lock", Vector3.new(0.7, 0.9, 0.3), base * CFrame.new(0, 1.8, -1.4), iron, Enum.Material.Metal, false)
+	local body
+	for _, piece in Models.pieces("Chest", 1.05) do
+		local part = piece.Part
+		local isLid = part.Name == "lid"
+		part.Name = isLid and "Lid" or "Body"
+		part.CFrame = base * piece.Offset
+		part.Anchored = true
+		part.CanCollide = not isLid
+		part.CanQuery = not isLid
+		part.Parent = model
+		body = isLid and body or part
+	end
 	model.PrimaryPart = body
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Open"

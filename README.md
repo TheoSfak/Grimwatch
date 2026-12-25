@@ -1,5 +1,7 @@
 # Grimwatch
 
+![The keep](docs/images/keep.jpg)
+
 A medieval co-op survival game for Roblox. Keep the Beacon burning, push back the Gloom, save the squire and survive 7 nights of the Hollow King.
 
 **Status:** playable MVP. See [docs/04-status.md](docs/04-status.md) for what is tested and what is missing.

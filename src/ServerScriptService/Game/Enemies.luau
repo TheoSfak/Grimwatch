@@ -256,6 +256,12 @@ local function stepRaider(enemy)
 		end
 		steer(enemy, State.rootOf(target).Position)
 	elseif Beacon.isLit() and State.flatDistance(at, Vector3.zero) < 13 then
+		-- Stop at the edge of the brazier and strike from there
+		if State.flatDistance(at, Vector3.zero) > 9.5 then
+			steer(enemy, Vector3.zero)
+		else
+			enemy.Humanoid:MoveTo(at)
+		end
 		if os.clock() >= enemy.NextAttack then
 			enemy.NextAttack = os.clock() + 2
 			enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)

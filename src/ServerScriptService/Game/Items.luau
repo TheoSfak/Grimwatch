@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
+local Models = require(script.Parent.Models)
 
 local Items = {}
 
@@ -77,14 +78,25 @@ function Items.clear(player)
 	player:SetAttribute("SatchelUsed", 0)
 end
 
-local shapes = {
-	Log = { Size = Vector3.new(3.2, 1.1, 1.1), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Wood },
-	Coal = { Size = Vector3.new(1.3, 1.1, 1.3), Shape = Enum.PartType.Block, Material = Enum.Material.Slate },
-	Iron = { Size = Vector3.new(1.6, 0.8, 1.1), Shape = Enum.PartType.Block, Material = Enum.Material.Metal },
-	Pelt = { Size = Vector3.new(2, 0.4, 1.6), Shape = Enum.PartType.Block, Material = Enum.Material.Fabric },
-	RawMeat = { Size = Vector3.new(1.4, 0.8, 1), Shape = Enum.PartType.Block, Material = Enum.Material.SmoothPlastic },
-	CookedMeat = { Size = Vector3.new(1.4, 0.8, 1), Shape = Enum.PartType.Block, Material = Enum.Material.SmoothPlastic },
-}
+-- Item id to model scale. The pelt has no model and stays a flat piece of fur.
+local scales = { Log = 1.45, Coal = 1, Iron = 1, RawMeat = Vector3.new(2, 3.4, 1.7), CookedMeat = Vector3.new(2, 3.4, 1.7) }
+
+local function shapeFor(id, bottom)
+	if scales[id] then
+		local part = Models.place(nil, id, bottom, scales[id])
+		part.CanQuery = true
+		return part
+	end
+	local part = Instance.new("Part")
+	part.Name = id
+	part.Size = Vector3.new(2.2, 0.3, 1.7)
+	part.Color = Config.Items[id].Color
+	part.Material = Enum.Material.Carpet
+	part.Anchored = true
+	part.CanCollide = false
+	part.CFrame = bottom * CFrame.new(0, 0.15, 0)
+	return part
+end
 
 local function pickUp(player, part)
 	if not State.isAlive(player) or not part.Parent then
@@ -110,21 +122,13 @@ local function pickUp(player, part)
 end
 
 function Items.drop(id, position, amount)
-	local info, shape = Config.Items[id], shapes[id]
+	local info = Config.Items[id]
 	for i = 1, amount or 1 do
 		local angle = math.random() * math.pi * 2
 		local spread = i == 1 and 0.5 or math.random() * 2.5 + 1
 		local ground = floorUnder(position.X + math.cos(angle) * spread, position.Y, position.Z + math.sin(angle) * spread)
 
-		local part = Instance.new("Part")
-		part.Name = id
-		part.Shape = shape.Shape
-		part.Size = shape.Size
-		part.Color = info.Color
-		part.Material = shape.Material
-		part.Anchored = true
-		part.CanCollide = false
-		part.CFrame = CFrame.new(ground + Vector3.new(0, shape.Size.Y / 2, 0)) * CFrame.Angles(0, angle, 0)
+		local part = shapeFor(id, CFrame.new(ground) * CFrame.Angles(0, angle, 0))
 		part:SetAttribute("ItemId", id)
 
 		local prompt = Instance.new("ProximityPrompt")
