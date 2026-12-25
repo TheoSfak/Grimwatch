@@ -1,0 +1,20 @@
+# Grimwatch
+
+A medieval co-op survival game for Roblox. Keep the Beacon burning, push back the Gloom, save the squire and survive 7 nights of the Hollow King.
+
+**Status:** playable MVP. See [docs/04-status.md](docs/04-status.md) for what is tested and what is missing.
+
+## Play
+Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
+
+## Change the code
+1. Edit the scripts in `src/`.
+2. Save and close the place in Studio.
+3. Run `node tools/sync.mjs`.
+
+The map and Studio settings live only in `Grimwatch.rbxlx`.
+
+## Folders
+- `src/` game scripts (Luau)
+- `docs/` research, plan, tasks and status
+- `tools/` helper scripts

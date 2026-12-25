@@ -1,0 +1,284 @@
+-- Runs the game: waits for players, then day, night, dawn until the run is won or lost.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+Players.CharacterAutoLoads = false
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local modules = script.Parent:WaitForChild("Game")
+local WorldBuilder = require(modules.WorldBuilder)
+WorldBuilder.ensure()
+
+local State = require(modules.State)
+local Items = require(modules.Items)
+local Resources = require(modules.Resources)
+local Beacon = require(modules.Beacon)
+local PlayerSystem = require(modules.PlayerSystem)
+local Enemies = require(modules.Enemies)
+local King = require(modules.King)
+local Camp = require(modules.Camp)
+
+local STEP = 0.2
+local ready = {}
+local bellVotes = {}
+local bellRung = false
+
+-- One broken creature must not stop the whole game, so each system runs guarded.
+local failures = {}
+local function guard(name, callback, ...)
+	local ok, message = xpcall(callback, debug.traceback, ...)
+	if not ok then
+		failures[name] = (failures[name] or 0) + 1
+		if failures[name] <= 3 then
+			warn("[Grimwatch] " .. name .. " failed: " .. tostring(message))
+		end
+	end
+end
+
+-- Players ----------------------------------------------------------------
+
+local function onReady(player)
+	if ready[player] or not player.Parent then
+		return
+	end
+	ready[player] = true
+	PlayerSystem.prepare(player)
+	-- Joining at night means arriving with the dawn
+	if State.get("Phase") == "Day" then
+		PlayerSystem.spawn(player)
+	end
+end
+
+local function onPlayer(player)
+	player:SetAttribute("Status", "Dead")
+	if player.Presence == Enum.PlayerPresence.Connected then
+		task.spawn(onReady, player)
+	else
+		player:GetPropertyChangedSignal("Presence"):Connect(function()
+			if player.Presence == Enum.PlayerPresence.Connected then
+				onReady(player)
+			end
+		end)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	onPlayer(player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	guard("Players", PlayerSystem.leave, player)
+	ready[player] = nil
+	bellVotes[player] = nil
+	Camp.forget(player)
+end)
+
+-- Bell -------------------------------------------------------------------
+
+local bellPrompt = Instance.new("ProximityPrompt")
+bellPrompt.ActionText = "Ring: night falls now, counts as 2"
+bellPrompt.ObjectText = "Keep Bell"
+bellPrompt.HoldDuration = 1
+bellPrompt.RequiresLineOfSight = false
+bellPrompt.MaxActivationDistance = 13
+bellPrompt.Enabled = false
+bellPrompt.Parent = workspace.World.Bell.BellCore
+
+local function setBell(open)
+	bellPrompt.Enabled = open
+	State.set("BellOpen", open)
+	if not open then
+		table.clear(bellVotes)
+		State.set("BellVotes", 0)
+	end
+end
+
+local function countBell()
+	local votes = 0
+	for player in bellVotes do
+		if State.isAlive(player) then
+			votes += 1
+		end
+	end
+	local needed = math.floor(#State.alivePlayers() / 2) + 1
+	State.set("BellVotes", votes)
+	State.set("BellNeeded", needed)
+	return votes >= needed
+end
+
+-- Also runs every step, because the number needed drops when someone falls or leaves
+local function checkBell()
+	if not bellRung and countBell() then
+		bellRung = true
+		setBell(false)
+		State.notify("The bell tolls. Night comes early, and he is angry", "danger")
+	end
+	return bellRung
+end
+
+bellPrompt.Triggered:Connect(function(player)
+	if not State.get("BellOpen") or bellVotes[player] or not State.isAlive(player) then
+		return
+	end
+	bellVotes[player] = true
+	State.fx("bell", bellPrompt.Parent.Position)
+	if not checkBell() then
+		State.notify(player.DisplayName .. " wants to ring in the night", "info")
+	end
+end)
+
+-- Phases -----------------------------------------------------------------
+
+local function everyoneLost()
+	return #State.alivePlayers() == 0
+end
+
+-- Runs one phase. Returns false when the run is over.
+local function runPhase(name, seconds, onStep)
+	local endsAt = workspace:GetServerTimeNow() + seconds
+	State.set("PhaseEndsAt", endsAt)
+	State.set("Phase", name)
+	local last = os.clock()
+	while true do
+		task.wait(STEP)
+		local now = os.clock()
+		local dt = math.min(now - last, 1)
+		last = now
+		guard("Beacon", Beacon.step, dt)
+		guard("Players", PlayerSystem.step, dt)
+		guard("Enemies", Enemies.step)
+		guard("King", King.step)
+		if everyoneLost() then
+			return false
+		end
+		local left = endsAt - workspace:GetServerTimeNow()
+		if left <= 0 or (onStep and onStep(left)) then
+			return true
+		end
+	end
+end
+
+local function day()
+	bellRung = false
+	return runPhase("Day", Config.DaySeconds, function(left)
+		if left <= Config.BellWindow and not bellRung and not State.get("BellOpen") then
+			setBell(true)
+			State.notify("Dusk is near. Return to the Beacon", "info")
+		end
+		if State.get("BellOpen") then
+			checkBell()
+		end
+		return bellRung
+	end)
+end
+
+local function night()
+	setBell(false)
+	local number = State.get("Night") + 1
+	State.notify("Night " .. number .. " falls", "danger")
+	State.fx("nightfall", Vector3.zero)
+	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
+	guard("Enemies", Enemies.fillWolves)
+
+	local raid = number % Config.RaidEvery == 0
+	local raidAt = Config.NightSeconds - 25
+	local warned, raided = false, false
+	local survived = runPhase("Night", Config.NightSeconds, function(left)
+		if raid and not warned and left <= raidAt + Config.RaidWarning then
+			warned = true
+			if State.get("Squire") == "Safe" then
+				State.set("RaidWarning", true)
+				State.notify("The squire sounds the horn. Raiders are coming!", "danger")
+				guard("Enemies", Enemies.hornCall)
+			end
+		end
+		if raid and not raided and left <= raidAt then
+			raided = true
+			State.set("RaidWarning", false)
+			State.notify("The Oathbroken attack the keep!", "danger")
+			guard("Enemies", Enemies.spawnRaid, Config.RaidBase + #State.alivePlayers() + math.floor(number / 6))
+		end
+		return false
+	end)
+	State.set("RaidWarning", false)
+	guard("King", King.leave)
+	return survived
+end
+
+local function dawn()
+	guard("Enemies", Enemies.endRaid)
+	State.set("Night", State.get("Night") + (bellRung and 2 or 1))
+	State.notify("Dawn. The keep still stands", "good")
+	State.fx("dawn", Vector3.zero)
+	guard("Resources", Resources.regrow)
+	guard("Enemies", Enemies.fillWolves)
+end
+
+local function startRun()
+	State.resetRun()
+	Items.reset()
+	Camp.reset()
+	Beacon.reset()
+	King.leave()
+	Resources.reset()
+	Enemies.reset()
+	-- Spawning waits, and players can join or leave meanwhile, so look again until all are in
+	local started = {}
+	local found
+	repeat
+		found = nil
+		for player in ready do
+			if not started[player] then
+				found = player
+				break
+			end
+		end
+		if found then
+			started[found] = true
+			guard("Players", PlayerSystem.prepare, found)
+			guard("Players", PlayerSystem.spawn, found)
+		end
+	until not found
+end
+
+local function finish(won)
+	setBell(false)
+	State.set("Phase", "Ended")
+	State.set("VowOffer", 0)
+	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay
+	State.remotes.RunEnded:FireAllClients(won, State.get("Night"), restartAt)
+	-- With nobody left there is no end screen to wait for
+	while next(ready) and workspace:GetServerTimeNow() < restartAt do
+		task.wait(0.25)
+	end
+	if not next(ready) then
+		State.set("Phase", "Waiting")
+	end
+end
+
+Beacon.setup()
+Camp.setup()
+
+while true do
+	while not next(ready) do
+		task.wait(0.5)
+	end
+	startRun()
+	local won = false
+	while true do
+		if not day() then
+			break
+		end
+		if not night() then
+			break
+		end
+		dawn()
+		if State.get("Night") >= Config.TargetNight then
+			won = true
+			break
+		end
+		PlayerSystem.returnFallen()
+	end
+	finish(won)
+end

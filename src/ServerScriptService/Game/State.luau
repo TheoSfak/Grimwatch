@@ -1,0 +1,121 @@
+-- Shared run state, remotes and small helpers. Everything else builds on this.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local State = {}
+
+local run = Instance.new("Folder")
+run.Name = "RunState"
+State.run = run
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+State.remotes = {}
+for name, class in
+	{
+		Action = "RemoteEvent",
+		Notify = "RemoteEvent",
+		RunEnded = "RemoteEvent",
+		Fx = "UnreliableRemoteEvent",
+	}
+do
+	local remote = Instance.new(class)
+	remote.Name = name
+	remote.Parent = remotes
+	State.remotes[name] = remote
+end
+
+-- Bonuses picked with Beacon Vows
+State.mods = {}
+
+function State.resetRun()
+	State.mods = { Burn = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
+	local first = Config.Beacon.Levels[1]
+	local defaults = {
+		Phase = "Waiting",
+		Night = 0,
+		TargetNight = Config.TargetNight,
+		PhaseEndsAt = 0,
+		BeaconFuel = Config.Beacon.StartFuel,
+		BeaconMaxFuel = Config.Beacon.MaxFuel,
+		BeaconLevel = 1,
+		BeaconFed = 0,
+		BeaconNextFed = Config.Beacon.Levels[2].Fed,
+		SafeRadius = first.SafeRadius,
+		WorldRadius = first.WorldRadius,
+		BellOpen = false,
+		BellVotes = 0,
+		BellNeeded = 1,
+		RaidWarning = false,
+		Squire = "Lost",
+		VowOffer = 0,
+		VowEndsAt = 0,
+	}
+	for name, value in defaults do
+		run:SetAttribute(name, value)
+	end
+	for _, id in Config.StockItems do
+		run:SetAttribute("Stock_" .. id, 0)
+	end
+end
+
+function State.get(name)
+	return run:GetAttribute(name)
+end
+
+function State.set(name, value)
+	run:SetAttribute(name, value)
+end
+
+function State.isNight()
+	return run:GetAttribute("Phase") == "Night"
+end
+
+function State.isRunning()
+	local phase = run:GetAttribute("Phase")
+	return phase == "Day" or phase == "Night"
+end
+
+function State.notify(text, kind, player)
+	if player then
+		State.remotes.Notify:FireClient(player, text, kind or "info")
+	else
+		State.remotes.Notify:FireAllClients(text, kind or "info")
+	end
+end
+
+function State.fx(name, position)
+	State.remotes.Fx:FireAllClients(name, position)
+end
+
+function State.rootOf(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+function State.isAlive(player)
+	return player:GetAttribute("Status") == "Alive" and State.rootOf(player) ~= nil
+end
+
+function State.alivePlayers()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if State.isAlive(player) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+function State.flatDistance(a, b)
+	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+State.resetRun()
+run.Parent = ReplicatedStorage
+remotes.Parent = ReplicatedStorage
+
+return State

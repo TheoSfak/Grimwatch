@@ -1,0 +1,2 @@
+-- Intentionally empty. A script with this name turns off Roblox's automatic
+-- healing, because Grimwatch handles health in PlayerSystem.
