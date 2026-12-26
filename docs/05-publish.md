@@ -1,13 +1,13 @@
 # Publish Grimwatch on Roblox
 
-**Public since 2026-12-26** for age-checked players of 16 and over, version 0.13.0 with the paid "Rise again", 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
+**Public since 2026-12-26** for age-checked players of 16 and over, version 0.15.0 with the paid "Rise again", 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
 Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
 the account that made them. **Publish from that same account**, or players will not see the models.
 
 ## Texts to paste
-Changed for v0.14.0 (the game has no last night any more). **The page on Roblox still says "100 nights"** until the owner agrees to change it.
+The description below is on the Roblox page since 2026-12-27. The promotional text is still empty there.
 
 **Name**
 

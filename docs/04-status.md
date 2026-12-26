@@ -1,6 +1,6 @@
 # Status: v0.15.0 (2026-12-27)
 
-v0.13.0 (rise again for Robux) is **the public game** since 2026-12-27, with a server size of 50. v0.14.0 and v0.15.0 go out together.
+v0.15.0 is **the public game** since 2026-12-27, with a server size of 50. It also brought v0.14.0 to the players.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
@@ -33,7 +33,7 @@ The rooms (`HomeKits.luau`, by Antigravity) float 700 studs above the fire, so e
 **The Builder's Hammer** now also repairs what is damaged, and turns a palisade into a stone wall and that into a rampart, or a gate into an iron gate (J, B on a gamepad, a button on a phone).
 All numbers: `Config.ArcherTower`, `Config.Ballista`, `Config.EmberTrench`, `Config.Home`, `Config.Improve`, `Config.Repair`.
 
-**Ideas from Antigravity:** built are the golden edge moving with the light, free wall sections, the healing wave, the ballista for two, the ember trench, the vault, raiders at the door, trees that fall. Not built: a two-storey house, pets, a windmill.
+**Ideas from Antigravity:** built are the golden edge moving with the light, free wall sections, the healing wave, the ballista for two, the ember trench, the vault, raiders at the door, trees that fall. Not built: a map in the house that sends flares outside, a clockwork crow that spots thieves, a gate that blows enemies back with wind, a slag thrower, shield pillars, faster stone paths, banners once all four children are home.
 
 **Checked in Studio:** the fire from level 1 to 6 with walls, gates, towers and spikes (98 pieces at level 6, 60 frames per second on the development PC); all four houses inside and outside; sleeping through a night alone and with two players; a raid that breaks the door; raid night 15 with towers; ballista alone, by mouse, by touch and cranked by a second player; trench; repair and upgrade with the hammer; a clean restart after a loss; the lobby start; a simulated Galaxy A16.
 

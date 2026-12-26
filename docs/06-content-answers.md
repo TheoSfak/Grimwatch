@@ -12,7 +12,7 @@ There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no viole
 
 **Sent again on 2026-12-27 for v0.13.0**, with the owner's yes, because "Rise again" is sold for Robux. One answer changed: digital purchases. The preview kept **Mild** and the same ages, and adds "In-Game Purchases". The regional ratings were pending again right after.
 
-**v0.14.0 (not published): look at one answer first.** "Creatures behave like humans" was answered No for wolves and bears. Goblins and orcs walk on two legs, use weapons, steal and laugh, so the honest answer is probably Yes now. Still no blood: the powder keg gives fire, smoke and dust. Send the form again with the owner's yes when it is published.
+**Sent again on 2026-12-27 for v0.15.0**, with the owner's yes. One answer changed: "creatures behave like humans" is now Yes, because goblins and orcs walk on two legs, use weapons, steal and laugh. The preview kept **Mild** and the same ages everywhere. Still no blood: the powder keg gives fire, smoke and dust.
 
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
@@ -24,7 +24,7 @@ There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no viole
 | Blood or gore | None. Hits throw off pale dust. Roblox: "Red particle effects on contact" are blood, hit markers and screen flashes are not | None |
 | Realistic or historical war | No | |
 | Defenceless characters hurt | No: nothing can hurt the children, enemies leave a downed player alone | |
-| Creatures behave like humans | | No |
+| Creatures behave like humans | | Yes (goblins and orcs, since v0.15.0) |
 | Real-world animals | | Yes |
 | Fierce sounds, sinister characters, dark overtones | Yes | Yes |
 
