@@ -29,7 +29,7 @@ Checked in Studio's device simulator with simulated taps: small phones (Galaxy A
 - The craft table and the large map fit the screen, and the map has a close button for a finger.
 - On a tablet the jump button no longer covers Swing and Bandage.
 - Fixed on every device: the large map did not show the open land.
-- A server holds 5 players (was 12), the number the game is balanced for.
+- A server holds 5 players in the file (was 12), the number the game is balanced for. The Roblox page has its own setting, see `docs/05-publish.md`.
 
 How to publish: `docs/05-publish.md`.
 

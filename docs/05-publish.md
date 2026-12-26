@@ -1,6 +1,6 @@
 # Publish Grimwatch on Roblox
 
-Rules checked on 2026-12-26 in the Roblox Creator docs. The place is ready: 5 players per server, all models and textures belong to
+Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
 the account that made them. **Publish from that same account**, or players will not see the models.
 
 ## Texts to paste
@@ -32,9 +32,11 @@ Survive 100 nights together
 - Pictures, in this order: `picture-1-raid.jpg`, `picture-2-fire.jpg`, `picture-3-raiders.jpg`, `picture-4-day.jpg`
 
 ## Steps
-1. Open `Grimwatch.rbxlx` in Studio, then **File > Publish**. Fill in the texts, icon and first picture. **Save**.
+1. Open `Grimwatch.rbxlx` in Studio, then **File > Publish**. Turn Team Create off, so the file can overwrite the game later. Fill in the texts,
+   icon and first picture. **Save**. (Done on 2026-12-26.)
+   **Set the server size to 5** on the Creator Dashboard: the game, **Places**, the place, **Access**. Roblox does not take it from the file: it sets 50.
 2. Join it yourself once from the Roblox app, on a phone if you can. Only you can see it now.
-3. **File > Publish** again, then **Continue**. Roblox asks one question about age-restricted content. Read its list and answer it yourself.
+3. **File > Publish** again, then **Continue**. Roblox asks two questions about content for 16+ and for 18+. Answer them yourself.
    What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No blood, alcohol, gambling, romance or
    bad language. Nothing is for sale.
 4. Press **Publish**. Roblox may ask for an age check first.
@@ -43,7 +45,7 @@ Survive 100 nights together
 ## Who can play
 | | Who | What it needs |
 |---|---|---|
-| First | Age-checked players of 16 and over, and your trusted friends | An account at least 2 days old, an age check, the one question |
+| First | Age-checked players of 16 and over, and your trusted friends | An account at least 2 days old, an age check, the two questions |
 | Later | Everybody, children too | ID check (18 and over), 2-step login, the whole questionnaire, a paid Roblox Plus or Premium for 2 months **or** 1,000 Robux (refundable), and 100 plays by very active players of 16 and over within 60 days |
 
 ## After a new version
