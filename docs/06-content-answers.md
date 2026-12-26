@@ -1,64 +1,37 @@
-# Answers for the Content Ratings Questionnaire
+# Content Ratings Questionnaire: what was sent
 
-For v0.9.2, checked in the code on 2026-12-26 against Roblox's guide:
-https://create.roblox.com/docs/production/promotion/content-ratings
-The form's own wording can differ. Read every page before pressing Continue. Wrong answers can get the game limited, and an update that
-changes an answer means filling in the form again.
+Sent to Roblox on 2026-12-26 for v0.9.2, with the owner's yes. Result: **Mild** (Fear repeated/mild, Violence repeated/mild).
+Regional IARC ratings were still pending that evening. The preview showed PEGI 7 (Europe), 10+ (Americas), 12+ (Germany), 15+ (Indonesia), 16+ (Russia).
 
-Where: Creator Dashboard > Grimwatch > **Publish settings > Content ratings > Get a rating**. App type: **Game**.
+**If an update changes an answer below, edit the form and send it again.** Creator Dashboard > Grimwatch > Publish settings > Content rating > Edit.
+Things that would change it: red bits or wounds, selling anything, alcohol, bad language, jump scares, drawing or writing for others to see, AI chat.
+Roblox's guide: https://create.roblox.com/docs/production/promotion/content-ratings
 
-## Violence
-| Question | Answer | Why |
+## Violence: yes
+| Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
 |---|---|---|
-| Is there violence? | Yes | Axe and sword fights |
-| Against whom? | Humans **and** non-humans | Oathbroken raiders look human, also in armour. Wolves and bears are animals |
-| Which world? | Fantastical | Magic fire, the Hollow King |
-| Style? | Animated | Cartoonish 3D |
-| How do characters react? | Unrealistic | A short red flash and a flinch, then they tip over and fade within 1.2 seconds |
-| How is it shown? | Often and far away **and** rarely and close up | Roblox's own rule for the standard camera |
-| How do players know? | Direct violence **and** references | Fights, and messages such as "The Oathbroken attack the keep!" |
+| Setting | Fantastical | Fantastical |
+| Childlike or pixelated style | Childlike (judgement call: cartoonish 3D, but dark) | Yes |
+| Reactions | Unrealistic: flash, flinch, tip over, fade | Unrealistic |
+| How it is shown | Referred to, often distant, rarely close up (Roblox's rule for the standard camera) | Same |
+| Blood or gore | None. Hits throw off pale dust. Roblox: "Red particle effects on contact" are blood, hit markers and screen flashes are not | None |
+| Realistic or historical war | No | |
+| Defenceless characters hurt | No: nothing can hurt the children, enemies leave a downed player alone | |
+| Creatures behave like humans | | No |
+| Real-world animals | | Yes |
+| Fierce sounds, sinister characters, dark overtones | Yes | Yes |
 
-## Blood and gore
-v0.9.2 is public since 2026-12-26. In v0.9.1 a hit threw off small red bits, and the guide counts "red particle effects" as blood.
+Gory images without violence: no. Blood without violence: no.
 
-| Question | Answer | Why |
-|---|---|---|
-| Is there blood? | No | Since v0.9.2 a hit throws off pale dust. The short red flash of a hit body and the red screen edge show pain, not a liquid |
-| Gore? | No | No wounds, bones or body parts |
+## Fear: yes
+Scary elements: yes, often (dark nights, the King, eerie sounds). Horrifying elements: no (judgement call: no jump scares or terror, but the King's hunt is tense).
 
-## Fear
-| Question | Answer | Why |
-|---|---|---|
-| Scary elements? | Yes, often | Dark nights, the Hollow King, wolves, ominous music |
-| Horrifying elements? | **To decide.** Suggested: No | No jumpscares, wounds or disfigured faces. But the guide also lists "eerie audio" and "sustained tension", and the King has an eerie sound and tense music while he hunts |
+## The rest
+- No: sexual content, gambling, offensive language, drugs or alcohol or tobacco, crude humour, digital purchases.
+- Players can talk to each other: yes. Block, report, chat moderation, limit to friends: yes to all, built into Roblox.
+- No: real location, Nazi symbols, Korean national identity, terrorism, realistic crimes.
+- Roblox's own questions, all no: social hangout, free-form creation, sensitive issue, content from other games, AI interaction, media sharing, media feeds.
 
-## Everything else in the first part
-| Topic | Answer |
-|---|---|
-| Sexual content, dating | No |
-| Gambling, also only shown | No |
-| Bad language | No |
-| Alcohol, tobacco, drugs | No |
-| Crude humour | No |
-| Digital purchases, cash rewards, NFTs | No |
-| Can players talk to each other? | Yes, Roblox chat |
-| Block users, report users, chat moderation | Yes to all three, built into Roblox |
-| Only with invited friends? | No, there are no private servers |
-| Shares the real location of players | No. The map shows only places in the game |
-| Nazi symbols, Korean history, terrorism | No |
-| Realistic crimes or how to commit them | No. The children are locked in caves guarded by animals: a fairy tale, nothing to copy |
-
-## Roblox's own questions
-| Question | Answer | Why |
-|---|---|---|
-| Social hangout | No | A survival game |
-| Free-form user creation | No | Players place ready-made pieces, which the guide leaves out |
-| Sensitive issue as main theme | No | |
-| Content from other games | No | |
-| Players interact with generative AI | No | AI helped to make the game. That does not count |
-| Sharing media from gameplay | No | |
-| Feeds that load or play by themselves | No | |
-
-## Expected rating
-**Mild** ("repeated mild violence", "mild fear-based content"), so ages 5 and up. With Yes to horrifying elements it may become **Moderate**: ages 9 and up.
-Roblox and IARC decide.
+## Still needed for players under 16 (Manage audience page, 2026-12-26)
+Only the owner can do these: verify identity with a government ID, turn on 2-step verification, pay the refundable 1,000 Robux fee.
+Then 100 highly engaged players (0 so far) and Roblox's review. Game details and content rating are done.
