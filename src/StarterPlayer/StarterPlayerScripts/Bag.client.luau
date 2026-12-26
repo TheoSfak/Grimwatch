@@ -12,6 +12,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local actionRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 
 local C = {
@@ -98,44 +99,7 @@ local function addStroke(parent: GuiObject, color: Color3, thickness: number): U
 	return stroke
 end
 
-local function makeViewport(parent: GuiObject, id: string): ViewportFrame
-	local vp = Instance.new("ViewportFrame")
-	vp.Size = UDim2.fromScale(0.86, 0.86)
-	vp.Position = UDim2.fromScale(0.5, 0.5)
-	vp.AnchorPoint = Vector2.new(0.5, 0.5)
-	vp.BackgroundTransparency = 1
-	vp.Ambient = Color3.fromRGB(190, 180, 170)
-	vp.LightColor = Color3.fromRGB(255, 240, 215)
-	vp.LightDirection = Vector3.new(-1, -1.6, -1)
-
-	local world = Instance.new("WorldModel")
-	world.Parent = vp
-
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 30
-	cam.Parent = vp
-	vp.CurrentCamera = cam
-
-	local ok, part = pcall(ItemLook.make, id)
-	if ok and typeof(part) == "Instance" then
-		local model = Instance.new("Model")
-		part.Parent = model
-		model.Parent = world
-		if part:IsA("BasePart") then
-			model.WorldPivot = part.CFrame
-		end
-		model:PivotTo(CFrame.Angles(math.rad(14), math.rad(-36), math.rad(6)))
-		local bbCf, bbSize = model:GetBoundingBox()
-		model:PivotTo(model:GetPivot() - bbCf.Position)
-
-		local halfSpan = math.max(bbSize.X, bbSize.Y, 0.2) * 0.5
-		local dist = (halfSpan / math.tan(math.rad(15))) * 1.24 + bbSize.Z * 0.5
-		cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.18, 1).Unit * dist, Vector3.zero)
-	end
-
-	vp.Parent = parent
-	return vp
-end
+local makeViewport = ItemLook.picture
 
 -- ScreenGui and animated CanvasGroup container
 local gui = Instance.new("ScreenGui")
@@ -633,6 +597,8 @@ local function syncBelt()
 			ammoLabels[spec.id] = lbl
 		end
 		lbl.Text = spec.text
+		local chip = lbl.Parent :: Frame
+		chip.Visible = numAttr("Kit_" .. spec.id, 0) > 0
 	end
 end
 
@@ -642,8 +608,27 @@ local function updateLayout()
 		return
 	end
 	isSmallScreen = screen.Y < 500
-	local cols = if isSmallScreen then 6 else 5
+	local cols = if isSmallScreen then 7 else 5
 	local padPx = 6
+
+	-- A phone has no room for words: the slots, and one line with the chosen item and its buttons
+	local phone = Screen.phone(gui)
+	local guns = 0
+	for _, card in beltCards do
+		guns += if card.kind == "Gun" then 1 else 0
+	end
+	beltFrame.Visible = not phone or guns > 1
+	panelLayout.Padding = UDim.new(0, if phone then 5 else 8)
+	pad.PaddingTop = UDim.new(0, if phone then 5 else 10)
+	pad.PaddingBottom = UDim.new(0, if phone then 6 else 10)
+	header.Size = UDim2.new(1, 0, 0, if phone then 40 elseif isTouch then 44 else 32)
+	detailFrame.Size = UDim2.new(1, 0, 0, if phone then 52 elseif isTouch then 116 else 104)
+	detailPad.PaddingTop = UDim.new(0, if phone then 4 else 8)
+	detailPad.PaddingBottom = UDim.new(0, if phone then 4 else 8)
+	detailInfo.Visible = not phone
+	detailName.Size = if phone then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, 22)
+	btnRowLayout.HorizontalAlignment = if phone then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
+	emptyDetail.Text = if phone then "Tap an item" else "Choose an item to eat, use or drop it."
 	local maxW = math.max(220, screen.X - 20)
 	local maxH = math.max(220, screen.Y - 16)
 
@@ -662,7 +647,8 @@ local function updateLayout()
 	local rows = math.ceil(cap / cols)
 	local desiredGridH = rows * slotSize + math.max(0, rows - 1) * padPx + 6
 
-	local fixedH = header.AbsoluteSize.Y + beltFrame.AbsoluteSize.Y + detailFrame.AbsoluteSize.Y + 48
+	local beltH = if beltFrame.Visible then beltFrame.AbsoluteSize.Y else 0
+	local fixedH = header.Size.Y.Offset + beltH + detailFrame.Size.Y.Offset + if phone then 28 else 48
 	local availGridH = math.max(slotSize + 8, maxH - fixedH)
 	local gridH = math.min(desiredGridH, availGridH)
 	gridScroll.Size = UDim2.new(1, 0, 0, gridH)

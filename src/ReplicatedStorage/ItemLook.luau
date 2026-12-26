@@ -62,6 +62,7 @@ local MESH = {
 	Sword = { "Sword", 1.15 },
 	Sword2 = { "Sword", 1.4 },
 	Sword3 = { "Greatsword", 1.25 },
+	Lantern = { "Lantern", 1 },
 }
 
 -- Items made of blocks, or what to show while a mesh is missing. The first part is the main one
@@ -233,6 +234,37 @@ function BLOCKS.Musket()
 	}
 end
 
+-- Only for buttons
+function BLOCKS.Bag()
+	local leather, flap = Color3.fromRGB(150, 98, 56), Color3.fromRGB(112, 70, 40)
+	return {
+		part(Block, Vector3.new(1.7, 1.3, 0.8), at(), leather, M.Leather),
+		part(Block, Vector3.new(1.8, 0.7, 0.9), at(0, 0.4, 0.04), flap, M.Leather),
+		part(Block, Vector3.new(0.34, 0.4, 0.1), at(0, 0.02, 0.5), BRASS, M.Metal),
+		part(Block, Vector3.new(0.14, 0.7, 0.14), at(-0.6, 0.95, 0) * tilt(0, 0, -28), flap, M.Leather),
+		part(Block, Vector3.new(0.14, 0.7, 0.14), at(0.6, 0.95, 0) * tilt(0, 0, 28), flap, M.Leather),
+		part(Block, Vector3.new(0.95, 0.14, 0.14), at(0, 1.24, 0), flap, M.Leather),
+	}
+end
+
+function BLOCKS.Hammer()
+	return {
+		post(2, 0.26, at(0, -0.3, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(1.3, 0.56, 0.56), at(0, 0.75, 0), IRON, M.Metal),
+		part(Block, Vector3.new(0.2, 0.68, 0.68), at(0.62, 0.75, 0), DARK_IRON, M.Metal),
+	}
+end
+
+function BLOCKS.Map()
+	return {
+		part(Block, Vector3.new(1.8, 1.4, 0.08), at(), Color3.fromRGB(222, 202, 156)),
+		post(1.6, 0.24, at(-0.95, 0, 0), WOOD, M.Wood),
+		post(1.6, 0.24, at(0.95, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.9, 0.12, 0.1), at(-0.15, -0.1, 0.04) * tilt(0, 0, 32), Color3.fromRGB(150, 98, 56)),
+		part(Block, Vector3.new(0.3, 0.3, 0.1), at(0.4, 0.3, 0.05) * tilt(0, 0, 45), Color3.fromRGB(196, 52, 44)),
+	}
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()
@@ -277,6 +309,44 @@ function ItemLook.make(id)
 		end
 	end
 	return main
+end
+
+-- A picture of an item for a button
+function ItemLook.picture(parent, id)
+	local vp = Instance.new("ViewportFrame")
+	vp.Size = UDim2.fromScale(0.86, 0.86)
+	vp.Position = UDim2.fromScale(0.5, 0.5)
+	vp.AnchorPoint = Vector2.new(0.5, 0.5)
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(190, 180, 170)
+	vp.LightColor = Color3.fromRGB(255, 240, 215)
+	vp.LightDirection = Vector3.new(-1, -1.6, -1)
+
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+
+	local ok, piece = pcall(ItemLook.make, id)
+	if ok then
+		local model = Instance.new("Model")
+		piece.Parent = model
+		model.Parent = world
+		model.WorldPivot = piece.CFrame
+		model:PivotTo(CFrame.Angles(math.rad(14), math.rad(-36), math.rad(6)))
+		local bbCf, bbSize = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() - bbCf.Position)
+
+		local halfSpan = math.max(bbSize.X, bbSize.Y, 0.2) * 0.5
+		local dist = (halfSpan / math.tan(math.rad(15))) * 1.24 + bbSize.Z * 0.5
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.18, 1).Unit * dist, Vector3.zero)
+	end
+
+	vp.Parent = parent
+	return vp
 end
 
 return ItemLook

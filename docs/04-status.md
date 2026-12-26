@@ -1,9 +1,24 @@
-# Status: v0.11.1 (2026-12-26)
+# Status: v0.12.0 (2026-12-26)
 
-v0.11.1 (the lobby) is **the public game** since 2026-12-26, with a server size of 50.
+v0.12.0 (a calm screen) is in this file and on GitHub, **not published yet**.
+The public game is still v0.11.1 (the lobby), since 2026-12-26, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## A calm screen, phone first (v0.12.0)
+The owner found the screen overwhelming, and on a phone it hid the game. The rule now: **show a thing only when it matters, and use a picture instead of words.**
+
+- **Always there:** the day and the time left, health and food, the lantern, the bag, and the hand.
+- **Only when needed:** warmth when it is cold, stamina while it is spent, Eat when hungry with food in the bag, Heal when hurt with a bandage, Build with something to place, Map once it is made, the fire's level near the fire, a lost child that can be brought home now.
+- **On a phone:** the big round button shows the weapon in hand, and one slot offers the next weapon. One message at a time. No small map (the Map button opens the large one). Friends are listed only when hurt or fallen.
+- **On a PC:** pictures with their keys, and K opens the list of controls.
+- The bag, craft table, map, building bar, night words, end card and both wagon panels fit a small phone.
+- `Screen` (ReplicatedStorage) is the one place that decides what a phone is and how large things are drawn.
+
+**Checked in Studio's device simulator:** Galaxy A16 with simulated taps on every button (two weapons and back, swing, reload, lantern, run, heal, bag, choosing and eating, map open and close, build, wagon size, open the wagon), and pictures of an iPhone 7 (start, end card), an iPad and a PC. Two simulated players on a PC: the friends list and the craft table. 60 frames per second, no script errors.
+
+**Not checked:** a real phone, a real finger on the stick and a button at once, the Eat button outside the bag by tap, gamepad badges, and the friends list on a phone.
 
 ## The lobby (v0.11.0)
 Players no longer land in a run with strangers. Everyone arrives in a camp on the road to Grimwatch, with a great fire, an inn, a market and the keep on its hill.

@@ -29735,6 +29735,7 @@ end
 local screen = Instance.new("ScreenGui")
 screen.Name = "ScreenEffects"
 screen.IgnoreGuiInset = true
+screen.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 screen.ResetOnSpawn = false
 screen.DisplayOrder = -5
 local edges = {}
@@ -29959,7 +29960,7 @@ end)
 				<Properties>
 					<ProtectedString name="Source"><![CDATA[local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ProximityPromptService = game:GetService("ProximityPromptService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -29971,6 +29972,8 @@ local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local RunState = ReplicatedStorage:WaitForChild("RunState")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -30114,6 +30117,7 @@ end
 
 local function makeButton(parent, props)
 	local btn = Instance.new("TextButton")
+	btn.Name = props.Name or btn.Name -- before it joins the gui: Input.client.luau looks at new buttons
 	btn.BackgroundColor3 = props.Color or C_PANEL_ALT
 	btn.BackgroundTransparency = props.Transparency ~= nil and props.Transparency or 0.1
 	btn.BorderSizePixel = 0
@@ -30171,583 +30175,296 @@ local function makeBar(parent, props)
 	return track, fill
 end
 
-local function formatMMSS(seconds)
-	local s = math.max(0, math.floor(seconds))
-	local m = math.floor(s / 60)
-	local rem = s % 60
-	return string.format("%02d:%02d", m, rem)
-end
-
--- ScreenGui & Responsive UIScale Root
+-- Only what matters right now is on the screen: the day at the top, health and food above a few
+-- buttons at the bottom. Everything else shows up when it is needed and leaves again.
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "GrimwatchHud"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = false
+screenGui.ClipToDeviceSafeArea = false
+screenGui.DisplayOrder = 1 -- above the touch stick, so that a tap on a button is not a step
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
 
 local rootFrame = Instance.new("Frame")
 rootFrame.Name = "HudRoot"
 rootFrame.BackgroundTransparency = 1
-rootFrame.BorderSizePixel = 0
 rootFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 rootFrame.Position = UDim2.fromScale(0.5, 0.5)
-rootFrame.Size = UDim2.fromScale(1, 1)
 rootFrame.Parent = screenGui
+local uiScale, scaleChanged = Screen.fit(screenGui, rootFrame)
 
-local uiScale = Instance.new("UIScale")
-uiScale.Scale = 1
-uiScale.Parent = rootFrame
-
-local currentScale = 1
-
--- 1, 8, 9: Top centre-left stack (TopBlock + BellVote + Notifications)
-local topLeftStack = Instance.new("Frame")
-topLeftStack.BackgroundTransparency = 1
-topLeftStack.AnchorPoint = Vector2.new(0.5, 0)
-topLeftStack.Position = UDim2.new(0.5, 0, 0, 8)
-topLeftStack.Size = UDim2.fromOffset(276, 0)
-topLeftStack.AutomaticSize = Enum.AutomaticSize.Y
-topLeftStack.ZIndex = 2
-topLeftStack.Parent = rootFrame
-
-local topLeftLayout = Instance.new("UIListLayout")
-topLeftLayout.FillDirection = Enum.FillDirection.Vertical
-topLeftLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-topLeftLayout.SortOrder = Enum.SortOrder.LayoutOrder
-topLeftLayout.Padding = UDim.new(0, 6)
-topLeftLayout.Parent = topLeftStack
-
-local topBlock, topBlockStroke = makePanel(topLeftStack, {
-	Size = UDim2.new(1, 0, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	LayoutOrder = 1,
-})
-addPadding(topBlock, 8, 10, 8, 10)
-addGradient(topBlock, Color3.fromRGB(26, 22, 28), Color3.fromRGB(16, 14, 18), 90)
-
-local topBlockLayout = Instance.new("UIListLayout")
-topBlockLayout.FillDirection = Enum.FillDirection.Vertical
-topBlockLayout.SortOrder = Enum.SortOrder.LayoutOrder
-topBlockLayout.Padding = UDim.new(0, 5)
-topBlockLayout.Parent = topBlock
-
-local headerRow = Instance.new("Frame")
-headerRow.BackgroundTransparency = 1
-headerRow.Size = UDim2.new(1, 0, 0, 20)
-headerRow.LayoutOrder = 1
-headerRow.Parent = topBlock
-
-local nightLabel = makeLabel(headerRow, {
-	Font = FONT_HEAD,
-	Text = "Night 0 / 7",
-	TextSize = 16,
-	Size = UDim2.new(0.5, 0, 1, 0),
-})
-
-local phaseLabel = makeLabel(headerRow, {
-	Font = FONT_BODY,
-	Text = "Waiting 00:00",
-	TextSize = 13,
-	XAlign = Enum.TextXAlignment.Right,
-	Size = UDim2.new(0.5, 0, 1, 0),
-	Position = UDim2.fromScale(0.5, 0),
-})
-
--- Shown once a Sun Dial stands
-local raidCountLabel = makeLabel(topBlock, {
-	Font = FONT_BODY,
-	Text = "",
-	TextSize = 12,
-	TextColor = C_TEXT_DIM,
-	Size = UDim2.new(1, 0, 0, 14),
-	LayoutOrder = 7,
-	Visible = false,
-})
-
-local function updateRaidCount()
-	local every = Config.RaidEvery
-	local left = every - getNumberAttr(RunState, "Night", 0) % every
-	raidCountLabel.Visible = RunState:GetAttribute("Sundial") == true
-	raidCountLabel.Text = left == 1 and "Raid in the next night" or "Raid in " .. left .. " nights"
+local function makeList(parent, props)
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = 1
+	frame.Size = props.Size or UDim2.fromOffset(0, 0)
+	frame.AutomaticSize = props.AutomaticSize or Enum.AutomaticSize.XY
+	frame.AnchorPoint = props.AnchorPoint or Vector2.zero
+	frame.Position = props.Position or UDim2.new()
+	frame.LayoutOrder = props.LayoutOrder or 0
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = props.Direction or Enum.FillDirection.Vertical
+	layout.HorizontalAlignment = props.XAlign or Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = props.YAlign or Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, props.Gap or 5)
+	layout.Parent = frame
+	frame.Parent = parent
+	return frame
 end
-RunState:GetAttributeChangedSignal("Sundial"):Connect(updateRaidCount)
-RunState:GetAttributeChangedSignal("Night"):Connect(updateRaidCount)
-updateRaidCount()
 
-local beaconLabelRow = Instance.new("Frame")
-beaconLabelRow.BackgroundTransparency = 1
-beaconLabelRow.Size = UDim2.new(1, 0, 0, 16)
-beaconLabelRow.LayoutOrder = 2
-beaconLabelRow.Parent = topBlock
+-- Words straight on the world need an edge to stay readable
+local function outlined(label)
+	label.TextStrokeColor3 = Color3.fromRGB(12, 10, 14)
+	label.TextStrokeTransparency = 0.35
+	return label
+end
 
-local beaconLevelLabel = makeLabel(beaconLabelRow, {
-	Font = FONT_HEAD,
-	Text = "Beacon I",
-	TextSize = 14,
-	TextColor = C_EMBER,
-	Size = UDim2.new(0.65, 0, 1, 0),
+-- Top: the day and the time left, in the strip next to Roblox's own buttons
+local dayPill = makePanel(rootFrame, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(0, 30),
+	Transparency = 0.35,
+	StrokeTransparency = 1,
+	Radius = 15,
+})
+addPadding(dayPill, 0, 14, 0, 14)
+local dayLayout = Instance.new("UIListLayout")
+dayLayout.FillDirection = Enum.FillDirection.Horizontal
+dayLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+dayLayout.SortOrder = Enum.SortOrder.LayoutOrder
+dayLayout.Padding = UDim.new(0, 8)
+dayLayout.Parent = dayPill
+local dayLabel = makeLabel(dayPill, {
+	Font = FONT_HEAD, TextSize = 20, LayoutOrder = 1,
+	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30),
+})
+local timeLabel = makeLabel(dayPill, {
+	TextSize = 14, TextColor = C_TEXT_DIM, LayoutOrder = 2,
+	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30),
 })
 
-local beaconPctLabel = makeLabel(beaconLabelRow, {
-	Font = FONT_BODY,
-	Text = "0%",
-	TextSize = 13,
-	XAlign = Enum.TextXAlignment.Right,
-	Size = UDim2.new(0.35, 0, 1, 0),
-	Position = UDim2.fromScale(0.65, 0),
+-- Under it: a warning, the fire while you stand at it, and one message at a time
+local topStack = makeList(rootFrame, {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 4),
+	YAlign = Enum.VerticalAlignment.Top,
+})
+local warnLabel = outlined(makeLabel(topStack, {
+	Font = FONT_HEAD, TextSize = 18, LayoutOrder = 1, XAlign = Enum.TextXAlignment.Center,
+	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false,
+}))
+
+local fireCard = makePanel(topStack, {
+	Size = UDim2.fromOffset(230, 40), LayoutOrder = 2, Transparency = 0.35, StrokeTransparency = 1, Visible = false,
+})
+addPadding(fireCard, 4, 10, 4, 10)
+local fireLabel = makeLabel(fireCard, {
+	Font = FONT_HEAD, TextSize = 16, TextColor = C_EMBER, Size = UDim2.fromOffset(54, 16),
+})
+local _, fireFill = makeBar(fireCard, {
+	Position = UDim2.fromOffset(56, 4), Size = UDim2.new(1, -116, 0, 9), FillColor = C_EMBER, InitialScale = 0,
+})
+local fireCount = makeLabel(fireCard, {
+	TextSize = 12, XAlign = Enum.TextXAlignment.Right, Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(58, 16),
+})
+local fireNext = makeLabel(fireCard, {
+	TextSize = 11, TextColor = C_TEXT_DIM, XAlign = Enum.TextXAlignment.Center,
+	Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14),
 })
 
-local beaconBarTrack, beaconBarFill = makeBar(topBlock, {
-	Size = UDim2.new(1, 0, 0, 11),
-	FillColor = C_EMBER,
-	InitialScale = 0,
-	LayoutOrder = 3,
-})
+local toasts = makeList(topStack, { LayoutOrder = 3, Gap = 4, YAlign = Enum.VerticalAlignment.Top })
 
--- What feeding the fire is for: "Light 32 > 46"
-local lightRow = Instance.new("Frame")
-lightRow.BackgroundTransparency = 1
-lightRow.Size = UDim2.new(1, 0, 0, 14)
-lightRow.LayoutOrder = 5
-lightRow.Parent = topBlock
-local lightLabel = makeLabel(lightRow, {
-	Font = FONT_BODY,
-	Text = "",
-	TextSize = 11,
-	TextColor = C_TEXT_DIM,
-	Size = UDim2.fromScale(0.5, 1),
-})
-local feedLabel = makeLabel(lightRow, {
-	Font = FONT_BODY,
-	Text = "",
-	TextSize = 11,
-	TextColor = C_CYAN,
-	XAlign = Enum.TextXAlignment.Right,
-	Size = UDim2.fromScale(0.5, 1),
-	Position = UDim2.fromScale(0.5, 0),
-})
-
-local statusFlagsRow = Instance.new("Frame")
-statusFlagsRow.BackgroundTransparency = 1
-statusFlagsRow.Size = UDim2.new(1, 0, 0, 16)
-statusFlagsRow.LayoutOrder = 6
-statusFlagsRow.Visible = false
-statusFlagsRow.Parent = topBlock
-
-local raidLabel = makeLabel(statusFlagsRow, {
-	Font = FONT_HEAD,
-	Text = "RAID INCOMING",
-	TextSize = 12,
-	TextColor = C_DANGER_BRIGHT,
-	Size = UDim2.new(0.55, 0, 1, 0),
-	Visible = false,
-})
-
-local huntedLabel = makeLabel(statusFlagsRow, {
-	Font = FONT_HEAD,
-	Text = "HUNTED",
-	TextSize = 12,
-	TextColor = C_CYAN,
-	XAlign = Enum.TextXAlignment.Right,
-	Size = UDim2.new(0.45, 0, 1, 0),
-	Position = UDim2.fromScale(0.55, 0),
-	Visible = false,
-})
-
--- 8: Bell vote line
-local bellPanel = makePanel(topLeftStack, {
-	Size = UDim2.new(1, 0, 0, 24),
-	LayoutOrder = 2,
-	Visible = false,
-})
-local bellLabel = makeLabel(bellPanel, {
-	Font = FONT_BODY,
-	Text = "Bell: 0/1",
-	TextSize = 13,
-	TextColor = C_EMBER,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.fromScale(1, 1),
-})
-
--- 9: Notifications stack
-local toastContainer = Instance.new("Frame")
-toastContainer.BackgroundTransparency = 1
-toastContainer.Size = UDim2.new(1, 0, 0, 0)
-toastContainer.AutomaticSize = Enum.AutomaticSize.Y
-toastContainer.LayoutOrder = 3
-toastContainer.ZIndex = 30
-toastContainer.Parent = topLeftStack
-
-local toastLayout = Instance.new("UIListLayout")
-toastLayout.FillDirection = Enum.FillDirection.Vertical
-toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
-toastLayout.Padding = UDim.new(0, 4)
-toastLayout.Parent = toastContainer
-
--- 2: Top right (teammates, under the panel of the lost children)
-local topRightPanel = makePanel(rootFrame, {
+-- Top right: friends. On a phone only the ones who are hurt
+local friendList = makeList(rootFrame, {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -10, 0, 74),
-	Size = UDim2.fromOffset(204, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	ZIndex = 2,
-})
-addPadding(topRightPanel, 7, 9, 7, 9)
-
-local topRightLayout = Instance.new("UIListLayout")
-topRightLayout.FillDirection = Enum.FillDirection.Vertical
-topRightLayout.SortOrder = Enum.SortOrder.LayoutOrder
-topRightLayout.Padding = UDim.new(0, 5)
-topRightLayout.Parent = topRightPanel
-
-local teammatesContainer = Instance.new("Frame")
-teammatesContainer.BackgroundTransparency = 1
-teammatesContainer.Size = UDim2.new(1, 0, 0, 0)
-teammatesContainer.AutomaticSize = Enum.AutomaticSize.Y
-teammatesContainer.LayoutOrder = 2
-teammatesContainer.Parent = topRightPanel
-topRightPanel.Visible = false
-
-local teammatesLayout = Instance.new("UIListLayout")
-teammatesLayout.FillDirection = Enum.FillDirection.Vertical
-teammatesLayout.SortOrder = Enum.SortOrder.LayoutOrder
-teammatesLayout.Padding = UDim.new(0, 4)
-teammatesLayout.Parent = teammatesContainer
-
--- 3 & 5: Bottom centre container (noise + bottom bar). The open bag is in Bag.client.luau
-local bottomCenterStack = Instance.new("Frame")
-bottomCenterStack.BackgroundTransparency = 1
-bottomCenterStack.AnchorPoint = Vector2.new(0.5, 1)
-bottomCenterStack.Position = UDim2.new(0.5, 0, 1, -8)
-bottomCenterStack.Size = UDim2.fromOffset(384, 0)
-bottomCenterStack.AutomaticSize = Enum.AutomaticSize.Y
-bottomCenterStack.ZIndex = 10
-bottomCenterStack.Parent = rootFrame
-
-local bottomStackLayout = Instance.new("UIListLayout")
-bottomStackLayout.FillDirection = Enum.FillDirection.Vertical
-bottomStackLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-bottomStackLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-bottomStackLayout.SortOrder = Enum.SortOrder.LayoutOrder
-bottomStackLayout.Padding = UDim.new(0, 6)
-bottomStackLayout.Parent = bottomCenterStack
-
--- How much noise hangs in the air here. Only shown when it matters
-local noisePanel, noiseStroke = makePanel(bottomCenterStack, {
-	Size = UDim2.fromOffset(190, 24),
-	LayoutOrder = 2,
-	Visible = false,
-})
-local noiseTrack, noiseFill = makeBar(noisePanel, {
-	Size = UDim2.new(1, -12, 0, 5),
-	Position = UDim2.new(0, 6, 1, -8),
-	FillColor = C_EMBER,
-	InitialScale = 0,
-})
-local noiseLbl = makeLabel(noisePanel, {
-	Text = "Noise",
-	TextSize = 11,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.new(1, 0, 0, 15),
+	Position = UDim2.new(1, -12, 0, 4),
+	XAlign = Enum.HorizontalAlignment.Right,
+	YAlign = Enum.VerticalAlignment.Top,
+	Gap = 3,
 })
 
--- Bottom centre main bar
-local bottomBar = makePanel(bottomCenterStack, {
-	Size = UDim2.new(1, 0, 0, 96),
-	LayoutOrder = 3,
+-- Bottom centre: noise, the bars, the buttons
+local bottomStack = makeList(rootFrame, {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -8),
+	YAlign = Enum.VerticalAlignment.Bottom,
+	Gap = 7,
 })
-addPadding(bottomBar, 7, 8, 7, 8)
-addGradient(bottomBar, Color3.fromRGB(24, 20, 26), Color3.fromRGB(16, 14, 18), 90)
+local noiseLabel = outlined(makeLabel(bottomStack, {
+	TextSize = 13, LayoutOrder = 1, XAlign = Enum.TextXAlignment.Center,
+	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 16), Visible = false,
+}))
 
-local vitalsRow = Instance.new("Frame")
-vitalsRow.BackgroundTransparency = 1
-vitalsRow.Size = UDim2.new(1, 0, 0, 22)
-vitalsRow.Parent = bottomBar
+local bars = makeList(bottomStack, { LayoutOrder = 2, Direction = Enum.FillDirection.Horizontal, Gap = 12 })
+-- A small picture and a bar, no words
+local function makeVital(order, color)
+	local box = Instance.new("Frame")
+	box.BackgroundTransparency = 1
+	box.Size = UDim2.fromOffset(112, 18)
+	box.LayoutOrder = order
+	local _, fill = makeBar(box, { Position = UDim2.fromOffset(20, 4), Size = UDim2.new(1, -20, 0, 10), FillColor = color })
+	box.Parent = bars
+	return box, fill
+end
+local function makeSign(box, text, color)
+	outlined(makeLabel(box, {
+		Text = text, TextColor = color, TextSize = 18, XAlign = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(18, 18),
+	}))
+end
+local healthBox, healthFill = makeVital(1, C_DANGER)
+makeSign(healthBox, "♥", C_DANGER_BRIGHT)
+local foodBox, foodFill = makeVital(2, C_HUNGER)
+makeSign(foodBox, "🍖", C_TEXT)
+local warmBox, warmFill = makeVital(3, C_CYAN)
+makeSign(warmBox, "❄", C_CYAN)
 
--- Health bar
-local healthBox = Instance.new("Frame")
-healthBox.BackgroundTransparency = 1
-healthBox.Size = UDim2.new(0.36, 0, 1, 0)
-healthBox.Parent = vitalsRow
+local breathTrack, breathFill = makeBar(bottomStack, {
+	LayoutOrder = 3, Size = UDim2.fromOffset(150, 4), FillColor = Color3.fromRGB(196, 206, 120), Visible = false,
+})
+local hotbar = makeList(bottomStack, { LayoutOrder = 4, Direction = Enum.FillDirection.Horizontal, Gap = 6 })
 
-local healthTrack, healthFill = makeBar(healthBox, {
-	Size = UDim2.fromScale(1, 1),
-	FillColor = C_DANGER,
-	InitialScale = 1,
-})
-local healthText = makeLabel(healthTrack, {
-	Font = FONT_BODY,
-	Text = "HP 100",
-	TextSize = 12,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.fromScale(1, 1),
-	ZIndex = 3,
-})
-
--- Hunger bar
-local hungerBox = Instance.new("Frame")
-hungerBox.BackgroundTransparency = 1
-hungerBox.Size = UDim2.new(0.3, 0, 1, 0)
-hungerBox.Position = UDim2.fromScale(0.38, 0)
-hungerBox.Parent = vitalsRow
-
-local hungerTrack, hungerFill = makeBar(hungerBox, {
-	Size = UDim2.fromScale(1, 1),
-	FillColor = C_HUNGER,
-	InitialScale = 1,
-})
-local hungerText = makeLabel(hungerTrack, {
-	Font = FONT_BODY,
-	Text = "Food 100",
-	TextSize = 12,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.fromScale(1, 1),
-	ZIndex = 3,
-})
-
--- Warmth bar: full is warm, empty is frozen
-local warmBox = Instance.new("Frame")
-warmBox.BackgroundTransparency = 1
-warmBox.Size = UDim2.new(0.3, 0, 1, 0)
-warmBox.Position = UDim2.fromScale(0.7, 0)
-warmBox.Parent = vitalsRow
-local warmTrack, warmFill = makeBar(warmBox, {
-	Size = UDim2.fromScale(1, 1),
-	FillColor = C_EMBER,
-	InitialScale = 1,
-})
-local warmText = makeLabel(warmTrack, {
-	Font = FONT_BODY,
-	Text = "Warm",
-	TextSize = 12,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.fromScale(1, 1),
-	ZIndex = 3,
-})
-
--- Stamina: a thin line under the bars
-local _, staminaFill = makeBar(bottomBar, {
-	Position = UDim2.fromOffset(0, 26),
-	Size = UDim2.new(1, 0, 0, 5),
-	FillColor = Color3.fromRGB(196, 206, 120),
-	InitialScale = 1,
-})
-
--- Loadout row: Axe, Sword, Gun, Lantern, Bag
-local loadoutRow = Instance.new("Frame")
-loadoutRow.BackgroundTransparency = 1
-loadoutRow.Position = UDim2.fromOffset(0, 36)
-loadoutRow.Size = UDim2.new(1, 0, 0, 46)
-loadoutRow.Parent = bottomBar
-
-local loadoutLayout = Instance.new("UIListLayout")
-loadoutLayout.FillDirection = Enum.FillDirection.Horizontal
-loadoutLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-loadoutLayout.SortOrder = Enum.SortOrder.LayoutOrder
-loadoutLayout.Padding = UDim.new(0, 6)
-loadoutLayout.Parent = loadoutRow
-
-local axeBtn, axeStroke = makeButton(loadoutRow, {
-	Text = "Axe",
-	Size = UDim2.fromOffset(64, 46),
-	Font = FONT_HEAD,
-	TextSize = 14,
-	LayoutOrder = 1,
-})
-
-local swordBtn, swordStroke = makeButton(loadoutRow, {
-	Text = "Sword",
-	Size = UDim2.fromOffset(64, 46),
-	Font = FONT_HEAD,
-	TextSize = 14,
-	LayoutOrder = 2,
-})
-
-local gunBtn, gunStroke = makeButton(loadoutRow, {
-	Text = "",
-	Size = UDim2.fromOffset(84, 46),
-	LayoutOrder = 3,
-	Visible = false,
-})
-local gunNameLbl = makeLabel(gunBtn, {
-	Font = FONT_HEAD,
-	Text = "Gun",
-	TextSize = 13,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 4),
-	Size = UDim2.new(1, 0, 0, 16),
-	Truncate = Enum.TextTruncate.AtEnd,
-})
-local gunAmmoLbl = makeLabel(gunBtn, {
-	Text = "0",
-	TextSize = 12,
-	TextColor = C_EMBER,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 20),
-	Size = UDim2.new(1, 0, 0, 14),
-})
-local _, gunLoadFill = makeBar(gunBtn, {
-	Size = UDim2.new(1, -12, 0, 5),
-	Position = UDim2.new(0, 6, 1, -8),
-	FillColor = C_GOOD,
-	InitialScale = 1,
-})
-
-local lanternBtn, lanternStroke = makeButton(loadoutRow, {
-	Text = "",
-	Size = UDim2.fromOffset(76, 46),
-	LayoutOrder = 4,
-})
-addPadding(lanternBtn, 4, 6, 5, 6)
-local lanternBtnTitle = makeLabel(lanternBtn, {
-	Font = FONT_HEAD,
-	Text = "Lantern",
-	TextSize = 13,
-	XAlign = Enum.TextXAlignment.Center,
-	Size = UDim2.new(1, 0, 0, 16),
-})
-local lanternStateLbl = makeLabel(lanternBtn, {
-	Font = FONT_BODY,
-	Text = "OFF",
-	TextSize = 10,
-	TextColor = C_TEXT_DIM,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 16),
-	Size = UDim2.new(1, 0, 0, 12),
-})
-local _, lanternChargeFill = makeBar(lanternBtn, {
-	Size = UDim2.new(1, 0, 0, 6),
-	Position = UDim2.new(0, 0, 1, -6),
-	FillColor = C_EMBER,
-	InitialScale = 1,
-})
-
-local satchelBtn, satchelStroke = makeButton(loadoutRow, {
-	Text = "",
-	Size = UDim2.fromOffset(60, 46),
-	LayoutOrder = 5,
-})
-makeLabel(satchelBtn, {
-	Font = FONT_HEAD,
-	Text = "Bag",
-	TextSize = 14,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 4),
-	Size = UDim2.new(1, 0, 0, 16),
-})
-local satchelCountLbl = makeLabel(satchelBtn, {
-	Font = FONT_BODY,
-	Text = "0/5",
-	TextSize = 13,
-	TextColor = C_EMBER,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 22),
-	Size = UDim2.new(1, 0, 0, 18),
-})
-
--- 4: Touch cluster (touch only) & Key hints (desktop)
+-- Bottom right on touch: Swing next to Roblox's jump button, and a row above it
 local touchCluster = Instance.new("Frame")
 touchCluster.Name = "TouchCluster"
 touchCluster.BackgroundTransparency = 1
 touchCluster.Size = UDim2.fromScale(1, 1)
-touchCluster.ZIndex = 5
 touchCluster.Visible = false
 touchCluster.Parent = rootFrame
-
-local swingTouchBtn = makeButton(touchCluster, {
-	Text = "Swing",
-	Font = FONT_HEAD,
-	TextSize = 18,
-	Size = UDim2.fromOffset(78, 78),
+local touchRow = makeList(touchCluster, {
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -148, 1, -12),
-	StrokeColor = C_EMBER,
-	StrokeThickness = 2,
-	Radius = 10,
+	Direction = Enum.FillDirection.Horizontal,
+	XAlign = Enum.HorizontalAlignment.Right,
+	Gap = 8,
 })
 
-local touchAuxRow = Instance.new("Frame")
-touchAuxRow.BackgroundTransparency = 1
-touchAuxRow.AnchorPoint = Vector2.new(1, 1)
-touchAuxRow.Position = UDim2.new(1, -10, 1, -140)
-touchAuxRow.Size = UDim2.fromOffset(276, 54)
-touchAuxRow.Parent = touchCluster
-
-local touchAuxLayout = Instance.new("UIListLayout")
-touchAuxLayout.FillDirection = Enum.FillDirection.Horizontal
-touchAuxLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-touchAuxLayout.SortOrder = Enum.SortOrder.LayoutOrder
-touchAuxLayout.Padding = UDim.new(0, 6)
-touchAuxLayout.Parent = touchAuxRow
-
-local runTouchBtn, runTouchStroke = makeButton(touchAuxRow, {
-	Text = "Run",
-	TextSize = 14,
-	Size = UDim2.fromOffset(56, 54),
-	LayoutOrder = 0,
-})
-
-local lanternTouchBtn = makeButton(touchAuxRow, {
-	Text = "Lantern",
-	TextSize = 13,
-	Size = UDim2.fromOffset(66, 54),
-	LayoutOrder = 1,
-})
-
-local eatTouchBtn = makeButton(touchAuxRow, {
-	Text = "Eat",
-	TextSize = 14,
-	Size = UDim2.fromOffset(62, 54),
-	LayoutOrder = 2,
-})
-
-local bandageTouchBtn = makeButton(touchAuxRow, {
-	Text = "Bandage\n0",
-	TextSize = 13,
-	Size = UDim2.fromOffset(74, 54),
-	LayoutOrder = 3,
-})
-
-local keyHintsPanel = makePanel(rootFrame, {
-	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -10, 1, -8),
-	Size = UDim2.fromOffset(214, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	ZIndex = 4,
-	Visible = false,
-})
-addPadding(keyHintsPanel, 6, 8, 6, 8)
-
-local keyHintsGrid = Instance.new("UIGridLayout")
-keyHintsGrid.CellSize = UDim2.fromOffset(96, 18)
-keyHintsGrid.CellPadding = UDim2.fromOffset(6, 3)
-keyHintsGrid.SortOrder = Enum.SortOrder.LayoutOrder
-keyHintsGrid.Parent = keyHintsPanel
-
-local KEY_HINTS = {
-	"LMB Swing",
-	"Shift Run",
-	"1 Axe",
-	"2 Sword",
-	"3 Gun",
-	"F Lantern",
-	"Tab Bag",
-	"Q Eat",
-	"B Heal",
-	"G Build",
-	"H Pick up",
-	"M Map",
-}
-for i, hintText in ipairs(KEY_HINTS) do
-	makeLabel(keyHintsPanel, {
-		Font = FONT_BODY,
-		Text = hintText,
-		TextSize = 11,
-		TextColor = C_TEXT_DIM,
-		LayoutOrder = i,
+-- A button with a picture. keys = { keyboard, gamepad }
+local slots = {}
+local function makeSlot(name, picture, order, keys, onPress)
+	local button, stroke = makeButton(hotbar, {
+		Name = name,
+		Size = UDim2.fromOffset(46, 46), LayoutOrder = order, Transparency = 0.3, Radius = 8, Visible = false,
 	})
+	local slot = { Button = button, Stroke = stroke, Keys = keys }
+	slot.Key = outlined(makeLabel(button, {
+		TextSize = 11, TextColor = C_TEXT_DIM, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(20, 12), ZIndex = 3,
+	}))
+	slot.Count = outlined(makeLabel(button, {
+		TextSize = 12, XAlign = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(40, 13), ZIndex = 3,
+	}))
+	function slot.show(id)
+		if slot.Picture ~= id then
+			slot.Picture = id
+			if slot.View then
+				slot.View:Destroy()
+			end
+			slot.View = ItemLook.picture(button, id)
+		end
+	end
+	function slot.lit(on, color)
+		stroke.Color = on and (color or C_EMBER) or C_BORDER
+		stroke.Thickness = on and 2 or 1
+	end
+	if picture then
+		slot.show(picture)
+	end
+	if onPress then
+		button.Activated:Connect(onPress)
+	end
+	slots[name] = slot
+	return slot
+end
+local function send(...)
+	local message = { ... }
+	return function()
+		ActionRemote:FireServer(table.unpack(message))
+	end
+end
+local function toggle(name) -- the bag, the map and the builder listen to these
+	return function()
+		localPlayer:SetAttribute(name, getNumberAttr(localPlayer, name, 0) + 1)
+	end
+end
+
+local axeSlot = makeSlot("Axe", nil, 1, { "1", "" }, send("Equip", "Axe"))
+local swordSlot = makeSlot("Sword", nil, 2, { "2", "" }, send("Equip", "Sword"))
+local gunSlot = makeSlot("Gun", nil, 3, { "3", "" }, send("Equip", "Gun"))
+local lanternSlot = makeSlot("Lantern", "Lantern", 4, { "F", "L1" }, send("Lantern"))
+local bagSlot = makeSlot("Bag", "Bag", 5, { "Tab", "Sel" }, toggle("BagToggle"))
+local buildSlot = makeSlot("Build", "Hammer", 6, { "G", "R1" }, toggle("BuildToggle"))
+local mapSlot = makeSlot("Map", "Map", 7, { "M", "" }, toggle("MapToggle"))
+local eatSlot = makeSlot("Eat", nil, 8, { "Q", "▲" }, send("Eat"))
+local healSlot = makeSlot("Heal", nil, 9, { "B", "▼" }, send("Heal"))
+lanternSlot.Button.Visible = true
+bagSlot.Button.Visible = true
+
+local lanternTrack, lanternFill = makeBar(lanternSlot.Button, {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -12, 0, 4), FillColor = C_CYAN,
+})
+local reloadTrack, reloadFill = makeBar(gunSlot.Button, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(0.6, 0, 0, 4), FillColor = C_GOOD,
+})
+
+-- Input.client.luau listens to the button with this name
+local swingSlot = makeSlot("Swing", nil, 0, { "", "" })
+swingSlot.Button.Size = UDim2.fromOffset(74, 74)
+swingSlot.Button.AnchorPoint = Vector2.new(1, 1)
+swingSlot.Button.Parent = touchCluster
+swingSlot.lit(true)
+swingSlot.Count.Position = UDim2.new(0.5, 20, 1, -8)
+local runButton, runStroke = makeButton(touchRow, {
+	Text = "Run", TextSize = 14, Size = UDim2.fromOffset(50, 50), LayoutOrder = 10, Transparency = 0.3,
+})
+runButton.Activated:Connect(function()
+	ActionRemote:FireServer("Sprint", not getBoolAttr(localPlayer, "Sprinting", false))
+end)
+for _, button in { swingSlot.Button, runButton } do
+	button.UICorner.CornerRadius = UDim.new(0.5, 0)
+end
+
+-- Bottom right on a computer: one word, and the list only when asked for
+local keysPanel = makePanel(rootFrame, {
+	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -30), Size = UDim2.fromOffset(150, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, Transparency = 0.25, StrokeTransparency = 1, Visible = false,
+})
+addPadding(keysPanel, 8, 10, 8, 10)
+do
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = keysPanel
+	for i, line in { "Click", "Swing", "Shift", "Run", "E", "Use, pick up", "Tab", "Bag", "F", "Lantern", "Q", "Eat", "B", "Heal", "G", "Build", "H", "Take down", "M", "Map" } do
+		if i % 2 == 1 then
+			local row = makeLabel(keysPanel, { Text = line, TextSize = 12, TextColor = C_EMBER, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = i })
+			row.Name = "Row" .. i
+		else
+			makeLabel(keysPanel["Row" .. i - 1], { Text = line, TextSize = 12, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0) })
+		end
+	end
+end
+local keysButton = outlined(makeButton(rootFrame, {
+	Text = "K  Controls", TextSize = 12, TextColor = C_TEXT_DIM, Transparency = 1,
+	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -8), Size = UDim2.fromOffset(74, 18),
+}))
+keysButton.UIStroke:Destroy()
+local function toggleKeys()
+	keysPanel.Visible = keysButton.Visible and not keysPanel.Visible
+end
+keysButton.Activated:Connect(toggleKeys)
+do
+	local context = Instance.new("InputContext")
+	context.Name = "GrimwatchKeys"
+	local action = Instance.new("InputAction")
+	action.Name = "ShowKeys"
+	action.Type = Enum.InputActionType.Bool
+	local binding = Instance.new("InputBinding")
+	binding.KeyCode = Enum.KeyCode.K
+	binding.Parent = action
+	action.Pressed:Connect(toggleKeys)
+	action.Parent = context
+	context.Parent = ReplicatedStorage
 end
 
 -- 7: Vow panel
@@ -30839,8 +30556,8 @@ local downOverlay = Instance.new("Frame")
 downOverlay.BackgroundColor3 = Color3.fromRGB(10, 8, 12)
 downOverlay.BackgroundTransparency = 0.45
 downOverlay.BorderSizePixel = 0
-downOverlay.Size = UDim2.new(1, 0, 1, 240) -- also covers the strip behind the Roblox top bar
-downOverlay.Position = UDim2.fromOffset(0, -120)
+downOverlay.Size = UDim2.new(1, 240, 1, 240) -- to the very edge of the screen
+downOverlay.Position = UDim2.fromOffset(-120, -120)
 downOverlay.ZIndex = 40
 downOverlay.Visible = false
 downOverlay.Parent = rootFrame
@@ -30878,8 +30595,8 @@ local endScreen = Instance.new("Frame")
 endScreen.BackgroundColor3 = Color3.fromRGB(10, 8, 12)
 endScreen.BackgroundTransparency = 0.25
 endScreen.BorderSizePixel = 0
-endScreen.Size = UDim2.new(1, 0, 1, 240) -- also covers the strip behind the Roblox top bar
-endScreen.Position = UDim2.fromOffset(0, -120)
+endScreen.Size = UDim2.new(1, 240, 1, 240) -- to the very edge of the screen
+endScreen.Position = UDim2.fromOffset(-120, -120)
 endScreen.ZIndex = 50
 endScreen.Visible = false
 endScreen.Parent = rootFrame
@@ -30946,269 +30663,273 @@ endLobbyBtn.Activated:Connect(function()
 	end)
 end)
 
--- State tracking
+-- State
 local lastVowOffer = 0
 local votedForVow = false
 local endRestartAt = 0
-local activeToasts = {}
-local toastCounter = 0
-local teammateEntries = {}
+local friendRows = {}
+local fireShownUntil = 0
+local AT_FIRE = 16
 
--- Sync functions
-local function updateTopBlock()
-	local night = getNumberAttr(RunState, "Night", 0)
-	local target = getNumberAttr(RunState, "TargetNight", Config.TargetNight or 7)
-	-- "Night" counts nights survived, so the one being played is the next
-	local current = math.min(night + 1, target)
-	local ended = getStringAttr(RunState, "Phase", "Waiting") == "Ended"
-	nightLabel.Text = string.format("%s %d / %d", ended and "Survived" or "Night", ended and night or current, target)
+local function secondsLeft(at)
+	return at > 0 and math.max(0, math.ceil(at - workspace:GetServerTimeNow())) or 0
+end
 
+local function carries(id)
+	return getNumberAttr(localPlayer, "Inv_" .. id, 0)
+end
+
+local function atFire()
+	local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and (root.Position * Vector3.new(1, 0, 1)).Magnitude < AT_FIRE
+end
+
+local function updateTop()
 	local phase = getStringAttr(RunState, "Phase", "Waiting")
-	local phaseEndsAt = getNumberAttr(RunState, "PhaseEndsAt", 0)
-	local rem = phaseEndsAt > 0 and math.max(0, math.ceil(phaseEndsAt - workspace:GetServerTimeNow())) or 0
-	phaseLabel.Text = string.format("%s  %s", phase, formatMMSS(rem))
-	if phase == "Night" then
-		phaseLabel.TextColor3 = C_EMBER
-	elseif phase == "Ended" then
-		phaseLabel.TextColor3 = C_DANGER
-	else
-		phaseLabel.TextColor3 = C_TEXT
-	end
+	local night = getNumberAttr(RunState, "Night", 0) -- nights survived, so the one being played is the next
+	local left = secondsLeft(getNumberAttr(RunState, "PhaseEndsAt", 0))
+	dayPill.Visible = phase == "Day" or phase == "Night"
+	dayLabel.Text = phase .. " " .. math.min(night + 1, getNumberAttr(RunState, "TargetNight", Config.TargetNight))
+	dayLabel.TextColor3 = phase == "Night" and C_EMBER or C_TEXT
+	timeLabel.Text = string.format("%d:%02d", left // 60, left % 60)
+	timeLabel.TextColor3 = phase == "Day" and left <= 20 and C_EMBER or C_TEXT_DIM
 
+	local near = atFire()
+	local warnings = {}
+	local color = C_TEXT_DIM
+	if getBoolAttr(RunState, "BellOpen", false) and getNumberAttr(RunState, "BellVotes", 0) > 0 then
+		table.insert(warnings, string.format("Bell %d/%d", RunState:GetAttribute("BellVotes"), math.max(1, getNumberAttr(RunState, "BellNeeded", 1))))
+		color = C_EMBER
+	end
+	if getBoolAttr(RunState, "Sundial", false) then
+		local nights = Config.RaidEvery - night % Config.RaidEvery
+		if near or nights <= 2 then
+			table.insert(warnings, nights == 1 and "Raid in the next night" or "Raid in " .. nights .. " nights")
+		end
+	end
+	if getBoolAttr(localPlayer, "Hunted", false) then
+		table.insert(warnings, "You are hunted")
+		color = C_CYAN
+	end
+	if getBoolAttr(RunState, "RaidWarning", false) then
+		table.insert(warnings, 1, "Raid!")
+		color = C_DANGER_BRIGHT
+	end
+	warnLabel.Visible = #warnings > 0
+	warnLabel.Text = table.concat(warnings, "   ")
+	warnLabel.TextColor3 = color
+
+	fireCard.Visible = dayPill.Visible and getStringAttr(localPlayer, "Status", "Alive") == "Alive" and (near or os.clock() < fireShownUntil)
+		and not (Screen.phone(screenGui) and toasts:FindFirstChildOfClass("TextLabel"))
+	if not fireCard.Visible then
+		return
+	end
 	local level = math.floor(getNumberAttr(RunState, "BeaconLevel", 1))
-	local roman = ROMAN_LEVELS[level] or tostring(level)
-	beaconLevelLabel.Text = "Beacon " .. roman
 	local fed = getNumberAttr(RunState, "BeaconFed", 0)
-	local nextFed = getNumberAttr(RunState, "BeaconNextFed", 0)
-	local reach = getNumberAttr(RunState, "SafeRadius", 0)
+	local goal = getNumberAttr(RunState, "BeaconNextFed", 0)
 	local after = Config.Beacon.Levels[level + 1]
-	lightLabel.Text = after and string.format("Light %d → %d", reach, after.SafeRadius) or string.format("Light %d", reach)
-	feedLabel.Text = after and "Feed logs or coal" or "Highest level"
-	-- The bar fills up to the next level. It never goes down
 	local before = Config.Beacon.Levels[level] and Config.Beacon.Levels[level].Fed or 0
-	beaconPctLabel.Text = after and string.format("%d / %d", fed, nextFed) or ""
-	beaconBarFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, nextFed - before), 0, 1) or 1, 1)
-
-	local raidWarn = getBoolAttr(RunState, "RaidWarning", false)
-	local hunted = getBoolAttr(localPlayer, "Hunted", false)
-	raidLabel.Visible = raidWarn
-	huntedLabel.Visible = hunted
-	statusFlagsRow.Visible = raidWarn or hunted
-	if hunted then
-		topBlockStroke.Color = C_CYAN
-	else
-		topBlockStroke.Color = C_BORDER
+	fireLabel.Text = "Fire " .. (ROMAN_LEVELS[level] or level)
+	fireCount.Text = after and fed .. " / " .. goal or ""
+	fireFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, goal - before), 0, 1) or 1, 1)
+	local gift = "Next: a wider light"
+	for _, child in Config.Children do
+		if child.Level == level + 1 then
+			gift = "Next: wider light, a lost child"
+		end
 	end
+	fireNext.Text = after and gift or "The brightest it can be"
 end
 
-local function updateBell()
-	local open = getBoolAttr(RunState, "BellOpen", false)
-	local votes = getNumberAttr(RunState, "BellVotes", 0)
-	local needed = math.max(1, getNumberAttr(RunState, "BellNeeded", 1))
-	if open and votes > 0 then
-		bellLabel.Text = string.format("Bell: %d/%d", votes, needed)
-		bellPanel.Visible = true
-	else
-		bellPanel.Visible = false
-	end
-end
-
-local function updateTeammatesVisibility()
-	local hasAny = false
-	for _ in pairs(teammateEntries) do
-		hasAny = true
-		break
-	end
-	topRightPanel.Visible = hasAny
-end
-
-local function updateTeammateRow(otherPlayer)
-	local entry = teammateEntries[otherPlayer]
-	if not entry then
+local function updateFriend(friend)
+	local row = friendRows[friend]
+	if not row then
 		return
 	end
-	local maxHp = (Config.Player and Config.Player.MaxHealth) or 100
-	local hp = getNumberAttr(otherPlayer, "Health", maxHp)
-	local status = getStringAttr(otherPlayer, "Status", "Alive")
-	local pct = maxHp > 0 and math.clamp(hp / maxHp, 0, 1) or 0
-
-	if status == "Dead" then
-		entry.Fill.Size = UDim2.fromScale(0, 1)
-		entry.State.Text = "..."
-		entry.State.TextColor3 = C_TEXT_DIM
-		entry.State.Visible = true
-	elseif status == "Downed" then
-		entry.Fill.Size = UDim2.fromScale(pct, 1)
-		entry.Fill.BackgroundColor3 = C_DANGER
-		entry.State.Text = "FALLEN"
-		entry.State.TextColor3 = C_DANGER_BRIGHT
-		entry.State.Visible = true
-	else
-		entry.Fill.Size = UDim2.fromScale(pct, 1)
-		entry.Fill.BackgroundColor3 = C_GOOD
-		entry.State.Visible = false
-	end
+	local share = math.clamp(getNumberAttr(friend, "Health", 100) / Config.Player.MaxHealth, 0, 1)
+	local status = getStringAttr(friend, "Status", "Alive")
+	local down = status == "Downed"
+	row.Fill.Size = UDim2.fromScale(status == "Dead" and 0 or share, 1)
+	row.Fill.BackgroundColor3 = (down or share < 0.35) and C_DANGER or C_GOOD
+	row.Name.Text = down and friend.DisplayName .. " has fallen" or friend.DisplayName
+	row.Name.TextColor3 = down and C_DANGER_BRIGHT or C_TEXT
+	row.Frame.Visible = down or not Screen.phone(screenGui) or (status == "Alive" and share < 0.6)
 end
 
-local function addTeammate(otherPlayer)
-	if otherPlayer == localPlayer or teammateEntries[otherPlayer] then
+local function addFriend(friend)
+	if friend == localPlayer or friendRows[friend] then
 		return
 	end
-
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 22)
-	row.Parent = teammatesContainer
-
-	makeLabel(row, {
-		Font = FONT_BODY,
-		Text = otherPlayer.DisplayName,
-		TextSize = 12,
-		Truncate = Enum.TextTruncate.AtEnd,
-		Size = UDim2.new(0.46, 0, 1, 0),
-	})
-
-	local _, fill = makeBar(row, {
-		Position = UDim2.new(0.48, 0, 0.5, -4),
-		Size = UDim2.new(0.3, 0, 0, 8),
-		FillColor = C_GOOD,
-		InitialScale = 1,
-	})
-
-	local stateLbl = makeLabel(row, {
-		Font = FONT_HEAD,
-		Text = "",
-		TextSize = 11,
-		XAlign = Enum.TextXAlignment.Right,
-		Position = UDim2.fromScale(0.79, 0),
-		Size = UDim2.new(0.21, 0, 1, 0),
-		Visible = false,
-	})
-
-	local connHp = otherPlayer:GetAttributeChangedSignal("Health"):Connect(function()
-		updateTeammateRow(otherPlayer)
-	end)
-	local connStatus = otherPlayer:GetAttributeChangedSignal("Status"):Connect(function()
-		updateTeammateRow(otherPlayer)
-	end)
-
-	teammateEntries[otherPlayer] = {
-		Row = row,
-		Fill = fill,
-		State = stateLbl,
-		Conns = { connHp, connStatus },
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.fromOffset(180, 22)
+	local name = outlined(makeLabel(frame, {
+		TextSize = 13, XAlign = Enum.TextXAlignment.Right, Truncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 15),
+	}))
+	local _, fill = makeBar(frame, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 16), Size = UDim2.fromOffset(70, 5), FillColor = C_GOOD })
+	frame.Parent = friendList
+	friendRows[friend] = {
+		Frame = frame, Name = name, Fill = fill,
+		Watch = friend.AttributeChanged:Connect(function()
+			updateFriend(friend)
+		end),
 	}
-	updateTeammateRow(otherPlayer)
-	updateTeammatesVisibility()
+	updateFriend(friend)
 end
 
-local function removeTeammate(otherPlayer)
-	local entry = teammateEntries[otherPlayer]
-	if not entry then
-		return
+local function removeFriend(friend)
+	local row = friendRows[friend]
+	if row then
+		row.Watch:Disconnect()
+		row.Frame:Destroy()
+		friendRows[friend] = nil
 	end
-	for _, conn in ipairs(entry.Conns) do
-		conn:Disconnect()
-	end
-	entry.Row:Destroy()
-	teammateEntries[otherPlayer] = nil
-	updateTeammatesVisibility()
 end
 
-local function updateVitalsAndLoadout()
-	local maxHp = (Config.Player and Config.Player.MaxHealth) or 100
-	local maxHunger = (Config.Player and Config.Player.MaxHunger) or 100
-	local maxLantern = (Config.Player and Config.Player.LanternMax) or 100
+-- The best axe or sword that you own
+local function bestOf(base)
+	for tier = 4, 2, -1 do
+		if getBoolAttr(localPlayer, "Own_" .. base .. tier, false) then
+			return base .. tier
+		end
+	end
+	return base
+end
 
-	local hp = getNumberAttr(localPlayer, "Health", maxHp)
-	local hunger = getNumberAttr(localPlayer, "Hunger", maxHunger)
-	local lantern = getNumberAttr(localPlayer, "Lantern", maxLantern)
-	local lanternOn = getBoolAttr(localPlayer, "LanternOn", false)
-	local equipped = getStringAttr(localPlayer, "Equipped", "Axe")
-	local hasSword = getBoolAttr(localPlayer, "HasSword", false)
-	local satchelUsed = getNumberAttr(localPlayer, "SatchelUsed", 0)
-	local defaultCap = (Config.SatchelTiers and Config.SatchelTiers[1]) or 5
-	local satchelCap = getNumberAttr(localPlayer, "SatchelCap", defaultCap)
+local function firstCarried(order)
+	for _, id in order do
+		if carries(id) > 0 then
+			return id
+		end
+	end
+	return nil
+end
 
-	healthFill.Size = UDim2.fromScale(maxHp > 0 and math.clamp(hp / maxHp, 0, 1) or 0, 1)
-	healthText.Text = string.format("HP %d", math.floor(hp + 0.5))
+local function updatePlayer()
+	local touch = Screen.touch()
+	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	local alive = getStringAttr(localPlayer, "Status", "Alive") == "Alive"
+	local building = getBoolAttr(localPlayer, "Building", false)
+	for _, slot in slots do
+		slot.Key.Text = touch and "" or slot.Keys[pad and 2 or 1]
+	end
 
-	hungerFill.Size = UDim2.fromScale(maxHunger > 0 and math.clamp(hunger / maxHunger, 0, 1) or 0, 1)
-	hungerText.Text = string.format("Food %d", math.floor(hunger + 0.5))
-	hungerText.TextColor3 = hunger < 25 and C_DANGER_BRIGHT or C_TEXT
+	-- On a phone the builder's buttons take the place of ours
+	bottomStack.Visible = alive and not (building and Screen.phone(screenGui))
+	touchCluster.Visible = touch and alive
+	swingSlot.Button.Visible = not building
+	keysButton.Visible = not touch and not pad and alive
+	keysPanel.Visible = keysPanel.Visible and keysButton.Visible
 
-	local warmth = 100 - getNumberAttr(localPlayer, "Cold", 0)
-	warmFill.Size = UDim2.fromScale(math.clamp(warmth / 100, 0, 1), 1)
-	warmFill.BackgroundColor3 = Color3.fromRGB(110, 176, 230):Lerp(C_EMBER, math.clamp(warmth / 100, 0, 1))
-	warmText.Text = warmth < 1 and "Freezing!" or warmth < 100 - Config.Cold.Slow and "Cold" or "Warm"
-	warmText.TextColor3 = warmth < 100 - Config.Cold.Slow and Color3.fromRGB(190, 226, 255) or C_TEXT
-
-	staminaFill.Size = UDim2.fromScale(math.clamp(getNumberAttr(localPlayer, "Stamina", 100) / 100, 0, 1), 1)
-	runTouchStroke.Color = getBoolAttr(localPlayer, "Sprinting", false) and C_EMBER or C_BORDER
+	local health = getNumberAttr(localPlayer, "Health", Config.Player.MaxHealth)
+	local hunger = getNumberAttr(localPlayer, "Hunger", Config.Player.MaxHunger)
+	local cold = getNumberAttr(localPlayer, "Cold", 0)
+	local breath = getNumberAttr(localPlayer, "Stamina", 100)
+	healthFill.Size = UDim2.fromScale(math.clamp(health / Config.Player.MaxHealth, 0, 1), 1)
+	foodFill.Size = UDim2.fromScale(math.clamp(hunger / Config.Player.MaxHunger, 0, 1), 1)
+	foodFill.BackgroundColor3 = hunger < 25 and C_DANGER or C_HUNGER
+	warmBox.Visible = cold >= 5
+	warmFill.Size = UDim2.fromScale(math.clamp(1 - cold / 100, 0, 1), 1)
+	breathTrack.Visible = breath < 99
+	breathFill.Size = UDim2.fromScale(math.clamp(breath / 100, 0, 1), 1)
 
 	local noise = getNumberAttr(localPlayer, "Noise", 0)
-	noisePanel.Visible = noise >= 25
-	noiseFill.Size = UDim2.fromScale(math.clamp(noise / 100, 0, 1), 1)
-	noiseLbl.Text = noise >= 70 and "The wolves hear you!" or "You are loud"
-	noiseLbl.TextColor3 = noise >= 70 and C_DANGER_BRIGHT or C_TEXT_DIM
-	noiseStroke.Color = noise >= 70 and C_DANGER or C_BORDER
+	noiseLabel.Visible = noise >= 45
+	noiseLabel.Text = noise >= 70 and "The wolves hear you!" or "You are loud"
+	noiseLabel.TextColor3 = noise >= 70 and C_DANGER_BRIGHT or C_TEXT_DIM
 
-	local gun = Config.Guns[getStringAttr(localPlayer, "Gun", "")]
-	gunBtn.Visible = gun ~= nil
+	-- With touch the Swing button shows what is in your hand, so one more button is enough: the next
+	-- weapon. With one weapon there is nothing to choose
+	local hand = getStringAttr(localPlayer, "Equipped", "Axe")
+	local sword = getBoolAttr(localPlayer, "HasSword", false)
+	local gunId = getStringAttr(localPlayer, "Gun", "")
+	local gun = Config.Guns[gunId]
+	local ammo = gun and getNumberAttr(localPlayer, "Kit_" .. gun.Ammo, 0) or 0
+	local following = {
+		Axe = sword and "Sword" or gun and "Gun",
+		Sword = gun and "Gun" or "Axe",
+		Gun = "Axe",
+	}
+	local function offered(kind)
+		return not touch or following[hand] == kind
+	end
+	axeSlot.Button.Visible = offered("Axe")
+	axeSlot.show(bestOf("Axe"))
+	axeSlot.lit(hand == "Axe")
+	swordSlot.Button.Visible = sword and offered("Sword")
+	if sword then
+		swordSlot.show(bestOf("Sword"))
+		swordSlot.lit(hand == "Sword")
+	end
+	gunSlot.Button.Visible = gun ~= nil and offered("Gun")
 	if gun then
-		local ammo = getNumberAttr(localPlayer, "Kit_" .. gun.Ammo, 0)
-		gunNameLbl.Text = gun.Name
-		gunAmmoLbl.Text = ammo .. " " .. Config.AmmoNames[gun.Ammo]
-		gunAmmoLbl.TextColor3 = ammo > 0 and C_EMBER or C_DANGER_BRIGHT
-		gunStroke.Color = equipped == "Gun" and C_EMBER or C_BORDER
-		gunStroke.Thickness = equipped == "Gun" and 2 or 1
+		gunSlot.show(gunId)
+		gunSlot.lit(hand == "Gun")
+		gunSlot.Count.Text = tostring(ammo)
+		gunSlot.Count.TextColor3 = ammo > 0 and C_TEXT or C_DANGER_BRIGHT
 	end
-	swingTouchBtn.TextColor3 = C_TEXT
-
-	lanternChargeFill.Size = UDim2.fromScale(maxLantern > 0 and math.clamp(lantern / maxLantern, 0, 1) or 0, 1)
-	lanternChargeFill.BackgroundColor3 = lanternOn and C_CYAN or C_EMBER
-	lanternStateLbl.Text = lanternOn and "ON" or "OFF"
-	lanternStateLbl.TextColor3 = lanternOn and C_CYAN or C_TEXT_DIM
-	lanternStroke.Color = lanternOn and C_CYAN or C_BORDER
-	lanternStroke.Thickness = lanternOn and 1.5 or 1
-
-	if equipped == "Axe" then
-		axeStroke.Color = C_EMBER
-		axeStroke.Thickness = 2
-	else
-		axeStroke.Color = C_BORDER
-		axeStroke.Thickness = 1
+	if touch then
+		swingSlot.show(hand == "Gun" and gun and gunId or hand == "Sword" and bestOf("Sword") or bestOf("Axe"))
+		swingSlot.Count.Text = hand == "Gun" and tostring(ammo) or ""
+		swingSlot.Count.TextColor3 = gunSlot.Count.TextColor3
 	end
 
-	if hasSword then
-		swordBtn.AutoButtonColor = true
-		swordBtn.BackgroundTransparency = 0.1
-		swordBtn.TextColor3 = C_TEXT
-		if equipped == "Sword" then
-			swordStroke.Color = C_EMBER
-			swordStroke.Thickness = 2
-		else
-			swordStroke.Color = C_BORDER
-			swordStroke.Thickness = 1
+	local on = getBoolAttr(localPlayer, "LanternOn", false)
+	local charge = getNumberAttr(localPlayer, "Lantern", 100) / Config.Player.LanternMax
+	lanternSlot.lit(on, C_CYAN)
+	lanternTrack.Visible = on or charge < 0.99
+	lanternFill.Size = UDim2.fromScale(math.clamp(charge, 0, 1), 1)
+	lanternFill.BackgroundColor3 = charge < 0.2 and C_DANGER or C_CYAN
+
+	local used, room = getNumberAttr(localPlayer, "SatchelUsed", 0), getNumberAttr(localPlayer, "SatchelCap", 0)
+	bagSlot.Count.Text = used .. "/" .. room
+	bagSlot.Count.TextColor3 = used >= room and C_DANGER_BRIGHT or C_TEXT
+
+	local pieces = 0
+	for _, recipe in Config.Recipes do
+		if recipe.Kind == "Place" then
+			pieces += getNumberAttr(localPlayer, "Kit_" .. recipe.Id, 0)
 		end
-	else
-		swordBtn.AutoButtonColor = false
-		swordBtn.BackgroundTransparency = 0.55
-		swordBtn.TextColor3 = C_TEXT_DIM
-		swordStroke.Color = C_BORDER
-		swordStroke.Thickness = 1
 	end
+	buildSlot.Button.Visible = pieces > 0
+	buildSlot.Count.Text = tostring(pieces)
+	buildSlot.lit(building)
+	mapSlot.Button.Visible = Screen.phone(screenGui) and getNumberAttr(RunState, "Built_Map", 0) >= 1
 
-	satchelCountLbl.Text = string.format("%d/%d", satchelUsed, satchelCap)
-	satchelStroke.Color = satchelUsed >= satchelCap and C_DANGER or C_BORDER
+	-- Food and bandages offer themselves when you need them
+	local food, healer = firstCarried(Config.EatOrder), firstCarried({ "Bandage", "Medkit" })
+	eatSlot.Button.Visible = food ~= nil and hunger < 75
+	if food then
+		eatSlot.show(food)
+		eatSlot.Count.Text = tostring(carries(food))
+		eatSlot.lit(hunger < 25, C_DANGER_BRIGHT)
+	end
+	healSlot.Button.Visible = healer ~= nil and health < 85
+	if healer then
+		healSlot.show(healer)
+		healSlot.Count.Text = tostring(carries("Bandage") + carries("Medkit"))
+		healSlot.lit(health < 35, C_DANGER_BRIGHT)
+	end
+	runStroke.Color = getBoolAttr(localPlayer, "Sprinting", false) and C_EMBER or C_BORDER
+	runStroke.Thickness = getBoolAttr(localPlayer, "Sprinting", false) and 2 or 1
 end
 
-local function updateKits()
-	local bandageCount = getNumberAttr(localPlayer, "Inv_Bandage", 0) + getNumberAttr(localPlayer, "Inv_Medkit", 0)
-
-	bandageTouchBtn.Text = string.format("Heal\n%d", bandageCount)
-	bandageTouchBtn.TextColor3 = bandageCount > 0 and C_TEXT or C_TEXT_DIM
-
+local function updateLayout()
+	local scale = uiScale.Scale
+	local touch = Screen.touch()
+	dayPill.Position = UDim2.new(0.5, 0, 0, -math.floor(Screen.topbar() / 2 / scale))
+	-- Roblox's jump button: 70 px on a phone, 120 on a tablet
+	local tablet = math.min(screenGui.AbsoluteSize.X, screenGui.AbsoluteSize.Y) > 500
+	swingSlot.Button.Position = UDim2.new(1, -(tablet and 180 or 105) / scale, 1, -14)
+	touchRow.Position = UDim2.new(1, -14, 1, -(tablet and 222 or 104) / scale)
+	for _, slot in { eatSlot, healSlot } do
+		slot.Button.Parent = touch and touchRow or hotbar
+		slot.Button.Size = touch and UDim2.fromOffset(50, 50) or UDim2.fromOffset(46, 46)
+	end
+	updatePlayer()
+	for friend in friendRows do
+		updateFriend(friend)
+	end
 end
 
 local function updateVow()
@@ -31244,161 +30965,72 @@ end
 
 -- Falling has its own scene in Fallen.client.luau. This is only for people who joined at night
 local function updateStatusOverlay()
-	local status = getStringAttr(localPlayer, "Status", "Alive")
-	local phase = getStringAttr(RunState, "Phase", "Waiting")
-	bottomBar.Visible = status == "Alive"
-	keyHintsPanel.Visible = status == "Alive" and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
-	downOverlay.Visible = status == "Dead" and phase == "Night"
+	local friend = getStringAttr(localPlayer, "Watching", "")
+	downOverlay.Visible = getStringAttr(localPlayer, "Status", "Alive") == "Dead" and getStringAttr(RunState, "Phase", "Waiting") == "Night"
 	downOverlay.BackgroundTransparency = 0.85
 	downCard.Position = UDim2.fromScale(0.5, 0.72)
 	downTitleLbl.Text = "You arrive with the dawn"
 	downTitleLbl.TextColor3 = C_TEXT
-	local friend = getStringAttr(localPlayer, "Watching", "")
 	downSubLbl.Text = "Watching " .. friend
 	downSubLbl.Visible = friend ~= ""
 end
 
-local function updateScale()
-	local size = screenGui.AbsoluteSize
-	if size.X <= 0 or size.Y <= 0 then
+-- Messages wait for each other: one at a time on a phone, two on a larger screen
+local waitingToasts, shownToasts = {}, {}
+local TOAST_COLORS = { good = Color3.fromRGB(196, 236, 202), danger = Color3.fromRGB(255, 176, 166), info = C_TEXT }
+local function nextToast()
+	if #waitingToasts == 0 or #shownToasts >= (Screen.phone(screenGui) and 1 or 2) then
 		return
 	end
-	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
-	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- fingers need bigger buttons
-	end
-	currentScale = s
-	uiScale.Scale = s
-	rootFrame.Size = UDim2.fromScale(1 / s, 1 / s)
-
-	-- Roblox's jump button is larger on a tablet
-	local tablet = math.min(size.X, size.Y) > 500
-	local jumpLeft = math.ceil((tablet and 176 or 132) / s)
-	local jumpTop = math.ceil((tablet and 216 or 132) / s)
-	swingTouchBtn.Position = UDim2.new(1, -(jumpLeft + 8), 1, -12)
-	touchAuxRow.Position = UDim2.new(1, -10, 1, -(jumpTop + 8))
+	local message = table.remove(waitingToasts, 1)
+	local room = TextService:GetTextSize(message.Text, 14, FONT_BODY, Vector2.new(306, 1000))
+	local label = makeLabel(toasts, {
+		Text = message.Text, TextSize = 14, TextColor = TOAST_COLORS[message.Kind] or C_TEXT, Wrapped = true,
+		XAlign = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(room.X + 28, room.Y + 9),
+	})
+	label.BackgroundColor3 = C_PANEL
+	label.BackgroundTransparency = 0.35
+	addCorner(label, 8)
+	addPadding(label, 4, 12, 4, 12)
+	table.insert(shownToasts, message)
+	task.spawn(function()
+		local start = os.clock()
+		while os.clock() - start < (#waitingToasts > 0 and 2 or 3.6) do
+			task.wait(0.1)
+		end
+		local fade = TweenInfo.new(0.25)
+		TweenService:Create(label, fade, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+		task.wait(0.25)
+		label:Destroy()
+		table.remove(shownToasts, table.find(shownToasts, message))
+		nextToast()
+	end)
+	nextToast()
 end
-
-local function updateLayoutMode()
-	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	touchCluster.Visible = isTouch
-	keyHintsPanel.Visible = not isTouch and getStringAttr(localPlayer, "Status", "Alive") == "Alive"
-	updateScale()
-	-- On a phone the build buttons take the place of the bottom bar
-	local building = isTouch and localPlayer:GetAttribute("Building") == true
-	bottomCenterStack.Visible = not (building and screenGui.AbsoluteSize.Y < 500)
-	swingTouchBtn.Visible = not building
-end
-localPlayer:GetAttributeChangedSignal("Building"):Connect(updateLayoutMode)
 
 local function pushToast(text, kind)
-	-- A phone has room for two messages above the character
-	local most = screenGui.AbsoluteSize.Y < 500 and 2 or 4
-	while #activeToasts >= most do
-		local oldest = table.remove(activeToasts, 1)
-		if oldest and oldest.Panel and oldest.Panel.Parent then
-			oldest.Panel:Destroy()
+	text = tostring(text or "")
+	for _, list in { waitingToasts, shownToasts } do
+		for _, message in list do
+			if message.Text == text then
+				return
+			end
 		end
 	end
-
-	toastCounter += 1
-	local borderCol = C_BORDER
-	local textCol = C_TEXT
-	if kind == "good" then
-		borderCol = C_GOOD
-		textCol = Color3.fromRGB(208, 240, 212)
-	elseif kind == "danger" then
-		borderCol = C_DANGER
-		textCol = Color3.fromRGB(255, 198, 192)
-	elseif kind == "info" then
-		borderCol = C_CYAN
-		textCol = C_TEXT
-	end
-
-	local toastPanel, toastStroke = makePanel(toastContainer, {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		StrokeColor = borderCol,
-		StrokeThickness = 1.25,
-		LayoutOrder = toastCounter,
-	})
-	addPadding(toastPanel, 5, 10, 5, 10)
-
-	local toastLbl = makeLabel(toastPanel, {
-		Font = FONT_BODY,
-		Text = tostring(text or ""),
-		TextSize = 13,
-		TextColor = textCol,
-		XAlign = Enum.TextXAlignment.Center,
-		Wrapped = true,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.new(1, 0, 0, 16),
-	})
-
-	local entry = { Panel = toastPanel }
-	table.insert(activeToasts, entry)
-
-	task.delay(4, function()
-		if not toastPanel.Parent then
-			return
+	-- When it gets crowded the oldest one that is no warning goes
+	if #waitingToasts >= 4 then
+		local oldest = 1
+		for i, message in waitingToasts do
+			if message.Kind ~= "danger" then
+				oldest = i
+				break
+			end
 		end
-		local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		local fadeTween = TweenService:Create(toastPanel, info, { BackgroundTransparency = 1 })
-		TweenService:Create(toastLbl, info, { TextTransparency = 1 }):Play()
-		TweenService:Create(toastStroke, info, { Transparency = 1 }):Play()
-		fadeTween.Completed:Connect(function()
-			for i, item in ipairs(activeToasts) do
-				if item == entry then
-					table.remove(activeToasts, i)
-					break
-				end
-			end
-			if toastPanel.Parent then
-				toastPanel:Destroy()
-			end
-		end)
-		fadeTween:Play()
-	end)
+		table.remove(waitingToasts, oldest)
+	end
+	table.insert(waitingToasts, { Text = text, Kind = kind })
+	nextToast()
 end
-
--- Button interactions
-axeBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Equip", "Axe")
-end)
-
-swordBtn.Activated:Connect(function()
-	if getBoolAttr(localPlayer, "HasSword", false) then
-		ActionRemote:FireServer("Equip", "Sword")
-	end
-end)
-
-lanternBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Lantern")
-end)
-
-satchelBtn.Activated:Connect(function()
-	localPlayer:SetAttribute("BagToggle", getNumberAttr(localPlayer, "BagToggle", 0) + 1)
-end)
-
-gunBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Equip", "Gun")
-end)
-
-runTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Sprint", not getBoolAttr(localPlayer, "Sprinting", false))
-end)
-
-lanternTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Lantern")
-end)
-
-eatTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Eat")
-end)
-
-bandageTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Heal")
-end)
 
 for i = 1, 2 do
 	vowChoiceCards[i].Button.Activated:Connect(function()
@@ -31408,140 +31040,77 @@ for i = 1, 2 do
 	end)
 end
 
--- Event connections
-NotifyRemote.OnClientEvent:Connect(function(text, kind)
-	pushToast(text, kind)
-end)
+NotifyRemote.OnClientEvent:Connect(pushToast)
 
 RunEndedRemote.OnClientEvent:Connect(function(won, nights, restartAt)
-	if won then
-		endTitleLbl.Text = "Dawn breaks. Grimwatch stands."
-		endTitleLbl.TextColor3 = C_EMBER
-		endCardStroke.Color = C_EMBER
-	else
-		endTitleLbl.Text = "The watch has fallen."
-		endTitleLbl.TextColor3 = C_DANGER_BRIGHT
-		endCardStroke.Color = C_DANGER
-	end
-	endNightsLbl.Text = string.format("Nights survived: %d", nights or 0)
+	endTitleLbl.Text = won and "Dawn breaks. Grimwatch stands." or "The watch has fallen."
+	endTitleLbl.TextColor3 = won and C_EMBER or C_DANGER_BRIGHT
+	endCardStroke.Color = won and C_EMBER or C_DANGER
+	endNightsLbl.Text = string.format("Nights survived: %d of %d", nights or 0, getNumberAttr(RunState, "TargetNight", Config.TargetNight))
 	endRestartAt = restartAt or 0
-	local rem = endRestartAt > 0 and math.max(0, math.ceil(endRestartAt - workspace:GetServerTimeNow())) or 0
-	endCountdownLbl.Text = string.format("Stay for the next run: %ds", rem)
+	endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
 	endScreen.Visible = true
 end)
 
--- RunState attribute listeners
-local runStateTopAttrs = {
-	"Phase",
-	"Night",
-	"TargetNight",
-	"PhaseEndsAt",
-	"BeaconLevel",
-	"BeaconFed",
-	"BeaconNextFed",
-	"RaidWarning",
-}
-for _, attrName in ipairs(runStateTopAttrs) do
-	RunState:GetAttributeChangedSignal(attrName):Connect(updateTopBlock)
+-- Many attributes change in the same frame: draw once
+local function once(callback)
+	local queued = false
+	return function()
+		if not queued then
+			queued = true
+			task.defer(function()
+				queued = false
+				callback()
+			end)
+		end
+	end
 end
-
-RunState:GetAttributeChangedSignal("Phase"):Connect(function()
+local drawPlayer = once(updatePlayer)
+local drawRun = once(function()
 	local phase = getStringAttr(RunState, "Phase", "Waiting")
 	if phase == "Day" or phase == "Waiting" then
 		endScreen.Visible = false
 	end
+	updateTop()
+	updateVow()
 	updateStatusOverlay()
+	updatePlayer()
 end)
 
-for _, attrName in ipairs({ "BellOpen", "BellVotes", "BellNeeded" }) do
-	RunState:GetAttributeChangedSignal(attrName):Connect(updateBell)
+RunState:GetAttributeChangedSignal("BeaconFed"):Connect(function()
+	fireShownUntil = os.clock() + 4
+end)
+RunState.AttributeChanged:Connect(drawRun)
+localPlayer.AttributeChanged:Connect(drawPlayer)
+for _, name in { "Status", "Watching" } do
+	localPlayer:GetAttributeChangedSignal(name):Connect(updateStatusOverlay)
 end
-
-
-for _, attrName in ipairs({ "VowOffer", "VowEndsAt" }) do
-	RunState:GetAttributeChangedSignal(attrName):Connect(updateVow)
+Players.PlayerAdded:Connect(addFriend)
+Players.PlayerRemoving:Connect(removeFriend)
+for _, friend in Players:GetPlayers() do
+	addFriend(friend)
 end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateLayout)
+scaleChanged:Connect(updateLayout)
 
--- LocalPlayer attribute listeners
-local playerLoadoutAttrs = {
-	"Health",
-	"Hunger",
-	"Lantern",
-	"LanternOn",
-	"Equipped",
-	"HasSword",
-	"SatchelCap",
-	"SatchelUsed",
-	"Cold",
-	"Stamina",
-	"Sprinting",
-	"Noise",
-	"Gun",
-	"Kit_Bolt",
-	"Kit_Shot",
-}
-for _, attrName in ipairs(playerLoadoutAttrs) do
-	localPlayer:GetAttributeChangedSignal(attrName):Connect(updateVitalsAndLoadout)
-end
+updateLayout()
+drawRun()
 
-localPlayer:GetAttributeChangedSignal("Hunted"):Connect(updateTopBlock)
-
-for _, kitAttr in ipairs({ "Inv_Bandage", "Inv_Medkit" }) do
-	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
-end
-
-for _, statusAttr in ipairs({ "Status", "Watching" }) do
-	localPlayer:GetAttributeChangedSignal(statusAttr):Connect(updateStatusOverlay)
-end
-
--- Teammate listeners
-Players.PlayerAdded:Connect(addTeammate)
-Players.PlayerRemoving:Connect(removeTeammate)
-for _, p in ipairs(Players:GetPlayers()) do
-	addTeammate(p)
-end
-
--- Responsive scale & input mode listeners
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateLayoutMode)
-screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
-
--- Initial sync
-updateScale()
-updateLayoutMode()
-updateTopBlock()
-updateBell()
-updateVitalsAndLoadout()
-updateKits()
-updateVow()
-updateStatusOverlay()
-
--- 5 Hz countdown loop
 task.spawn(function()
 	while screenGui.Parent do
-		local now = workspace:GetServerTimeNow()
-
-		local phase = getStringAttr(RunState, "Phase", "Waiting")
-		local phaseEndsAt = getNumberAttr(RunState, "PhaseEndsAt", 0)
-		local phaseRem = phaseEndsAt > 0 and math.max(0, math.ceil(phaseEndsAt - now)) or 0
-		phaseLabel.Text = string.format("%s  %s", phase, formatMMSS(phaseRem))
-
+		updateTop()
 		if vowPanel.Visible then
-			local vowEndsAt = getNumberAttr(RunState, "VowEndsAt", 0)
-			local vowRem = vowEndsAt > 0 and math.max(0, math.ceil(vowEndsAt - now)) or 0
-			vowCountdownLbl.Text = string.format("%ds", vowRem)
+			vowCountdownLbl.Text = secondsLeft(getNumberAttr(RunState, "VowEndsAt", 0)) .. "s"
 		end
-
-		if gunBtn.Visible then
-			local left = getNumberAttr(localPlayer, "ReloadEnds", 0) - now
-			local whole = math.max(getNumberAttr(localPlayer, "ReloadFor", 1), 0.1)
-			gunLoadFill.Size = UDim2.fromScale(1 - math.clamp(left / whole, 0, 1), 1)
+		if getStringAttr(localPlayer, "Gun", "") ~= "" then
+			local left = getNumberAttr(localPlayer, "ReloadEnds", 0) - workspace:GetServerTimeNow()
+			reloadTrack.Parent = Screen.touch() and swingSlot.Button or gunSlot.Button
+			reloadTrack.Visible = left > 0
+			reloadFill.Size = UDim2.fromScale(1 - math.clamp(left / math.max(getNumberAttr(localPlayer, "ReloadFor", 1), 0.1), 0, 1), 1)
 		end
-
 		if endScreen.Visible then
-			local endRem = endRestartAt > 0 and math.max(0, math.ceil(endRestartAt - now)) or 0
-			endCountdownLbl.Text = string.format("Stay for the next run: %ds", endRem)
+			endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
 		end
-
 		task.wait(0.2)
 	end
 end)
@@ -31814,7 +31383,7 @@ end)
 -- The HUD's touch Swing button: a tap swings once, a finger that stays on it keeps swinging
 task.spawn(function()
 	local function watch(object)
-		if not object:IsA("TextButton") or object.Text ~= "Swing" then
+		if not object:IsA("TextButton") or object.Name ~= "Swing" then
 			return
 		end
 		local finger = nil
@@ -32735,10 +32304,12 @@ local function refreshUI()
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
 			local count = getNumberAttr(runState, "Stock_" .. itemId, 0)
-			table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+			if count > 0 then
+				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+			end
 		end
 	end
-	stockpileLabel.Text = table.concat(stockParts, "  ·  ")
+	stockpileLabel.Text = if #stockParts > 0 then table.concat(stockParts, "  ·  ") else "The stockpile is empty"
 
 	for _, child in contentScroll:GetChildren() do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
@@ -32768,7 +32339,7 @@ local function refreshUI()
 		local card, infoCol = createCardFrame(nextOrder(), true)
 		createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
 		local unlockText = if #unlockNames > 0
-			then "Unlocks: " .. table.concat(unlockNames, ", ")
+			then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
 			else "Unlocks higher tier recipes"
 		createDescLabel(infoCol, unlockText)
 		createCostRow(infoCol, upgradeCost, false, 3)
@@ -32969,6 +32540,7 @@ if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -33474,9 +33046,9 @@ local function updateScale()
 	if viewport.Y < 500 then
 		-- A phone: as large as the screen allows, also behind the Roblox top bar, and a close button for a finger
 		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
-		smallUIScale.Scale = 0.75
 		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
 	end
+	smallMapFrame.Visible = not Screen.phone(screenGui) -- there the HUD has a button for the large one
 	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
 	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
@@ -33760,6 +33332,10 @@ closeButton.Activated:Connect(function()
 	setLargeMapOpen(false)
 end)
 
+localPlayer:GetAttributeChangedSignal("MapToggle"):Connect(function()
+	setLargeMapOpen(not largeOpen)
+end)
+
 toggleAction.Pressed:Connect(function()
 	if isBuilt then
 		setLargeMapOpen(not largeOpen)
@@ -33817,6 +33393,7 @@ local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
 local runState = ReplicatedStorage:WaitForChild("RunState")
 local configModule = ReplicatedStorage:WaitForChild("Config") :: ModuleScript
 local Config = require(configModule)
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 
 local CHILD_COUNT = 4
 local UPDATE_INTERVAL = 1 / 15
@@ -33852,6 +33429,7 @@ type PointerArrow = {
 }
 
 type ChipWidgets = {
+	Frame: Frame,
 	Medallion: Frame,
 	Stroke: UIStroke,
 	Letter: TextLabel,
@@ -33998,41 +33576,32 @@ local root = Instance.new("Frame")
 root.Name = "Root"
 root.AnchorPoint = Vector2.new(0.5, 0.5)
 root.Position = UDim2.fromScale(0.5, 0.5)
-root.Size = UDim2.fromScale(1, 1)
 root.BackgroundTransparency = 1
 root.BorderSizePixel = 0
 root.Parent = screenGui
 
-local uiScale = Instance.new("UIScale")
-uiScale.Scale = 1
-uiScale.Parent = root
+local uiScale, scaleChanged = Screen.fit(screenGui, root)
 
-local function updateScale()
-	local size = screenGui.AbsoluteSize
-	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
-	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- the same as the HUD
-	end
-	uiScale.Scale = s
-	root.Size = UDim2.fromScale(1 / s, 1 / s)
-end
-
-updateScale()
-screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateScale)
-
--- Top-right HUD panel (204 x 60 before scaling, right 10 px, top 8 px)
+-- Top right, next to Roblox's own buttons: only the children you can bring home right now
 local hudPanel = Instance.new("Frame")
 hudPanel.Name = "ChildrenPanel"
 hudPanel.AnchorPoint = Vector2.new(1, 0)
-hudPanel.Position = UDim2.new(1, -10, 0, 8)
-hudPanel.Size = UDim2.fromOffset(204, 60)
-hudPanel.BackgroundColor3 = PANEL_BG
-hudPanel.BackgroundTransparency = PANEL_TRANSPARENCY
-hudPanel.BorderSizePixel = 0
+hudPanel.AutomaticSize = Enum.AutomaticSize.X
+hudPanel.Size = UDim2.fromOffset(0, 58)
+hudPanel.BackgroundTransparency = 1
 hudPanel.Parent = root
-createCorner(hudPanel, CORNER_RADIUS)
-createStroke(hudPanel, 1, BORDER_COLOR)
+do
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = hudPanel
+	local function place()
+		hudPanel.Position = UDim2.new(1, -10, 0, -Screen.topbar() / uiScale.Scale)
+	end
+	scaleChanged:Connect(place)
+	place()
+end
 
 local chips: { ChipWidgets } = {}
 for i = 1, CHILD_COUNT do
@@ -34041,7 +33610,8 @@ for i = 1, CHILD_COUNT do
 	local chip = Instance.new("Frame")
 	chip.Name = "ChildChip" .. tostring(i)
 	chip.Size = UDim2.fromOffset(48, 60)
-	chip.Position = UDim2.fromOffset(3 + (i - 1) * 50, 0)
+	chip.LayoutOrder = i
+	chip.Visible = false
 	chip.BackgroundTransparency = 1
 	chip.BorderSizePixel = 0
 	chip.Parent = hudPanel
@@ -34132,10 +33702,13 @@ for i = 1, CHILD_COUNT do
 	subLabel.Font = FONT_BODY
 	subLabel.TextSize = 11
 	subLabel.TextColor3 = DIM_COLOR
+	subLabel.TextStrokeColor3 = PANEL_BG
+	subLabel.TextStrokeTransparency = 0.35
 	subLabel.Text = "Fire " .. toRoman(info.Level)
 	subLabel.Parent = chip
 
 	chips[i] = {
+		Frame = chip,
 		Medallion = medallion,
 		Stroke = medallionStroke,
 		Letter = letter,
@@ -34558,6 +34131,7 @@ local function applyChipStaticVisuals(index: number, state: string, now: number)
 	local chip = chips[index]
 	local info = childrenData[index]
 	local initial = string.sub(info.Name, 1, 1)
+	chip.Frame.Visible = runState:GetAttribute("Phase") ~= "Ended" and (state == "Lost" or state == "Key" or state == "Free")
 
 	if state == "Hidden" then
 		chip.Medallion.BackgroundColor3 = MEDALLION_DARK
@@ -35944,10 +35518,6 @@ local turnBtn = makeTouchButton("Turn", 1, COLOR_BORDER)
 local placeBtn, placeStroke = makeTouchButton("Place", 2, COLOR_EMBER)
 local nextBtn = makeTouchButton("Next", 3, COLOR_BORDER)
 local stopBtn = makeTouchButton("Stop", 4, COLOR_BORDER)
-local buildBtn = makeTouchButton("Build", 5, COLOR_EMBER)
-buildBtn.AnchorPoint = Vector2.new(1, 1)
-buildBtn.Visible = false
-buildBtn.Parent = gui -- on its own, left of the HUD's bottom bar
 
 local chipsFrame = Instance.new("Frame")
 chipsFrame.Name = "Chips"
@@ -35988,10 +35558,6 @@ local function updateScale()
 	if phone then
 		uiScale.Scale = 0.9
 	end
-	local area = gui.AbsoluteSize
-	local hud = math.clamp(math.min(area.X / 790, area.Y / 390), 0.75, 1.35) -- the HUD's scale with touch
-	buildBtn.Position = UDim2.new(0.5, -math.ceil(158 * hud + 8), 1, -math.ceil(8 * hud))
-	buildBtn.Size = UDim2.fromOffset(math.ceil(84 * hud), math.ceil(78 * hud))
 end
 
 local function bindCameraScale()
@@ -36015,13 +35581,12 @@ local function refreshStatusUi()
 	local isTouch = device == Enum.PreferredInput.Touch
 	local owned = getOwnedIds()
 
-	-- With touch the pieces wait behind one Build button, so they never cover the character
+	-- The pieces wait behind the HUD's Build button
 	touchRow.Visible = isTouch and activeId ~= nil
 	-- On a phone the HUD's bottom bar makes room while building
 	root.Position = UDim2.new(0.5, 0, 1, not isPhone() and -134 or activeId and -8 or -96)
-	chipsFrame.Visible = not isTouch and #owned > 0
+	chipsFrame.Visible = not isTouch and activeId ~= nil
 	nextBtn.Visible = #owned > 1
-	buildBtn.Visible = isTouch and activeId == nil and #owned > 0 and canBuild()
 	placeBtn.TextColor3 = lastOk and COLOR_TEXT or COLOR_DIM
 	placeStroke.Color = lastOk and COLOR_EMBER or COLOR_BORDER
 
@@ -36044,10 +35609,6 @@ local function refreshStatusUi()
 			statusLabel.TextColor3 = COLOR_TEXT
 			statusLabel.Visible = true
 		end
-	elseif #owned > 0 and not isTouch then
-		statusLabel.Text = device == Enum.PreferredInput.Gamepad and "R1  Build" or "G  Build"
-		statusLabel.TextColor3 = COLOR_DIM
-		statusLabel.Visible = true
 	else
 		statusLabel.Visible = false
 	end
@@ -36475,7 +36036,7 @@ turnBtn.Activated:Connect(turnPiece)
 placeBtn.Activated:Connect(placePiece)
 stopBtn.Activated:Connect(stopBuilding)
 nextBtn.Activated:Connect(cycleOrStart)
-buildBtn.Activated:Connect(cycleOrStart)
+player:GetAttributeChangedSignal("BuildToggle"):Connect(cycleOrStart)
 takeDownBtn.Activated:Connect(function()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		performTakeDown()
@@ -36561,6 +36122,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local actionRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 
 local C = {
@@ -36647,44 +36209,7 @@ local function addStroke(parent: GuiObject, color: Color3, thickness: number): U
 	return stroke
 end
 
-local function makeViewport(parent: GuiObject, id: string): ViewportFrame
-	local vp = Instance.new("ViewportFrame")
-	vp.Size = UDim2.fromScale(0.86, 0.86)
-	vp.Position = UDim2.fromScale(0.5, 0.5)
-	vp.AnchorPoint = Vector2.new(0.5, 0.5)
-	vp.BackgroundTransparency = 1
-	vp.Ambient = Color3.fromRGB(190, 180, 170)
-	vp.LightColor = Color3.fromRGB(255, 240, 215)
-	vp.LightDirection = Vector3.new(-1, -1.6, -1)
-
-	local world = Instance.new("WorldModel")
-	world.Parent = vp
-
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 30
-	cam.Parent = vp
-	vp.CurrentCamera = cam
-
-	local ok, part = pcall(ItemLook.make, id)
-	if ok and typeof(part) == "Instance" then
-		local model = Instance.new("Model")
-		part.Parent = model
-		model.Parent = world
-		if part:IsA("BasePart") then
-			model.WorldPivot = part.CFrame
-		end
-		model:PivotTo(CFrame.Angles(math.rad(14), math.rad(-36), math.rad(6)))
-		local bbCf, bbSize = model:GetBoundingBox()
-		model:PivotTo(model:GetPivot() - bbCf.Position)
-
-		local halfSpan = math.max(bbSize.X, bbSize.Y, 0.2) * 0.5
-		local dist = (halfSpan / math.tan(math.rad(15))) * 1.24 + bbSize.Z * 0.5
-		cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.18, 1).Unit * dist, Vector3.zero)
-	end
-
-	vp.Parent = parent
-	return vp
-end
+local makeViewport = ItemLook.picture
 
 -- ScreenGui and animated CanvasGroup container
 local gui = Instance.new("ScreenGui")
@@ -37182,6 +36707,8 @@ local function syncBelt()
 			ammoLabels[spec.id] = lbl
 		end
 		lbl.Text = spec.text
+		local chip = lbl.Parent :: Frame
+		chip.Visible = numAttr("Kit_" .. spec.id, 0) > 0
 	end
 end
 
@@ -37191,8 +36718,27 @@ local function updateLayout()
 		return
 	end
 	isSmallScreen = screen.Y < 500
-	local cols = if isSmallScreen then 6 else 5
+	local cols = if isSmallScreen then 7 else 5
 	local padPx = 6
+
+	-- A phone has no room for words: the slots, and one line with the chosen item and its buttons
+	local phone = Screen.phone(gui)
+	local guns = 0
+	for _, card in beltCards do
+		guns += if card.kind == "Gun" then 1 else 0
+	end
+	beltFrame.Visible = not phone or guns > 1
+	panelLayout.Padding = UDim.new(0, if phone then 5 else 8)
+	pad.PaddingTop = UDim.new(0, if phone then 5 else 10)
+	pad.PaddingBottom = UDim.new(0, if phone then 6 else 10)
+	header.Size = UDim2.new(1, 0, 0, if phone then 40 elseif isTouch then 44 else 32)
+	detailFrame.Size = UDim2.new(1, 0, 0, if phone then 52 elseif isTouch then 116 else 104)
+	detailPad.PaddingTop = UDim.new(0, if phone then 4 else 8)
+	detailPad.PaddingBottom = UDim.new(0, if phone then 4 else 8)
+	detailInfo.Visible = not phone
+	detailName.Size = if phone then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, 22)
+	btnRowLayout.HorizontalAlignment = if phone then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
+	emptyDetail.Text = if phone then "Tap an item" else "Choose an item to eat, use or drop it."
 	local maxW = math.max(220, screen.X - 20)
 	local maxH = math.max(220, screen.Y - 16)
 
@@ -37211,7 +36757,8 @@ local function updateLayout()
 	local rows = math.ceil(cap / cols)
 	local desiredGridH = rows * slotSize + math.max(0, rows - 1) * padPx + 6
 
-	local fixedH = header.AbsoluteSize.Y + beltFrame.AbsoluteSize.Y + detailFrame.AbsoluteSize.Y + 48
+	local beltH = if beltFrame.Visible then beltFrame.AbsoluteSize.Y else 0
+	local fixedH = header.Size.Y.Offset + beltH + detailFrame.Size.Y.Offset + if phone then 28 else 48
 	local availGridH = math.max(slotSize + 8, maxH - fixedH)
 	local gridH = math.min(desiredGridH, availGridH)
 	gridScroll.Size = UDim2.new(1, 0, 0, gridH)
@@ -37453,6 +37000,7 @@ if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local folder = workspace:WaitForChild("GroundItems")
 local fx = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
@@ -37617,7 +37165,7 @@ local function note(id, amount)
 	text.Size = UDim2.fromOffset(260, 26)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.Fondamento
-	text.TextSize = 22
+	text.TextSize = Screen.phone(screen) and 17 or 22
 	text.Text = "+" .. amount .. " " .. info.Name
 	text.TextColor3 = info.Rare and GOLD or Color3.fromRGB(240, 230, 208)
 	text.TextStrokeColor3 = Color3.fromRGB(12, 10, 14)
@@ -37873,6 +37421,7 @@ end
 local screen = Instance.new("ScreenGui")
 screen.Name = "FallenScreen"
 screen.IgnoreGuiInset = true
+screen.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 screen.ResetOnSpawn = false
 screen.DisplayOrder = 30
 screen.Enabled = false
@@ -38113,6 +37662,10 @@ local function playScene()
 		end
 		TweenService:Create(grade, TweenInfo.new(1.5), { Saturation = -0.4, Contrast = 0.04 }):Play()
 		flySpirit(mine)
+	else -- the end screen follows
+		for _, bar in bars do
+			TweenService:Create(bar, TweenInfo.new(0.6), { Size = UDim2.fromScale(1, 0) }):Play()
+		end
 	end
 end
 
@@ -38261,6 +37814,7 @@ task.spawn(function()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Opening"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 100
 	local back = Instance.new("CanvasGroup")
@@ -38339,6 +37893,7 @@ end
 
 -- Big words at dusk and dawn ---------------------------------------------------------------
 
+local Screen = require(game:GetService("ReplicatedStorage"):WaitForChild("Screen"))
 local words = Instance.new("ScreenGui")
 words.Name = "BigWords"
 words.IgnoreGuiInset = true
@@ -38351,14 +37906,16 @@ local function say(big, small, color)
 	if shownWords then
 		shownWords:Destroy()
 	end
+	-- On a phone the words are smaller and higher, clear of the player and the bars
+	local phone = Screen.phone(words)
 	local group = Instance.new("CanvasGroup")
-	group.Size = UDim2.fromScale(1, 0.3)
-	group.Position = UDim2.fromScale(0, 0.46)
+	group.Size = UDim2.new(1, 0, 0, if phone then 96 else 170)
+	group.Position = UDim2.fromScale(0, if phone then 0.24 else 0.46)
 	group.BackgroundTransparency = 1
 	group.GroupTransparency = 1
 	group.Parent = words
 	shownWords = group
-	local title = label(group, { Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.5), Font = Enum.Font.Fondamento, TextSize = 58, Text = big, TextColor3 = color, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
+	local title = label(group, { Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.5), Font = Enum.Font.Fondamento, TextSize = if phone then 40 else 58, Text = big, TextColor3 = color, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
 	label(group, { Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromScale(0.9, 0.2), TextSize = 17, Text = small, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
 	local grow = Instance.new("UIScale")
 	grow.Scale = 0.92
@@ -38716,6 +38273,8 @@ if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 	return
 end
 
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -38908,6 +38467,9 @@ local function updateScale()
 		return
 	end
 	uiScale.Scale = math.clamp(math.min(size.X / 1100, size.Y / 640), 0.62, 1.15)
+	if Screen.phone(screenGui) then
+		uiScale.Scale = math.clamp(math.min(size.X / 760, size.Y / 345), 0.7, 1.15) -- words a person can read
+	end
 end
 
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
@@ -38932,9 +38494,9 @@ topLayout.Parent = topStack
 local hintFrame = Instance.new("Frame")
 hintFrame.Name = "Hint"
 hintFrame.LayoutOrder = 1
-hintFrame.Size = UDim2.fromOffset(580, 0)
+hintFrame.Size = UDim2.fromOffset(290, 0)
 hintFrame.AutomaticSize = Enum.AutomaticSize.Y
-hintFrame.BackgroundTransparency = 0.1
+hintFrame.BackgroundTransparency = 0.3
 stylePanel(hintFrame, COLORS.panel)
 addPadding(hintFrame, 8, 16)
 hintFrame.Parent = topStack
@@ -38944,7 +38506,7 @@ hintLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 hintLayout.Padding = UDim.new(0, 2)
 hintLayout.Parent = hintFrame
 
-local hintMain = makeLabel(hintFrame, "Walk into the ring behind a wagon and choose how many play: 1 to 5", 16, Enum.Font.GothamMedium, COLORS.text)
+local hintMain = makeLabel(hintFrame, "Step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
 hintMain.Size = UDim2.new(1, 0, 0, 20)
 
 local noticeStack = Instance.new("Frame")
@@ -39687,6 +39249,9 @@ refresh = function()
 		choiceSub.Text = "The wagon takes you to your own keep.  Keys 1 to 5: choose   Enter: ready"
 	end
 
+	choiceSub.Visible = not Screen.phone(screenGui) -- no room for it
+	choiceHeader.Size = UDim2.new(1, 0, 0, if choiceSub.Visible then 56 else 34)
+
 	-- Billboards
 	for wagon, bb in wagonBillboards do
 		local num = getNum(wagon, "Number", 0)
@@ -39701,6 +39266,8 @@ refresh = function()
 		bb.gui.Enabled = (bb.gui.Adornee ~= nil) and (num ~= myWagonNum or myWagonNum <= 0)
 		bb.title.Text = "Wagon " .. (if num > 0 then tostring(num) else wagon.Name)
 
+		-- An empty wagon only speaks to those who come close
+		bb.gui.MaxDistance = if state == "Empty" then 34 else 130
 		if state == "Empty" then
 			bb.state.Text = "Empty - hop on"
 			bb.state.TextColor3 = COLORS.text
@@ -59115,6 +58682,7 @@ local MESH = {
 	Sword = { "Sword", 1.15 },
 	Sword2 = { "Sword", 1.4 },
 	Sword3 = { "Greatsword", 1.25 },
+	Lantern = { "Lantern", 1 },
 }
 
 -- Items made of blocks, or what to show while a mesh is missing. The first part is the main one
@@ -59286,6 +58854,37 @@ function BLOCKS.Musket()
 	}
 end
 
+-- Only for buttons
+function BLOCKS.Bag()
+	local leather, flap = Color3.fromRGB(150, 98, 56), Color3.fromRGB(112, 70, 40)
+	return {
+		part(Block, Vector3.new(1.7, 1.3, 0.8), at(), leather, M.Leather),
+		part(Block, Vector3.new(1.8, 0.7, 0.9), at(0, 0.4, 0.04), flap, M.Leather),
+		part(Block, Vector3.new(0.34, 0.4, 0.1), at(0, 0.02, 0.5), BRASS, M.Metal),
+		part(Block, Vector3.new(0.14, 0.7, 0.14), at(-0.6, 0.95, 0) * tilt(0, 0, -28), flap, M.Leather),
+		part(Block, Vector3.new(0.14, 0.7, 0.14), at(0.6, 0.95, 0) * tilt(0, 0, 28), flap, M.Leather),
+		part(Block, Vector3.new(0.95, 0.14, 0.14), at(0, 1.24, 0), flap, M.Leather),
+	}
+end
+
+function BLOCKS.Hammer()
+	return {
+		post(2, 0.26, at(0, -0.3, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(1.3, 0.56, 0.56), at(0, 0.75, 0), IRON, M.Metal),
+		part(Block, Vector3.new(0.2, 0.68, 0.68), at(0.62, 0.75, 0), DARK_IRON, M.Metal),
+	}
+end
+
+function BLOCKS.Map()
+	return {
+		part(Block, Vector3.new(1.8, 1.4, 0.08), at(), Color3.fromRGB(222, 202, 156)),
+		post(1.6, 0.24, at(-0.95, 0, 0), WOOD, M.Wood),
+		post(1.6, 0.24, at(0.95, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.9, 0.12, 0.1), at(-0.15, -0.1, 0.04) * tilt(0, 0, 32), Color3.fromRGB(150, 98, 56)),
+		part(Block, Vector3.new(0.3, 0.3, 0.1), at(0.4, 0.3, 0.05) * tilt(0, 0, 45), Color3.fromRGB(196, 52, 44)),
+	}
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()
@@ -59330,6 +58929,44 @@ function ItemLook.make(id)
 		end
 	end
 	return main
+end
+
+-- A picture of an item for a button
+function ItemLook.picture(parent, id)
+	local vp = Instance.new("ViewportFrame")
+	vp.Size = UDim2.fromScale(0.86, 0.86)
+	vp.Position = UDim2.fromScale(0.5, 0.5)
+	vp.AnchorPoint = Vector2.new(0.5, 0.5)
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(190, 180, 170)
+	vp.LightColor = Color3.fromRGB(255, 240, 215)
+	vp.LightDirection = Vector3.new(-1, -1.6, -1)
+
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+
+	local ok, piece = pcall(ItemLook.make, id)
+	if ok then
+		local model = Instance.new("Model")
+		piece.Parent = model
+		model.Parent = world
+		model.WorldPivot = piece.CFrame
+		model:PivotTo(CFrame.Angles(math.rad(14), math.rad(-36), math.rad(6)))
+		local bbCf, bbSize = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() - bbCf.Position)
+
+		local halfSpan = math.max(bbSize.X, bbSize.Y, 0.2) * 0.5
+		local dist = (halfSpan / math.tan(math.rad(15))) * 1.24 + bbSize.Z * 0.5
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.18, 1).Unit * dist, Vector3.zero)
+	end
+
+	vp.Parent = parent
+	return vp
 end
 
 return ItemLook
@@ -59395,6 +59032,70 @@ return Mode
 				<int64 name="SourceAssetId">-1</int64>
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40003e153</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBXBB40404E50914BB4A26C11CBFE5C277D">
+			<Properties>
+				<Content name="LinkedSource"><null></null></Content>
+				<ProtectedString name="Source"><![CDATA[-- One size rule for every screen of the game. The unit is a pixel on a small phone, so 44 is
+-- always enough for a finger.
+
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local Screen = {}
+
+function Screen.touch()
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+function Screen.phone(gui)
+	return Screen.touch() and math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y) < 500
+end
+
+function Screen.scale(gui)
+	local size = gui.AbsoluteSize
+	if Screen.touch() then
+		return math.clamp(math.min(size.X / 680, size.Y / 280), 0.9, 1.5)
+	end
+	return math.clamp(math.min(size.X / 1000, size.Y / 560), 0.65, 1.3)
+end
+
+-- The strip behind Roblox's own buttons. Its middle and its right side are free
+function Screen.topbar()
+	return GuiService:GetGuiInset().Y
+end
+
+-- Keeps a frame that fills the gui at the right scale
+function Screen.fit(gui, root)
+	local scale = Instance.new("UIScale")
+	scale.Parent = root
+	local changed = Instance.new("BindableEvent")
+	local function update()
+		if gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then
+			scale.Scale = Screen.scale(gui)
+			root.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
+			changed:Fire()
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(update)
+	update()
+	return scale, changed.Event
+end
+
+return Screen
+]]></ProtectedString>
+				<string name="ScriptGuid">{2E847EDB-1943-40FA-BF27-4BFC86FEE7CE}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Screen</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40004be8f</UniqueId>
 			</Properties>
 		</Item>
 	</Item>

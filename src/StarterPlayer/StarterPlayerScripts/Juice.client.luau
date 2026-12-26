@@ -56,6 +56,7 @@ task.spawn(function()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Opening"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 100
 	local back = Instance.new("CanvasGroup")
@@ -134,6 +135,7 @@ end
 
 -- Big words at dusk and dawn ---------------------------------------------------------------
 
+local Screen = require(game:GetService("ReplicatedStorage"):WaitForChild("Screen"))
 local words = Instance.new("ScreenGui")
 words.Name = "BigWords"
 words.IgnoreGuiInset = true
@@ -146,14 +148,16 @@ local function say(big, small, color)
 	if shownWords then
 		shownWords:Destroy()
 	end
+	-- On a phone the words are smaller and higher, clear of the player and the bars
+	local phone = Screen.phone(words)
 	local group = Instance.new("CanvasGroup")
-	group.Size = UDim2.fromScale(1, 0.3)
-	group.Position = UDim2.fromScale(0, 0.46)
+	group.Size = UDim2.new(1, 0, 0, if phone then 96 else 170)
+	group.Position = UDim2.fromScale(0, if phone then 0.24 else 0.46)
 	group.BackgroundTransparency = 1
 	group.GroupTransparency = 1
 	group.Parent = words
 	shownWords = group
-	local title = label(group, { Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.5), Font = Enum.Font.Fondamento, TextSize = 58, Text = big, TextColor3 = color, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
+	local title = label(group, { Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.5), Font = Enum.Font.Fondamento, TextSize = if phone then 40 else 58, Text = big, TextColor3 = color, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
 	label(group, { Position = UDim2.fromScale(0.5, 0.72), Size = UDim2.fromScale(0.9, 0.2), TextSize = 17, Text = small, TextStrokeTransparency = 0.6, TextStrokeColor3 = DARK })
 	local grow = Instance.new("UIScale")
 	grow.Scale = 0.92

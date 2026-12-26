@@ -10,6 +10,7 @@ if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local folder = workspace:WaitForChild("GroundItems")
 local fx = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
@@ -174,7 +175,7 @@ local function note(id, amount)
 	text.Size = UDim2.fromOffset(260, 26)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.Fondamento
-	text.TextSize = 22
+	text.TextSize = Screen.phone(screen) and 17 or 22
 	text.Text = "+" .. amount .. " " .. info.Name
 	text.TextColor3 = info.Rare and GOLD or Color3.fromRGB(240, 230, 208)
 	text.TextStrokeColor3 = Color3.fromRGB(12, 10, 14)

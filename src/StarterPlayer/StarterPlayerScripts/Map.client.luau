@@ -10,6 +10,7 @@ if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -515,9 +516,9 @@ local function updateScale()
 	if viewport.Y < 500 then
 		-- A phone: as large as the screen allows, also behind the Roblox top bar, and a close button for a finger
 		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
-		smallUIScale.Scale = 0.75
 		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
 	end
+	smallMapFrame.Visible = not Screen.phone(screenGui) -- there the HUD has a button for the large one
 	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
 	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
@@ -799,6 +800,10 @@ end)
 
 closeButton.Activated:Connect(function()
 	setLargeMapOpen(false)
+end)
+
+localPlayer:GetAttributeChangedSignal("MapToggle"):Connect(function()
+	setLargeMapOpen(not largeOpen)
 end)
 
 toggleAction.Pressed:Connect(function()

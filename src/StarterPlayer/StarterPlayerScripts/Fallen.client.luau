@@ -178,6 +178,7 @@ end
 local screen = Instance.new("ScreenGui")
 screen.Name = "FallenScreen"
 screen.IgnoreGuiInset = true
+screen.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 screen.ResetOnSpawn = false
 screen.DisplayOrder = 30
 screen.Enabled = false
@@ -418,6 +419,10 @@ local function playScene()
 		end
 		TweenService:Create(grade, TweenInfo.new(1.5), { Saturation = -0.4, Contrast = 0.04 }):Play()
 		flySpirit(mine)
+	else -- the end screen follows
+		for _, bar in bars do
+			TweenService:Create(bar, TweenInfo.new(0.6), { Size = UDim2.fromScale(1, 0) }):Play()
+		end
 	end
 end
 

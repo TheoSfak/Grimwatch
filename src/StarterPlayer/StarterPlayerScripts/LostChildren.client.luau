@@ -17,6 +17,7 @@ local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
 local runState = ReplicatedStorage:WaitForChild("RunState")
 local configModule = ReplicatedStorage:WaitForChild("Config") :: ModuleScript
 local Config = require(configModule)
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 
 local CHILD_COUNT = 4
 local UPDATE_INTERVAL = 1 / 15
@@ -52,6 +53,7 @@ type PointerArrow = {
 }
 
 type ChipWidgets = {
+	Frame: Frame,
 	Medallion: Frame,
 	Stroke: UIStroke,
 	Letter: TextLabel,
@@ -198,41 +200,32 @@ local root = Instance.new("Frame")
 root.Name = "Root"
 root.AnchorPoint = Vector2.new(0.5, 0.5)
 root.Position = UDim2.fromScale(0.5, 0.5)
-root.Size = UDim2.fromScale(1, 1)
 root.BackgroundTransparency = 1
 root.BorderSizePixel = 0
 root.Parent = screenGui
 
-local uiScale = Instance.new("UIScale")
-uiScale.Scale = 1
-uiScale.Parent = root
+local uiScale, scaleChanged = Screen.fit(screenGui, root)
 
-local function updateScale()
-	local size = screenGui.AbsoluteSize
-	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
-	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- the same as the HUD
-	end
-	uiScale.Scale = s
-	root.Size = UDim2.fromScale(1 / s, 1 / s)
-end
-
-updateScale()
-screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateScale)
-
--- Top-right HUD panel (204 x 60 before scaling, right 10 px, top 8 px)
+-- Top right, next to Roblox's own buttons: only the children you can bring home right now
 local hudPanel = Instance.new("Frame")
 hudPanel.Name = "ChildrenPanel"
 hudPanel.AnchorPoint = Vector2.new(1, 0)
-hudPanel.Position = UDim2.new(1, -10, 0, 8)
-hudPanel.Size = UDim2.fromOffset(204, 60)
-hudPanel.BackgroundColor3 = PANEL_BG
-hudPanel.BackgroundTransparency = PANEL_TRANSPARENCY
-hudPanel.BorderSizePixel = 0
+hudPanel.AutomaticSize = Enum.AutomaticSize.X
+hudPanel.Size = UDim2.fromOffset(0, 58)
+hudPanel.BackgroundTransparency = 1
 hudPanel.Parent = root
-createCorner(hudPanel, CORNER_RADIUS)
-createStroke(hudPanel, 1, BORDER_COLOR)
+do
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = hudPanel
+	local function place()
+		hudPanel.Position = UDim2.new(1, -10, 0, -Screen.topbar() / uiScale.Scale)
+	end
+	scaleChanged:Connect(place)
+	place()
+end
 
 local chips: { ChipWidgets } = {}
 for i = 1, CHILD_COUNT do
@@ -241,7 +234,8 @@ for i = 1, CHILD_COUNT do
 	local chip = Instance.new("Frame")
 	chip.Name = "ChildChip" .. tostring(i)
 	chip.Size = UDim2.fromOffset(48, 60)
-	chip.Position = UDim2.fromOffset(3 + (i - 1) * 50, 0)
+	chip.LayoutOrder = i
+	chip.Visible = false
 	chip.BackgroundTransparency = 1
 	chip.BorderSizePixel = 0
 	chip.Parent = hudPanel
@@ -332,10 +326,13 @@ for i = 1, CHILD_COUNT do
 	subLabel.Font = FONT_BODY
 	subLabel.TextSize = 11
 	subLabel.TextColor3 = DIM_COLOR
+	subLabel.TextStrokeColor3 = PANEL_BG
+	subLabel.TextStrokeTransparency = 0.35
 	subLabel.Text = "Fire " .. toRoman(info.Level)
 	subLabel.Parent = chip
 
 	chips[i] = {
+		Frame = chip,
 		Medallion = medallion,
 		Stroke = medallionStroke,
 		Letter = letter,
@@ -758,6 +755,7 @@ local function applyChipStaticVisuals(index: number, state: string, now: number)
 	local chip = chips[index]
 	local info = childrenData[index]
 	local initial = string.sub(info.Name, 1, 1)
+	chip.Frame.Visible = runState:GetAttribute("Phase") ~= "Ended" and (state == "Lost" or state == "Key" or state == "Free")
 
 	if state == "Hidden" then
 		chip.Medallion.BackgroundColor3 = MEDALLION_DARK

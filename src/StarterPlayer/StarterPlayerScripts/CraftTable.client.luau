@@ -567,10 +567,12 @@ local function refreshUI()
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
 			local count = getNumberAttr(runState, "Stock_" .. itemId, 0)
-			table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+			if count > 0 then
+				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+			end
 		end
 	end
-	stockpileLabel.Text = table.concat(stockParts, "  ·  ")
+	stockpileLabel.Text = if #stockParts > 0 then table.concat(stockParts, "  ·  ") else "The stockpile is empty"
 
 	for _, child in contentScroll:GetChildren() do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
@@ -600,7 +602,7 @@ local function refreshUI()
 		local card, infoCol = createCardFrame(nextOrder(), true)
 		createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
 		local unlockText = if #unlockNames > 0
-			then "Unlocks: " .. table.concat(unlockNames, ", ")
+			then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
 			else "Unlocks higher tier recipes"
 		createDescLabel(infoCol, unlockText)
 		createCostRow(infoCol, upgradeCost, false, 3)

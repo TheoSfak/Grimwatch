@@ -259,6 +259,7 @@ end
 local screen = Instance.new("ScreenGui")
 screen.Name = "ScreenEffects"
 screen.IgnoreGuiInset = true
+screen.ScreenInsets = Enum.ScreenInsets.None -- to the very edge of a phone
 screen.ResetOnSpawn = false
 screen.DisplayOrder = -5
 local edges = {}

@@ -3,6 +3,8 @@ if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 	return
 end
 
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -195,6 +197,9 @@ local function updateScale()
 		return
 	end
 	uiScale.Scale = math.clamp(math.min(size.X / 1100, size.Y / 640), 0.62, 1.15)
+	if Screen.phone(screenGui) then
+		uiScale.Scale = math.clamp(math.min(size.X / 760, size.Y / 345), 0.7, 1.15) -- words a person can read
+	end
 end
 
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
@@ -219,9 +224,9 @@ topLayout.Parent = topStack
 local hintFrame = Instance.new("Frame")
 hintFrame.Name = "Hint"
 hintFrame.LayoutOrder = 1
-hintFrame.Size = UDim2.fromOffset(580, 0)
+hintFrame.Size = UDim2.fromOffset(290, 0)
 hintFrame.AutomaticSize = Enum.AutomaticSize.Y
-hintFrame.BackgroundTransparency = 0.1
+hintFrame.BackgroundTransparency = 0.3
 stylePanel(hintFrame, COLORS.panel)
 addPadding(hintFrame, 8, 16)
 hintFrame.Parent = topStack
@@ -231,7 +236,7 @@ hintLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 hintLayout.Padding = UDim.new(0, 2)
 hintLayout.Parent = hintFrame
 
-local hintMain = makeLabel(hintFrame, "Walk into the ring behind a wagon and choose how many play: 1 to 5", 16, Enum.Font.GothamMedium, COLORS.text)
+local hintMain = makeLabel(hintFrame, "Step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
 hintMain.Size = UDim2.new(1, 0, 0, 20)
 
 local noticeStack = Instance.new("Frame")
@@ -974,6 +979,9 @@ refresh = function()
 		choiceSub.Text = "The wagon takes you to your own keep.  Keys 1 to 5: choose   Enter: ready"
 	end
 
+	choiceSub.Visible = not Screen.phone(screenGui) -- no room for it
+	choiceHeader.Size = UDim2.new(1, 0, 0, if choiceSub.Visible then 56 else 34)
+
 	-- Billboards
 	for wagon, bb in wagonBillboards do
 		local num = getNum(wagon, "Number", 0)
@@ -988,6 +996,8 @@ refresh = function()
 		bb.gui.Enabled = (bb.gui.Adornee ~= nil) and (num ~= myWagonNum or myWagonNum <= 0)
 		bb.title.Text = "Wagon " .. (if num > 0 then tostring(num) else wagon.Name)
 
+		-- An empty wagon only speaks to those who come close
+		bb.gui.MaxDistance = if state == "Empty" then 34 else 130
 		if state == "Empty" then
 			bb.state.Text = "Empty - hop on"
 			bb.state.TextColor3 = COLORS.text

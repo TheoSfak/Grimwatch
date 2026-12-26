@@ -249,7 +249,7 @@ end)
 -- The HUD's touch Swing button: a tap swings once, a finger that stays on it keeps swinging
 task.spawn(function()
 	local function watch(object)
-		if not object:IsA("TextButton") or object.Text ~= "Swing" then
+		if not object:IsA("TextButton") or object.Name ~= "Swing" then
 			return
 		end
 		local finger = nil
