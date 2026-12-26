@@ -14,11 +14,11 @@ The owner asked for a paid way to get up without a friend. There is still no fre
 - A payment is saved before it is used. If a friend was faster, or the run was over, it is kept and the button says "Rise again (paid)" the next time.
 - Numbers: `Config.Rise`. Code: `Rise` (server) and `Fallen` (screen). With `ProductId = 0` nothing is for sale and the game is the same as before.
 
-**The product:** "Rise again", id 3753120162, 49 Robux, for sale since 2026-12-27 (Creator Dashboard > Monetization > Developer products). Managed pricing is off, so Roblox does not change the price. A new price there needs no new version.
+**The product:** "Rise again", id 3753120162, 99 Robux (49 for the first half hour), for sale since 2026-12-27 (Creator Dashboard > Monetization > Developer products). Managed pricing is off, so Roblox does not change the price. A new price there needs no new version.
 
 **Checked in Studio** with a pretend product (Workspace attribute `RiseTest` = a price, remove it before saving) and pretend receipts: alone on a small phone and with two players. Button, a payment that takes 24 s, the same receipt twice, a payment while standing, a friend who is faster, using a kept one, ending the run, a receipt in the lobby, and no product at all.
 
-**Checked with the real product** and Roblox's test purchase in Studio (it charges nothing): the window shows 49, closing it without buying gives 5 more seconds, buying raises the player with 60 health.
+**Checked with the real product** and Roblox's test purchase in Studio (it charges nothing): the window shows the price, closing it without buying gives 5 more seconds, buying raises the player with 60 health.
 
 **Not checked:** a purchase with real Robux in the Roblox app, and saving it on Roblox. Studio may not use the saved data of this game, so in the published copy the test purchase could not be saved. The game then keeps the receipt open, as it should, and the run ends.
 
