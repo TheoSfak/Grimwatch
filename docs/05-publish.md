@@ -1,6 +1,6 @@
 # Publish Grimwatch on Roblox
 
-**Public since 2026-12-26** for age-checked players of 16 and over, version 0.10.0, 5 players per server. v0.11.0 (the lobby) is ready but not published. It needs a server size of 30.
+**Public since 2026-12-26** for age-checked players of 16 and over, version 0.11.1 with the lobby, 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
 Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
@@ -37,7 +37,7 @@ Survive 100 nights together
 ## Steps
 1. Open `Grimwatch.rbxlx` in Studio, then **File > Publish**. Turn Team Create off, so the file can overwrite the game later. Fill in the texts,
    icon and first picture. **Save**. (Done on 2026-12-26.)
-   **Set the server size to 5** on the Creator Dashboard: the game, **Places**, the place, **Access**. Roblox does not take it from the file: it sets 50. (Done.)
+   **Set the server size to 50** on the Creator Dashboard: the game, **Places**, the place, **Access**. Roblox does not take it from the file. (5 until v0.10.0, 50 since the lobby.)
 2. Join it yourself once from the Roblox app, on a phone if you can. Only you can see it now.
 3. **File > Publish** again, then **Continue**. Roblox asks two questions about content for 16+ and for 18+. Answer them yourself.
    What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No gore, alcohol, gambling, romance or

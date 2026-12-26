@@ -1,6 +1,6 @@
 # Status: v0.11.1 (2026-12-26)
 
-v0.11.1 (the lobby) is **not published yet**: the public game is v0.10.0.
+v0.11.1 (the lobby) is **the public game** since 2026-12-26, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
@@ -24,9 +24,9 @@ Numbers are in `Config.Lobby`.
 **Checked in Studio** with four simulated players: choosing, wrong sizes refused, a wagon that is full, still choosing or for friends only refuses others, getting off, a new host, only the host can leave or change the size, rolling away, and being let off when the journey fails.
 Alone: walking into a ring, falling and coming back, 60 frames per second, and a run in match mode from start to end with the new button.
 
-**Not checked:** the journey itself, there and back. Studio cannot do it from a local file, so it needs the published game. Also phone and gamepad on this screen, more than four players, and a friend getting on a friends-only wagon.
+In Studio with the published place open: a lone rider goes from a wagon to a new server, plays, falls, and comes back to the lobby with the button.
 
-**Before it is published:** the server size on the Creator Dashboard must go from 5 to 50 (the owner's choice), or a lobby holds only five people. Publish first, then raise it. Rooms stay at 5 at most.
+**Not checked:** the journey in the real Roblox app (Studio cannot show that a server is a reserved one, so there the ticket decides), several riders travelling together, phone and gamepad on this screen, more than four players, and a friend getting on a friends-only wagon.
 
 ## Real survival (v0.10.0)
 The owner found the game boring, too easy at the start, and could not see items, open the bag or eat. Ideas came from Antigravity too, and it wrote the houses and the bag.
