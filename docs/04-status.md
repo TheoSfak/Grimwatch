@@ -1,7 +1,6 @@
 # Status: v0.12.0 (2026-12-26)
 
-v0.12.0 (a calm screen) is in this file and on GitHub, **not published yet**.
-The public game is still v0.11.1 (the lobby), since 2026-12-26, with a server size of 50.
+v0.12.0 (a calm screen, phone first) is **the public game** since 2026-12-26, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
