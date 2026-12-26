@@ -29755,7 +29755,8 @@ local function updateScreen(dt)
 	if hunted then
 		strength = 0.38 + math.sin(os.clock() * 5) * 0.1
 	end
-	local pain = math.max(hurtFlash, health < 30 and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
+	local weak = health < 30 and player:GetAttribute("Status") ~= "Dead"
+	local pain = math.max(hurtFlash, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
 	if pain > strength then
 		color, strength = Color3.fromRGB(150, 14, 14), pain
 	end
@@ -29899,10 +29900,48 @@ fx.OnClientEvent:Connect(function(name, position)
 	end
 end)
 
+-- Fallen and late players watch a living friend until dawn ------------------------------
+
+local watched = nil
+
+local function livingHumanoid(friend)
+	if friend and friend ~= player and friend.Parent and friend:GetAttribute("Status") == "Alive" then
+		return friend.Character and friend.Character:FindFirstChildOfClass("Humanoid")
+	end
+	return nil
+end
+
+local function updateWatch()
+	if player:GetAttribute("Status") ~= "Dead" then
+		if watched then
+			watched = nil
+			player:SetAttribute("Watching", nil)
+			camera.CameraSubject = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		end
+		return
+	end
+	local humanoid = livingHumanoid(watched)
+	if not humanoid then
+		for _, friend in Players:GetPlayers() do
+			humanoid = livingHumanoid(friend)
+			if humanoid then
+				watched = friend
+				player:SetAttribute("Watching", friend.DisplayName) -- the HUD shows the name
+				break
+			end
+		end
+	end
+	if humanoid and camera.CameraSubject ~= humanoid then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.CameraSubject = humanoid
+	end
+end
+
 -- Loop -------------------------------------------------------------------------------
 
 RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
+	updateWatch()
 	updateLight(dt)
 	shadeGloom()
 	updateScreen(dt)
@@ -31466,6 +31505,9 @@ end
 
 local function updateStatusOverlay()
 	local status = getStringAttr(localPlayer, "Status", "Alive")
+	-- A fallen player watches a friend, so keep the view and the messages clear
+	downOverlay.BackgroundTransparency = status == "Dead" and 0.85 or 0.45
+	downCard.Position = UDim2.fromScale(0.5, status == "Dead" and 0.72 or 0.46)
 	if status == "Downed" then
 		downTitleLbl.Text = "You are down"
 		downTitleLbl.TextColor3 = C_DANGER_BRIGHT
@@ -31477,7 +31519,9 @@ local function updateStatusOverlay()
 	elseif status == "Dead" then
 		downTitleLbl.Text = "You will return at dawn"
 		downTitleLbl.TextColor3 = C_TEXT
-		downSubLbl.Visible = false
+		local friend = getStringAttr(localPlayer, "Watching", "")
+		downSubLbl.Text = "Watching " .. friend
+		downSubLbl.Visible = friend ~= ""
 		downOverlay.Visible = true
 		forgePanel.Visible = false
 	else
@@ -31727,7 +31771,7 @@ for _, kitAttr in ipairs({ "Kit_Bandage", "Kit_Palisade", "Kit_TorchStake" }) do
 	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
 end
 
-for _, statusAttr in ipairs({ "Status", "DownedEndsAt" }) do
+for _, statusAttr in ipairs({ "Status", "DownedEndsAt", "Watching" }) do
 	localPlayer:GetAttributeChangedSignal(statusAttr):Connect(updateStatusOverlay)
 end
 
@@ -31823,7 +31867,7 @@ end)
 			</Item>
 			<Item class="LocalScript" referent="RBX20">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- Keyboard, mouse and gamepad controls. Touch buttons live in the HUD.
+					<ProtectedString name="Source"><![CDATA[-- Keyboard, mouse and gamepad controls, and which prompt gets the key. Touch buttons live in the HUD.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -31917,6 +31961,81 @@ bind("Palisade", { K.Z, K.ButtonR1 }, send("Place", "Palisade"))
 bind("Torch", { K.X, K.ButtonL2 }, send("Place", "TorchStake"))
 
 context.Parent = ReplicatedStorage
+
+-- Roblox shows one prompt per key, the nearest. Without this, loot on the ground hides a
+-- fallen friend, or the Beacon from someone who brings fuel.
+local world = workspace:WaitForChild("World")
+local loot = workspace:WaitForChild("GroundItems")
+local STATIONS = {
+	{ Place = "Beacon", Part = "Bowl", Uses = { "Log", "Coal" } },
+	{ Place = "Cauldron", Part = "CookCore", Uses = { "RawMeat" } },
+	{ Place = "Stockpile", Part = "StockCore", Uses = Config.StockItems },
+	{ Place = "Forge", Part = "ForgeCore", Uses = {} },
+}
+
+local function enable(prompt, on)
+	if prompt.Enabled ~= on then
+		prompt.Enabled = on
+	end
+end
+
+local function carriesAny(ids)
+	for _, id in ids do
+		if (player:GetAttribute("Inv_" .. id) or 0) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function sortPrompts()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local function near(prompt)
+		return (prompt.Parent.Position - root.Position).Magnitude <= prompt.MaxActivationDistance
+	end
+
+	local friendDown = false
+	for _, other in Players:GetPlayers() do
+		local body = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		local prompt = body and body:FindFirstChild("RevivePrompt")
+		if prompt and other == player then
+			enable(prompt, false) -- nobody can revive themselves
+		elseif prompt and near(prompt) then
+			friendDown = true
+		end
+	end
+
+	local full = (player:GetAttribute("SatchelUsed") or 0) >= (player:GetAttribute("SatchelCap") or 0)
+	local lootWaits = friendDown
+	for _, station in STATIONS do
+		local place = world:FindFirstChild(station.Place)
+		local part = place and place:FindFirstChild(station.Part)
+		local prompt = part and part:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			enable(prompt, not friendDown)
+			if near(prompt) and (full or carriesAny(station.Uses)) then
+				lootWaits = true
+			end
+		end
+	end
+	for _, item in loot:GetChildren() do
+		local prompt = item:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			enable(prompt, not lootWaits)
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		sortPrompts()
+		task.wait(0.15)
+	end
+end)
 
 -- The HUD's touch Swing button fires the remote itself, so only add the animation
 task.spawn(function()
@@ -45321,7 +45440,8 @@ end
 
 local function dawn()
 	guard("Enemies", Enemies.endRaid)
-	State.set("Night", State.get("Night") + (bellRung and 2 or 1))
+	-- A bell night counts as 2, but never past the goal
+	State.set("Night", math.min(State.get("Night") + (bellRung and 2 or 1), Config.TargetNight))
 	State.notify("Dawn. The keep still stands", "good")
 	State.fx("dawn", Vector3.zero)
 	guard("Resources", Resources.regrow)

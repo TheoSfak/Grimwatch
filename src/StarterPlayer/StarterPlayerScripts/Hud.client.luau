@@ -1538,6 +1538,9 @@ end
 
 local function updateStatusOverlay()
 	local status = getStringAttr(localPlayer, "Status", "Alive")
+	-- A fallen player watches a friend, so keep the view and the messages clear
+	downOverlay.BackgroundTransparency = status == "Dead" and 0.85 or 0.45
+	downCard.Position = UDim2.fromScale(0.5, status == "Dead" and 0.72 or 0.46)
 	if status == "Downed" then
 		downTitleLbl.Text = "You are down"
 		downTitleLbl.TextColor3 = C_DANGER_BRIGHT
@@ -1549,7 +1552,9 @@ local function updateStatusOverlay()
 	elseif status == "Dead" then
 		downTitleLbl.Text = "You will return at dawn"
 		downTitleLbl.TextColor3 = C_TEXT
-		downSubLbl.Visible = false
+		local friend = getStringAttr(localPlayer, "Watching", "")
+		downSubLbl.Text = "Watching " .. friend
+		downSubLbl.Visible = friend ~= ""
 		downOverlay.Visible = true
 		forgePanel.Visible = false
 	else
@@ -1799,7 +1804,7 @@ for _, kitAttr in ipairs({ "Kit_Bandage", "Kit_Palisade", "Kit_TorchStake" }) do
 	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
 end
 
-for _, statusAttr in ipairs({ "Status", "DownedEndsAt" }) do
+for _, statusAttr in ipairs({ "Status", "DownedEndsAt", "Watching" }) do
 	localPlayer:GetAttributeChangedSignal(statusAttr):Connect(updateStatusOverlay)
 end
 

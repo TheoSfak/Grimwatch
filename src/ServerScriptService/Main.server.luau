@@ -208,7 +208,8 @@ end
 
 local function dawn()
 	guard("Enemies", Enemies.endRaid)
-	State.set("Night", State.get("Night") + (bellRung and 2 or 1))
+	-- A bell night counts as 2, but never past the goal
+	State.set("Night", math.min(State.get("Night") + (bellRung and 2 or 1), Config.TargetNight))
 	State.notify("Dawn. The keep still stands", "good")
 	State.fx("dawn", Vector3.zero)
 	guard("Resources", Resources.regrow)

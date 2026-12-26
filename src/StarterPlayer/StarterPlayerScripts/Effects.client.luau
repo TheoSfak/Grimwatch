@@ -177,7 +177,8 @@ local function updateScreen(dt)
 	if hunted then
 		strength = 0.38 + math.sin(os.clock() * 5) * 0.1
 	end
-	local pain = math.max(hurtFlash, health < 30 and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
+	local weak = health < 30 and player:GetAttribute("Status") ~= "Dead"
+	local pain = math.max(hurtFlash, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
 	if pain > strength then
 		color, strength = Color3.fromRGB(150, 14, 14), pain
 	end
@@ -321,10 +322,48 @@ fx.OnClientEvent:Connect(function(name, position)
 	end
 end)
 
+-- Fallen and late players watch a living friend until dawn ------------------------------
+
+local watched = nil
+
+local function livingHumanoid(friend)
+	if friend and friend ~= player and friend.Parent and friend:GetAttribute("Status") == "Alive" then
+		return friend.Character and friend.Character:FindFirstChildOfClass("Humanoid")
+	end
+	return nil
+end
+
+local function updateWatch()
+	if player:GetAttribute("Status") ~= "Dead" then
+		if watched then
+			watched = nil
+			player:SetAttribute("Watching", nil)
+			camera.CameraSubject = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		end
+		return
+	end
+	local humanoid = livingHumanoid(watched)
+	if not humanoid then
+		for _, friend in Players:GetPlayers() do
+			humanoid = livingHumanoid(friend)
+			if humanoid then
+				watched = friend
+				player:SetAttribute("Watching", friend.DisplayName) -- the HUD shows the name
+				break
+			end
+		end
+	end
+	if humanoid and camera.CameraSubject ~= humanoid then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.CameraSubject = humanoid
+	end
+end
+
 -- Loop -------------------------------------------------------------------------------
 
 RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
+	updateWatch()
 	updateLight(dt)
 	shadeGloom()
 	updateScreen(dt)

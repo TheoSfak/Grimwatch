@@ -1,4 +1,4 @@
--- Keyboard, mouse and gamepad controls. Touch buttons live in the HUD.
+-- Keyboard, mouse and gamepad controls, and which prompt gets the key. Touch buttons live in the HUD.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -92,6 +92,81 @@ bind("Palisade", { K.Z, K.ButtonR1 }, send("Place", "Palisade"))
 bind("Torch", { K.X, K.ButtonL2 }, send("Place", "TorchStake"))
 
 context.Parent = ReplicatedStorage
+
+-- Roblox shows one prompt per key, the nearest. Without this, loot on the ground hides a
+-- fallen friend, or the Beacon from someone who brings fuel.
+local world = workspace:WaitForChild("World")
+local loot = workspace:WaitForChild("GroundItems")
+local STATIONS = {
+	{ Place = "Beacon", Part = "Bowl", Uses = { "Log", "Coal" } },
+	{ Place = "Cauldron", Part = "CookCore", Uses = { "RawMeat" } },
+	{ Place = "Stockpile", Part = "StockCore", Uses = Config.StockItems },
+	{ Place = "Forge", Part = "ForgeCore", Uses = {} },
+}
+
+local function enable(prompt, on)
+	if prompt.Enabled ~= on then
+		prompt.Enabled = on
+	end
+end
+
+local function carriesAny(ids)
+	for _, id in ids do
+		if (player:GetAttribute("Inv_" .. id) or 0) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function sortPrompts()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local function near(prompt)
+		return (prompt.Parent.Position - root.Position).Magnitude <= prompt.MaxActivationDistance
+	end
+
+	local friendDown = false
+	for _, other in Players:GetPlayers() do
+		local body = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		local prompt = body and body:FindFirstChild("RevivePrompt")
+		if prompt and other == player then
+			enable(prompt, false) -- nobody can revive themselves
+		elseif prompt and near(prompt) then
+			friendDown = true
+		end
+	end
+
+	local full = (player:GetAttribute("SatchelUsed") or 0) >= (player:GetAttribute("SatchelCap") or 0)
+	local lootWaits = friendDown
+	for _, station in STATIONS do
+		local place = world:FindFirstChild(station.Place)
+		local part = place and place:FindFirstChild(station.Part)
+		local prompt = part and part:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			enable(prompt, not friendDown)
+			if near(prompt) and (full or carriesAny(station.Uses)) then
+				lootWaits = true
+			end
+		end
+	end
+	for _, item in loot:GetChildren() do
+		local prompt = item:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			enable(prompt, not lootWaits)
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		sortPrompts()
+		task.wait(0.15)
+	end
+end)
 
 -- The HUD's touch Swing button fires the remote itself, so only add the animation
 task.spawn(function()
