@@ -372,6 +372,13 @@ local bursts = {
 	bandage = { Color3.fromRGB(150, 226, 150), 16 },
 	revive = { Color3.fromRGB(255, 224, 140), 60 },
 	bellFall = { Color3.fromRGB(196, 170, 120), 40 },
+	goblinDown = { Color3.fromRGB(90, 84, 90), 16 },
+	orcDown = { Color3.fromRGB(90, 84, 90), 34 },
+	slam = { Color3.fromRGB(150, 128, 96), 34 },
+	alarm = { Color3.fromRGB(255, 214, 120), 18 },
+	blast = { Color3.fromRGB(255, 170, 70), 90 },
+	banner = { Color3.fromRGB(255, 190, 80), 60 },
+	milestone = { Color3.fromRGB(255, 200, 110), 100 },
 }
 
 local function burst(name, position)
@@ -411,6 +418,10 @@ fx.OnClientEvent:Connect(function(name, position)
 		whiteFlash, shake = 0.8, 0.6
 	elseif name == "kingArrive" then
 		shake = 1
+	elseif name == "blast" and distance < 90 then
+		whiteFlash, shake = distance < 45 and 0.5 or 0.2, 1
+	elseif (name == "slam" or name == "orcRage") and distance < 45 then
+		shake = math.max(shake, 0.5)
 	elseif name == "fell" and distance < 40 then
 		shake = 0.4
 	end

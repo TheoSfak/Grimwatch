@@ -9,6 +9,7 @@ local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local King = require(script.Parent.King)
+local Structures = require(script.Parent.Structures)
 local Wilds = require(script.Parent.Wilds)
 
 local Guns = {}
@@ -105,6 +106,7 @@ function Guns.shoot(player, aim)
 			* CFrame.Angles(rng:NextNumber(-spread, spread), rng:NextNumber(-spread, spread), 0)
 		local model, distance = firstOnLine(from, line.LookVector, gun.Range)
 		State.fx(gun.Powder and "tracer" or "bolt", muzzle, from + line.LookVector * distance)
+		Structures.shot(from, line.LookVector, distance)
 		if model then
 			hits[model] = (hits[model] or 0) + gun.Damage
 		end

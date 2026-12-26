@@ -63,6 +63,9 @@ local MESH = {
 	Sword2 = { "Sword", 1.4 },
 	Sword3 = { "Greatsword", 1.25 },
 	Lantern = { "Lantern", 1 },
+	-- Only for the pictures at the Craft Table
+	CookPot = { "Cauldron", 1 },
+	Table = { "Workbench", 1 },
 }
 
 -- Items made of blocks, or what to show while a mesh is missing. The first part is the main one
@@ -247,6 +250,94 @@ function BLOCKS.Bag()
 	}
 end
 
+-- A bag with a bedroll on top. The grand one has pockets too
+local function satchel(grand)
+	return function()
+		local list = BLOCKS.Bag()
+		table.insert(list, part(Tube, Vector3.new(grand and 2.2 or 1.7, 0.62, 0.62), at(0, 1.05, -0.05), grand and Color3.fromRGB(158, 44, 44) or LINEN, M.Fabric))
+		for _, side in { -1, 1 } do
+			table.insert(list, part(Tube, Vector3.new(0.14, 0.7, 0.7), at(0.5 * side, 1.05, -0.05), DARK_WOOD, M.Leather))
+			if grand then
+				table.insert(list, part(Block, Vector3.new(0.5, 0.8, 0.7), at(1.05 * side, -0.2, 0), Color3.fromRGB(112, 70, 40), M.Leather))
+				table.insert(list, part(Block, Vector3.new(0.2, 0.2, 0.1), at(1.05 * side, 0, 0.38), BRASS, M.Metal))
+			end
+		end
+		return list
+	end
+end
+BLOCKS.Satchel2 = satchel(false)
+BLOCKS.Satchel3 = satchel(true)
+
+function BLOCKS.Cloak()
+	local cloth, fur = Color3.fromRGB(112, 62, 52), Color3.fromRGB(190, 164, 134)
+	return {
+		part(Block, Vector3.new(1.5, 1.9, 0.5), at(0, -0.1, 0), cloth, M.Fabric),
+		part(Block, Vector3.new(0.9, 1.9, 0.44), at(-0.62, -0.25, 0) * tilt(0, 0, -12), cloth, M.Fabric),
+		part(Block, Vector3.new(0.9, 1.9, 0.44), at(0.62, -0.25, 0) * tilt(0, 0, 12), cloth, M.Fabric),
+		barrel(0.7, 0.62, at(-0.55, 0.9, 0), fur, M.Fabric),
+		barrel(0.7, 0.62, at(0.55, 0.9, 0), fur, M.Fabric),
+		barrel(0.76, 0.66, at(0, 0.82, 0.06), fur, M.Fabric),
+		part(Ball, Vector3.new(0.34, 0.34, 0.34), at(0, 0.62, 0.36), BRASS, M.Metal),
+	}
+end
+
+local function armour(chest, trim, material)
+	return function()
+		local list = {
+			part(Block, Vector3.new(1.5, 1.3, 0.9), at(0, 0.3, 0), chest, material),
+			part(Block, Vector3.new(1.2, 0.7, 0.8), at(0, -0.6, 0), chest, material),
+			part(Block, Vector3.new(1.4, 0.24, 0.94), at(0, -0.34, 0), trim, M.Metal),
+			part(Block, Vector3.new(0.16, 1.2, 0.1), at(0, 0.32, 0.46), trim, M.Metal),
+		}
+		for _, side in { -1, 1 } do
+			table.insert(list, part(Ball, Vector3.new(0.9, 0.9, 0.9), at(0.95 * side, 0.75, 0), chest, material))
+			table.insert(list, part(Block, Vector3.new(0.5, 0.16, 0.96), at(0.95 * side, 0.56, 0), trim, M.Metal))
+			table.insert(list, part(Block, Vector3.new(0.56, 0.7, 0.84), at(0.36 * side, -1.1, 0) * tilt(0, 0, 8 * side), chest, material))
+		end
+		return list
+	end
+end
+BLOCKS.Armor = armour(Color3.fromRGB(134, 86, 50), Color3.fromRGB(74, 46, 32), M.Leather)
+BLOCKS.Armor2 = armour(Color3.fromRGB(168, 176, 190), BRASS, M.Metal)
+
+-- The lantern in a golden ring
+function BLOCKS.Lantern2()
+	local lantern = ReplicatedStorage.Models.Lantern:Clone()
+	lantern.Size *= 1.5
+	lantern.CFrame = at()
+	return {
+		lantern,
+		part(Ball, Vector3.new(0.7, 0.7, 0.7), at(0, -0.15, 0), Color3.fromRGB(255, 190, 90), M.Neon),
+		post(0.16, 1.5, at(0, -lantern.Size.Y / 2, 0), BRASS, M.Metal),
+	}
+end
+
+function BLOCKS.LifeCandle()
+	return {
+		post(1.5, 0.7, at(0, -0.1, 0), Color3.fromRGB(240, 230, 204)),
+		post(0.2, 1.5, at(0, -0.9, 0), BRASS, M.Metal),
+		post(0.24, 0.9, at(0, 0.62, 0), Color3.fromRGB(226, 212, 180)),
+		part(Ball, Vector3.new(0.5, 0.5, 0.5), at(0, 1.05, 0), Color3.fromRGB(120, 214, 255), M.Neon),
+		part(Block, Vector3.new(0.3, 0.3, 0.3), at(0, 1.35, 0) * tilt(45, 0, 45), Color3.fromRGB(200, 240, 255), M.Neon),
+	}
+end
+
+-- A disc that faces +X
+function BLOCKS.Shield()
+	local list = {
+		part(Tube, Vector3.new(0.2, 2.3, 2.3), at(), Color3.fromRGB(128, 42, 40), M.Wood),
+		part(Tube, Vector3.new(0.16, 2.5, 2.5), at(-0.04, 0, 0), IRON, M.Metal),
+		part(Block, Vector3.new(0.08, 2.2, 0.3), at(0.1, 0, 0), LINEN, M.Wood),
+		part(Block, Vector3.new(0.08, 0.3, 2.2), at(0.1, 0, 0), LINEN, M.Wood),
+		part(Ball, Vector3.new(0.66, 0.66, 0.66), at(0.08, 0, 0), BRASS, M.Metal),
+	}
+	for i = 0, 3 do
+		local angle = math.rad(45 + i * 90)
+		table.insert(list, part(Ball, Vector3.new(0.2, 0.2, 0.2), at(0.12, math.sin(angle) * 0.98, math.cos(angle) * 0.98), BRASS, M.Metal))
+	end
+	return list
+end
+
 function BLOCKS.Hammer()
 	return {
 		post(2, 0.26, at(0, -0.3, 0), WOOD, M.Wood),
@@ -311,7 +402,7 @@ function ItemLook.make(id)
 	return main
 end
 
--- A picture of an item for a button
+-- A picture for a button. id: an item, or a model of something else, facing -Z
 function ItemLook.picture(parent, id)
 	local vp = Instance.new("ViewportFrame")
 	vp.Size = UDim2.fromScale(0.86, 0.86)
@@ -330,13 +421,27 @@ function ItemLook.picture(parent, id)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 
-	local ok, piece = pcall(ItemLook.make, id)
-	if ok then
-		local model = Instance.new("Model")
-		piece.Parent = model
+	local model
+	if typeof(id) == "Instance" then
+		model = id
+		for _, piece in model:GetDescendants() do
+			if piece:IsA("BasePart") and piece.Transparency == 1 then
+				piece:Destroy()
+			end
+		end
 		model.Parent = world
-		model.WorldPivot = piece.CFrame
-		model:PivotTo(CFrame.Angles(math.rad(14), math.rad(-36), math.rad(6)))
+		model:PivotTo(CFrame.Angles(math.rad(16), 0, 0) * CFrame.Angles(0, math.rad(148), 0))
+	else
+		local ok, piece = pcall(ItemLook.make, id)
+		if ok then
+			model = Instance.new("Model")
+			piece.Parent = model
+			model.Parent = world
+			model.WorldPivot = piece.CFrame
+			model:PivotTo(CFrame.Angles(math.rad(14), math.rad(id == "Shield" and -62 or -36), math.rad(6)))
+		end
+	end
+	if model then
 		local bbCf, bbSize = model:GetBoundingBox()
 		model:PivotTo(model:GetPivot() - bbCf.Position)
 

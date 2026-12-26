@@ -67,6 +67,19 @@ local FALL = {
 	} },
 }
 local GESTURE_TIME = 1.1
+local PICK_TIME, CRAFT_TIME, BLOCK_TIME, CHEER_TIME = 0.42, 0.95, 0.5, 1.7
+
+-- On one knee beside a fallen friend
+local KNEEL = {
+	Root = CFrame.new(0, -1.05, 0.1) * turn(-4), Waist = turn(-24), Neck = turn(-14),
+	RightHip = turn(-2), RightKnee = turn(-98), RightAnkle = turn(-34), LeftHip = turn(82), LeftKnee = turn(-86), LeftAnkle = turn(4),
+}
+-- Down to something on the ground, with the left hand
+local PICK = {
+	Root = CFrame.new(0, -0.55, 0), Waist = turn(-46, 14), Neck = turn(12), LeftShoulder = arm(72, -8), LeftElbow = turn(8),
+	RightHip = turn(38), LeftHip = turn(44), RightKnee = turn(-52), LeftKnee = turn(-58), RightAnkle = turn(12), LeftAnkle = turn(12),
+}
+local CHEER = { RightShoulder = arm(168, -8), RightElbow = turn(10), RightWrist = turn(0), LeftShoulder = turn(150, 0, -18), LeftElbow = turn(24), Waist = turn(10), Neck = turn(16) }
 
 -- Each swing: time, pose. The blow lands at 0.17
 local SWINGS = {
@@ -120,7 +133,7 @@ local function flinch(player, body)
 	body.HurtAt = os.clock()
 	body.HurtWay = from.Magnitude > 0.1 and root.CFrame:VectorToObjectSpace(from) or Vector3.zAxis
 	if player == me and player:GetAttribute("Status") == "Alive" then
-		root:ApplyImpulse(from * root.AssemblyMass * 20)
+		root:ApplyImpulse(from * root.AssemblyMass * (player:GetAttribute("HurtPush") or 20))
 	end
 	local flash = Instance.new("Highlight")
 	flash.FillColor = Color3.fromRGB(255, 70, 50)
@@ -149,6 +162,11 @@ local function add(player)
 	player:GetAttributeChangedSignal("Gesture"):Connect(function()
 		body.StartGesture = true
 	end)
+	for attribute, name in { Picks = "PickAt", Crafts = "CraftAt", Blocks = "BlockAt" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			body[name] = os.clock()
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(add)
@@ -350,6 +368,84 @@ local function gesturePose(body, joints)
 	end
 end
 
+local function blendTo(joints, moves, amount)
+	for name, target in moves do
+		if joints[name] then
+			joints[name].Transform = joints[name].Transform:Lerp(target, amount)
+		end
+	end
+end
+
+-- 0 to 1 and back, over a short move. rise and fall: seconds
+local function envelope(startedAt, length, rise, fall)
+	local time = startedAt and os.clock() - startedAt or math.huge
+	if time >= length then
+		return 0, time
+	end
+	return math.min(smooth(math.clamp(time / rise, 0, 1)), smooth(math.clamp((length - time) / fall, 0, 1))), time
+end
+
+-- Shivering, kneeling, picking up, hammering at the Craft Table, holding up the shield, cheering
+local function extraPoses(player, body, joints, dt)
+	local still = 1 - body.Run
+	local now = os.clock()
+	local cold = (player:GetAttribute("Cold") or 0) >= Config.Cold.Slow
+	body.Shiver = (body.Shiver or 0) + ((cold and 1 or 0) - (body.Shiver or 0)) * (1 - math.exp(-dt * 4))
+	if body.Shiver > 0.02 then
+		local tremble = math.sin(now * 44) * 2 + math.sin(now * 31) * 1.5
+		blendTo(joints, {
+			Waist = turn(-16 + tremble * 0.4, tremble * 0.5), Neck = turn(-10, tremble),
+			LeftShoulder = arm(46 + tremble, -44), LeftElbow = turn(104),
+			RightElbow = turn(74 + tremble),
+		}, body.Shiver * (0.3 + 0.7 * still))
+	end
+
+	local kneel = player:GetAttribute("Kneeling") and 1 or 0
+	body.Kneel = (body.Kneel or 0) + (kneel - (body.Kneel or 0)) * (1 - math.exp(-dt * 11))
+	if body.Kneel > 0.02 then
+		local wrap = math.sin(now * 7)
+		blendTo(joints, KNEEL, body.Kneel)
+		blendTo(joints, {
+			LeftShoulder = arm(58 + wrap * 10, -18 + wrap * 12), LeftElbow = turn(44),
+			RightShoulder = arm(54 - wrap * 10, 18 + wrap * 12), RightElbow = turn(48), RightWrist = turn(-60),
+		}, body.Kneel)
+	end
+
+	local pick = envelope(body.PickAt, PICK_TIME, 0.13, 0.24)
+	if pick > 0 then
+		-- While running only the back bends
+		for name, target in PICK do
+			local legs = string.find(name, "Hip") or string.find(name, "Knee") or string.find(name, "Ankle") or name == "Root"
+			if joints[name] then
+				joints[name].Transform = joints[name].Transform:Lerp(target, pick * (legs and still or 0.45 + 0.55 * still))
+			end
+		end
+	end
+
+	local craft, time = envelope(body.CraftAt, CRAFT_TIME, 0.12, 0.2)
+	if craft > 0 then
+		local beat = math.abs(math.cos(time * 10.5)) -- three blows
+		blendTo(joints, {
+			RightShoulder = arm(48 + beat * 62, 6), RightElbow = turn(34 + beat * 44), RightWrist = turn(-24),
+			LeftShoulder = arm(48, -10), LeftElbow = turn(34), Waist = turn(-14 + beat * 10, 8 - beat * 10), Neck = turn(-14),
+		}, craft)
+	end
+
+	local block = envelope(body.BlockAt, BLOCK_TIME, 0.06, 0.3)
+	if block > 0 then
+		blendTo(joints, { LeftShoulder = arm(84, 26), LeftElbow = turn(82), Waist = turn(-8, 18), Neck = turn(-8, -14), RightShoulder = arm(-24, 0) }, block)
+	end
+
+	local cheer
+	cheer, time = envelope(body.CheerAt, CHEER_TIME, 0.2, 0.35)
+	if cheer > 0 then
+		blendTo(joints, CHEER, cheer)
+		if joints.RightShoulder then
+			joints.RightShoulder.Transform *= turn(math.sin(time * 13) * 14 * cheer)
+		end
+	end
+end
+
 local function pose(player, body, dt)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -384,7 +480,7 @@ local function pose(player, body, dt)
 	-- The whole body leans into a run and into turns
 	local ahead = root.CFrame:VectorToObjectSpace(velocity)
 	local turning = root.AssemblyAngularVelocity.Y
-	local fast = math.clamp((speed - 15) / 8, 0, 1)
+	local fast = math.clamp((speed - 13.5) / 6, 0, 1)
 	body.LeanX = (body.LeanX or 0) + (math.clamp(-ahead.Z / 16, -1, 1.4) * (3 + 7 * fast) - (body.LeanX or 0)) * blend
 	body.LeanZ = (body.LeanZ or 0) + (math.clamp(turning * 1.6 * body.Run - ahead.X * 0.3, -9, 9) - (body.LeanZ or 0)) * blend * 0.7
 	if joints.Root then
@@ -442,6 +538,7 @@ local function pose(player, body, dt)
 	end
 
 	gesturePose(body, joints)
+	extraPoses(player, body, joints, dt)
 
 	-- Hit: the upper body is thrown away from the blow and comes back
 	local since = body.HurtAt and os.clock() - body.HurtAt or 1
@@ -460,6 +557,19 @@ local function pose(player, body, dt)
 		end
 	end
 end
+
+-- Everybody near the fire cheers when it grows, and when 50 more nights are behind them
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx").OnClientEvent:Connect(function(name)
+	if name ~= "levelUp" and name ~= "milestone" then
+		return
+	end
+	for player, body in bodies do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position * Vector3.new(1, 0, 1)).Magnitude < 45 then
+			body.CheerAt = os.clock() + math.random() * 0.25
+		end
+	end
+end)
 
 -- After Roblox has set its own animation for this frame, before the body moves
 RunService.PreSimulation:Connect(function(dt)

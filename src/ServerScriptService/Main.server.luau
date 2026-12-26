@@ -1,5 +1,5 @@
 -- In a lobby server this only starts the lobby. In a server that a wagon was sent to, it runs the
--- game: waits for the riders, then day, night, dawn until the run is won or lost.
+-- game: waits for the riders, then day, night, dawn, again and again until nobody stands.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -258,7 +258,7 @@ end
 local function startRaid(raid)
 	local earlier = raid - 1
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
-	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier)
+	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier, raid)
 end
 
 local passing = 1 -- nights that this night counts for
@@ -270,13 +270,15 @@ local function night()
 	State.notify("Night " .. number .. " falls", "danger")
 	State.fx("nightfall", Vector3.zero)
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
-	guard("Enemies", Enemies.fillWolves)
+	guard("Enemies", Enemies.fillWilds)
 	guard("Houses", Houses.nightfall)
 
-	local reached = math.min(number - 1 + passing, Config.TargetNight)
-	local raidNumber = math.floor(reached / Config.RaidEvery)
+	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
 	local raid = raidNumber > math.floor((number - 1) / Config.RaidEvery)
 	local raidAt = Config.NightSeconds - 25
+	if not raid then
+		guard("Enemies", Enemies.sendThieves)
+	end
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
@@ -300,13 +302,29 @@ local function night()
 	return survived
 end
 
+-- Every 50 nights: what hunts gets stronger, and the keep gets a reward by the fire
+local function milestone(tier)
+	Enemies.harden()
+	State.notify(tier * Config.Harder.Every .. " nights! What hunts you is stronger now. A reward lies by the fire", "good")
+	State.fx("milestone", Vector3.new(0, 6, 0))
+	local x = -7
+	for id, amount in Config.Harder.Reward do
+		Items.drop(id, Vector3.new(x, 6, 14), amount)
+		x += 7
+	end
+end
+
 local function dawn()
 	guard("Enemies", Enemies.endRaid)
-	State.set("Night", math.min(State.get("Night") + passing, Config.TargetNight))
+	local before = State.tier()
+	State.set("Night", State.get("Night") + passing)
 	State.notify(passing > 1 and "Dawn. " .. passing .. " nights have passed" or "Dawn. The keep still stands", "good")
+	if State.tier() > before then
+		guard("Harder", milestone, State.tier())
+	end
 	State.fx("dawn", Vector3.zero)
 	guard("Resources", Resources.regrow)
-	guard("Enemies", Enemies.fillWolves)
+	guard("Enemies", Enemies.fillWilds)
 	guard("Enemies", Enemies.fillGuards)
 	guard("Structures", Structures.dawn)
 	guard("Children", Children.dawn)
@@ -346,12 +364,12 @@ local function startRun()
 	until not found
 end
 
-local function finish(won)
+local function finish()
 	setBell(false)
 	State.set("Phase", "Ended")
 	State.set("VowOffer", 0)
 	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay
-	State.remotes.RunEnded:FireAllClients(won, State.get("Night"), restartAt)
+	State.remotes.RunEnded:FireAllClients(State.get("Night"), restartAt)
 	-- With nobody left there is no end screen to wait for
 	while next(ready) and workspace:GetServerTimeNow() < restartAt do
 		task.wait(0.25)
@@ -396,20 +414,9 @@ while true do
 		waitForRiders()
 	end
 	startRun()
-	local won = false
-	while true do
-		if not day() then
-			break
-		end
-		if not night() then
-			break
-		end
+	while day() and night() do
 		dawn()
-		if State.get("Night") >= Config.TargetNight then
-			won = true
-			break
-		end
 		PlayerSystem.spawnWaiting()
 	end
-	finish(won)
+	finish()
 end

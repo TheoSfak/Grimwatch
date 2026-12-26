@@ -1,4 +1,4 @@
--- Wolves, Oathbroken raiders and the keepers of the lost children.
+-- Wolves, goblins, orcs, Oathbroken raiders and the keepers of the lost children.
 
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -22,6 +22,7 @@ Enemies.folder = folder
 local active = {} -- model -> enemy
 local campCleared = {} -- landmark name -> night its guards were found dead
 local rng = Random.new()
+local thievesAt = nil -- when goblins come for the stockpile
 
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -81,11 +82,11 @@ end
 
 Enemies.steer = steer
 
-local function healthBar(model, root)
+local function healthBar(model, root, height)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
 	gui.Size = UDim2.fromScale(3.4, 0.4)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height or 3.6, 0)
 	gui.MaxDistance = 70
 	gui.Enabled = false
 	local back = Instance.new("Frame")
@@ -110,16 +111,21 @@ local makers = {
 		return Rigs.wolf(speed, "AlphaWolf", 1.4)
 	end,
 	Bear = Rigs.bear,
+	Goblin = Rigs.goblin,
+	Orc = Rigs.orc,
 	Oathbroken = Rigs.oathbroken,
 }
 
+-- toughness: for raiders. On top of it, everything gets stronger as the nights pass
 function Enemies.spawn(kind, position, toughness)
 	local stats = Config.Enemies[kind]
+	local tier = State.tier()
+	local health = stats.Health * (toughness or 1) * (1 + Config.Harder.Health * tier)
 	local model, humanoid = makers[kind](stats.Speed)
 	local root = model.PrimaryPart
 	model:SetAttribute("Kind", "Enemy")
 	model:PivotTo(CFrame.new(position + Vector3.new(0, 4, 0)))
-	local gui, fill = healthBar(model, root)
+	local gui, fill = healthBar(model, root, stats.Bar)
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
 	model:SetAttribute("Windup", stats.Windup)
@@ -139,8 +145,11 @@ function Enemies.spawn(kind, position, toughness)
 		Model = model,
 		Root = root,
 		Humanoid = humanoid,
-		Health = stats.Health * (toughness or 1),
-		MaxHealth = stats.Health * (toughness or 1),
+		Tier = tier,
+		Health = health,
+		MaxHealth = health,
+		Damage = stats.Damage * (1 + Config.Harder.Damage * tier),
+		Speed = stats.Speed,
 		Home = position,
 		Turn = turn,
 		NextAttack = 0,
@@ -157,11 +166,32 @@ end
 function Enemies.count(kind)
 	local total = 0
 	for _, enemy in active do
-		if enemy.Kind == kind and not enemy.Keeper and not enemy.Camp and not enemy.Pack then
+		if enemy.Kind == kind and not enemy.Keeper and not enemy.Camp and not enemy.Pack and not enemy.Raid and not enemy.Thief then
 			total += 1
 		end
 	end
 	return total
+end
+
+-- The ones that are already out there get stronger too
+function Enemies.harden()
+	local tier = State.tier()
+	for _, enemy in active do
+		local more = (1 + Config.Harder.Health * tier) / (1 + Config.Harder.Health * enemy.Tier)
+		enemy.Tier = tier
+		enemy.Health *= more
+		enemy.MaxHealth *= more
+		enemy.Damage = enemy.Stats.Damage * (1 + Config.Harder.Damage * tier)
+	end
+end
+
+function Enemies.near(position, reach)
+	for _, enemy in active do
+		if State.flatDistance(enemy.Root.Position, position) < reach then
+			return true
+		end
+	end
+	return false
 end
 
 local function remove(enemy)
@@ -184,6 +214,73 @@ end
 
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
+local POCKETS = { "Coal", "Iron", "Berries", "Iron", "Coal", "Powder" } -- what goblins carry around
+
+local function dropLoot(enemy, at)
+	local animal = LOOT[enemy.Kind]
+	if animal then
+		Items.drop("RawMeat", at, animal[1])
+		Items.drop("Pelt", at, animal[2])
+	elseif enemy.Kind == "Goblin" then
+		if rng:NextNumber() < 0.6 then
+			Items.drop(POCKETS[rng:NextInteger(1, #POCKETS)], at, 1)
+		end
+	elseif enemy.Kind == "Orc" then
+		Items.drop("Iron", at, 3)
+		Items.drop("Pelt", at, 1)
+		if rng:NextNumber() < 0.4 then
+			Items.drop("Powder", at, 1)
+		end
+		if rng:NextNumber() < 0.3 then
+			Items.drop("Sigil", at, 1)
+		end
+	else
+		Items.drop("Iron", at, 2)
+		Items.drop("Coal", at, 1)
+		if enemy.Camp or rng:NextNumber() < 0.5 then
+			Items.drop("Sigil", at, 1)
+		end
+		if rng:NextNumber() < 0.35 then
+			Items.drop("Powder", at, 1)
+		end
+	end
+end
+
+-- What a thief took from the stockpile falls out of its hands
+local function dropStolen(enemy)
+	local loot = enemy.Loot
+	if loot then
+		enemy.Loot = nil
+		enemy.Model:SetAttribute("Loot", nil)
+		Rigs.empty(enemy.Model)
+		Items.drop(loot.Id, enemy.Root.Position, loot.Amount)
+		State.notify("The goblin dropped the " .. Config.Items[loot.Id].Name, "good")
+	end
+end
+
+local function scare(enemy, seconds)
+	enemy.ScaredUntil = os.clock() + seconds
+	enemy.Model:SetAttribute("Scared", true)
+end
+
+-- Goblins are brave together. When too few are left, they run
+local function loseCourage(fallen)
+	local mates = {}
+	for _, enemy in active do
+		if enemy ~= fallen and enemy.Kind == "Goblin" and not enemy.Thief and State.flatDistance(enemy.Root.Position, fallen.Root.Position) < Config.Goblins.Courage then
+			table.insert(mates, enemy)
+		end
+	end
+	if #mates <= 2 then
+		for _, mate in mates do
+			scare(mate, Config.Goblins.ScaredSeconds)
+		end
+	end
+end
+
+local HURT = { Oathbroken = "hitMetal" }
+local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown" }
+local WEIGHT = { Bear = 0.45, Orc = 0.2, Goblin = 1.35 } -- how far a blow throws them
 
 -- force: how hard a shot throws it back
 function Enemies.damage(model, amount, attacker, force)
@@ -191,12 +288,15 @@ function Enemies.damage(model, amount, attacker, force)
 	if not enemy then
 		return
 	end
+	if attacker and State.brave() then
+		amount *= Config.Banner.Damage
+	end
 	enemy.Health -= amount
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
 	enemy.Bar.Enabled = true
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
-	State.fx(enemy.Kind == "Oathbroken" and "hitMetal" or "hit", enemy.Root.Position)
+	State.fx(HURT[enemy.Kind] or "hit", enemy.Root.Position)
 	-- Small knockback. A trap has no attacker
 	local root = attacker and State.rootOf(attacker)
 	if root then
@@ -204,28 +304,26 @@ function Enemies.damage(model, amount, attacker, force)
 		push = Vector3.new(push.X, 0, push.Z)
 		if push.Magnitude > 0.1 then
 			enemy.Model:SetAttribute("HurtFrom", push.Unit)
-			enemy.Root:ApplyImpulse((push.Unit * (force or 26) * (enemy.Kind == "Bear" and 0.45 or 1) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			enemy.Root:ApplyImpulse((push.Unit * (force or 26) * (WEIGHT[enemy.Kind] or 1) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
 		end
 	end
 	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
-		State.fx(enemy.Kind == "Oathbroken" and "raiderDown" or "wolfDown", at)
-		local loot = LOOT[enemy.Kind]
-		if loot then
-			Items.drop("RawMeat", at, loot[1])
-			Items.drop("Pelt", at, loot[2])
-		else
-			Items.drop("Iron", at, 2)
-			Items.drop("Coal", at, 1)
-			if enemy.Camp or rng:NextNumber() < 0.5 then
-				Items.drop("Sigil", at, 1)
-			end
-			if rng:NextNumber() < 0.35 then
-				Items.drop("Powder", at, 1)
-			end
+		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
+		dropStolen(enemy)
+		dropLoot(enemy, at)
+		if enemy.Kind == "Goblin" then
+			loseCourage(enemy)
 		end
 		die(enemy)
+	elseif enemy.Stats.Rage and not enemy.Raging and enemy.Health < enemy.MaxHealth * enemy.Stats.Rage then
+		-- It stops, beats its chest and comes on faster
+		enemy.Raging = true
+		enemy.Speed = enemy.Stats.Speed * enemy.Stats.RageSpeed
+		enemy.HeldUntil = math.max(enemy.HeldUntil or 0, os.clock() + 1.1)
+		enemy.Model:SetAttribute("Rage", true)
+		State.fx("orcRage", enemy.Root.Position)
 	end
 end
 
@@ -234,11 +332,58 @@ local function nearestPlayer(position, reach, avoidLight)
 	for _, player in State.alivePlayers() do
 		local at = State.rootOf(player).Position
 		local distance = State.flatDistance(at, position)
-		if distance < bestDistance and not (avoidLight and Beacon.isSafe(at)) then
+		if distance < bestDistance and not (avoidLight and Beacon.isSafe(at)) and not State.isHidden(at) then
 			best, bestDistance = player, distance
 		end
 	end
 	return best, bestDistance
+end
+
+-- A straw man nearby fools them
+local function decoyNear(position, avoidLight)
+	local best, bestDistance = nil, Config.StrawMan.Reach
+	for _, piece in workspace.Built:GetChildren() do
+		if piece:GetAttribute("Piece") == "StrawMan" then
+			local at = piece:GetPivot().Position
+			local distance = State.flatDistance(at, position)
+			if distance < bestDistance and not (avoidLight and Beacon.isSafe(at)) then
+				best, bestDistance = piece, distance
+			end
+		end
+	end
+	return best
+end
+
+-- A target is a player or a straw man
+local function spotOf(target)
+	if target:IsA("Player") then
+		local root = State.isAlive(target) and State.rootOf(target)
+		return root and root.Position
+	end
+	return target.Parent and target:GetPivot().Position + Vector3.new(0, 3, 0)
+end
+
+local function hitWall(wall, damage)
+	local at = wall:GetPivot().Position
+	local health = wall:GetAttribute("Health") - damage
+	wall:SetAttribute("Health", health)
+	State.fx("chop", at + Vector3.new(0, 3, 0))
+	if health <= 0 then
+		State.fx("wallBreak", at)
+		wall:Destroy()
+	end
+end
+
+-- An orc's blow hits everyone in front of it
+local function sweep(enemy)
+	local stats, root = enemy.Stats, enemy.Root
+	State.fx("slam", root.CFrame * Vector3.new(0, -root.Size.Y / 2 - 1.5, -stats.Stand))
+	for _, player in State.alivePlayers() do
+		local way = (State.rootOf(player).Position - root.Position) * Vector3.new(1, 0, 1)
+		if way.Magnitude <= stats.Range + 1.2 and (way.Magnitude < 2 or way.Unit:Dot(root.CFrame.LookVector) > 0.25) then
+			PlayerSystem.damage(player, enemy.Damage, State.rootOf(player).Position, root.Position, stats.Push)
+		end
+	end
 end
 
 local function strike(enemy, target)
@@ -252,15 +397,22 @@ local function strike(enemy, target)
 	enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
 	-- The blow lands after the wind-up, and only on someone who is still there
 	task.delay(stats.Windup, function()
-		local root = State.isAlive(target) and State.rootOf(target)
-		if active[enemy.Model] ~= enemy or os.clock() < (enemy.HeldUntil or 0) or not root then
+		if active[enemy.Model] ~= enemy or os.clock() < (enemy.HeldUntil or 0) then
 			return
 		end
-		if State.flatDistance(root.Position, enemy.Root.Position) <= stats.Range + 0.8 then
-			PlayerSystem.damage(target, stats.Damage, root.Position, enemy.Root.Position)
+		if stats.Sweep then
+			sweep(enemy)
 		end
-		if enemy.Kind == "Wolf" or enemy.Kind == "AlphaWolf" then
-			enemy.BackUntil = os.clock() + 0.65 -- wolves jump back after a bite
+		local spot = spotOf(target)
+		if spot and State.flatDistance(spot, enemy.Root.Position) <= stats.Range + 0.8 then
+			if target:IsA("Model") then
+				hitWall(target, stats.Wall or enemy.Damage)
+			elseif not stats.Sweep then
+				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position)
+			end
+		end
+		if stats.Hop then
+			enemy.BackUntil = os.clock() + stats.Hop
 		end
 	end)
 end
@@ -277,12 +429,12 @@ end
 -- It never walks into them, and it steps back when they come too close
 local function fight(enemy, target)
 	local stats = enemy.Stats
-	local at, goal = enemy.Root.Position, State.rootOf(target).Position
+	local at, goal = enemy.Root.Position, spotOf(target)
 	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
 	local distance = away.Magnitude
 	if distance < 0.1 or distance > stats.Stand + 5 or workspace:Raycast(at, goal - at, sightParams) then
 		look(enemy, nil)
-		enemy.Humanoid.WalkSpeed = stats.Speed
+		enemy.Humanoid.WalkSpeed = enemy.Speed
 		steer(enemy, goal)
 		return
 	end
@@ -295,7 +447,7 @@ local function fight(enemy, target)
 	end
 	local stand = stats.Stand + (now < enemy.BackUntil and 3 or 0)
 	if math.abs(distance - stand) > 0.5 then
-		enemy.Humanoid.WalkSpeed = distance > stand and stats.Speed or stats.Speed * 0.75
+		enemy.Humanoid.WalkSpeed = distance > stand and enemy.Speed or enemy.Speed * 0.75
 		enemy.Humanoid:MoveTo(goal + away * stand)
 	else
 		enemy.Humanoid:MoveTo(at)
@@ -305,13 +457,43 @@ local function fight(enemy, target)
 	end
 end
 
-local function stepWolf(enemy)
+-- Away from whoever is closest
+local function runAway(enemy)
+	local at = enemy.Root.Position
+	local player = nearestPlayer(at, 60, false)
+	local away = player and at - State.rootOf(player).Position or enemy.Home - at
+	away = Vector3.new(away.X, 0, away.Z)
+	look(enemy, nil)
+	enemy.Humanoid.WalkSpeed = enemy.Stats.Flee or enemy.Speed
+	if away.Magnitude > 1 then
+		enemy.Humanoid:MoveTo(at + away.Unit * 16)
+	end
+end
+
+local function isScared(enemy)
+	if not enemy.ScaredUntil then
+		return false
+	elseif os.clock() < enemy.ScaredUntil then
+		return true
+	end
+	enemy.ScaredUntil = nil
+	enemy.Model:SetAttribute("Scared", nil)
+	return false
+end
+
+-- Wolves, goblins and orcs in the wild
+local function stepBeast(enemy)
+	if isScared(enemy) then
+		runAway(enemy)
+		return
+	end
 	local at = enemy.Root.Position
 	local night = State.isNight()
-	local target
-	if enemy.Angry and os.clock() < enemy.AngryUntil and State.isAlive(enemy.Angry) then
+	local target = decoyNear(at, true)
+	if not target and enemy.Angry and os.clock() < enemy.AngryUntil and State.isAlive(enemy.Angry) then
 		target = enemy.Angry
-		if Beacon.isSafe(State.rootOf(target).Position) then
+		local spot = State.rootOf(target).Position
+		if Beacon.isSafe(spot) or State.isHidden(spot) then
 			target = nil
 		end
 	end
@@ -322,9 +504,9 @@ local function stepWolf(enemy)
 		return
 	end
 	look(enemy, nil)
-	-- Fire scares wolves away
+	-- Fire scares them away
 	if Beacon.isSafe(at) then
-		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
+		enemy.Humanoid.WalkSpeed = enemy.Speed
 		-- The light has grown over their den, so they move further out
 		if State.flatDistance(enemy.Home, Vector3.zero) < State.get("SafeRadius") + 8 then
 			local out = Vector3.new(enemy.Home.X, 0, enemy.Home.Z)
@@ -336,7 +518,7 @@ local function stepWolf(enemy)
 	end
 	if os.clock() > enemy.NextWander then
 		enemy.NextWander = os.clock() + rng:NextNumber(4, 9)
-		enemy.Humanoid.WalkSpeed = 6
+		enemy.Humanoid.WalkSpeed = 5
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local distance = rng:NextNumber(6, 22)
 		enemy.Wander = enemy.Home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
@@ -358,7 +540,7 @@ end
 local function stepRaider(enemy)
 	local at = enemy.Root.Position
 	-- They cannot smother the Beacon, so they come for the people, even into the light
-	local target = nearestPlayer(at, math.huge, false)
+	local target = decoyNear(at, false) or nearestPlayer(at, math.huge, false)
 	if target then
 		fight(enemy, target)
 	else
@@ -370,20 +552,73 @@ local function stepRaider(enemy)
 	-- Break walls that are in the way
 	local wall = nearbyWall(at)
 	if wall and os.clock() >= enemy.NextAttack then
-		enemy.NextAttack = os.clock() + enemy.Stats.Cooldown
-		local health = wall:GetAttribute("Health") - 20
-		wall:SetAttribute("Health", health)
-		State.fx("chop", wall:GetPivot().Position)
-		if health <= 0 then
-			State.fx("wallBreak", wall:GetPivot().Position)
-			wall:Destroy()
+		local stats = enemy.Stats
+		enemy.NextAttack = os.clock() + stats.Cooldown
+		enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
+		task.delay(stats.Windup, function()
+			if active[enemy.Model] == enemy and wall.Parent and os.clock() >= (enemy.HeldUntil or 0) then
+				hitWall(wall, stats.Wall or 20)
+			end
+		end)
+	end
+end
+
+-- Sneaks to the stockpile, takes what it can carry and runs for the dark
+local function stepThief(enemy)
+	local at = enemy.Root.Position
+	look(enemy, nil)
+	if enemy.Loot and State.isHidden(at) then
+		dropStolen(enemy) -- it sees nothing in the smoke
+		enemy.LeaveAt = 0
+	end
+	if enemy.Loot or os.clock() > enemy.LeaveAt then
+		local edge = State.get("WorldRadius")
+		if State.flatDistance(at, Vector3.zero) > edge - 8 then
+			if enemy.Loot then
+				State.notify("A goblin got away with " .. enemy.Loot.Amount .. " " .. Config.Items[enemy.Loot.Id].Name, "danger")
+			end
+			remove(enemy)
+			return
+		end
+		local out = Vector3.new(at.X, 0, at.Z)
+		out = (out.Magnitude > 1 and out.Unit or Vector3.xAxis) * (edge + 4)
+		enemy.Humanoid.WalkSpeed = enemy.Stats.Flee
+		steer(enemy, Items.groundAt(out.X, out.Z))
+		return
+	end
+	local goal = workspace.World.Stockpile.StockCore.Position
+	if State.flatDistance(at, goal) > 7 then
+		enemy.Humanoid.WalkSpeed = enemy.Speed
+		steer(enemy, goal)
+		return
+	end
+	local found = {}
+	for _, id in Config.StockItems do
+		if State.get("Stock_" .. id) > 0 then
+			table.insert(found, id)
 		end
 	end
+	if #found == 0 then
+		enemy.LeaveAt = 0
+		return
+	end
+	local id = found[rng:NextInteger(1, #found)]
+	local amount = math.min(Config.Thieves.Take, State.get("Stock_" .. id))
+	State.set("Stock_" .. id, State.get("Stock_" .. id) - amount)
+	enemy.Loot = { Id = id, Amount = amount }
+	enemy.Model:SetAttribute("Loot", id)
+	Rigs.carry(enemy.Model, id)
+	State.fx("goblinLaugh", at)
+	State.notify("A goblin took " .. amount .. " " .. Config.Items[id].Name .. " from the stockpile. Catch it!", "danger")
 end
 
 -- Guards and keepers hold their place and never march on the keep
 local function stepGuard(enemy)
 	local at = enemy.Root.Position
+	if isScared(enemy) then
+		runAway(enemy)
+		return
+	end
 	local target = nearestPlayer(at, 42, false)
 	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) >= 60 then
 		target = nil
@@ -406,7 +641,7 @@ local function randomEdge(radius)
 	return Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
 end
 
-function Enemies.fillWolves()
+local function fillWolves()
 	local wanted = Config.WolfCount[State.get("BeaconLevel")] or 4
 	wanted += Config.WolvesPerFriend * math.max(#Players:GetPlayers() - 1, 0)
 	for _ = 1, wanted - Enemies.count("Wolf") do
@@ -414,22 +649,98 @@ function Enemies.fillWolves()
 		for _ = 1, 12 do
 			local spot = randomEdge(rng:NextNumber(math.max(85, State.get("SafeRadius") + 22), State.get("WorldRadius") - 12))
 			if not nearestPlayer(spot, 60, false) then
-				Enemies.spawn("Wolf", spot, 1 + Config.WolfHealthGrowth * State.get("Night"))
+				Enemies.spawn("Wolf", spot)
 				break
 			end
 		end
 	end
 end
 
-function Enemies.spawnRaid(amount, toughness)
+-- A place in the wild with nobody around, or nil
+local function wildSpot(inner)
+	local outer = State.get("WorldRadius") - 14
+	inner = math.max(inner, State.get("SafeRadius") + 26)
+	if inner >= outer then
+		return nil
+	end
+	for _ = 1, 12 do
+		local spot = randomEdge(rng:NextNumber(inner, outer))
+		if not nearestPlayer(spot, 65, false) then
+			return spot
+		end
+	end
+	return nil
+end
+
+function Enemies.fillWilds()
+	fillWolves()
+	local night, level = State.get("Night"), State.get("BeaconLevel")
+	local goblins, orcs = Config.Goblins, Config.Orcs
+	if night >= goblins.From then
+		-- A new pack only comes when an old one is gone
+		for _ = 1, goblins.Packs[level] - math.ceil(Enemies.count("Goblin") / goblins.Pack) do
+			local spot = wildSpot(90)
+			for i = 1, spot and goblins.Pack or 0 do
+				local at = Items.groundAt(spot.X + math.cos(i * 2.1) * 4, spot.Z + math.sin(i * 2.1) * 4)
+				Enemies.spawn("Goblin", at).Home = spot
+			end
+		end
+	end
+	if night >= orcs.From then
+		for _ = 1, orcs.Count[level] - Enemies.count("Orc") do
+			local spot = wildSpot(orcs.Inner)
+			if spot then
+				Enemies.spawn("Orc", spot)
+			end
+		end
+	end
+end
+
+-- After dark, on some nights
+function Enemies.sendThieves()
+	local thieves = Config.Thieves
+	local stock = 0
+	for _, id in Config.StockItems do
+		stock += State.get("Stock_" .. id)
+	end
+	if State.get("Night") < thieves.From or stock < thieves.Stock or rng:NextNumber() > thieves.Chance then
+		return
+	end
+	thievesAt = os.clock() + rng:NextNumber(10, 28)
+end
+
+function Enemies.spawnThieves()
+	local thieves = Config.Thieves
+	local amount = math.min(thieves.Amount + #State.alivePlayers() // 2, thieves.Most)
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local radius = math.min(State.get("SafeRadius") + 34, State.get("WorldRadius") - 16)
+	for i = 1, amount do
+		local at = angle + i * 5 / radius
+		local thief = Enemies.spawn("Goblin", Items.groundAt(math.cos(at) * radius, math.sin(at) * radius))
+		thief.Thief = true
+		thief.LeaveAt = os.clock() + thieves.GiveUp
+	end
+	State.notify("Goblins sneak towards the stockpile!", "danger")
+	State.fx("goblinLaugh", Vector3.new(math.cos(angle) * radius, 4, math.sin(angle) * radius))
+end
+
+-- number: 1 for the first raid. Later ones bring goblins and orcs
+function Enemies.spawnRaid(amount, toughness, number)
+	if amount > Config.RaidMost then
+		toughness *= amount / Config.RaidMost
+		amount = Config.RaidMost
+	end
+	local orcs = math.min(number // Config.RaidOrcs + (number >= 2 and 1 or 0), amount // 3)
+	amount -= orcs -- an orc takes the place of two
 	local gate = rng:NextInteger(0, 3)
 	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
+		local kind = i <= orcs and "Orc" or (number >= 2 and i % Config.RaidGoblins == 0) and "Goblin" or "Oathbroken"
 		local side = i % sides -- a big raid comes from two opposite gates
 		local row = math.ceil(i / sides)
 		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
 		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, math.max(112, State.get("SafeRadius") + 12))
-		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z), toughness)
+		Enemies.spawn(kind, Items.groundAt(at.X, at.Z), toughness).Raid = true
 	end
 end
 
@@ -452,7 +763,7 @@ function Enemies.fillGuards()
 			for i = 1, amount do
 				local angle = i / amount * math.pi * 2 + 0.6
 				local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + 6 + math.sin(angle) * 9)
-				Enemies.spawn("Oathbroken", at, 1 + Config.WolfHealthGrowth * night).Camp = name
+				Enemies.spawn("Oathbroken", at).Camp = name
 			end
 		end
 	end
@@ -464,7 +775,7 @@ function Enemies.spawnKeepers(index, info, centre)
 	for i = 1, amount do
 		local angle = i / amount * math.pi * 2
 		local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + math.sin(angle) * 9)
-		local enemy = Enemies.spawn(info.Keeper, at, 1 + Config.WolfHealthGrowth * State.get("Night"))
+		local enemy = Enemies.spawn(info.Keeper, at)
 		enemy.Keeper = index
 		Rigs.collar(enemy.Model, info.Keeper, info.Color)
 	end
@@ -472,12 +783,12 @@ end
 
 -- Something that lives in an old house. It stays close to it
 function Enemies.spawnSquatter(kind, position, house)
-	Enemies.spawn(kind, position, 1 + Config.WolfHealthGrowth * State.get("Night")).Camp = house
+	Enemies.spawn(kind, position).Camp = house
 end
 
 -- Wolves that come to a loud noise. They run straight to it
 function Enemies.spawnPack(position, noise)
-	local enemy = Enemies.spawn("Wolf", position, 1 + Config.WolfHealthGrowth * State.get("Night"))
+	local enemy = Enemies.spawn("Wolf", position)
 	enemy.Pack = true
 	enemy.Home = noise
 	enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
@@ -523,9 +834,28 @@ function Enemies.prick(position, spikes)
 	return #touched
 end
 
+-- A powder keg goes off
+function Enemies.blast(position, keg)
+	local caught = {}
+	for model, enemy in active do
+		if State.flatDistance(enemy.Root.Position, position) < keg.Radius then
+			table.insert(caught, { Model = model, Enemy = enemy })
+		end
+	end
+	for _, item in caught do
+		local root = item.Enemy.Root
+		local push = (root.Position - position) * Vector3.new(1, 0, 1)
+		push = push.Magnitude > 0.1 and push.Unit or Vector3.xAxis
+		item.Model:SetAttribute("HurtFrom", push)
+		root:ApplyImpulse((push * keg.Push * (WEIGHT[item.Enemy.Kind] or 1) + Vector3.new(0, 26, 0)) * root.AssemblyMass)
+		Enemies.damage(item.Model, keg.Damage)
+	end
+	return #caught
+end
+
 function Enemies.endRaid()
 	for _, enemy in active do
-		if enemy.Kind == "Oathbroken" and not enemy.Camp then
+		if enemy.Raid then
 			State.fx("raiderDown", enemy.Root.Position)
 			remove(enemy)
 		end
@@ -536,12 +866,19 @@ function Enemies.reset()
 	folder:ClearAllChildren()
 	table.clear(active)
 	table.clear(campCleared)
-	Enemies.fillWolves()
+	thievesAt = nil
+	Enemies.fillWilds()
 	Enemies.fillGuards()
 end
 
 function Enemies.step()
 	refreshSight()
+	if thievesAt and os.clock() >= thievesAt then
+		thievesAt = nil
+		if State.isNight() then
+			Enemies.spawnThieves()
+		end
+	end
 	for model, enemy in active do
 		if not enemy.Root.Parent or enemy.Root.Position.Y < -40 then
 			active[model] = nil
@@ -550,10 +887,12 @@ function Enemies.step()
 			enemy.Humanoid:MoveTo(enemy.Root.Position)
 		elseif enemy.Camp or enemy.Keeper then
 			stepGuard(enemy)
-		elseif enemy.Kind == "Wolf" then
-			stepWolf(enemy)
-		else
+		elseif enemy.Thief then
+			stepThief(enemy)
+		elseif enemy.Raid then
 			stepRaider(enemy)
+		else
+			stepBeast(enemy)
 		end
 	end
 end

@@ -25,6 +25,9 @@ local SEAR_LONG = clip(9119166424, 0.16, 0.207)
 local FIRE_WHOOSH = clip(9114439212, 1.2, 0.365)
 local FLAME_LICK = clip(9114463219, 0.38, 0.177)
 
+local SNARL = clip(9120790555, 0.14, 0.179)
+local GROWL = clip(9120788137, 0.17, 0.208)
+
 return {
 	-- Work
 	chop = { Clips = { CHOP }, Loud = 0.2, Length = 1.3 },
@@ -128,6 +131,26 @@ return {
 		Length = 0.9,
 		Reach = 75,
 	},
+
+	-- Goblins are the same throats, squeezed high. Orcs are the same, deep down
+	goblinChatter = { Clips = { GROWL, clip(9120788992, 0.15, 0.203) }, Loud = 0.09, Speed = 2.3, Length = 0.9, Reach = 70 },
+	goblinSnarl = { Clips = { SNARL, clip(9120790847, 0.72, 0.159) }, Loud = 0.14, Speed = 1.9, Length = 0.6, Reach = 75 },
+	goblinLaugh = { Clips = { GROWL }, Loud = 0.17, Speed = 2.6, Length = 1.1, Reach = 190, Again = 0.7 },
+	goblinDown = { Clips = { SNARL }, Loud = 0.17, Speed = 2.4, Length = 0.6, Reach = 90 },
+	orcGrunt = { Clips = { GROWL, clip(9120788662, 0.33, 0.164) }, Loud = 0.2, Speed = 0.6, Length = 2.2, Reach = 100 },
+	orcSwing = { Clips = { SNARL }, Loud = 0.22, Speed = 0.55, Length = 1.4, Reach = 100 },
+	orcRage = { Clips = { clip(9120791340, 1.42, 0.16) }, Loud = 0.34, Speed = 0.5, Length = 2, Reach = 170 },
+	orcDown = { Clips = { SNARL }, Loud = 0.2, Speed = 0.45, Length = 1.8, Reach = 120, Also = "slam" },
+	orcStep = { Clips = { THUMP }, Loud = 0.12, Speed = 0.7, Length = 0.7, Reach = 80 },
+	slam = { Clips = { THUMP }, Loud = 0.4, Speed = 0.5, Length = 1.4, Reach = 130 },
+
+	-- Things people build
+	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
+	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
+	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },
+	blast = { Clips = { clip(9120828053, 0, 0.284) }, Loud = 0.5, Speed = 0.8, Length = 1.4, Reach = 320, Also = "gunBoom" },
+	banner = { Clips = { FIRE_WHOOSH }, Loud = 0.26, Speed = 1.1, Length = 5, Reach = 200, Also = "reviveBell" },
+	milestone = { Clips = { FIRE_WHOOSH }, Loud = 0.28, Speed = 0.8, Length = 7, Everywhere = true, Also = "dawn" },
 
 	-- Far away at night
 	owl = { Clips = { clip(9117181540, 0.2, 0.117), clip(9117181035, 0.44, 0.111) }, Loud = 0.1, Length = 6, Reach = 190 },

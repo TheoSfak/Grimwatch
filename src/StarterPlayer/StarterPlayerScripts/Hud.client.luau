@@ -729,7 +729,7 @@ local function updateTop()
 	local night = getNumberAttr(RunState, "Night", 0) -- nights survived, so the one being played is the next
 	local left = secondsLeft(getNumberAttr(RunState, "PhaseEndsAt", 0))
 	dayPill.Visible = phase == "Day" or phase == "Night"
-	dayLabel.Text = phase .. " " .. math.min(night + 1, getNumberAttr(RunState, "TargetNight", Config.TargetNight))
+	dayLabel.Text = phase .. " " .. night + 1
 	dayLabel.TextColor3 = phase == "Night" and C_EMBER or C_TEXT
 	timeLabel.Text = string.format("%d:%02d", left // 60, left % 60)
 	timeLabel.TextColor3 = phase == "Day" and left <= 20 and C_EMBER or C_TEXT_DIM
@@ -1082,11 +1082,11 @@ end
 
 NotifyRemote.OnClientEvent:Connect(pushToast)
 
-RunEndedRemote.OnClientEvent:Connect(function(won, nights, restartAt)
-	endTitleLbl.Text = won and "Dawn breaks. Grimwatch stands." or "The watch has fallen."
-	endTitleLbl.TextColor3 = won and C_EMBER or C_DANGER_BRIGHT
-	endCardStroke.Color = won and C_EMBER or C_DANGER
-	endNightsLbl.Text = string.format("Nights survived: %d of %d", nights or 0, getNumberAttr(RunState, "TargetNight", Config.TargetNight))
+RunEndedRemote.OnClientEvent:Connect(function(nights, restartAt)
+	endTitleLbl.Text = "The watch has fallen."
+	endTitleLbl.TextColor3 = C_DANGER_BRIGHT
+	endCardStroke.Color = C_DANGER
+	endNightsLbl.Text = string.format("Nights survived: %d", nights or 0)
 	endRestartAt = restartAt or 0
 	endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
 	endScreen.Visible = true

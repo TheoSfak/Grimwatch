@@ -3,7 +3,9 @@
 
 local Config = {}
 
-Config.TargetNight = 100
+-- A run has no last night. It goes on until nobody stands
+-- After every so many nights everything that hunts gets a little stronger, and the keep gets a reward
+Config.Harder = { Every = 50, Health = 0.3, Damage = 0.12, Reward = { Sigil = 2, Powder = 3, Medkit = 1 } }
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
@@ -76,7 +78,7 @@ Config.Cold = {
 -- Noise gathers where it is made. At 100 a wolf pack comes to that place
 Config.Noise = { Merge = 45, Fade = 1.6, Rest = 45, Pack = 2, Chop = 4, Mine = 5, Trap = 45 }
 Config.Rain = { First = { 150, 330 }, Every = { 260, 520 }, Seconds = { 55, 85 }, Warning = 12, Misfire = 0.35 }
-Config.Sprint = { Speed = 23, Drain = 15, Gain = 11, Again = 25 } -- stamina per second, and how much it takes to start again
+Config.Sprint = { Speed = 19.5, Drain = 15, Gain = 11, Again = 25 } -- stamina per second, and how much it takes to start again
 
 Config.SatchelTiers = { 8, 14, 22 }
 
@@ -145,6 +147,8 @@ Config.Recipes = {
 	{ Id = "BedStraw", Level = 1, Kind = "Place", Max = 1, Name = "Straw Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 20 } },
 	{ Id = "Snare", Level = 1, Kind = "Place", Max = 4, Name = "Snare", Info = "Catches 1 raw meat every dawn", Cost = { Log = 5 } },
 
+	{ Id = "AlarmBell", Level = 1, Kind = "Place", Max = 6, Name = "Alarm Bell", Info = "Rings when an enemy comes near", Cost = { Log = 4, Iron = 1 } },
+
 	{ Id = "Sword", Level = 2, Kind = "Gear", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
 	{ Id = "Satchel2", Level = 2, Kind = "Gear", Name = "Large Satchel", Info = "14 slots in your bag", Cost = { Pelt = 3, Iron = 4 } },
 	{ Id = "Cloak", Level = 2, Kind = "Gear", Name = "Fur Cloak", Info = "The cold bites half as fast", Cost = { Pelt = 5 } },
@@ -157,6 +161,9 @@ Config.Recipes = {
 	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Pick up what you built and move it", Cost = { Log = 5, Iron = 5 } },
 	{ Id = "Gate", Level = 2, Kind = "Place", Max = 8, Name = "Gate", Info = "A wall that you can open", Cost = { Log = 10, Iron = 2 } },
 	{ Id = "Spikes", Level = 2, Kind = "Place", Max = 16, Name = "Spikes", Info = "Wounds enemies until it breaks", Cost = { Log = 8 } },
+	{ Id = "Shield", Level = 2, Kind = "Gear", Name = "Round Shield", Info = "Blows from the front hurt 30% less", Cost = { Log = 6, Iron = 4, Pelt = 1 } },
+	{ Id = "StrawMan", Level = 2, Kind = "Place", Max = 4, Name = "Straw Man", Info = "Enemies go for it before they go for you", Cost = { Log = 4, Pelt = 2 } },
+	{ Id = "SmokePot", Level = 2, Kind = "Place", Max = 8, Name = "Smoke Pot", Info = "Nothing finds you in the smoke for 12 seconds", Cost = { Coal = 2, Pelt = 1 } },
 	{ Id = "Larder", Level = 2, Kind = "Place", Max = 1, Name = "Larder", Info = "Stores food for everyone", Cost = { Log = 6, Iron = 4 } },
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
@@ -171,6 +178,7 @@ Config.Recipes = {
 	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 40, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
 	{ Id = "Brazier", Level = 3, Kind = "Place", Max = 6, Name = "Fire Basket", Info = "A safe light that never burns out", Cost = { Log = 6, Iron = 6, Coal = 4 } },
 	{ Id = "Kiln", Level = 3, Kind = "Place", Max = 2, Name = "Charcoal Kiln", Info = "Turns 2 logs into 1 coal", Cost = { Log = 12, Iron = 12 } },
+	{ Id = "PowderKeg", Level = 3, Kind = "Place", Max = 6, Name = "Powder Keg", Info = "Light it or shoot it, and stay away", Cost = { Log = 4, Coal = 2, Powder = 2 } },
 	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
 	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
@@ -180,6 +188,8 @@ Config.Recipes = {
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
 	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
 	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
+
+	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
 
 	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
 	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { Iron = 30, Coal = 15, Sigil = 4 } },
@@ -198,7 +208,13 @@ Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
-Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360 }
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, StrawMan = 150 }
+Config.StrawMan = { Reach = 32 } -- enemies this near go for it first
+Config.AlarmBell = { Reach = 28, Rest = 20 }
+Config.SmokePot = { Radius = 13, Seconds = 12 }
+Config.PowderKeg = { Fuse = 3, Radius = 15, Damage = 140, Push = 60, Harm = 30, HarmRadius = 11, Noise = 70 }
+Config.Banner = { Seconds = 90, Damage = 1.3, Guard = 0.75 } -- while a sigil burns: damage you deal, share of the damage you take
+Config.Shield = 0.7 -- share of a blow from the front that gets through. Not with a gun in hand
 -- Every so many seconds they wound each enemy in reach, until all uses are gone
 Config.Spikes = { Damage = 12, Every = 0.8, Uses = 20, Reach = 5.2 }
 
@@ -283,11 +299,15 @@ Config.Traps = {
 
 -- Stand = how far from you they stop to fight. Windup = seconds you see the blow coming
 Config.Enemies = {
-	Wolf = { Health = 48, Speed = 17.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
-	AlphaWolf = { Health = 110, Speed = 18, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
-	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
-	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
-	King = { Speed = 18.5, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
+	Wolf = { Health = 48, Speed = 15.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	Bear = { Health = 210, Speed = 11.5, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
+	-- Hop: jumps back after a blow. Flee: how fast it runs away. Bar: height of its health bar
+	Goblin = { Health = 30, Speed = 15.5, Damage = 6, Range = 5.4, Stand = 4, Windup = 0.32, Cooldown = 1.3, Sight = 42, Hop = 0.8, Flee = 15, Bar = 3 },
+	-- Sweep: the blow hits everyone in front of it. Wall: damage to walls. Push: how far you fly
+	Orc = { Health = 200, Speed = 10, Damage = 26, Range = 8.4, Stand = 6.2, Windup = 0.95, Cooldown = 2.8, Sight = 44, Sweep = true, Wall = 70, Push = 46, Rage = 0.4, RageSpeed = 1.35, Bar = 5.6 },
+	Oathbroken = { Health = 70, Speed = 10.5, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	King = { Speed = 16.5, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 
 -- Four lost children, each locked in a cave that is somewhere else in every run.
@@ -300,19 +320,27 @@ Config.Children = {
 	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
 	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 3, Gift = "stores 2 iron and 2 coal every dawn" },
 }
-Config.WalkSpeed = 16
-Config.CarrySpeed = 14 -- with a child on the back
+Config.WalkSpeed = 14
+Config.CarrySpeed = 12.5 -- with a child on the back
 Config.KeepersPerFriend = 1 -- extra keepers in every cave per extra player
 
 Config.WolfCount = { 5, 7, 9, 11, 13, 15 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
-Config.WolfHealthGrowth = 0.01 -- per night
 Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
 Config.GuardsReturn = 5 -- killed guards are back after this many nights
 Config.RaidEvery = 15 -- a raid on nights 15, 30, 45...
 Config.RaidPerPlayer = 3.5
 Config.RaidGrowth = 0.25 -- every raid is this much bigger than the first
-Config.RaidHealthGrowth = 0.2 -- and its raiders are this much tougher
+Config.RaidHealthGrowth = 0.1 -- and its raiders are this much tougher
+Config.RaidMost = 22 -- never more raiders than this at once. After that they only get tougher
+Config.RaidGoblins = 4 -- from the second raid on, every fourth raider is a goblin
+Config.RaidOrcs = 3 -- and one orc comes for every so many raids
+
+-- Goblins roam in packs and orcs alone. Both fear the fire. How many packs and orcs, by Beacon level
+Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 1, 1, 2, 2, 2 }, Courage = 26, ScaredSeconds = 5 }
+Config.Orcs = { From = 6, Count = { 0, 1, 1, 1, 2, 2 }, Inner = 130 }
+-- On some nights goblins sneak in, take something from the stockpile and run
+Config.Thieves = { From = 2, Chance = 0.45, Amount = 2, Most = 4, Take = 3, Stock = 12, GiveUp = 45 }
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
 

@@ -12,6 +12,8 @@ There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no viole
 
 **Sent again on 2026-12-27 for v0.13.0**, with the owner's yes, because "Rise again" is sold for Robux. One answer changed: digital purchases. The preview kept **Mild** and the same ages, and adds "In-Game Purchases". The regional ratings were pending again right after.
 
+**v0.14.0 (not published): look at one answer first.** "Creatures behave like humans" was answered No for wolves and bears. Goblins and orcs walk on two legs, use weapons, steal and laugh, so the honest answer is probably Yes now. Still no blood: the powder keg gives fire, smoke and dust. Send the form again with the owner's yes when it is published.
+
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
 |---|---|---|

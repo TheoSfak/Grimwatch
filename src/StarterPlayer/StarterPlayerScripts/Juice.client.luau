@@ -50,6 +50,9 @@ local TIPS = {
 	"The Hollow King fears light. Hold your lantern up to his face.",
 	"Berries grow on bushes near the keep. Roast your meat over the fire.",
 	"Wet powder does not burn. In the rain, shoot from under a roof.",
+	"Goblins steal from the stockpile at night. Catch the thief and everything falls out of its hands.",
+	"An orc lifts its axe high before it strikes. Step back, then hit it.",
+	"There is no last night. Every 50 nights the hunters grow stronger, and so must you.",
 }
 
 task.spawn(function()
@@ -69,7 +72,7 @@ task.spawn(function()
 	shade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 190, 130))
 	shade.Parent = back
 	label(back, { Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.9, 0.2), Font = Enum.Font.Fondamento, TextSize = 78, Text = "Grimwatch" })
-	label(back, { Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.8, 0.08), TextSize = 17, TextColor3 = Color3.fromRGB(190, 176, 150), Text = "Keep the fire. Find the children. Hold out for 100 nights." })
+	label(back, { Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.8, 0.08), TextSize = 17, TextColor3 = Color3.fromRGB(190, 176, 150), Text = "Keep the fire. Find the children. How many nights can you last?" })
 	local tip = label(back, { Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.8, 0.1), TextSize = 15, TextColor3 = Color3.fromRGB(160, 148, 130), Text = TIPS[math.random(#TIPS)] })
 	local track = Instance.new("Frame")
 	track.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -369,22 +372,23 @@ local function updateTrees()
 	end
 end
 
-local function cloudOfDust(position)
+-- seconds: how long it lasts. light and dark: its colours. size: 1 for a small cloud
+local function cloudOfDust(position, seconds, light, dark, size)
 	local spot = loose(Instance.new("Part"))
 	spot.Size = Vector3.new(3, 1, 3)
 	spot.Transparency = 1
 	spot.Position = position
 	local puff = Instance.new("ParticleEmitter")
 	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	puff.Color = ColorSequence.new(Color3.fromRGB(140, 214, 100), Color3.fromRGB(80, 130, 66))
-	puff.Size = NumberSequence.new(2, 8)
+	puff.Color = ColorSequence.new(light, dark)
+	puff.Size = NumberSequence.new(2 * size, 8 * size)
 	puff.Transparency = NumberSequence.new(0.45, 1)
 	puff.Lifetime = NumberRange.new(1.6, 2.8)
-	puff.Speed = NumberRange.new(2, 7)
+	puff.Speed = NumberRange.new(2 * size, 7 * size)
 	puff.SpreadAngle = Vector2.new(180, 180)
 	puff.Rate = 34
 	puff.Parent = spot
-	task.delay(Config.Traps.Dust.Seconds - 0.6, function()
+	task.delay(seconds - 0.6, function()
 		puff.Enabled = false
 		task.wait(3)
 		spot:Destroy()
@@ -410,7 +414,15 @@ fx.OnClientEvent:Connect(function(name, position, extra)
 	elseif name == "chop" then
 		shakeTree(position)
 	elseif name == "dust" then
-		cloudOfDust(position)
+		cloudOfDust(position, Config.Traps.Dust.Seconds, Color3.fromRGB(140, 214, 100), Color3.fromRGB(80, 130, 66), 1)
+	elseif name == "smokePot" then
+		cloudOfDust(position, Config.SmokePot.Seconds, Color3.fromRGB(214, 214, 220), Color3.fromRGB(120, 120, 130), 1.9)
+	elseif name == "blast" then
+		smoke(position, Vector3.new(0.4, 1, 0))
+		smoke(position, Vector3.new(-0.4, 1, 0.3))
+		cloudOfDust(position, 1.1, Color3.fromRGB(196, 170, 140), Color3.fromRGB(80, 74, 72), 1.4)
+	elseif name == "slam" then
+		cloudOfDust(position, 0.75, Color3.fromRGB(170, 146, 112), Color3.fromRGB(110, 96, 78), 0.7)
 	elseif name == "thunder" then
 		grade.Contrast = 0.4
 		TweenService:Create(grade, TweenInfo.new(0.7), { Contrast = 0 }):Play()
@@ -484,7 +496,7 @@ RunService:BindToRenderStep("GrimwatchView", Enum.RenderPriority.Camera.Value + 
 		return
 	end
 	local speed = root and (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude or 0
-	local fast = player:GetAttribute("Sprinting") and math.clamp((speed - 14) / 8, 0, 1) or 0
+	local fast = player:GetAttribute("Sprinting") and math.clamp((speed - 13) / 6, 0, 1) or 0
 	local cold = math.clamp(((player:GetAttribute("Cold") or 0) - 60) / 40, 0, 1)
 	view += (70 + fast * 9 - cold * 6 - view) * math.min(dt * 5, 1)
 	camera.FieldOfView = view + kick * 5

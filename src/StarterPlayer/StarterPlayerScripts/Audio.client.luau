@@ -182,8 +182,10 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf" }
-local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl" }
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }
+local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing" }
+local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt" }
+local STEPS = { Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
 local voices = {}
 
 -- The body can reach this client after the model, or leave and come back when it is
@@ -204,7 +206,7 @@ local function addVoice(model)
 	on("Hunting", function()
 		if model:GetAttribute("Hunting") then
 			voice.Next = os.clock() + rng:NextNumber(3, 6)
-			play("wolfGrowl", model.PrimaryPart)
+			play(CALLS[kind] or "wolfGrowl", model.PrimaryPart)
 		end
 	end)
 end
@@ -237,14 +239,17 @@ end
 
 local function updateVoice(model, voice, root, dt)
 	local now = os.clock()
-	if voice.Kind == "Raider" then
+	local steps = STEPS[voice.Kind]
+	if steps then
 		local velocity = root.AssemblyLinearVelocity
 		voice.Stride += Vector2.new(velocity.X, velocity.Z).Magnitude * dt
-		if voice.Stride > 8 then
+		if voice.Stride > steps[2] then
 			voice.Stride = rng:NextNumber(0, 1.5)
-			play("raiderStep", root)
+			play(steps[1], root)
 		end
-		return
+		if voice.Kind == "Raider" then
+			return
+		end
 	end
 	if voice.Kind == "King" then
 		breathe(voice, root)
@@ -257,7 +262,7 @@ local function updateVoice(model, voice, root, dt)
 		play("kingMail", root)
 	elseif model:GetAttribute("Hunting") then
 		voice.Next = now + rng:NextNumber(3.5, 7)
-		play("wolfGrowl", root)
+		play(CALLS[voice.Kind] or "wolfGrowl", root)
 	end
 end
 

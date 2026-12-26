@@ -50,7 +50,7 @@ Antigravity works from text and returns code as text. Claude checks it and puts 
 |---|---|---|
 | Phase | string | "Waiting", "Day", "Night", "Ended" |
 | Night | number | nights survived so far |
-| TargetNight | number | nights needed to win |
+| TargetNight | number | nights needed to win (gone since v0.14.0: endless) |
 | PhaseEndsAt | number | compare with workspace:GetServerTimeNow() |
 | BeaconLevel | number | 1 to 3 |
 | BeaconFed / BeaconNextFed | number | progress to next level. BeaconNextFed is 0 at max level |

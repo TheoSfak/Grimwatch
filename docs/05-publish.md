@@ -7,24 +7,26 @@ Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures 
 the account that made them. **Publish from that same account**, or players will not see the models.
 
 ## Texts to paste
+Changed for v0.14.0 (the game has no last night any more). **The page on Roblox still says "100 nights"** until the owner agrees to change it.
+
 **Name**
 
 Grimwatch
 
 **Promotional text** (optional)
 
-Survive 100 nights together
+How many nights can you last?
 
 **Genre**: Survival
 
 **Description**
 
-> Survive 100 nights in a ruined keep, alone or with up to 4 friends.
+> How many nights can you last in a ruined keep, alone or with up to 4 friends?
 >
 > Chop wood and feed the Beacon. The bigger the fire, the wider its light reaches at night.
 > Mine iron, cook food and craft beds, walls, traps and better weapons at the craft table.
 > Find four lost children in the dark woods and bring them home.
-> Every 15 nights the Oathbroken raid your keep. Be ready.
+> Goblins steal, orcs break walls, and every 15 nights the Oathbroken raid your keep. Be ready.
 >
 > Works on computer, tablet and phone.
 >

@@ -18,11 +18,14 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local actionRemote = remotes:WaitForChild("Action")
 local configModule = ReplicatedStorage:WaitForChild("Config")
 local Config = require(configModule)
+local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 
 local PANEL_WIDTH = 460
 local PANEL_HEIGHT = 340
 local MAX_DISTANCE = 20
 local MAX_TABLE_LEVEL = 5
+local ICON = 48
 
 local COLOR_PANEL = Color3.fromRGB(16, 14, 18)
 local COLOR_CARD = Color3.fromRGB(26, 22, 28)
@@ -356,6 +359,53 @@ local function closeMenu()
 	panel.Visible = false
 end
 
+-- A small picture of everything on the list. Each is made once, a few in every frame, and kept,
+-- because the list is built anew whenever the stockpile changes
+local icons: { [string]: Frame } = {}
+local waiting: { string } = {}
+
+local function drawIcons()
+	while #waiting > 0 do
+		for _ = 1, 3 do
+			local id = table.remove(waiting, 1)
+			if id then
+				ItemLook.picture(icons[id], if Building.isPiece(id) then Building.make(id) else id)
+			end
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+local function placeIcon(card: Frame, id: string, dimmed: boolean)
+	local icon = icons[id]
+	if not icon then
+		icon = Instance.new("Frame")
+		icon.Name = "Icon"
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.fromScale(0, 0.5)
+		icon.Size = UDim2.fromOffset(ICON, ICON)
+		icon.BackgroundColor3 = COLOR_PANEL
+		icon.BorderSizePixel = 0
+		addCorner(icon)
+		icons[id] = icon
+		table.insert(waiting, id)
+		if #waiting == 1 then
+			task.defer(drawIcons)
+		end
+	end
+	icon.Parent = card
+	local picture = icon:FindFirstChildOfClass("ViewportFrame")
+	if picture then
+		picture.ImageTransparency = if dimmed then 0.6 else 0
+	else
+		icon.ChildAdded:Once(function(child)
+			if child:IsA("ViewportFrame") then
+				child.ImageTransparency = if dimmed then 0.6 else 0
+			end
+		end)
+	end
+end
+
 local function createCardFrame(layoutOrder: number, highlighted: boolean): (Frame, Frame)
 	local card = Instance.new("Frame")
 	card.Size = UDim2.new(1, 0, 0, 0)
@@ -369,12 +419,13 @@ local function createCardFrame(layoutOrder: number, highlighted: boolean): (Fram
 	addPadding(card, 10, 10, 8, 8)
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(0, 50)
+	sizeConstraint.MinSize = Vector2.new(0, ICON + 16)
 	sizeConstraint.Parent = card
 
 	local infoCol = Instance.new("Frame")
 	infoCol.Name = "InfoCol"
-	infoCol.Size = UDim2.new(1, -94, 0, 0)
+	infoCol.Position = UDim2.fromOffset(ICON + 10, 0)
+	infoCol.Size = UDim2.new(1, -94 - ICON - 10, 0, 0)
 	infoCol.AutomaticSize = Enum.AutomaticSize.Y
 	infoCol.BackgroundTransparency = 1
 	infoCol.Parent = card
@@ -574,6 +625,9 @@ local function refreshUI()
 	end
 	stockpileLabel.Text = if #stockParts > 0 then table.concat(stockParts, "  ·  ") else "The stockpile is empty"
 
+	for _, icon in icons do
+		icon.Parent = nil
+	end
 	for _, child in contentScroll:GetChildren() do
 		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 			child:Destroy()
@@ -600,6 +654,7 @@ local function refreshUI()
 		end
 
 		local card, infoCol = createCardFrame(nextOrder(), true)
+		placeIcon(card, "Table", false)
 		createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
 		local unlockText = if #unlockNames > 0
 			then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
@@ -648,6 +703,7 @@ local function refreshUI()
 		for _, recipe in recipesByLevel[lvl] do
 			local isLocked = lvl > tableLevel
 			local card, infoCol = createCardFrame(nextOrder(), false)
+			placeIcon(card, recipe.Id, isLocked)
 
 			local suffixText: string? = nil
 			local isBuiltMax = false

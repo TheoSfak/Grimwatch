@@ -141,7 +141,7 @@ local function addRig(model)
 		rig.Attack = {
 			Elapsed = 0,
 			Windup = windup,
-			Recover = if rig.Kind == "HollowKing" then 0.45 else 0.35,
+			Recover = if rig.Kind == "HollowKing" then 0.45 elseif rig.Kind == "Orc" then 0.65 else 0.35,
 			Side = rig.AttackSide,
 		}
 	end)
@@ -284,11 +284,62 @@ local function slashAttackPose(attack, isKing)
 	return CFrame.new(0, 0, z), CFrame.Angles(lean, twist, 0), arm, armZ, blend
 end
 
-local function updateRig(rig, root, dt)
+-- A goblin ducks, then darts in with the blade held out
+local function stabAttackPose(attack)
+	local t, w = attack.Elapsed, attack.Windup
+	local windSplit = 0.6 * w
+	if t <= windSplit then
+		local e = easeOut(t / windSplit)
+		return CFrame.new(0, 0, 0.35 * e), CFrame.new(0, -0.25 * e, 0) * CFrame.Angles(-0.2 * e, -0.5 * e, 0), -0.9 * e, 0.2 * e, e
+	elseif t <= w then
+		local e = easeIn((t - windSplit) / (w - windSplit))
+		return CFrame.new(0, math.sin(e * math.pi) * 0.35, lerp(0.35, -1.5, e)), CFrame.new(0, lerp(-0.25, 0, e), 0) * CFrame.Angles(lerp(-0.2, -0.35, e), lerp(-0.5, 0.5, e), 0), lerp(-0.9, 1.6, e), 0.2 * (1 - e), 1
+	end
+	local e = smooth(math.clamp((t - w) / attack.Recover, 0, 1))
+	return CFrame.new(0, 0, lerp(-1.5, 0, e)), CFrame.Angles(lerp(-0.35, 0, e), lerp(0.5, 0, e), 0), lerp(1.6, 0, e), 0, 1 - e
+end
+
+-- An orc lifts the axe with both hands, holds it there for a moment, and brings it all down
+local function cleaveAttackPose(attack)
+	local t, w = attack.Elapsed, attack.Windup
+	local lifted, falls = 0.5 * w, 0.84 * w
+	if t <= falls then
+		local e = easeInOut(math.min(t / lifted, 1))
+		local strain = t > lifted and math.sin(t * 46) * 0.025 or 0
+		return CFrame.new(0, 0, 0.5 * e), CFrame.new(0, 0.15 * e, 0) * CFrame.Angles(0.3 * e + strain, 0, strain), 2.9 * e, 0, e
+	elseif t <= w then
+		local e = easeIn((t - falls) / (w - falls))
+		return CFrame.new(0, 0, lerp(0.5, -1.1, e)), CFrame.new(0, lerp(0.15, -0.5, e), 0) * CFrame.Angles(lerp(0.3, -0.6, e), 0, 0), lerp(2.9, 0.5, e), 0, 1
+	end
+	-- The axe is stuck for a blink
+	local e = smooth(math.clamp((t - w - 0.18) / (attack.Recover - 0.18), 0, 1))
+	return CFrame.new(0, 0, lerp(-1.1, 0, e)), CFrame.new(0, lerp(-0.5, 0, e), 0) * CFrame.Angles(lerp(-0.6, 0, e), 0, 0), lerp(0.5, 0, e), 0, 1 - e
+end
+
+local RAGE_TIME = 1.1
+
+-- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
+local function moodPose(rig, model, side)
+	if rig.Kind == "Goblin" then
+		if model:GetAttribute("Loot") then
+			return 2.85 + math.sin(rig.Time * 2) * 0.06, -side * 0.22, 1 -- the loot over its head
+		elseif model:GetAttribute("Scared") then
+			return 2.6 + math.sin(rig.Time * 2.4 + side) * 0.45, side * 0.35, 1 -- arms in the air
+		end
+	elseif rig.RageAt and rig.RageAt < RAGE_TIME then
+		local blend = smooth(math.clamp(rig.RageAt / 0.15, 0, 1)) * (1 - smooth(math.clamp((rig.RageAt - 0.85) / 0.25, 0, 1)))
+		local beat = math.sin(rig.RageAt * 22 + (side > 0 and math.pi or 0))
+		return 1.25 + beat * 0.45, -side * (0.75 + beat * 0.2), blend -- fists on the chest
+	end
+	return 0, 0, 0
+end
+
+local function updateRig(rig, model, root, dt)
 	local isKing = rig.Kind == "HollowKing"
 	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf"
 	local isBear = rig.Kind == "Bear"
 	local isQuad = isWolf or isBear
+	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"
 	local feetY = if rig.Humanoid then -(rig.Humanoid.HipHeight + root.Size.Y * 0.5) else -3.2
 
 	if rig.Dead then
@@ -318,7 +369,7 @@ local function updateRig(rig, root, dt)
 
 	local vel = root.AssemblyLinearVelocity
 	local speed = Vector2.new(vel.X, vel.Z).Magnitude
-	rig.Time += dt * (if isKing then 2.4 else math.clamp(speed * 0.75, 0, 13))
+	rig.Time += dt * (if isKing then 2.4 elseif isGoblin then math.clamp(speed * 1.15, 0, 19) elseif isOrc then math.clamp(speed * 0.55, 0, 8) else math.clamp(speed * 0.75, 0, 13))
 	rig.Breath += dt * 2.2
 
 	if rig.Attack then
@@ -334,8 +385,12 @@ local function updateRig(rig, root, dt)
 		end
 	end
 
-	local move = math.clamp(speed / 12, 0, 1)
-	local amount = if isKing then 0.35 else move * 0.75
+	if model:GetAttribute("Rage") then
+		rig.RageAt = (rig.RageAt or 0) + dt
+	end
+
+	local move = math.clamp(speed / (if isOrc then 8 else 12), 0, 1)
+	local amount = if isKing then 0.35 elseif isGoblin then move * 0.95 elseif isOrc then move * 0.55 else move * 0.75
 	local size = root.Size.Z / 3.6
 	local breath = math.sin(rig.Breath) * 0.05 * (if isWolf then size else 1) * (1 - move)
 
@@ -346,6 +401,17 @@ local function updateRig(rig, root, dt)
 		upperOff = CFrame.new(0, bob + breath, 0) * CFrame.Angles(math.cos(rig.Time) * 0.06 * move, 0, 0)
 	elseif isKing then
 		allOff = allOff * CFrame.new(0, math.sin(rig.Breath) * 0.18, 0)
+	elseif isGoblin then
+		-- Bent over and hopping from foot to foot. With loot or in fear it runs upright
+		local upright = model:GetAttribute("Loot") or model:GetAttribute("Scared")
+		rig.Hunch = lerp(rig.Hunch or 0.3, if upright then 0.05 else 0.3, math.min(dt * 8, 1))
+		upperOff = CFrame.new(0, math.abs(math.sin(rig.Time)) * 0.24 * move + breath - rig.Hunch * 0.3, 0)
+			* CFrame.Angles(-rig.Hunch - 0.12 * move, math.sin(rig.Time) * 0.16 * move, math.sin(rig.Time) * 0.09 * move)
+	elseif isOrc then
+		-- Heavy steps: the weight rolls from one leg to the other
+		local rage = if rig.RageAt and rig.RageAt < RAGE_TIME then math.sin(rig.RageAt / RAGE_TIME * math.pi) else 0
+		upperOff = CFrame.new(math.sin(rig.Time) * 0.18 * move, math.abs(math.cos(rig.Time)) * 0.2 * move + breath * 1.6, 0)
+			* CFrame.Angles(-0.12 * move + 0.28 * rage, math.sin(rig.Time) * 0.12 * move, math.sin(rig.Time) * 0.07 * move)
 	else
 		local bob = math.abs(math.sin(rig.Time)) * 0.12 * move
 		upperOff = CFrame.new(0, bob + breath, 0) * CFrame.Angles(-0.1 * move, 0, 0)
@@ -368,7 +434,13 @@ local function updateRig(rig, root, dt)
 			allOff *= aOff
 		else
 			local aOff, uOff
-			aOff, uOff, armX, armZ, attackBlend = slashAttackPose(rig.Attack, isKing)
+			if isGoblin then
+				aOff, uOff, armX, armZ, attackBlend = stabAttackPose(rig.Attack)
+			elseif isOrc then
+				aOff, uOff, armX, armZ, attackBlend = cleaveAttackPose(rig.Attack)
+			else
+				aOff, uOff, armX, armZ, attackBlend = slashAttackPose(rig.Attack, isKing)
+			end
 			allOff *= aOff
 			upperOff *= uOff
 		end
@@ -394,7 +466,24 @@ local function updateRig(rig, root, dt)
 			end
 		elseif (info.RightArm or info.Name == "Blade" or info.Name == "Greatsword") and swing then
 			local rest = if rig.Kind == "Oathbroken" then walk * 0.25 else walk
-			localRot = CFrame.Angles(lerp(rest, armX, attackBlend), 0, armZ * attackBlend)
+			local mood, moodZ, moodBlend = moodPose(rig, model, 1)
+			if moodBlend > 0 then
+				localRot = CFrame.Angles(lerp(rest, mood, moodBlend), 0, moodZ * moodBlend)
+			else
+				localRot = CFrame.Angles(lerp(rest, armX, attackBlend), 0, armZ * attackBlend)
+			end
+		elseif (isGoblin or isOrc) and info.Name == "Arm" then
+			local mood, moodZ, moodBlend = moodPose(rig, model, -1)
+			if moodBlend > 0 then
+				localRot = CFrame.Angles(lerp(walk, mood, moodBlend), 0, moodZ * moodBlend)
+			elseif isOrc then
+				localRot = CFrame.Angles(lerp(walk, armX, attackBlend), 0, 0.3 * attackBlend)
+			else
+				localRot = CFrame.Angles(lerp(walk, -0.7, attackBlend), 0, -0.3 * attackBlend)
+			end
+		elseif info.Name == "head" and (isGoblin or isOrc) then
+			-- Looks around while it stands, and up from under its bent back
+			localRot = CFrame.Angles(if isGoblin then rig.Hunch * 0.8 else 0.1 * move, math.sin(rig.Breath * 0.45) * 0.45 * (1 - move) * (1 - attackBlend), 0)
 		elseif isKing and info.Name == "Arm" and swing then
 			localRot = CFrame.Angles(lerp(walk, -armX * 0.15, attackBlend), 0, -0.2 * attackBlend)
 		elseif isKing and info.Name == "Cape" and swing then
@@ -431,7 +520,7 @@ RunService.PreRender:Connect(function(dt)
 		end
 		local root = model.PrimaryPart
 		if root and (root.Position - camPos).Magnitude < MAX_DIST then
-			updateRig(rig, root, dt)
+			updateRig(rig, model, root, dt)
 		end
 	end
 end)

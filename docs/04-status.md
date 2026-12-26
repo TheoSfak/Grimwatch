@@ -1,9 +1,38 @@
-# Status: v0.13.0 (2026-12-27)
+# Status: v0.14.0 (2026-12-27)
 
-v0.13.0 (rise again for Robux) is **the public game** since 2026-12-27, with a server size of 50.
+v0.14.0 is **finished but not published**. v0.13.0 (rise again for Robux) is **the public game** since 2026-12-27, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Endless nights, goblins and orcs (v0.14.0)
+**No last night.** A run goes on until nobody stands. The end card shows the nights survived.
+Every 50 nights all enemies get 30% more health and 12% more damage (of the first value, so night 100 is +60% and +24%), and a reward drops by the fire. Numbers: `Config.Harder`. Raids still grow, but never above 22 raiders at once; past that they get tougher instead.
+
+**Slower.** Walking 16 → 14, carrying 14 → 12.5, running 23 → 19.5. The enemies' speeds came down with it. Wolves are still faster than a walk and slower than a run.
+
+**Goblins** (30 health) hunt in packs and lose their courage when one falls. At night, when there is no raid, thieves run for the stockpile and carry off what they grab. Kill a thief and it drops everything.
+**Orcs** (200 health) lift the axe for 0.95 s before a blow of 26 that throws players back and does 70 to walls. Below 40% health they rage and get faster. Both also come with raids from the second one on.
+
+**Six new things to craft**
+| Table level | Item | What it does |
+|---|---|---|
+| 1 | Alarm Bell | rings by itself when something comes near |
+| 2 | Round Shield | blows from the front hurt 30% less |
+| 2 | Straw Man | enemies hit it instead of you |
+| 2 | Smoke Pot | nothing finds you in the smoke for 12 s |
+| 3 | Powder Keg | blows up by its fuse, or when shot |
+| 4 | Oath Banner | burns a sigil: 90 s of harder blows and less hurt |
+
+**Craft table pictures.** Every recipe and the upgrade show a small picture of the real model.
+
+**New animations.** Player: picking up, hammering, kneeling by a fallen friend, raising the shield, shivering, cheering. Goblin: hunched scuttle, stab, loot over its head, running in panic. Orc: heavy walk, two-handed slam, beating its chest.
+
+**Ideas from Antigravity:** built are the bell, straw man, smoke pot, keg and banner. Not built: Signal Horn, Bolas, Grease Flask, Strongbox, Timber Cart, Watchtower, and special nights at 50, 100 and 150.
+
+**Checked in Studio:** nights 45 (raid with an orc and goblins), 50, 100 and 101 in a row, with the days and nights shortened; the stronger enemies and the reward; stealing, a thief killed and one that got away; fleeing; the shield from both sides; smoke; the keg by a shot and by its fuse; the banner; an orc's blow on a player and on a wall; the craft table on a PC and on a simulated Galaxy A16 (60 frames per second); two players with a revive.
+
+**Not checked:** a full run at real length, so how hard nights 50 and later feel with real players is a guess; the sounds by ear; a real phone.
 
 ## Rise again for Robux (v0.13.0)
 The owner asked for a paid way to get up without a friend. There is still no free one.
@@ -94,7 +123,7 @@ Traps: trip wire, iron jaws, rotten floor, falling bell, dust, and rigged chests
 **Checked in Studio:** bag and eating by mouse, dropping, the four guns against wolves, the wolf pack that noise calls, all five traps, disarming, chests, a barrel, the loose walls, healing with a bandage, 60 frames per second on this PC, crafting ten of the new things, chopping, rain, cold, the scene, a lone fall that ends the run and starts the next.
 With two simulated players: a fall, the spirit flying, a friend bringing the other back with a bandage, and both down ending the run.
 **Not checked:** a whole run with the new numbers, so difficulty is a guess after the first days; raiders and bears in the houses, shooting the King, using a medkit, the new buttons on a phone, a gamepad, and more than two players.
-The bot and simulator in `tools/balance` still use the old numbers and names (`Kit_Bandage`, `BandageHeal`) and must be updated before they are used again.
+The bot and simulator in `tools/balance` still use the old numbers and names (`Kit_Bandage`, `BandageHeal`, `TargetNight`, `WolfHealthGrowth`) and must be updated before they are used again.
 
 ## Checked in single-player playtests (up to v0.9.2)
 Chop, carry, feed, cook, eat, craft, store, chests, palisade, torch, bandage, lantern, Beacon levels and vows,
@@ -269,7 +298,7 @@ The edge of the light is drawn on the ground, and beyond it the night is nearly 
 Since v0.7.0 it never goes out (see above).
 The same fire roasts raw meat.
 
-**Long run.** 100 nights. Raids on nights 15, 30, 45... Every bed and every rescued child makes one more night pass at each dawn, up to 9 per dawn.
+**Long run.** 100 nights (endless since v0.14.0). Raids on nights 15, 30, 45... Every bed and every rescued child makes one more night pass at each dawn, up to 9 per dawn.
 
 **Craft Table.** 5 levels, paid from the stockpile. Menu by Antigravity (`CraftTable.client.luau`).
 | Level | Upgrade cost | Unlocks |

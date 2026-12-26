@@ -12,6 +12,9 @@ local Items = require(script.Parent.Items)
 local Models = require(script.Parent.Models)
 local Beacon = require(script.Parent.Beacon)
 local Enemies = require(script.Parent.Enemies)
+local King = require(script.Parent.King)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Wilds = require(script.Parent.Wilds)
 
 local Structures = {}
 
@@ -138,6 +141,109 @@ function step.Spikes(piece, now)
 	if piece.Uses <= 0 then
 		State.fx("wallBreak", piece.At)
 		piece.Model:Destroy()
+	end
+end
+
+-- Rings once when something comes, and again only after it was quiet for a while
+function step.AlarmBell(piece, now)
+	if not Enemies.near(piece.At, Config.AlarmBell.Reach) then
+		return
+	end
+	if now >= (piece.QuietAt or 0) then
+		State.fx("alarm", piece.CFrame * Vector3.new(0, 4.5, 0))
+		State.notify("An alarm bell rings!", "danger")
+		piece.Model:SetAttribute("Rings", (piece.Model:GetAttribute("Rings") or 0) + 1)
+	end
+	piece.QuietAt = now + Config.AlarmBell.Rest
+end
+
+function setup.SmokePot(piece)
+	State.cloud(piece.At, Config.SmokePot.Radius, Config.SmokePot.Seconds)
+	State.fx("smokePot", piece.At + Vector3.new(0, 2, 0))
+	piece.Expires = os.clock() + Config.SmokePot.Seconds
+end
+
+function step.SmokePot(piece, now)
+	if now > piece.Expires then
+		piece.Model:Destroy()
+	end
+end
+
+local function lightKeg(piece, seconds)
+	piece.Blast = math.min(piece.Blast or math.huge, os.clock() + seconds)
+	if not piece.Lit then
+		piece.Lit = true
+		setIdle(piece.Prompt, true)
+		Models.flame(piece.Model, "Fuse", piece.CFrame * CFrame.new(0, 3.6, 0), 12, 2)
+		State.fx("fuse", piece.At)
+	end
+end
+
+function setup.PowderKeg(piece)
+	piece.Prompt = addPrompt(piece, "Light the fuse", "Powder Keg", 0.5, function()
+		lightKeg(piece, Config.PowderKeg.Fuse)
+	end)
+end
+
+function step.PowderKeg(piece, now)
+	if now < (piece.Blast or math.huge) then
+		return
+	end
+	local keg = Config.PowderKeg
+	piece.Model:Destroy()
+	State.fx("blast", piece.At + Vector3.new(0, 2, 0))
+	Enemies.blast(piece.At, keg)
+	King.blast(piece.At, keg.Radius + 4)
+	for _, player in State.alivePlayers() do
+		local at = State.rootOf(player).Position
+		if State.flatDistance(at, piece.At) < keg.HarmRadius then
+			PlayerSystem.damage(player, keg.Harm, at, piece.At, 50)
+		end
+	end
+	for _, other in pieces do
+		if other.Id == "PowderKeg" and other.Model.Parent and State.flatDistance(other.At, piece.At) < keg.Radius then
+			lightKeg(other, 0.3)
+		end
+	end
+	Wilds.noise(piece.At, keg.Noise)
+end
+
+-- Did a shot hit a keg before it was stopped?
+function Structures.shot(from, way, distance)
+	for _, piece in pieces do
+		if piece.Id == "PowderKeg" and piece.Model.Parent then
+			local offset = piece.At + Vector3.new(0, 1.8, 0) - from
+			local along = offset:Dot(way)
+			if along > 0 and along < distance + 3 and (offset - way * along).Magnitude < 2.4 then
+				lightKeg(piece, 0)
+			end
+		end
+	end
+end
+
+function setup.Banner(piece)
+	piece.Prompt = addPrompt(piece, "Burn 1 sigil", "Oath Banner", 0.8, function(player)
+		if Items.take(player, "Sigil", 1) == 0 then
+			if State.get("Stock_Sigil") <= 0 then
+				State.notify("You need an Oath Sigil", "info", player)
+				return
+			end
+			State.set("Stock_Sigil", State.get("Stock_Sigil") - 1)
+		end
+		State.set("CourageEnds", workspace:GetServerTimeNow() + Config.Banner.Seconds)
+		setIdle(piece.Prompt, true)
+		piece.Fire = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(0, 1.4, -1.2), 18, 2)
+		State.fx("banner", piece.CFrame * Vector3.new(0, 6, 0))
+		State.notify("The sigil burns. For 90 seconds you hit harder and blows hurt less", "good")
+	end)
+end
+
+function step.Banner(piece)
+	if piece.Fire and not State.brave() then
+		piece.Fire:Destroy()
+		piece.Fire = nil
+		setIdle(piece.Prompt, false)
+		State.notify("The sigil has burned out", "info")
 	end
 end
 
@@ -355,8 +461,8 @@ function Structures.takeDown(player, model)
 				return
 			end
 			local full = Config.WallHealth[piece.Id]
-			if piece.Expires or piece.ReadyAt or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
-				State.notify(piece.ReadyAt and "The kiln is burning" or "Too worn to move", "info", player)
+			if piece.Expires or piece.ReadyAt or piece.Lit or piece.Fire or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
+				State.notify(piece.ReadyAt and "The kiln is burning" or piece.Lit and "It is about to blow up!" or piece.Fire and "The sigil is still burning" or "Too worn to move", "info", player)
 				return
 			end
 			model:Destroy()

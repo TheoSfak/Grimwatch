@@ -97,6 +97,76 @@ local function swiftStone(model)
 	end
 end
 
+local IRON = Color3.fromRGB(104, 108, 118)
+local BRASS = Color3.fromRGB(196, 150, 74)
+local STRAW = Color3.fromRGB(206, 172, 96)
+local M = Enum.Material
+
+local function tube(model, name, length, width, cframe, color, material, solid)
+	local part = block(model, name, Vector3.new(length, width, width), cframe * CFrame.Angles(0, 0, math.pi / 2), color, material, solid)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+local function alarmBell(model)
+	block(model, "Post", Vector3.new(0.5, 6, 0.5), CFrame.new(-0.9, 3, 0), WOOD, M.Wood, true)
+	block(model, "Arm", Vector3.new(2.4, 0.4, 0.4), CFrame.new(0, 5.7, 0), WOOD, M.Wood, false)
+	block(model, "Brace", Vector3.new(1.3, 0.3, 0.3), CFrame.new(-0.45, 5.1, 0) * CFrame.Angles(0, 0, math.rad(45)), WOOD, M.Wood, false)
+	mesh(model, "Bell", Vector3.new(1.3, 1.7, 1.3), CFrame.new(0.65, 3.8, 0), false)
+end
+
+-- Stuffed clothes on a stick. Not solid, so that enemies see the way to it
+local function strawMan(model)
+	block(model, "Stick", Vector3.new(0.35, 5.6, 0.35), CFrame.new(0, 2.8, 0), WOOD, M.Wood, false)
+	block(model, "Arms", Vector3.new(4.2, 0.35, 0.35), CFrame.new(0, 3.9, 0), WOOD, M.Wood, false)
+	block(model, "Body", Vector3.new(1.7, 2.1, 1.1), CFrame.new(0, 3.2, 0), Color3.fromRGB(116, 74, 52), M.Fabric, false)
+	block(model, "Belt", Vector3.new(1.8, 0.3, 1.2), CFrame.new(0, 2.6, 0), Color3.fromRGB(62, 40, 28), M.Leather, false)
+	for _, side in { -1, 1 } do
+		tube(model, "Sleeve", 0.95, 0.85, CFrame.new(1.3 * side, 3.9, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(116, 74, 52), M.Fabric, false)
+		block(model, "Hand", Vector3.new(0.6, 0.55, 0.55), CFrame.new(2 * side, 3.88, 0) * CFrame.Angles(0.4, 0.3, 0.2), STRAW, M.Grass, false)
+	end
+	block(model, "Skirt", Vector3.new(1.4, 0.7, 0.9), CFrame.new(0, 1.9, 0) * CFrame.Angles(0, 0.2, 0), STRAW, M.Grass, false)
+	block(model, "Head", Vector3.new(1.25, 1.25, 1.25), CFrame.new(0, 5, 0), Color3.fromRGB(214, 190, 140), M.Fabric, false).Shape = Enum.PartType.Ball
+	for _, side in { -1, 1 } do
+		block(model, "Eye", Vector3.new(0.2, 0.2, 0.1), CFrame.new(0.25 * side, 5.1, -0.6) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(30, 24, 24), M.SmoothPlastic, false)
+	end
+	tube(model, "Brim", 0.14, 2.1, CFrame.new(0, 5.45, 0), STRAW, M.Fabric, false)
+	tube(model, "Hat", 0.6, 1.1, CFrame.new(0, 5.75, 0), STRAW, M.Fabric, false)
+end
+
+local function smokePot(model)
+	local clay = Color3.fromRGB(150, 92, 66)
+	block(model, "Pot", Vector3.new(1.7, 1.7, 1.7), CFrame.new(0, 0.8, 0), clay, M.Slate, false).Shape = Enum.PartType.Ball
+	tube(model, "Neck", 0.4, 0.95, CFrame.new(0, 1.65, 0), clay, M.Slate, false)
+	tube(model, "Rim", 0.16, 1.2, CFrame.new(0, 1.9, 0), clay:Lerp(Color3.new(), 0.2), M.Slate, false)
+	tube(model, "Ash", 0.06, 0.8, CFrame.new(0, 1.96, 0), Color3.fromRGB(226, 226, 226), M.Neon, false)
+	tube(model, "Rope", 0.18, 1.3, CFrame.new(0, 1.3, 0), Color3.fromRGB(206, 184, 140), M.Fabric, false)
+end
+
+local function powderKeg(model)
+	mesh(model, "Barrel", Vector3.new(2.5, 3, 2.3), nil, true)
+	tube(model, "Mark", 0.5, 2.62, CFrame.new(0, 1.5, 0), Color3.fromRGB(176, 52, 40), M.SmoothPlastic, false)
+	block(model, "Cord", Vector3.new(0.14, 0.9, 0.14), CFrame.new(0, 3.2, 0) * CFrame.Angles(0, 0, 0.25), Color3.fromRGB(226, 214, 180), M.Fabric, false)
+end
+
+local function banner(model)
+	local red = Color3.fromRGB(158, 34, 40)
+	block(model, "Pole", Vector3.new(0.4, 9.4, 0.4), CFrame.new(0, 4.7, 0), WOOD, M.Wood, true)
+	block(model, "Bar", Vector3.new(4, 0.3, 0.3), CFrame.new(0, 8.6, 0), WOOD, M.Wood, false)
+	block(model, "Tip", Vector3.new(0.6, 0.6, 0.6), CFrame.new(0, 9.7, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), BRASS, M.Metal, false)
+	block(model, "Cloth", Vector3.new(3.4, 4.2, 0.12), CFrame.new(0, 6.4, -0.25), red, M.Fabric, false)
+	for _, side in { -1, 1 } do
+		block(model, "Tail", Vector3.new(1.2, 1.2, 0.12), CFrame.new(0.85 * side, 4.35, -0.25) * CFrame.Angles(0, 0, math.rad(45)), red, M.Fabric, false)
+		block(model, "Hem", Vector3.new(0.16, 4.2, 0.16), CFrame.new(1.65 * side, 6.4, -0.25), BRASS, M.Fabric, false)
+	end
+	tube(model, "Sun", 0.18, 1.7, CFrame.new(0, 6.7, -0.32) * CFrame.Angles(math.pi / 2, 0, 0), BRASS, M.Metal, false)
+	tube(model, "Core", 0.22, 0.9, CFrame.new(0, 6.7, -0.34) * CFrame.Angles(math.pi / 2, 0, 0), EMBER, M.Neon, false)
+	-- The bowl in which the sigil burns
+	tube(model, "Foot", 0.8, 0.5, CFrame.new(0, 0.4, -1.2), IRON, M.Metal, false)
+	tube(model, "Bowl", 0.45, 1.6, CFrame.new(0, 1, -1.2), IRON, M.Metal, true)
+	tube(model, "Stand", 0.4, 2, CFrame.new(0, 0.2, 0), STONE, M.Slate, true)
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
 	TorchStake = { Width = 1, Depth = 1, Make = torchStake },
@@ -117,6 +187,11 @@ local PIECES = {
 	Kiln = { Width = 7.2, Depth = 6.4, Make = single("Kiln", 7.4, 4.9, 6.5, true) },
 	SwiftStone = { Width = 5.2, Depth = 5.2, Make = swiftStone },
 	Waystone = { Width = 6, Depth = 6, Make = single("Waystone", 6.8, 8.5, 6.8, true, 0.1) },
+	AlarmBell = { Width = 2.6, Depth = 1.4, Make = alarmBell },
+	StrawMan = { Width = 3.4, Depth = 1.6, Make = strawMan },
+	SmokePot = { Width = 1.8, Depth = 1.8, Make = smokePot },
+	PowderKeg = { Width = 2.6, Depth = 2.6, Make = powderKeg },
+	Banner = { Width = 3.6, Depth = 3.6, Make = banner },
 	Mine = { Width = 7, Depth = 7, Make = single("Mine", 7, 8.5, 6.9, true) },
 }
 

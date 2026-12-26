@@ -258,7 +258,7 @@ local function stepHome(kid)
 		kid.Goal = POSTS[kid.Index] + Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(0, 4)
 	end
 	-- Hurry when still far from the post
-	kid.Humanoid.WalkSpeed = State.flatDistance(kid.Root.Position, kid.Goal) > 14 and 15 or 6
+	kid.Humanoid.WalkSpeed = State.flatDistance(kid.Root.Position, kid.Goal) > 14 and 13.5 or 6
 	Enemies.steer(kid, kid.Goal)
 end
 

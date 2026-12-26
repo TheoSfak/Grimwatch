@@ -156,6 +156,7 @@ function Crafting.craft(player, id)
 		State.notify("Made: " .. recipe.Name, "good", player)
 	end
 	State.fx("forge", core.Position)
+	player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1) -- the clients show the hammering
 end
 
 -- How many of each piece the team has, for the menu

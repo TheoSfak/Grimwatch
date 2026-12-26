@@ -37,7 +37,6 @@ function State.resetRun()
 	local defaults = {
 		Phase = "Waiting",
 		Night = 0,
-		TargetNight = Config.TargetNight,
 		PhaseEndsAt = 0,
 		BeaconLevel = 1,
 		BeaconFed = 0,
@@ -54,6 +53,7 @@ function State.resetRun()
 		LostEndsAt = 0, -- when the run ends because nobody stands. -1: someone is paying
 		VowOffer = 0,
 		VowEndsAt = 0,
+		CourageEnds = 0, -- until then a sigil burns at the Oath Banner
 		TableLevel = 1,
 		NightsPerDawn = 1,
 	}
@@ -146,6 +146,33 @@ function State.alivePlayers()
 		end
 	end
 	return list
+end
+
+-- How often everything that hunts has got stronger
+function State.tier()
+	return run:GetAttribute("Night") // Config.Harder.Every
+end
+
+function State.brave()
+	return workspace:GetServerTimeNow() < run:GetAttribute("CourageEnds")
+end
+
+-- Smoke: nothing finds a player who stands in it
+local clouds = {}
+function State.cloud(position, radius, seconds)
+	table.insert(clouds, { At = position, Radius = radius, Until = os.clock() + seconds })
+end
+
+function State.isHidden(position)
+	for i = #clouds, 1, -1 do
+		local cloud = clouds[i]
+		if os.clock() > cloud.Until then
+			table.remove(clouds, i)
+		elseif State.flatDistance(cloud.At, position) < cloud.Radius then
+			return true
+		end
+	end
+	return false
 end
 
 function State.flatDistance(a, b)

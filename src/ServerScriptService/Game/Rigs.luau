@@ -3,6 +3,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local ItemLook = require(game:GetService("ReplicatedStorage"):WaitForChild("ItemLook"))
 local Models = require(script.Parent.Models)
 
 local Rigs = {}
@@ -144,6 +145,59 @@ function Rigs.oathbroken(speed)
 	sword.Name = "Blade"
 	join(model, sword, joints["right arm"], CFrame.new(0.1, -2.2, -1.6) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), -1)
 	return model, addHumanoid(model, 2, speed)
+end
+
+-- offset: where the weapon is from the shoulder
+local function arm(model, joints, name, scale, offset)
+	local weapon = Models.place(nil, name, CFrame.new(), scale)
+	weapon.Anchored = false
+	weapon.Name = "Blade"
+	join(model, weapon, joints["right arm"], offset, -1)
+end
+
+local LEVEL = CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) -- a hanging arm holds it forward
+
+function Rigs.goblin(speed)
+	local model = newRig("Goblin", Vector3.new(1.6, 1.6, 1), true)
+	local joints = dress(model, "Goblin", 0.95, -1.9, PERSON)
+	arm(model, joints, "Sword", 0.55, CFrame.new(0.3, -1.25, -0.9) * LEVEL)
+	return model, addHumanoid(model, 1.1, speed)
+end
+
+function Rigs.orc(speed)
+	local model = newRig("Orc", Vector3.new(3.4, 3, 2.4), true)
+	local joints = dress(model, "Orc", 1.15, -3.6, PERSON)
+	arm(model, joints, "Broadaxe", 1.25, CFrame.new(0.75, -3.7, -1.5) * CFrame.Angles(math.pi, 0, 0) * LEVEL)
+	return model, addHumanoid(model, 2.1, speed)
+end
+
+-- Something held high over the head, for everyone to see
+function Rigs.carry(model, id)
+	local item = ItemLook.make(id)
+	local list = item:GetChildren()
+	table.insert(list, item)
+	local base = item.CFrame
+	for _, part in list do
+		if part:IsA("BasePart") then
+			local offset = base:ToObjectSpace(part.CFrame)
+			part.Name = "Loot"
+			part.Anchored = false
+			join(model, part, CFrame.new(0, 3, 0), offset)
+		end
+	end
+	local shine = Instance.new("PointLight")
+	shine.Color = Color3.fromRGB(255, 214, 120)
+	shine.Range = 12
+	shine.Brightness = 2
+	shine.Parent = item
+end
+
+function Rigs.empty(model)
+	for _, part in model:GetChildren() do
+		if part.Name == "Loot" then
+			part:Destroy()
+		end
+	end
 end
 
 -- Lost children. Without a speed they get no Humanoid and can be carried

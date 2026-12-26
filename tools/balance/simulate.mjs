@@ -1,3 +1,4 @@
+// OUT OF DATE since v0.10.0: uses numbers that are no longer in Config. See docs/04-status.md
 // Plays whole runs with numbers only, so that a change of balance can be tried in seconds.
 // The speeds in measured.json come from the bot in the real game (Bot.client.luau).
 // Usage: node tools/balance/simulate.mjs [players=1] [runs=300] [show=1] [RaidPerPlayer=4] [Beacon.Levels.4.Fed=1500]

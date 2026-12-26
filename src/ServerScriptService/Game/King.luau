@@ -169,6 +169,14 @@ function King.shot(from, way, range)
 	end
 end
 
+-- A powder keg next to him does the same
+function King.blast(at, radius)
+	if king and os.clock() >= king.ImmuneUntil and State.flatDistance(king.Root.Position, at) < radius then
+		stagger(at)
+		State.notify("The blast staggers him!", "good")
+	end
+end
+
 function King.step()
 	if spawnAt and os.clock() >= spawnAt then
 		spawnAt = nil
@@ -179,7 +187,7 @@ function King.step()
 	end
 	local now = os.clock()
 	local at = king.Root.Position
-	local speed = stats.Speed + (enraged and 3 or 0)
+	local speed = stats.Speed + (enraged and 2 or 0)
 
 	if now < king.StaggerUntil then
 		glide(at, 1)
@@ -206,7 +214,7 @@ function King.step()
 		for _, player in State.alivePlayers() do
 			local spot = State.rootOf(player).Position
 			local distance = State.flatDistance(spot, at)
-			if distance < best and not Beacon.isSafe(spot) then
+			if distance < best and not Beacon.isSafe(spot) and not State.isHidden(spot) then
 				target, best = player, distance
 			end
 		end
@@ -229,7 +237,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, stats.Damage, root.Position, striker.Root.Position)
+					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position)
 				end
 			end)
 		end

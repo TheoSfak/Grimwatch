@@ -105,6 +105,7 @@ local function pickUp(player, part)
 		State.notify("Your bag is full", "danger", player)
 	else
 		State.fx("pickup", origin)
+		player:SetAttribute("Picks", (player:GetAttribute("Picks") or 0) + 1) -- the clients show the reach
 	end
 end
 

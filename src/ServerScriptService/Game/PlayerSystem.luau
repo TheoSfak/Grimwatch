@@ -93,12 +93,42 @@ local function holdWeapon(player, character)
 	model.Parent = character
 end
 
+-- The round shield: on the left arm, or on the back while both hands hold a gun
+local function wearShield(player, character)
+	local gun = player:GetAttribute("Equipped") == "Gun"
+	local limb = character:FindFirstChild(gun and "UpperTorso" or "LeftLowerArm")
+	if not limb or not player:GetAttribute("Own_Shield") then
+		return
+	end
+	local offset = gun and CFrame.new(0, 0, 0.75) * CFrame.Angles(0, -math.pi / 2, 0) or CFrame.new(-0.62, -0.1, 0) * CFrame.Angles(0, math.pi, 0)
+	local model = Instance.new("Model")
+	model.Name = "HeldShield"
+	local look = ItemLook.make("Shield")
+	local base = look.CFrame
+	local list = look:GetChildren()
+	table.insert(list, look)
+	for _, part in list do
+		if part:IsA("BasePart") then
+			local weld = Instance.new("Weld")
+			weld.Part0 = limb
+			weld.Part1 = part
+			weld.C0 = offset * base:ToObjectSpace(part.CFrame)
+			part.CFrame = limb.CFrame * weld.C0
+			part.Anchored = false
+			part.Massless = true
+			weld.Parent = part
+			part.Parent = model
+		end
+	end
+	model.Parent = character
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
 		return
 	end
-	for _, name in { "HeldWeapon", "HeldLantern" } do
+	for _, name in { "HeldWeapon", "HeldLantern", "HeldShield" } do
 		local old = character:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -108,6 +138,7 @@ local function updateHeld(player)
 		return -- it lies on the ground. The clients show it
 	end
 	holdWeapon(player, character)
+	wearShield(player, character)
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
@@ -245,6 +276,7 @@ local function revive(player, helper)
 		return
 	end
 	Items.take(helper, id, 1)
+	helper:SetAttribute("Kneeling", false)
 	getUp(player, Config.Heal[id].Revive)
 	State.notify(helper.DisplayName .. " brought " .. player.DisplayName .. " back", "good")
 end
@@ -294,7 +326,12 @@ local function layDown(player)
 	prompt.PromptButtonHoldBegan:Connect(function(helper)
 		if helper ~= player and not healerItem(helper) then
 			State.notify("You need a bandage or a medkit", "danger", helper)
+		elseif helper ~= player then
+			helper:SetAttribute("Kneeling", true) -- the clients show it
 		end
+	end)
+	prompt.PromptButtonHoldEnded:Connect(function(helper)
+		helper:SetAttribute("Kneeling", false)
 	end)
 	prompt.Triggered:Connect(function(helper)
 		if helper ~= player then
@@ -361,8 +398,8 @@ function PlayerSystem.hold(player, seconds)
 	end)
 end
 
--- from: where the attacker stands
-function PlayerSystem.damage(player, amount, position, from)
+-- from: where the attacker stands. push: how hard it throws them back, 20 when left out
+function PlayerSystem.damage(player, amount, position, from, push)
 	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
 		return
 	end
@@ -370,12 +407,25 @@ function PlayerSystem.damage(player, amount, position, from)
 		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
 			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
 			or 1
+		if State.brave() then
+			amount *= Config.Banner.Guard
+		end
+		local root = State.rootOf(player)
+		if from and player:GetAttribute("Own_Shield") and player:GetAttribute("Equipped") ~= "Gun" then
+			local way = (from - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 0.1 and way.Unit:Dot(root.CFrame.LookVector) > 0.2 then
+				amount *= Config.Shield
+				player:SetAttribute("Blocks", (player:GetAttribute("Blocks") or 0) + 1)
+				State.fx("hitMetal", root.Position + root.CFrame.LookVector * 1.5)
+			end
+		end
 	end
 	local health = player:GetAttribute("Health") - amount * State.mods.DamageTaken
 	player:SetAttribute("Health", math.max(health, 0))
 	if position then
-		local push = from and Vector3.new(position.X - from.X, 0, position.Z - from.Z) or Vector3.zero
-		player:SetAttribute("HurtFrom", push.Magnitude > 0.1 and push.Unit or Vector3.zero)
+		local away = from and Vector3.new(position.X - from.X, 0, position.Z - from.Z) or Vector3.zero
+		player:SetAttribute("HurtFrom", away.Magnitude > 0.1 and away.Unit or Vector3.zero)
+		player:SetAttribute("HurtPush", push or 20)
 		player:SetAttribute("Hurts", (player:GetAttribute("Hurts") or 0) + 1) -- the clients show the flinch
 		State.fx("hurt", position)
 	end
@@ -398,6 +448,7 @@ function PlayerSystem.prepare(player)
 		Stamina = 100,
 		Sprinting = false,
 		Held = false,
+		Kneeling = false,
 		Noise = 0,
 		Lantern = P.LanternStart,
 		LanternOn = false,
