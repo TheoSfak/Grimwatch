@@ -37243,9 +37243,12 @@ end)
 				<Properties>
 					<ProtectedString name="Source"><![CDATA[-- What happens when someone falls. Everyone sees the body sink to its knees and lie down while
 -- golden moths rise from it. The one who fell sees it from outside, and then flies as a spirit
--- that lights the way for friends until one of them brings a bandage or a medkit.
+-- that lights the way for friends until one of them brings a bandage or a medkit, or until they
+-- pay to rise again (the server side is Rise).
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37258,7 +37261,9 @@ end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local run = ReplicatedStorage:WaitForChild("RunState")
+local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 local spirits = workspace:WaitForChild("Spirits")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -37517,6 +37522,164 @@ local function friendsLeft()
 	return false
 end
 
+-- Rising again for Robux ---------------------------------------------------------------------------
+
+local offer = Instance.new("ScreenGui")
+offer.Name = "RiseOffer"
+offer.ResetOnSpawn = false
+offer.DisplayOrder = 31
+offer.Enabled = false
+offer.Parent = playerGui
+local offerRoot = Instance.new("Frame")
+offerRoot.BackgroundTransparency = 1
+offerRoot.Size = UDim2.fromScale(1, 1)
+offerRoot.Parent = offer
+Screen.fit(offer, offerRoot)
+
+local clock = Instance.new("TextLabel")
+clock.AnchorPoint = Vector2.new(0.5, 1)
+clock.Position = UDim2.new(0.5, 0, 1, -72)
+clock.Size = UDim2.fromOffset(330, 20)
+clock.BackgroundTransparency = 1
+clock.Font = Enum.Font.GothamMedium
+clock.TextSize = 14
+clock.TextColor3 = Color3.fromRGB(196, 206, 222)
+clock.TextStrokeTransparency = 0.5
+clock.Parent = offerRoot
+
+local row = Instance.new("Frame")
+row.AnchorPoint = Vector2.new(0.5, 1)
+row.Position = UDim2.new(0.5, 0, 1, -16)
+row.Size = UDim2.fromOffset(330, 50)
+row.BackgroundTransparency = 1
+row.Parent = offerRoot
+local rowLayout = Instance.new("UIListLayout")
+rowLayout.FillDirection = Enum.FillDirection.Horizontal
+rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+rowLayout.Padding = UDim.new(0, 10)
+rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowLayout.Parent = row
+
+local function offerButton(name, width, order, back, ink)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.LayoutOrder = order
+	button.Size = UDim2.new(0, width, 1, 0)
+	button.BackgroundColor3 = back
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 17
+	button.TextColor3 = ink
+	button.Parent = row
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = button
+	return button
+end
+local riseButton = offerButton("Rise", 200, 1, Color3.fromRGB(240, 148, 52), Color3.fromRGB(24, 16, 10))
+local endButton = offerButton("EndRun", 116, 2, Color3.fromRGB(26, 22, 28), Color3.fromRGB(196, 206, 222))
+endButton.TextSize = 14
+endButton.Text = "End the run"
+
+local ROBUX = utf8.char(0xE002)
+local price = nil -- what Roblox asks from this player. Only Roblox knows it
+local testing = RunService:IsStudio() and workspace:GetAttribute("RiseTest") -- a pretend product
+local function lookUpPrice()
+	if testing then
+		price = testing
+		return
+	end
+	while not price and run:GetAttribute("RiseForSale") do
+		local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, Config.Rise.ProductId, Enum.InfoType.Product)
+		price = ok and info.PriceInRobux or nil
+		if not price then
+			task.wait(10)
+		end
+	end
+end
+run:GetAttributeChangedSignal("RiseForSale"):Connect(lookUpPrice)
+task.spawn(lookUpPrice)
+
+local asking = false -- Roblox's window is open, or a payment is on its way
+local gaveUp = false
+
+local function canRise()
+	return player:GetAttribute("Status") == "Downed"
+		and run:GetAttribute("Phase") ~= "Ended"
+		and (player:GetAttribute("RiseLeft") or 0) > 0
+		and ((player:GetAttribute("RiseCredits") or 0) > 0 or (run:GetAttribute("RiseForSale") == true and price ~= nil))
+end
+
+local function showOffer()
+	local age = workspace:GetServerTimeNow() - (player:GetAttribute("DownedAt") or 0)
+	local shown = canRise() and age > 2.6 and not gaveUp
+	if shown and not offer.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = riseButton
+	end
+	offer.Enabled = shown
+	if not shown then
+		return
+	end
+	local saved = (player:GetAttribute("RiseCredits") or 0) > 0
+	riseButton.Text = asking and "One moment..." or saved and "Rise again (paid)" or "Rise again  " .. ROBUX .. " " .. price
+	riseButton.BackgroundTransparency = asking and 0.4 or 0
+	local endsAt = run:GetAttribute("LostEndsAt") or 0
+	endButton.Visible = endsAt > 0 and not asking
+	clock.Visible = endsAt > 0
+	clock.Text = string.format("The run ends in %d", math.max(math.ceil(endsAt - workspace:GetServerTimeNow()), 0))
+end
+
+riseButton.Activated:Connect(function()
+	if asking or not canRise() then
+		return
+	end
+	asking = true
+	showOffer()
+	local saved = (player:GetAttribute("RiseCredits") or 0) > 0
+	action:FireServer("Rise")
+	if saved or testing then
+		task.wait(8) -- the server raises us before that
+		asking = false
+		return
+	end
+	if not pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, Config.Rise.ProductId) then
+		asking = false
+		action:FireServer("RiseClosed", false)
+	end
+end)
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
+	if userId ~= player.UserId or productId ~= Config.Rise.ProductId then
+		return
+	end
+	action:FireServer("RiseClosed", bought)
+	if bought then
+		task.wait(12)
+	end
+	asking = false
+end)
+endButton.Activated:Connect(function()
+	gaveUp = true
+	action:FireServer("GiveUp")
+	showOffer()
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		if player:GetAttribute("Status") == "Downed" or offer.Enabled then
+			showOffer()
+		else
+			gaveUp = false
+			asking = false
+		end
+	end
+end)
+
+-- The scene stays while the run is not over yet
+local function stillOpen()
+	return not friendsLeft() and canRise() and not gaveUp and (run:GetAttribute("LostEndsAt") or 0) ~= 0
+end
+
 -- Chests that nobody opened yet shine through the walls for a spirit
 local sights = {}
 local function clearSights()
@@ -37558,7 +37721,13 @@ local function flySpirit(mine)
 	help.Text = (touch and "Fly with the stick, look up to rise." or "Fly with the move keys, look up to rise.")
 		.. " You keep friends warm and see traps and chests."
 		.. (touch and "" or " Press E to point at something.")
+	help.Position = UDim2.fromScale(0.5, canRise() and 0.68 or 0.89) -- above the button
 	fade(help, 1, true)
+	task.delay(9, function() -- long enough to read. It hides the view
+		if scene == mine then
+			fade(help, 1.5, false)
+		end
+	end)
 	local home = spirit.Position
 	local speed = Vector3.zero
 	while scene == mine and spirit.Parent do
@@ -37626,7 +37795,7 @@ local function playScene()
 		if t < 1.5 then
 			showLabels(false) -- the bag has only just spilled
 		end
-		if t > Config.SceneSeconds or not root.Parent then
+		if (t > Config.SceneSeconds and not stillOpen()) or not root.Parent then
 			break
 		end
 		if t > 1.7 and not said then
@@ -37637,7 +37806,7 @@ local function playScene()
 		local floor = root.Position - Vector3.new(0, 2.4, 0)
 		local rise = math.clamp((t - 1.1) / (Config.SceneSeconds - 1.1), 0, 1)
 		rise = rise * rise * (3 - 2 * rise)
-		local angle = turnFrom + rise * 1.5
+		local angle = turnFrom + rise * 1.5 + math.max(t - Config.SceneSeconds, 0) * 0.07
 		local far = 9 + rise * 6
 		local eye = floor + Vector3.new(math.sin(angle) * far, 2.2 + rise * 9, math.cos(angle) * far)
 		local wall = workspace:Raycast(floor + Vector3.new(0, 1.5, 0), eye - floor - Vector3.new(0, 1.5, 0), wallParams)
@@ -40364,6 +40533,17 @@ Config.Heal = {
 }
 Config.HealOrder = { "Bandage", "Medkit" }
 Config.ReviveSeconds = 3.5
+
+-- Rising again alone, for Robux. The price is set on the Creator Dashboard, never here
+Config.Rise = {
+	ProductId = 0, -- the developer product. 0: nothing is for sale and the button is not there
+	Health = 60,
+	Hunger = 50, -- at least
+	Shield = 6, -- seconds in which nothing hurts
+	PerRun = 3, -- for each player
+	ChooseSeconds = 15, -- when nobody stands any more, the run waits this long after the scene
+	LongestWait = 90, -- and this long at most while someone is paying
+}
 
 -- The Craft Table. Costs are paid from the shared stockpile.
 -- What it costs to raise the table to level 2, 3, 4 and 5
@@ -60689,7 +60869,8 @@ function PlayerSystem.underRoof(position)
 end
 
 -- Falling and being brought back ------------------------------------------------------
--- Nobody gets up alone. A friend has to come to the body with a bandage or a medkit.
+-- Nobody gets up on their own for free. A friend comes to the body with a bandage or a medkit,
+-- or the one who fell pays (Rise).
 
 local spirits = Instance.new("Folder")
 spirits.Name = "Spirits"
@@ -60771,6 +60952,29 @@ local function revive(player, helper)
 	State.notify(helper.DisplayName .. " brought " .. player.DisplayName .. " back", "good")
 end
 
+local shielded = {} -- player -> until when nothing hurts them
+
+function PlayerSystem.canRise(player)
+	return player:GetAttribute("Status") == "Downed" and State.isRunning() and State.rootOf(player) ~= nil
+end
+
+-- Paid for (Rise). They stand up where they fell, or at the keep if that place is in the Gloom now
+function PlayerSystem.rise(player)
+	if not PlayerSystem.canRise(player) then
+		return false
+	end
+	local root = State.rootOf(player)
+	if State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
+		player.Character:PivotTo(CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3, 0)))
+	end
+	shielded[player] = os.clock() + Config.Rise.Shield
+	getUp(player, Config.Rise.Health)
+	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), Config.Rise.Hunger))
+	player:SetAttribute("Cold", 0)
+	State.notify(player.DisplayName .. " rose again", "good")
+	return true
+end
+
 -- The body stays where it fell until someone comes
 local function layDown(player)
 	local root = State.rootOf(player)
@@ -60841,6 +61045,7 @@ end
 function PlayerSystem.leave(player)
 	local position = lastSeen[player]
 	lastSeen[player] = nil
+	shielded[player] = nil
 	removeSpirit(player)
 	if position and State.isRunning() then
 		dropAll(player, position)
@@ -60861,7 +61066,7 @@ end
 
 -- from: where the attacker stands
 function PlayerSystem.damage(player, amount, position, from)
-	if not State.isAlive(player) or not State.isRunning() then
+	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
 		return
 	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
@@ -61861,6 +62066,7 @@ function State.resetRun()
 		Raining = false,
 		RainComing = false,
 		LastFell = 0,
+		LostEndsAt = 0, -- when the run ends because nobody stands. -1: someone is paying
 		VowOffer = 0,
 		VowEndsAt = 0,
 		TableLevel = 1,
@@ -66020,6 +66226,318 @@ return Travel
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40003e159</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXBE318406767E4241921E6B650E0F4324">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- Rising again for Robux. Every payment is written down first, in the player's own saved data.
+-- Then it raises them at once, or it waits there for their next fall: a payment is never lost,
+-- and never counted twice. Also runs in the lobby, because Roblox hands over a late receipt
+-- wherever the player is.
+
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local R = Config.Rise
+
+local Rise = {}
+
+local game_ = nil -- what a match gives us: canRise, raise, notify, setSale. Nothing in the lobby
+local forSale = false
+local used = {} -- UserId -> how often in this run
+local paying = {} -- player -> true while Roblox's window is open or a payment is on its way
+local closedAt = {} -- player -> when they closed that window without buying
+local givenUp = {}
+local busy = {}
+
+-- Saved data ---------------------------------------------------------------------------
+
+-- A place that is only a file has no saved data, so Studio then keeps it in memory
+local memory = {}
+local memoryStore = {}
+function memoryStore:GetAsync(key)
+	return memory[key]
+end
+function memoryStore:UpdateAsync(key, change)
+	memory[key] = change(memory[key]) or memory[key]
+	return memory[key]
+end
+
+local store = nil
+local function openStore()
+	if not store then
+		local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, "Purchases")
+		if ok then
+			store = result
+		elseif RunService:IsStudio() then
+			store = memoryStore
+		else
+			error(result)
+		end
+	end
+	return store
+end
+
+local function keyOf(userId)
+	return "User_" .. userId
+end
+
+-- change gets { Credits, Receipts } and alters it. Returns what is saved now, or nil
+local function save(userId, change)
+	for attempt = 1, 4 do
+		local ok, result = pcall(function()
+			return openStore():UpdateAsync(keyOf(userId), function(old)
+				local data = { Credits = old and old.Credits or 0, Receipts = old and table.clone(old.Receipts) or {} }
+				change(data)
+				return data, { userId }
+			end)
+		end)
+		if ok and result then
+			return result
+		end
+		if attempt == 4 then
+			warn("[Grimwatch] Could not save a purchase: " .. tostring(result))
+		else
+			task.wait(attempt)
+		end
+	end
+	return nil
+end
+
+local function show(player, data)
+	if data and player.Parent then
+		player:SetAttribute("RiseCredits", data.Credits)
+	end
+end
+
+local function left(player)
+	return R.PerRun - (used[player.UserId] or 0)
+end
+
+local function raise(player)
+	if not game_ or left(player) <= 0 or not game_.raise(player) then
+		return false
+	end
+	used[player.UserId] = (used[player.UserId] or 0) + 1
+	player:SetAttribute("RiseLeft", left(player))
+	return true
+end
+
+-- Receipts ----------------------------------------------------------------------------------
+
+local function receive(receipt)
+	if receipt.ProductId ~= R.ProductId then
+		warn("[Grimwatch] A receipt for something unknown: " .. tostring(receipt.ProductId))
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local now = player ~= nil and paying[player] and game_ ~= nil and left(player) > 0 and game_.canRise(player)
+	local again
+	local data = save(receipt.PlayerId, function(data)
+		again = table.find(data.Receipts, receipt.PurchaseId) ~= nil
+		if again then
+			return
+		end
+		table.insert(data.Receipts, receipt.PurchaseId)
+		while #data.Receipts > 100 do
+			table.remove(data.Receipts, 1)
+		end
+		if not now then
+			data.Credits += 1
+		end
+	end)
+	if not data then -- Roblox keeps it and brings it again when they join the next time
+		if player and game_ then
+			paying[player] = nil
+			game_.notify("Your payment is safe, but it could not be used now. It will be there when you join again", "danger", player)
+		end
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if player and not again then
+		if now and not raise(player) then -- a friend was faster, or the run ended meanwhile
+			now = false
+			data = save(receipt.PlayerId, function(saved)
+				saved.Credits += 1
+			end)
+		end
+		if not now and game_ and player.Parent then
+			game_.notify("Your rise is kept for the next time you fall", "good", player)
+		end
+	end
+	if player then
+		paying[player] = nil
+		show(player, data)
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- One that was paid for earlier
+local function useCredit(player)
+	if busy[player] then
+		return
+	end
+	busy[player] = true
+	paying[player] = true -- the run waits
+	local had = false
+	local data = save(player.UserId, function(saved)
+		had = saved.Credits > 0
+		saved.Credits -= had and 1 or 0
+	end)
+	if data and had and not raise(player) then
+		data = save(player.UserId, function(saved)
+			saved.Credits += 1
+		end)
+	elseif not data then
+		game_.notify("That did not work. Try again", "danger", player)
+	end
+	show(player, data)
+	paying[player] = nil
+	closedAt[player] = os.clock()
+	busy[player] = nil
+end
+
+-- For the run ----------------------------------------------------------------------------------
+
+function Rise.offered(player)
+	return player:GetAttribute("Status") == "Downed"
+		and left(player) > 0
+		and (forSale or (player:GetAttribute("RiseCredits") or 0) > 0)
+end
+
+-- Nobody stands any more. lostSince: when the last one fell. Returns when the run is over, and
+-- whether that is still open because someone is paying
+function Rise.deadline(lostSince)
+	local over = lostSince + Config.SceneSeconds
+	local open = false
+	for _, player in Players:GetPlayers() do
+		if Rise.offered(player) and not givenUp[player] then
+			over = math.max(over, lostSince + Config.SceneSeconds + R.ChooseSeconds, (closedAt[player] or 0) + 5)
+			if paying[player] then
+				open = true
+			end
+		end
+	end
+	local longest = lostSince + R.LongestWait
+	return open and longest or math.min(over, longest), open
+end
+
+function Rise.newRun()
+	table.clear(used)
+	table.clear(givenUp)
+	table.clear(closedAt)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("RiseLeft", R.PerRun)
+	end
+end
+
+-- Someone fell: an earlier "end the run" does not count for this fall
+function Rise.fell(player)
+	givenUp[player] = nil
+	closedAt[player] = nil
+end
+
+local function act(player, name, bought)
+	if name == "Rise" then
+		if not Rise.offered(player) or not game_.canRise(player) then
+			return
+		end
+		givenUp[player] = nil
+		if (player:GetAttribute("RiseCredits") or 0) > 0 then
+			useCredit(player)
+		else
+			paying[player] = true
+		end
+	elseif name == "RiseClosed" and paying[player] and not busy[player] then
+		if bought ~= true then -- otherwise the receipt is on its way
+			paying[player] = nil
+			closedAt[player] = os.clock()
+		end
+	elseif name == "GiveUp" and not paying[player] then
+		givenUp[player] = true
+	end
+end
+
+local function onPlayer(player)
+	player:SetAttribute("RiseLeft", left(player))
+	for attempt = 1, 4 do
+		local ok, data = pcall(function()
+			return openStore():GetAsync(keyOf(player.UserId))
+		end)
+		if ok then
+			if data and player:GetAttribute("RiseCredits") == nil then -- otherwise a receipt was faster
+				show(player, data)
+			end
+			return
+		end
+		task.wait(attempt * 2)
+	end
+end
+
+local function lookUpProduct()
+	local test = RunService:IsStudio() and workspace:GetAttribute("RiseTest")
+	if test then
+		return true -- a pretend product, to try the screens in a place that is only a file
+	end
+	if R.ProductId == 0 then
+		return false
+	end
+	for attempt = 1, 5 do
+		local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, R.ProductId, Enum.InfoType.Product)
+		if ok then
+			return info.IsForSale == true
+		end
+		task.wait(attempt * 2)
+	end
+	return false
+end
+
+-- match: what the top of this file calls game_, and the Action remote. nil in the lobby
+function Rise.start(match)
+	game_ = match
+	MarketplaceService.ProcessReceipt = receive
+	if RunService:IsStudio() then
+		local try = Instance.new("BindableFunction")
+		try.Name = "RiseReceipt"
+		try.OnInvoke = receive
+		try.Parent = ServerStorage
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		for _, list in { paying, closedAt, givenUp, busy } do
+			list[player] = nil
+		end
+	end)
+	if not match then
+		return
+	end
+	match.action.OnServerEvent:Connect(act)
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayer, player)
+	end
+	task.spawn(function()
+		forSale = lookUpProduct()
+		match.setSale(forSale)
+	end)
+end
+
+return Rise
+]]></ProtectedString>
+					<string name="ScriptGuid">{F295BAC4-3CD3-4FF8-82FB-F21FB63B95C6}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Rise</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d400060dab</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -66033,8 +66551,10 @@ Players.CharacterAutoLoads = false
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
+local Rise = require(modules.Rise)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
+	Rise.start(nil)
 	require(modules.Lobby).run()
 	return
 end
@@ -66193,15 +66713,41 @@ local function everyoneLost()
 	return #State.alivePlayers() == 0
 end
 
--- When nobody is left standing, everyone sees the last one fall before the run ends
+Rise.start({
+	canRise = PlayerSystem.canRise,
+	raise = PlayerSystem.rise,
+	notify = State.notify,
+	action = State.remotes.Action,
+	setSale = function(forSale)
+		State.set("RiseForSale", forSale)
+	end,
+})
+
+-- When nobody is left standing, everyone sees the last one fall before the run ends. Whoever can
+-- rise again gets some time to choose
 local lostSince = nil
 local function runIsOver()
 	if not everyoneLost() then
-		lostSince = nil
+		if lostSince then
+			lostSince = nil
+			State.set("LostEndsAt", 0)
+		end
 		return false
 	end
-	lostSince = lostSince or os.clock()
-	return os.clock() - lostSince >= Config.SceneSeconds
+	if not lostSince then
+		lostSince = os.clock()
+		for _, player in Players:GetPlayers() do
+			Rise.fell(player)
+		end
+	end
+	local over, paying = Rise.deadline(lostSince)
+	local left = over - os.clock()
+	-- -1: the clock stands still while someone pays
+	local shown = paying and -1 or math.ceil((workspace:GetServerTimeNow() + left) * 2) / 2
+	if paying or State.get("LostEndsAt") <= 0 or math.abs(shown - State.get("LostEndsAt")) > 0.6 then
+		State.set("LostEndsAt", shown)
+	end
+	return left <= 0
 end
 
 -- Runs one phase. Returns false when the run is over.
@@ -66224,6 +66770,10 @@ local function runPhase(name, seconds, onStep)
 		guard("Children", Children.step)
 		if runIsOver() then
 			return false
+		end
+		if lostSince then -- the night does not pass while nobody stands
+			endsAt += dt
+			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
 		if left <= 0 or (onStep and onStep(left)) then
@@ -66310,6 +66860,7 @@ local function startRun()
 	State.resetRun()
 	lostSince = nil
 	PlayerSystem.newRun()
+	Rise.newRun()
 	Items.reset()
 	Camp.reset()
 	Beacon.reset()

@@ -1,8 +1,11 @@
 -- What happens when someone falls. Everyone sees the body sink to its knees and lie down while
 -- golden moths rise from it. The one who fell sees it from outside, and then flies as a spirit
--- that lights the way for friends until one of them brings a bandage or a medkit.
+-- that lights the way for friends until one of them brings a bandage or a medkit, or until they
+-- pay to rise again (the server side is Rise).
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,7 +18,9 @@ end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local run = ReplicatedStorage:WaitForChild("RunState")
+local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 local spirits = workspace:WaitForChild("Spirits")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -274,6 +279,164 @@ local function friendsLeft()
 	return false
 end
 
+-- Rising again for Robux ---------------------------------------------------------------------------
+
+local offer = Instance.new("ScreenGui")
+offer.Name = "RiseOffer"
+offer.ResetOnSpawn = false
+offer.DisplayOrder = 31
+offer.Enabled = false
+offer.Parent = playerGui
+local offerRoot = Instance.new("Frame")
+offerRoot.BackgroundTransparency = 1
+offerRoot.Size = UDim2.fromScale(1, 1)
+offerRoot.Parent = offer
+Screen.fit(offer, offerRoot)
+
+local clock = Instance.new("TextLabel")
+clock.AnchorPoint = Vector2.new(0.5, 1)
+clock.Position = UDim2.new(0.5, 0, 1, -72)
+clock.Size = UDim2.fromOffset(330, 20)
+clock.BackgroundTransparency = 1
+clock.Font = Enum.Font.GothamMedium
+clock.TextSize = 14
+clock.TextColor3 = Color3.fromRGB(196, 206, 222)
+clock.TextStrokeTransparency = 0.5
+clock.Parent = offerRoot
+
+local row = Instance.new("Frame")
+row.AnchorPoint = Vector2.new(0.5, 1)
+row.Position = UDim2.new(0.5, 0, 1, -16)
+row.Size = UDim2.fromOffset(330, 50)
+row.BackgroundTransparency = 1
+row.Parent = offerRoot
+local rowLayout = Instance.new("UIListLayout")
+rowLayout.FillDirection = Enum.FillDirection.Horizontal
+rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+rowLayout.Padding = UDim.new(0, 10)
+rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowLayout.Parent = row
+
+local function offerButton(name, width, order, back, ink)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.LayoutOrder = order
+	button.Size = UDim2.new(0, width, 1, 0)
+	button.BackgroundColor3 = back
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 17
+	button.TextColor3 = ink
+	button.Parent = row
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = button
+	return button
+end
+local riseButton = offerButton("Rise", 200, 1, Color3.fromRGB(240, 148, 52), Color3.fromRGB(24, 16, 10))
+local endButton = offerButton("EndRun", 116, 2, Color3.fromRGB(26, 22, 28), Color3.fromRGB(196, 206, 222))
+endButton.TextSize = 14
+endButton.Text = "End the run"
+
+local ROBUX = utf8.char(0xE002)
+local price = nil -- what Roblox asks from this player. Only Roblox knows it
+local testing = RunService:IsStudio() and workspace:GetAttribute("RiseTest") -- a pretend product
+local function lookUpPrice()
+	if testing then
+		price = testing
+		return
+	end
+	while not price and run:GetAttribute("RiseForSale") do
+		local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, Config.Rise.ProductId, Enum.InfoType.Product)
+		price = ok and info.PriceInRobux or nil
+		if not price then
+			task.wait(10)
+		end
+	end
+end
+run:GetAttributeChangedSignal("RiseForSale"):Connect(lookUpPrice)
+task.spawn(lookUpPrice)
+
+local asking = false -- Roblox's window is open, or a payment is on its way
+local gaveUp = false
+
+local function canRise()
+	return player:GetAttribute("Status") == "Downed"
+		and run:GetAttribute("Phase") ~= "Ended"
+		and (player:GetAttribute("RiseLeft") or 0) > 0
+		and ((player:GetAttribute("RiseCredits") or 0) > 0 or (run:GetAttribute("RiseForSale") == true and price ~= nil))
+end
+
+local function showOffer()
+	local age = workspace:GetServerTimeNow() - (player:GetAttribute("DownedAt") or 0)
+	local shown = canRise() and age > 2.6 and not gaveUp
+	if shown and not offer.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = riseButton
+	end
+	offer.Enabled = shown
+	if not shown then
+		return
+	end
+	local saved = (player:GetAttribute("RiseCredits") or 0) > 0
+	riseButton.Text = asking and "One moment..." or saved and "Rise again (paid)" or "Rise again  " .. ROBUX .. " " .. price
+	riseButton.BackgroundTransparency = asking and 0.4 or 0
+	local endsAt = run:GetAttribute("LostEndsAt") or 0
+	endButton.Visible = endsAt > 0 and not asking
+	clock.Visible = endsAt > 0
+	clock.Text = string.format("The run ends in %d", math.max(math.ceil(endsAt - workspace:GetServerTimeNow()), 0))
+end
+
+riseButton.Activated:Connect(function()
+	if asking or not canRise() then
+		return
+	end
+	asking = true
+	showOffer()
+	local saved = (player:GetAttribute("RiseCredits") or 0) > 0
+	action:FireServer("Rise")
+	if saved or testing then
+		task.wait(8) -- the server raises us before that
+		asking = false
+		return
+	end
+	if not pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, Config.Rise.ProductId) then
+		asking = false
+		action:FireServer("RiseClosed", false)
+	end
+end)
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
+	if userId ~= player.UserId or productId ~= Config.Rise.ProductId then
+		return
+	end
+	action:FireServer("RiseClosed", bought)
+	if bought then
+		task.wait(12)
+	end
+	asking = false
+end)
+endButton.Activated:Connect(function()
+	gaveUp = true
+	action:FireServer("GiveUp")
+	showOffer()
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		if player:GetAttribute("Status") == "Downed" or offer.Enabled then
+			showOffer()
+		else
+			gaveUp = false
+			asking = false
+		end
+	end
+end)
+
+-- The scene stays while the run is not over yet
+local function stillOpen()
+	return not friendsLeft() and canRise() and not gaveUp and (run:GetAttribute("LostEndsAt") or 0) ~= 0
+end
+
 -- Chests that nobody opened yet shine through the walls for a spirit
 local sights = {}
 local function clearSights()
@@ -315,7 +478,13 @@ local function flySpirit(mine)
 	help.Text = (touch and "Fly with the stick, look up to rise." or "Fly with the move keys, look up to rise.")
 		.. " You keep friends warm and see traps and chests."
 		.. (touch and "" or " Press E to point at something.")
+	help.Position = UDim2.fromScale(0.5, canRise() and 0.68 or 0.89) -- above the button
 	fade(help, 1, true)
+	task.delay(9, function() -- long enough to read. It hides the view
+		if scene == mine then
+			fade(help, 1.5, false)
+		end
+	end)
 	local home = spirit.Position
 	local speed = Vector3.zero
 	while scene == mine and spirit.Parent do
@@ -383,7 +552,7 @@ local function playScene()
 		if t < 1.5 then
 			showLabels(false) -- the bag has only just spilled
 		end
-		if t > Config.SceneSeconds or not root.Parent then
+		if (t > Config.SceneSeconds and not stillOpen()) or not root.Parent then
 			break
 		end
 		if t > 1.7 and not said then
@@ -394,7 +563,7 @@ local function playScene()
 		local floor = root.Position - Vector3.new(0, 2.4, 0)
 		local rise = math.clamp((t - 1.1) / (Config.SceneSeconds - 1.1), 0, 1)
 		rise = rise * rise * (3 - 2 * rise)
-		local angle = turnFrom + rise * 1.5
+		local angle = turnFrom + rise * 1.5 + math.max(t - Config.SceneSeconds, 0) * 0.07
 		local far = 9 + rise * 6
 		local eye = floor + Vector3.new(math.sin(angle) * far, 2.2 + rise * 9, math.cos(angle) * far)
 		local wall = workspace:Raycast(floor + Vector3.new(0, 1.5, 0), eye - floor - Vector3.new(0, 1.5, 0), wallParams)

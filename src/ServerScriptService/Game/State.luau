@@ -51,6 +51,7 @@ function State.resetRun()
 		Raining = false,
 		RainComing = false,
 		LastFell = 0,
+		LostEndsAt = 0, -- when the run ends because nobody stands. -1: someone is paying
 		VowOffer = 0,
 		VowEndsAt = 0,
 		TableLevel = 1,

@@ -117,6 +117,17 @@ Config.Heal = {
 Config.HealOrder = { "Bandage", "Medkit" }
 Config.ReviveSeconds = 3.5
 
+-- Rising again alone, for Robux. The price is set on the Creator Dashboard, never here
+Config.Rise = {
+	ProductId = 0, -- the developer product. 0: nothing is for sale and the button is not there
+	Health = 60,
+	Hunger = 50, -- at least
+	Shield = 6, -- seconds in which nothing hurts
+	PerRun = 3, -- for each player
+	ChooseSeconds = 15, -- when nobody stands any more, the run waits this long after the scene
+	LongestWait = 90, -- and this long at most while someone is paying
+}
+
 -- The Craft Table. Costs are paid from the shared stockpile.
 -- What it costs to raise the table to level 2, 3, 4 and 5
 Config.TableUpgrades = {

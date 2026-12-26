@@ -8,8 +8,10 @@ Players.CharacterAutoLoads = false
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
+local Rise = require(modules.Rise)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
+	Rise.start(nil)
 	require(modules.Lobby).run()
 	return
 end
@@ -168,15 +170,41 @@ local function everyoneLost()
 	return #State.alivePlayers() == 0
 end
 
--- When nobody is left standing, everyone sees the last one fall before the run ends
+Rise.start({
+	canRise = PlayerSystem.canRise,
+	raise = PlayerSystem.rise,
+	notify = State.notify,
+	action = State.remotes.Action,
+	setSale = function(forSale)
+		State.set("RiseForSale", forSale)
+	end,
+})
+
+-- When nobody is left standing, everyone sees the last one fall before the run ends. Whoever can
+-- rise again gets some time to choose
 local lostSince = nil
 local function runIsOver()
 	if not everyoneLost() then
-		lostSince = nil
+		if lostSince then
+			lostSince = nil
+			State.set("LostEndsAt", 0)
+		end
 		return false
 	end
-	lostSince = lostSince or os.clock()
-	return os.clock() - lostSince >= Config.SceneSeconds
+	if not lostSince then
+		lostSince = os.clock()
+		for _, player in Players:GetPlayers() do
+			Rise.fell(player)
+		end
+	end
+	local over, paying = Rise.deadline(lostSince)
+	local left = over - os.clock()
+	-- -1: the clock stands still while someone pays
+	local shown = paying and -1 or math.ceil((workspace:GetServerTimeNow() + left) * 2) / 2
+	if paying or State.get("LostEndsAt") <= 0 or math.abs(shown - State.get("LostEndsAt")) > 0.6 then
+		State.set("LostEndsAt", shown)
+	end
+	return left <= 0
 end
 
 -- Runs one phase. Returns false when the run is over.
@@ -199,6 +227,10 @@ local function runPhase(name, seconds, onStep)
 		guard("Children", Children.step)
 		if runIsOver() then
 			return false
+		end
+		if lostSince then -- the night does not pass while nobody stands
+			endsAt += dt
+			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
 		if left <= 0 or (onStep and onStep(left)) then
@@ -285,6 +317,7 @@ local function startRun()
 	State.resetRun()
 	lostSince = nil
 	PlayerSystem.newRun()
+	Rise.newRun()
 	Items.reset()
 	Camp.reset()
 	Beacon.reset()

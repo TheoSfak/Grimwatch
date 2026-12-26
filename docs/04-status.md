@@ -1,9 +1,25 @@
-# Status: v0.12.0 (2026-12-26)
+# Status: v0.13.0 (2026-12-26)
 
-v0.12.0 (a calm screen, phone first) is **the public game** since 2026-12-26, with a server size of 50.
+v0.13.0 (rise again for Robux) is in this file and on GitHub, **not published and not for sale yet**.
+The public game is v0.12.0 (a calm screen, phone first) since 2026-12-26, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Rise again for Robux (v0.13.0)
+The owner asked for a paid way to get up without a friend. There is still no free one.
+
+- Whoever falls gets a **Rise again** button with the price Roblox gives for that player. They stand up where they fell (at the keep, if that place is in the Gloom) with 60 health, at least 50 food, and nothing hurts them for 6 s.
+- At most 3 times per player in one run.
+- With nobody left standing the run now waits 15 s after the scene, or up to 90 s while someone pays. The time of day stands still meanwhile. **End the run** skips the wait.
+- A payment is saved before it is used. If a friend was faster, or the run was over, it is kept and the button says "Rise again (paid)" the next time.
+- Numbers: `Config.Rise`. Code: `Rise` (server) and `Fallen` (screen). With `ProductId = 0` nothing is for sale and the game is the same as before.
+
+**To sell it:** create the developer product, put its id in `Config.Rise.ProductId`, publish, and send the content questionnaire again, because "digital purchases" becomes yes.
+
+**Checked in Studio** with a pretend product (Workspace attribute `RiseTest` = a price, remove it before saving) and pretend receipts: alone on a small phone and with two players. Button, a payment that takes 24 s, the same receipt twice, a payment while standing, a friend who is faster, using a kept one, ending the run, a receipt in the lobby, and no product at all.
+
+**Not checked:** Roblox's own purchase window, a real receipt, and the saved data on Roblox (a place that is only a file keeps it in memory).
 
 ## A calm screen, phone first (v0.12.0)
 The owner found the screen overwhelming, and on a phone it hid the game. The rule now: **show a thing only when it matters, and use a picture instead of words.**

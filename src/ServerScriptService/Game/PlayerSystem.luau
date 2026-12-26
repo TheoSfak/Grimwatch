@@ -166,7 +166,8 @@ function PlayerSystem.underRoof(position)
 end
 
 -- Falling and being brought back ------------------------------------------------------
--- Nobody gets up alone. A friend has to come to the body with a bandage or a medkit.
+-- Nobody gets up on their own for free. A friend comes to the body with a bandage or a medkit,
+-- or the one who fell pays (Rise).
 
 local spirits = Instance.new("Folder")
 spirits.Name = "Spirits"
@@ -248,6 +249,29 @@ local function revive(player, helper)
 	State.notify(helper.DisplayName .. " brought " .. player.DisplayName .. " back", "good")
 end
 
+local shielded = {} -- player -> until when nothing hurts them
+
+function PlayerSystem.canRise(player)
+	return player:GetAttribute("Status") == "Downed" and State.isRunning() and State.rootOf(player) ~= nil
+end
+
+-- Paid for (Rise). They stand up where they fell, or at the keep if that place is in the Gloom now
+function PlayerSystem.rise(player)
+	if not PlayerSystem.canRise(player) then
+		return false
+	end
+	local root = State.rootOf(player)
+	if State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
+		player.Character:PivotTo(CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3, 0)))
+	end
+	shielded[player] = os.clock() + Config.Rise.Shield
+	getUp(player, Config.Rise.Health)
+	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), Config.Rise.Hunger))
+	player:SetAttribute("Cold", 0)
+	State.notify(player.DisplayName .. " rose again", "good")
+	return true
+end
+
 -- The body stays where it fell until someone comes
 local function layDown(player)
 	local root = State.rootOf(player)
@@ -318,6 +342,7 @@ end
 function PlayerSystem.leave(player)
 	local position = lastSeen[player]
 	lastSeen[player] = nil
+	shielded[player] = nil
 	removeSpirit(player)
 	if position and State.isRunning() then
 		dropAll(player, position)
@@ -338,7 +363,7 @@ end
 
 -- from: where the attacker stands
 function PlayerSystem.damage(player, amount, position, from)
-	if not State.isAlive(player) or not State.isRunning() then
+	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
 		return
 	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
