@@ -1,7 +1,6 @@
 -- Everything the player sees that is not HUD: time of day, the Gloom, creature
 -- movement, particles and screen effects. No gameplay here. Sound is in Audio.
 
-local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -223,9 +222,7 @@ end)
 
 local shownLight = -1
 local function shineBeacon()
-	local fuel = run:GetAttribute("BeaconFuel") or 0
-	-- A low fire is dimmer, but it protects as far as before
-	local strength = fuel > 0 and nightAmount * (0.45 + 0.55 * math.min(fuel / 60, 1)) or 0
+	local strength = nightAmount
 	strength *= 1 + math.sin(os.clock() * 7) * 0.03
 	if math.abs(strength - shownLight) < 0.004 then
 		return
@@ -305,65 +302,6 @@ local function updateScreen(dt)
 	end
 end
 
--- Creature movement -------------------------------------------------------------
-
-local rigs = {}
-
-local function addRig(model)
-	local joints = {}
-	local function check(object)
-		if object:IsA("Weld") and object:GetAttribute("Swing") then
-			joints[object] = { Base = object.C0, Swing = object:GetAttribute("Swing") }
-		end
-	end
-	for _, object in model:GetDescendants() do
-		check(object)
-	end
-	local rig = { Joints = joints, Time = math.random() * 6, Attack = 0 }
-	rig.Added = model.DescendantAdded:Connect(check)
-	rig.Hit = model:GetAttributeChangedSignal("Attack"):Connect(function()
-		rig.Attack = 1
-	end)
-	rigs[model] = rig
-end
-
-local function removeRig(model)
-	local rig = rigs[model]
-	if rig then
-		rig.Added:Disconnect()
-		rig.Hit:Disconnect()
-		rigs[model] = nil
-	end
-end
-
-CollectionService:GetInstanceAddedSignal("Rig"):Connect(addRig)
-CollectionService:GetInstanceRemovedSignal("Rig"):Connect(removeRig)
-for _, model in CollectionService:GetTagged("Rig") do
-	addRig(model)
-end
-
-local function updateRigs(dt)
-	for model, rig in rigs do
-		local root = model.PrimaryPart
-		if root and (root.Position - camera.CFrame.Position).Magnitude < 180 then
-			local velocity = root.AssemblyLinearVelocity
-			local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
-			local king = model.Name == "HollowKing"
-			rig.Time += dt * (king and 2.4 or math.clamp(speed * 0.75, 0, 13))
-			rig.Attack = math.max(rig.Attack - dt * 2.6, 0)
-			local amount = king and 0.35 or math.clamp(speed / 12, 0, 1) * 0.75
-			local lunge = math.sin(rig.Attack * math.pi) * 1.7
-			for joint, info in rig.Joints do
-				local angle = math.sin(rig.Time) * info.Swing * amount
-				if joint.Part1 and joint.Part1.Name ~= "Leg" and joint.Part1.Name ~= "Rag" and joint.Part1.Name ~= "Cape" then
-					angle += lunge
-				end
-				joint.C0 = info.Base * CFrame.Angles(angle, 0, 0)
-			end
-		end
-	end
-end
-
 -- Inside a cave the camera is often behind the rock, so the rock fades
 local function updateCaves()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -400,7 +338,6 @@ local bursts = {
 	feed = { Color3.fromRGB(255, 160, 70), 26 },
 	levelUp = { Color3.fromRGB(255, 190, 100), 70 },
 	forge = { Color3.fromRGB(255, 170, 70), 24 },
-	beaconHit = { Color3.fromRGB(255, 120, 50), 18 },
 	stagger = { Color3.fromRGB(180, 245, 255), 50 },
 	kingArrive = { Color3.fromRGB(120, 235, 245), 40 },
 	kingLeave = { Color3.fromRGB(120, 235, 245), 40 },
@@ -441,6 +378,8 @@ fx.OnClientEvent:Connect(function(name, position)
 		if root and (root.Position - position).Magnitude < 5 then
 			hurtFlash, shake = 0.7, 1
 		end
+	elseif (name == "hit" or name == "hitMetal") and distance < 26 then
+		shake = math.max(shake, 0.18)
 	elseif name == "stagger" and distance < 60 then
 		whiteFlash, shake = 0.8, 0.6
 	elseif name == "kingArrive" then
@@ -496,6 +435,5 @@ RunService.PreRender:Connect(function(dt)
 	shadeGloom()
 	shineBeacon()
 	updateScreen(dt)
-	updateRigs(dt)
 	updateCaves()
 end)

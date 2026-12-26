@@ -321,15 +321,7 @@ local beaconBarTrack, beaconBarFill = makeBar(topBlock, {
 	LayoutOrder = 3,
 })
 
-local nextLevelTrack, nextLevelFill = makeBar(topBlock, {
-	Size = UDim2.new(1, 0, 0, 5),
-	FillColor = C_CYAN,
-	InitialScale = 0,
-	LayoutOrder = 4,
-	Visible = false,
-})
-
--- What feeding the fire is for: "Light 32 > 46" and how much fuel that still takes
+-- What feeding the fire is for: "Light 32 > 46"
 local lightRow = Instance.new("Frame")
 lightRow.BackgroundTransparency = 1
 lightRow.Size = UDim2.new(1, 0, 0, 14)
@@ -977,7 +969,6 @@ local endCountdownLbl = makeLabel(endCard, {
 })
 
 -- State tracking
-local beaconPercent = 0
 local lastVowOffer = 0
 local votedForVow = false
 local endRestartAt = 0
@@ -1006,41 +997,19 @@ local function updateTopBlock()
 		phaseLabel.TextColor3 = C_TEXT
 	end
 
-	local fuel = getNumberAttr(RunState, "BeaconFuel", 0)
-	local maxFuel = getNumberAttr(RunState, "BeaconMaxFuel", (Config.Beacon and Config.Beacon.MaxFuel) or 100)
-	beaconPercent = maxFuel > 0 and math.clamp(fuel / maxFuel, 0, 1) or 0
-
 	local level = math.floor(getNumberAttr(RunState, "BeaconLevel", 1))
 	local roman = ROMAN_LEVELS[level] or tostring(level)
 	beaconLevelLabel.Text = "Beacon " .. roman
-	beaconPctLabel.Text = string.format("%d%%", math.floor(beaconPercent * 100 + 0.5))
-	beaconBarFill.Size = UDim2.fromScale(beaconPercent, 1)
-
-	if beaconPercent >= 0.25 then
-		beaconBarFill.BackgroundColor3 = C_EMBER
-		beaconPctLabel.TextColor3 = C_TEXT
-		topBlockStroke.Color = getBoolAttr(localPlayer, "Hunted", false) and C_CYAN or C_BORDER
-	end
-
 	local fed = getNumberAttr(RunState, "BeaconFed", 0)
 	local nextFed = getNumberAttr(RunState, "BeaconNextFed", 0)
 	local reach = getNumberAttr(RunState, "SafeRadius", 0)
 	local after = Config.Beacon.Levels[level + 1]
 	lightLabel.Text = after and string.format("Light %d → %d", reach, after.SafeRadius) or string.format("Light %d", reach)
-	feedLabel.Text = after and string.format("Level %s: %d / %d", ROMAN_LEVELS[level + 1], fed, nextFed) or "Highest level"
-	if nextFed <= 0 then
-		nextLevelTrack.Visible = false
-	else
-		nextLevelTrack.Visible = true
-		local prevFed = 0
-		local levels = Config.Beacon and Config.Beacon.Levels
-		if levels and levels[level] and levels[level + 1] and nextFed == levels[level + 1].Fed then
-			prevFed = levels[level].Fed
-		end
-		local span = math.max(1, nextFed - prevFed)
-		local prog = math.clamp((fed - prevFed) / span, 0, 1)
-		nextLevelFill.Size = UDim2.fromScale(prog, 1)
-	end
+	feedLabel.Text = after and "Feed logs or coal" or "Highest level"
+	-- The bar fills up to the next level. It never goes down
+	local before = Config.Beacon.Levels[level] and Config.Beacon.Levels[level].Fed or 0
+	beaconPctLabel.Text = after and string.format("%d / %d", fed, nextFed) or ""
+	beaconBarFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, nextFed - before), 0, 1) or 1, 1)
 
 	local raidWarn = getBoolAttr(RunState, "RaidWarning", false)
 	local hunted = getBoolAttr(localPlayer, "Hunted", false)
@@ -1049,7 +1018,7 @@ local function updateTopBlock()
 	statusFlagsRow.Visible = raidWarn or hunted
 	if hunted then
 		topBlockStroke.Color = C_CYAN
-	elseif beaconPercent >= 0.25 then
+	else
 		topBlockStroke.Color = C_BORDER
 	end
 end
@@ -1495,8 +1464,6 @@ local runStateTopAttrs = {
 	"Night",
 	"TargetNight",
 	"PhaseEndsAt",
-	"BeaconFuel",
-	"BeaconMaxFuel",
 	"BeaconLevel",
 	"BeaconFed",
 	"BeaconNextFed",
@@ -1573,7 +1540,7 @@ updateKits()
 updateVow()
 updateStatusOverlay()
 
--- 5 Hz countdown & low-fuel pulse loop
+-- 5 Hz countdown loop
 task.spawn(function()
 	while screenGui.Parent do
 		local now = workspace:GetServerTimeNow()
@@ -1582,16 +1549,6 @@ task.spawn(function()
 		local phaseEndsAt = getNumberAttr(RunState, "PhaseEndsAt", 0)
 		local phaseRem = phaseEndsAt > 0 and math.max(0, math.ceil(phaseEndsAt - now)) or 0
 		phaseLabel.Text = string.format("%s  %s", phase, formatMMSS(phaseRem))
-
-		if beaconPercent < 0.25 then
-			local pulse = 0.5 + 0.5 * math.sin(os.clock() * 6.5)
-			local pulseColor = C_DANGER:Lerp(C_DANGER_BRIGHT, pulse)
-			beaconBarFill.BackgroundColor3 = pulseColor
-			beaconPctLabel.TextColor3 = pulseColor
-			if not getBoolAttr(localPlayer, "Hunted", false) then
-				topBlockStroke.Color = pulseColor
-			end
-		end
 
 		if vowPanel.Visible then
 			local vowEndsAt = getNumberAttr(RunState, "VowEndsAt", 0)

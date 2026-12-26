@@ -32,15 +32,13 @@ end
 State.mods = {}
 
 function State.resetRun()
-	State.mods = { Burn = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
+	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
 	local first = Config.Beacon.Levels[1]
 	local defaults = {
 		Phase = "Waiting",
 		Night = 0,
 		TargetNight = Config.TargetNight,
 		PhaseEndsAt = 0,
-		BeaconFuel = Config.Beacon.StartFuel,
-		BeaconMaxFuel = Config.Beacon.MaxFuel,
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,

@@ -1,4 +1,4 @@
--- The Beacon: fuel, levels, safe light, vows, cooking and torch stakes.
+-- The Beacon: levels, safe light, vows, cooking and torch stakes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,16 +13,11 @@ local Beacon = {}
 local torches = {} -- { Part, Position, Expires }
 local vowVotes = {}
 local pendingVows = {}
-local warnedLow = false
 local model, flame, glow, fire
-
-function Beacon.isLit()
-	return State.get("BeaconFuel") > 0
-end
 
 -- Is this position inside protective light?
 function Beacon.isSafe(position)
-	if Beacon.isLit() and State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
+	if State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
 		return true
 	end
 	for _, torch in torches do
@@ -34,46 +29,13 @@ function Beacon.isSafe(position)
 end
 
 local function updateLook()
-	local ratio = State.get("BeaconFuel") / Config.Beacon.MaxFuel
-	local lit = ratio > 0
-	model.Coals.Material = lit and Enum.Material.CrackedLava or Enum.Material.Slate
-	model.Coals.Color = lit and Color3.fromRGB(226, 92, 30) or Color3.fromRGB(40, 36, 36)
-	fire.Enabled = lit
 	-- Every level makes the fire visibly bigger
 	local level = State.get("BeaconLevel")
-	fire.Size = 5 + (7 + 2.5 * level) * ratio
+	fire.Size = 7 + 3.6 * level
 	fire.Heat = 12 + level * 2
-	glow.Enabled = lit
+	glow.Range = math.min(36 + 6 * level, 60)
 	-- Softer by day, so it does not flood the courtyard
-	local strength = State.isNight() and 0.6 or 0.3
-	glow.Range = 30 + (18 + 7 * level) * ratio
-	glow.Brightness = (1.2 + 2.2 * ratio) * strength
-end
-
-local function setFuel(value)
-	local before = State.get("BeaconFuel")
-	local after = math.clamp(value, 0, Config.Beacon.MaxFuel)
-	State.set("BeaconFuel", after)
-	if before > 0 and after <= 0 then
-		State.notify("The Beacon has gone out!", "danger")
-		State.fx("beaconOut", flame.Position)
-	elseif before <= 0 and after > 0 then
-		State.notify("The Beacon burns again", "good")
-	end
-	if after < 25 and not warnedLow then
-		warnedLow = true
-		if after > 0 then
-			State.notify("The Beacon is burning low", "danger")
-		end
-	elseif after > 40 then
-		warnedLow = false
-	end
-	updateLook()
-end
-
-function Beacon.damage(amount)
-	setFuel(State.get("BeaconFuel") - amount)
-	State.fx("beaconHit", flame.Position)
+	glow.Brightness = (2.2 + 0.2 * level) * (State.isNight() and 0.6 or 0.3)
 end
 
 local function offerNextVow()
@@ -88,7 +50,7 @@ end
 local function applyVow(offer, choice)
 	local vow = Config.Vows[offer][choice]
 	if vow.Id == "DeepRoots" then
-		State.mods.Burn *= 0.75
+		State.mods.Feed *= 1.25
 	elseif vow.Id == "HeavyCleave" then
 		State.mods.ExtraLogs += 1
 	elseif vow.Id == "IronBlood" then
@@ -122,10 +84,10 @@ function Beacon.vote(player, choice)
 	vowVotes[player] = choice
 end
 
--- More hands bring more wood, so a bigger team has a hungrier fire
-local function teamBurn()
+-- More hands bring more wood, so a bigger team has to feed more
+local function teamNeed()
 	local settings = Config.Beacon
-	return math.min(1 + settings.TeamBurn * math.max(#Players:GetPlayers() - 1, 0), settings.TeamBurnMax)
+	return math.min(1 + settings.TeamNeed * math.max(#Players:GetPlayers() - 1, 0), settings.TeamNeedMax)
 end
 
 local function updateLevel()
@@ -146,6 +108,13 @@ local function updateLevel()
 	State.set("BeaconNextFed", levels[level + 1] and levels[level + 1].Fed or 0)
 end
 
+function Beacon.addFuel(amount)
+	State.set("BeaconFed", State.get("BeaconFed") + amount * State.mods.Feed / teamNeed())
+	State.fx("feed", flame.Position)
+	updateLevel()
+	updateLook()
+end
+
 local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
@@ -155,7 +124,7 @@ local function feed(player)
 		total += Items.take(player, id, math.huge) * value
 	end
 	-- Meat roasts over the same fire
-	local raw = (Beacon.isLit() or total > 0) and Items.take(player, "RawMeat", math.huge) or 0
+	local raw = Items.take(player, "RawMeat", math.huge)
 	if raw > 0 then
 		Items.give(player, "CookedMeat", raw)
 		State.notify("Roasted " .. raw .. " meat", "good", player)
@@ -167,10 +136,7 @@ local function feed(player)
 		end
 		return
 	end
-	State.set("BeaconFed", State.get("BeaconFed") + total / teamBurn())
-	setFuel(State.get("BeaconFuel") + total)
-	State.fx("feed", flame.Position)
-	updateLevel()
+	Beacon.addFuel(total)
 end
 
 local function cook(player)
@@ -233,23 +199,11 @@ function Beacon.reset()
 	table.clear(torches)
 	table.clear(vowVotes)
 	table.clear(pendingVows)
-	warnedLow = false
 	updateLook()
 end
 
-function Beacon.step(dt)
-	local rate = Config.Beacon.DrainDay
-	if State.isNight() then
-		rate = Config.Beacon.DrainNight * (1 + Config.Beacon.NightGrowth * State.get("Night"))
-	end
-	rate *= State.mods.Burn * teamBurn()
-	if State.isHome(2) then
-		rate *= 0.85 -- Tobin tends the fire
-	end
-	if Beacon.isLit() then
-		setFuel(State.get("BeaconFuel") - rate * dt)
-	end
-
+function Beacon.step()
+	updateLook()
 	for i = #torches, 1, -1 do
 		if os.clock() > torches[i].Expires then
 			torches[i].Part:Destroy()

@@ -10,24 +10,9 @@ local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local SWING_ANIMATION = "rbxassetid://522635514" -- Roblox's default R15 tool slash
-local swingTrack, swingOwner
-
+-- Moves.client.luau shows the swing on this
 local function playSwing()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	if not animator then
-		return
-	end
-	if swingOwner ~= animator then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = SWING_ANIMATION
-		swingTrack = animator:LoadAnimation(animation)
-		swingTrack.Priority = Enum.AnimationPriority.Action
-		swingOwner = animator
-	end
-	swingTrack:Play(0.05, 1, 1.3)
+	player:SetAttribute("SwingNow", (player:GetAttribute("SwingNow") or 0) + 1)
 end
 
 -- The swing plays whenever the server is asked to swing, from any device

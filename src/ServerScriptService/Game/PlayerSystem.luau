@@ -40,9 +40,10 @@ local function attach(character, name, limbName, parts)
 		part.CanTouch = false
 		part.Massless = true
 		part.CFrame = limb.CFrame * origin * info.Offset
-		local weld = Instance.new("WeldConstraint")
+		local weld = Instance.new("Weld")
 		weld.Part0 = limb
 		weld.Part1 = part
+		weld.C0 = origin * info.Offset
 		weld.Parent = part
 		part.Parent = model
 	end
@@ -68,7 +69,7 @@ local function updateHeld(player)
 		})
 	else
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Head", Model = "Axe", Scale = player:GetAttribute("Own_Axe2") and 1.4 or 1.15, Offset = CFrame.new(0, 0.9, 0) * turned },
+			{ Name = "Head", Model = "Axe", Scale = player:GetAttribute("Own_Axe2") and 1.4 or 1.15, Offset = CFrame.new(0, 0.9, 0) * turned:Inverse() },
 		})
 	end
 	local on = player:GetAttribute("LanternOn")
@@ -202,7 +203,8 @@ local function down(player)
 	end
 end
 
-function PlayerSystem.damage(player, amount, position)
+-- from: where the attacker stands
+function PlayerSystem.damage(player, amount, position, from)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
@@ -214,6 +216,9 @@ function PlayerSystem.damage(player, amount, position)
 	local health = player:GetAttribute("Health") - amount * State.mods.DamageTaken
 	player:SetAttribute("Health", math.max(health, 0))
 	if position then
+		local push = from and Vector3.new(position.X - from.X, 0, position.Z - from.Z) or Vector3.zero
+		player:SetAttribute("HurtFrom", push.Magnitude > 0.1 and push.Unit or Vector3.zero)
+		player:SetAttribute("Hurts", (player:GetAttribute("Hurts") or 0) + 1) -- the clients show the flinch
 		State.fx("hurt", position)
 	end
 	if health <= 0 then

@@ -10,15 +10,10 @@ Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the 
 Config.RestartDelay = 15
 
 Config.Beacon = {
-	StartFuel = 70,
-	MaxFuel = 100,
-	DrainDay = 0.15,
-	DrainNight = 0.55,
-	NightGrowth = 0.01, -- every night burns this much more than the first
-	-- Each extra player makes the fire burn this much faster and count this much less for levels
-	TeamBurn = 0.35,
-	TeamBurnMax = 2.2,
-	RaiderDamage = 3, -- fuel lost per raider strike
+	-- The fire never goes out. Feeding it only makes it grow.
+	-- Each extra player makes every log and coal count this much less, because more hands bring more
+	TeamNeed = 0.35,
+	TeamNeedMax = 2.2,
 	-- Fed = total fuel ever fed that is needed to reach the level.
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
@@ -124,12 +119,13 @@ Config.Weapons = {
 	Axe2 = { Enemy = 18, Tree = 2, Range = 9, Cooldown = 0.55 },
 	Sword2 = { Enemy = 42, Tree = 0, Range = 10.5, Cooldown = 0.5 },
 }
+Config.SwingImpact = 0.17 -- the blow lands this long after the swing starts
 Config.TreeHits = 4
 Config.LogsPerTree = 2
 
 Config.Vows = {
 	{
-		{ Id = "DeepRoots", Name = "Deep Roots", Info = "The Beacon burns 25% slower" },
+		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 25% more" },
 		{ Id = "HeavyCleave", Name = "Heavy Cleave", Info = "Every tree drops 1 more log" },
 	},
 	{
@@ -139,12 +135,13 @@ Config.Vows = {
 }
 Config.VowSeconds = 20
 
+-- Stand = how far from you they stop to fight. Windup = seconds you see the blow coming
 Config.Enemies = {
-	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6, Cooldown = 1.2, Sight = 45 },
-	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.5, Cooldown = 1.2, Sight = 45 },
-	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 9, Cooldown = 2.2, Sight = 42 },
-	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 7, Cooldown = 1.5, Sight = 400 },
-	King = { Speed = 17, Damage = 45, Range = 8, Cooldown = 2.2, StaggerSeconds = 3.5, StaggerRange = 32 },
+	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
+	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	King = { Speed = 17, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 
 -- Four lost children, each locked in a cave that is somewhere else in every run.
@@ -153,7 +150,7 @@ Config.Enemies = {
 -- 1 more night pass at dawn and helps in their own way.
 Config.Children = {
 	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 150, 176 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
-	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "tends the fire, so it burns slower" },
+	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "feeds the fire 5 logs every dawn" },
 	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
 	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 4, Gift = "stores 2 iron and 2 coal every dawn" },
 }

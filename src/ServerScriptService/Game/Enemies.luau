@@ -122,6 +122,17 @@ function Enemies.spawn(kind, position, toughness)
 	local gui, fill = healthBar(model, root)
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
+	model:SetAttribute("Windup", stats.Windup)
+	-- Turns it to its target while it fights, also when it steps back
+	local hold = Instance.new("Attachment")
+	hold.Parent = root
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = hold
+	turn.MaxTorque = math.huge
+	turn.Responsiveness = 18
+	turn.Enabled = false
+	turn.Parent = root
 	local enemy = {
 		Kind = kind,
 		Stats = stats,
@@ -131,7 +142,10 @@ function Enemies.spawn(kind, position, toughness)
 		Health = stats.Health * (toughness or 1),
 		MaxHealth = stats.Health * (toughness or 1),
 		Home = position,
+		Turn = turn,
 		NextAttack = 0,
+		BusyUntil = 0,
+		BackUntil = 0,
 		NextWander = 0,
 		Bar = gui,
 		Fill = fill,
@@ -155,6 +169,19 @@ local function remove(enemy)
 	enemy.Model:Destroy()
 end
 
+-- Falls over where it stands. The clients show it
+local function die(enemy)
+	local model = enemy.Model
+	active[model] = nil
+	model:SetAttribute("Kind", nil) -- nothing left to hit
+	model:SetAttribute("Hunting", false)
+	enemy.Bar.Enabled = false
+	enemy.Root.Anchored = true
+	enemy.Root.CanCollide = false
+	model:SetAttribute("Dead", true)
+	task.delay(1.2, model.Destroy, model)
+end
+
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
 
@@ -175,9 +202,11 @@ function Enemies.damage(model, amount, attacker)
 		local push = enemy.Root.Position - root.Position
 		push = Vector3.new(push.X, 0, push.Z)
 		if push.Magnitude > 0.1 then
-			enemy.Root:ApplyImpulse((push.Unit * 26 + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			enemy.Model:SetAttribute("HurtFrom", push.Unit)
+			enemy.Root:ApplyImpulse((push.Unit * (enemy.Kind == "Bear" and 12 or 26) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
 		end
 	end
+	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
 		State.fx(enemy.Kind == "Oathbroken" and "raiderDown" or "wolfDown", at)
@@ -192,7 +221,7 @@ function Enemies.damage(model, amount, attacker)
 				Items.drop("Sigil", at, 1)
 			end
 		end
-		remove(enemy)
+		die(enemy)
 	end
 end
 
@@ -213,10 +242,63 @@ local function strike(enemy, target)
 	if now < enemy.NextAttack then
 		return
 	end
-	enemy.NextAttack = now + enemy.Stats.Cooldown
+	local stats = enemy.Stats
+	enemy.NextAttack = now + stats.Cooldown
+	enemy.BusyUntil = now + stats.Windup + 0.15
 	enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-	local root = State.rootOf(target)
-	PlayerSystem.damage(target, enemy.Stats.Damage, root and root.Position)
+	-- The blow lands after the wind-up, and only on someone who is still there
+	task.delay(stats.Windup, function()
+		local root = State.isAlive(target) and State.rootOf(target)
+		if active[enemy.Model] ~= enemy or os.clock() < (enemy.HeldUntil or 0) or not root then
+			return
+		end
+		if State.flatDistance(root.Position, enemy.Root.Position) <= stats.Range + 0.8 then
+			PlayerSystem.damage(target, stats.Damage, root.Position, enemy.Root.Position)
+		end
+		if enemy.Kind == "Wolf" or enemy.Kind == "AlphaWolf" then
+			enemy.BackUntil = os.clock() + 0.65 -- wolves jump back after a bite
+		end
+	end)
+end
+
+local function look(enemy, direction)
+	enemy.Humanoid.AutoRotate = direction == nil
+	enemy.Turn.Enabled = direction ~= nil
+	if direction then
+		enemy.Turn.CFrame = CFrame.lookAt(Vector3.zero, direction)
+	end
+end
+
+-- Runs up to the target, then stops at arm's length and fights from there.
+-- It never walks into them, and it steps back when they come too close
+local function fight(enemy, target)
+	local stats = enemy.Stats
+	local at, goal = enemy.Root.Position, State.rootOf(target).Position
+	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+	local distance = away.Magnitude
+	if distance < 0.1 or distance > stats.Stand + 5 or workspace:Raycast(at, goal - at, sightParams) then
+		look(enemy, nil)
+		enemy.Humanoid.WalkSpeed = stats.Speed
+		steer(enemy, goal)
+		return
+	end
+	away = away.Unit
+	look(enemy, -away)
+	local now = os.clock()
+	if now < enemy.BusyUntil then
+		enemy.Humanoid:MoveTo(at)
+		return
+	end
+	local stand = stats.Stand + (now < enemy.BackUntil and 3 or 0)
+	if math.abs(distance - stand) > 0.5 then
+		enemy.Humanoid.WalkSpeed = distance > stand and stats.Speed or stats.Speed * 0.75
+		enemy.Humanoid:MoveTo(goal + away * stand)
+	else
+		enemy.Humanoid:MoveTo(at)
+	end
+	if distance <= stats.Range and now >= enemy.BackUntil then
+		strike(enemy, target)
+	end
 end
 
 local function stepWolf(enemy)
@@ -232,14 +314,10 @@ local function stepWolf(enemy)
 	target = target or nearestPlayer(at, enemy.Stats.Sight * (night and 1.5 or 1), true)
 	enemy.Model:SetAttribute("Hunting", target ~= nil) -- the clients growl on this
 	if target then
-		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
-		local goal = State.rootOf(target).Position
-		if State.flatDistance(goal, at) <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, goal)
+		fight(enemy, target)
 		return
 	end
+	look(enemy, nil)
 	-- Fire scares wolves away
 	if Beacon.isSafe(at) then
 		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
@@ -275,27 +353,15 @@ end
 
 local function stepRaider(enemy)
 	local at = enemy.Root.Position
-	-- With the fire out there is nothing left to smother, so they hunt people anywhere
-	local target, distance = nearestPlayer(at, Beacon.isLit() and 26 or math.huge, false)
+	-- They cannot smother the Beacon, so they come for the people, even into the light
+	local target = nearestPlayer(at, math.huge, false)
 	if target then
-		if distance <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, State.rootOf(target).Position)
-	elseif Beacon.isLit() and State.flatDistance(at, Vector3.zero) < 13 then
-		-- Stop at the edge of the brazier and strike from there
-		if State.flatDistance(at, Vector3.zero) > 9.5 then
-			steer(enemy, Vector3.zero)
-		else
-			enemy.Humanoid:MoveTo(at)
-		end
-		if os.clock() >= enemy.NextAttack then
-			enemy.NextAttack = os.clock() + 2
-			enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-			Beacon.damage(Config.Beacon.RaiderDamage)
-		end
+		fight(enemy, target)
 	else
-		steer(enemy, Vector3.zero)
+		look(enemy, nil)
+		if State.flatDistance(at, Vector3.zero) > 14 then
+			steer(enemy, Vector3.zero)
+		end
 	end
 	-- Break walls that are in the way
 	local wall = nearbyPalisade(at)
@@ -314,7 +380,7 @@ end
 -- Guards and keepers hold their place and never march on the keep
 local function stepGuard(enemy)
 	local at = enemy.Root.Position
-	local target, distance = nearestPlayer(at, 42, false)
+	local target = nearestPlayer(at, 42, false)
 	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) >= 60 then
 		target = nil
 	end
@@ -322,11 +388,11 @@ local function stepGuard(enemy)
 		enemy.Model:SetAttribute("Hunting", target ~= nil)
 	end
 	if target then
-		if distance <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, State.rootOf(target).Position)
-	elseif State.flatDistance(at, enemy.Home) > 4 then
+		fight(enemy, target)
+		return
+	end
+	look(enemy, nil)
+	if State.flatDistance(at, enemy.Home) > 4 then
 		steer(enemy, enemy.Home)
 	end
 end

@@ -29477,7 +29477,6 @@ gP+A/4D/gP+AXg==]]></BinaryString>
 					<ProtectedString name="Source"><![CDATA[-- Everything the player sees that is not HUD: time of day, the Gloom, creature
 -- movement, particles and screen effects. No gameplay here. Sound is in Audio.
 
-local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -29699,9 +29698,7 @@ end)
 
 local shownLight = -1
 local function shineBeacon()
-	local fuel = run:GetAttribute("BeaconFuel") or 0
-	-- A low fire is dimmer, but it protects as far as before
-	local strength = fuel > 0 and nightAmount * (0.45 + 0.55 * math.min(fuel / 60, 1)) or 0
+	local strength = nightAmount
 	strength *= 1 + math.sin(os.clock() * 7) * 0.03
 	if math.abs(strength - shownLight) < 0.004 then
 		return
@@ -29781,65 +29778,6 @@ local function updateScreen(dt)
 	end
 end
 
--- Creature movement -------------------------------------------------------------
-
-local rigs = {}
-
-local function addRig(model)
-	local joints = {}
-	local function check(object)
-		if object:IsA("Weld") and object:GetAttribute("Swing") then
-			joints[object] = { Base = object.C0, Swing = object:GetAttribute("Swing") }
-		end
-	end
-	for _, object in model:GetDescendants() do
-		check(object)
-	end
-	local rig = { Joints = joints, Time = math.random() * 6, Attack = 0 }
-	rig.Added = model.DescendantAdded:Connect(check)
-	rig.Hit = model:GetAttributeChangedSignal("Attack"):Connect(function()
-		rig.Attack = 1
-	end)
-	rigs[model] = rig
-end
-
-local function removeRig(model)
-	local rig = rigs[model]
-	if rig then
-		rig.Added:Disconnect()
-		rig.Hit:Disconnect()
-		rigs[model] = nil
-	end
-end
-
-CollectionService:GetInstanceAddedSignal("Rig"):Connect(addRig)
-CollectionService:GetInstanceRemovedSignal("Rig"):Connect(removeRig)
-for _, model in CollectionService:GetTagged("Rig") do
-	addRig(model)
-end
-
-local function updateRigs(dt)
-	for model, rig in rigs do
-		local root = model.PrimaryPart
-		if root and (root.Position - camera.CFrame.Position).Magnitude < 180 then
-			local velocity = root.AssemblyLinearVelocity
-			local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
-			local king = model.Name == "HollowKing"
-			rig.Time += dt * (king and 2.4 or math.clamp(speed * 0.75, 0, 13))
-			rig.Attack = math.max(rig.Attack - dt * 2.6, 0)
-			local amount = king and 0.35 or math.clamp(speed / 12, 0, 1) * 0.75
-			local lunge = math.sin(rig.Attack * math.pi) * 1.7
-			for joint, info in rig.Joints do
-				local angle = math.sin(rig.Time) * info.Swing * amount
-				if joint.Part1 and joint.Part1.Name ~= "Leg" and joint.Part1.Name ~= "Rag" and joint.Part1.Name ~= "Cape" then
-					angle += lunge
-				end
-				joint.C0 = info.Base * CFrame.Angles(angle, 0, 0)
-			end
-		end
-	end
-end
-
 -- Inside a cave the camera is often behind the rock, so the rock fades
 local function updateCaves()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -29876,7 +29814,6 @@ local bursts = {
 	feed = { Color3.fromRGB(255, 160, 70), 26 },
 	levelUp = { Color3.fromRGB(255, 190, 100), 70 },
 	forge = { Color3.fromRGB(255, 170, 70), 24 },
-	beaconHit = { Color3.fromRGB(255, 120, 50), 18 },
 	stagger = { Color3.fromRGB(180, 245, 255), 50 },
 	kingArrive = { Color3.fromRGB(120, 235, 245), 40 },
 	kingLeave = { Color3.fromRGB(120, 235, 245), 40 },
@@ -29917,6 +29854,8 @@ fx.OnClientEvent:Connect(function(name, position)
 		if root and (root.Position - position).Magnitude < 5 then
 			hurtFlash, shake = 0.7, 1
 		end
+	elseif (name == "hit" or name == "hitMetal") and distance < 26 then
+		shake = math.max(shake, 0.18)
 	elseif name == "stagger" and distance < 60 then
 		whiteFlash, shake = 0.8, 0.6
 	elseif name == "kingArrive" then
@@ -29972,7 +29911,6 @@ RunService.PreRender:Connect(function(dt)
 	shadeGloom()
 	shineBeacon()
 	updateScreen(dt)
-	updateRigs(dt)
 	updateCaves()
 end)
 ]]></ProtectedString>
@@ -30316,15 +30254,7 @@ local beaconBarTrack, beaconBarFill = makeBar(topBlock, {
 	LayoutOrder = 3,
 })
 
-local nextLevelTrack, nextLevelFill = makeBar(topBlock, {
-	Size = UDim2.new(1, 0, 0, 5),
-	FillColor = C_CYAN,
-	InitialScale = 0,
-	LayoutOrder = 4,
-	Visible = false,
-})
-
--- What feeding the fire is for: "Light 32 > 46" and how much fuel that still takes
+-- What feeding the fire is for: "Light 32 > 46"
 local lightRow = Instance.new("Frame")
 lightRow.BackgroundTransparency = 1
 lightRow.Size = UDim2.new(1, 0, 0, 14)
@@ -30972,7 +30902,6 @@ local endCountdownLbl = makeLabel(endCard, {
 })
 
 -- State tracking
-local beaconPercent = 0
 local lastVowOffer = 0
 local votedForVow = false
 local endRestartAt = 0
@@ -31001,41 +30930,19 @@ local function updateTopBlock()
 		phaseLabel.TextColor3 = C_TEXT
 	end
 
-	local fuel = getNumberAttr(RunState, "BeaconFuel", 0)
-	local maxFuel = getNumberAttr(RunState, "BeaconMaxFuel", (Config.Beacon and Config.Beacon.MaxFuel) or 100)
-	beaconPercent = maxFuel > 0 and math.clamp(fuel / maxFuel, 0, 1) or 0
-
 	local level = math.floor(getNumberAttr(RunState, "BeaconLevel", 1))
 	local roman = ROMAN_LEVELS[level] or tostring(level)
 	beaconLevelLabel.Text = "Beacon " .. roman
-	beaconPctLabel.Text = string.format("%d%%", math.floor(beaconPercent * 100 + 0.5))
-	beaconBarFill.Size = UDim2.fromScale(beaconPercent, 1)
-
-	if beaconPercent >= 0.25 then
-		beaconBarFill.BackgroundColor3 = C_EMBER
-		beaconPctLabel.TextColor3 = C_TEXT
-		topBlockStroke.Color = getBoolAttr(localPlayer, "Hunted", false) and C_CYAN or C_BORDER
-	end
-
 	local fed = getNumberAttr(RunState, "BeaconFed", 0)
 	local nextFed = getNumberAttr(RunState, "BeaconNextFed", 0)
 	local reach = getNumberAttr(RunState, "SafeRadius", 0)
 	local after = Config.Beacon.Levels[level + 1]
 	lightLabel.Text = after and string.format("Light %d → %d", reach, after.SafeRadius) or string.format("Light %d", reach)
-	feedLabel.Text = after and string.format("Level %s: %d / %d", ROMAN_LEVELS[level + 1], fed, nextFed) or "Highest level"
-	if nextFed <= 0 then
-		nextLevelTrack.Visible = false
-	else
-		nextLevelTrack.Visible = true
-		local prevFed = 0
-		local levels = Config.Beacon and Config.Beacon.Levels
-		if levels and levels[level] and levels[level + 1] and nextFed == levels[level + 1].Fed then
-			prevFed = levels[level].Fed
-		end
-		local span = math.max(1, nextFed - prevFed)
-		local prog = math.clamp((fed - prevFed) / span, 0, 1)
-		nextLevelFill.Size = UDim2.fromScale(prog, 1)
-	end
+	feedLabel.Text = after and "Feed logs or coal" or "Highest level"
+	-- The bar fills up to the next level. It never goes down
+	local before = Config.Beacon.Levels[level] and Config.Beacon.Levels[level].Fed or 0
+	beaconPctLabel.Text = after and string.format("%d / %d", fed, nextFed) or ""
+	beaconBarFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, nextFed - before), 0, 1) or 1, 1)
 
 	local raidWarn = getBoolAttr(RunState, "RaidWarning", false)
 	local hunted = getBoolAttr(localPlayer, "Hunted", false)
@@ -31044,7 +30951,7 @@ local function updateTopBlock()
 	statusFlagsRow.Visible = raidWarn or hunted
 	if hunted then
 		topBlockStroke.Color = C_CYAN
-	elseif beaconPercent >= 0.25 then
+	else
 		topBlockStroke.Color = C_BORDER
 	end
 end
@@ -31490,8 +31397,6 @@ local runStateTopAttrs = {
 	"Night",
 	"TargetNight",
 	"PhaseEndsAt",
-	"BeaconFuel",
-	"BeaconMaxFuel",
 	"BeaconLevel",
 	"BeaconFed",
 	"BeaconNextFed",
@@ -31568,7 +31473,7 @@ updateKits()
 updateVow()
 updateStatusOverlay()
 
--- 5 Hz countdown & low-fuel pulse loop
+-- 5 Hz countdown loop
 task.spawn(function()
 	while screenGui.Parent do
 		local now = workspace:GetServerTimeNow()
@@ -31577,16 +31482,6 @@ task.spawn(function()
 		local phaseEndsAt = getNumberAttr(RunState, "PhaseEndsAt", 0)
 		local phaseRem = phaseEndsAt > 0 and math.max(0, math.ceil(phaseEndsAt - now)) or 0
 		phaseLabel.Text = string.format("%s  %s", phase, formatMMSS(phaseRem))
-
-		if beaconPercent < 0.25 then
-			local pulse = 0.5 + 0.5 * math.sin(os.clock() * 6.5)
-			local pulseColor = C_DANGER:Lerp(C_DANGER_BRIGHT, pulse)
-			beaconBarFill.BackgroundColor3 = pulseColor
-			beaconPctLabel.TextColor3 = pulseColor
-			if not getBoolAttr(localPlayer, "Hunted", false) then
-				topBlockStroke.Color = pulseColor
-			end
-		end
 
 		if vowPanel.Visible then
 			local vowEndsAt = getNumberAttr(RunState, "VowEndsAt", 0)
@@ -31638,24 +31533,9 @@ local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local SWING_ANIMATION = "rbxassetid://522635514" -- Roblox's default R15 tool slash
-local swingTrack, swingOwner
-
+-- Moves.client.luau shows the swing on this
 local function playSwing()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	if not animator then
-		return
-	end
-	if swingOwner ~= animator then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = SWING_ANIMATION
-		swingTrack = animator:LoadAnimation(animation)
-		swingTrack.Priority = Enum.AnimationPriority.Action
-		swingOwner = animator
-	end
-	swingTrack:Play(0.05, 1, 1.3)
+	player:SetAttribute("SwingNow", (player:GetAttribute("SwingNow") or 0) + 1)
 end
 
 -- The swing plays whenever the server is asked to swing, from any device
@@ -33465,8 +33345,7 @@ local function updateMap()
 
 	local worldRadius = math.max(0, getNumberAttribute(runState, "WorldRadius", 0))
 	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
-	local beaconFuel = getNumberAttribute(runState, "BeaconFuel", 0)
-	local lightOn = beaconFuel > 0 and safeRadius > 0
+	local lightOn = safeRadius > 0
 
 	local localRoot = getCharacterRoot(localPlayer)
 	if localRoot then
@@ -34668,6 +34547,732 @@ end)
 					<UniqueId name="UniqueId">1063a545fef5b0a30b406f410002f9bd</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBX2D5213C08ACC49838771EA3357062148">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- How players hold, carry and swing their weapon, and how they flinch when hit.
+-- Every client shows this for every player, on top of Roblox's own walk and run.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local me = Players.LocalPlayer
+local bodies = {} -- player -> what is needed to move their body
+
+local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "Waist", "Neck" }
+
+local function turn(x, y, z)
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+
+-- Arm raised by x degrees, swept sideways by y, rolled around itself by r
+local function arm(x, y, r)
+	return turn(0, y or 0) * turn(x) * turn(0, r or 0)
+end
+
+-- Poses of the right arm. An arm that hangs down points the weapon forward
+local IDLE = { RightShoulder = arm(-6, 0), RightElbow = turn(38), RightWrist = turn(0) }
+local RUN = { RightShoulder = arm(-18, -6), RightElbow = turn(82), RightWrist = turn(-8) }
+
+-- Each swing: time, pose. The blow lands at 0.17
+local SWINGS = {
+	{ -- down from over the shoulder
+		{ 0.10, { RightShoulder = arm(150, -14), RightElbow = turn(55), RightWrist = turn(10), Waist = turn(8, -24), LeftShoulder = turn(35, 0, -20) } },
+		{ 0.19, { RightShoulder = arm(52, 22), RightElbow = turn(8), RightWrist = turn(-72), Waist = turn(-16, 26), LeftShoulder = turn(-25, 0, -18) } },
+		{ 0.27, { RightShoulder = arm(34, 26), RightElbow = turn(12), RightWrist = turn(-70), Waist = turn(-18, 28), LeftShoulder = turn(-25, 0, -18) } },
+	},
+	{ -- across, from right to left
+		{ 0.10, { RightShoulder = arm(82, -78, -90), RightElbow = turn(35), RightWrist = turn(0), Waist = turn(0, -38), LeftShoulder = turn(30, 0, -25) } },
+		{ 0.19, { RightShoulder = arm(74, 18, -90), RightElbow = turn(6), RightWrist = turn(-74), Waist = turn(-8, 28), LeftShoulder = turn(-20, 0, -25) } },
+		{ 0.27, { RightShoulder = arm(68, 52, -90), RightElbow = turn(18), RightWrist = turn(-78), Waist = turn(-8, 38), LeftShoulder = turn(-20, 0, -25) } },
+	},
+}
+local SWING_TIME = 0.46
+
+local function swing(body)
+	body.SwingAt = os.clock()
+	body.Swing = body.Swing == 1 and 2 or 1
+end
+
+-- Turn to the enemy in front of you, so a swing does not miss by a little
+local function faceEnemy()
+	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	local enemies = workspace:FindFirstChild("Enemies")
+	if not root or not enemies then
+		return
+	end
+	local best, bestDistance = nil, 11
+	for _, model in enemies:GetChildren() do
+		local body = model:GetAttribute("Kind") == "Enemy" and model.PrimaryPart
+		if body then
+			local way = (body.Position - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 0.5 and way.Magnitude < bestDistance and way.Unit:Dot(root.CFrame.LookVector) > -0.2 then
+				best, bestDistance = way, way.Magnitude
+			end
+		end
+	end
+	if best then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + best)
+	end
+end
+
+local function flinch(player, body)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local from = player:GetAttribute("HurtFrom") or Vector3.zero
+	body.HurtAt = os.clock()
+	body.HurtWay = from.Magnitude > 0.1 and root.CFrame:VectorToObjectSpace(from) or Vector3.zAxis
+	if player == me and player:GetAttribute("Status") == "Alive" then
+		root:ApplyImpulse(from * root.AssemblyMass * 20)
+	end
+	local flash = Instance.new("Highlight")
+	flash.FillColor = Color3.fromRGB(255, 70, 50)
+	flash.FillTransparency = 0.45
+	flash.OutlineTransparency = 1
+	flash.DepthMode = Enum.HighlightDepthMode.Occluded
+	flash.Parent = character
+	task.delay(0.12, flash.Destroy, flash)
+end
+
+local function add(player)
+	local body = { Pose = {}, Run = 0, Weight = 0 }
+	bodies[player] = body
+	player:GetAttributeChangedSignal(player == me and "SwingNow" or "Swings"):Connect(function()
+		if player == me then
+			faceEnemy()
+		end
+		swing(body)
+	end)
+	player:GetAttributeChangedSignal("Hurts"):Connect(function()
+		flinch(player, body)
+	end)
+end
+
+Players.PlayerAdded:Connect(add)
+Players.PlayerRemoving:Connect(function(player)
+	bodies[player] = nil
+end)
+for _, player in Players:GetPlayers() do
+	add(player)
+end
+
+-- The joints of the character they have now
+local function jointsOf(body, character)
+	if body.Character ~= character then
+		body.Character = character
+		body.Joints = {}
+	end
+	for _, name in JOINTS do
+		local joint = body.Joints[name]
+		if not joint or not joint:IsDescendantOf(character) then
+			joint = character:FindFirstChild(name, true)
+			body.Joints[name] = joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) and joint or nil
+		end
+	end
+	return body.Joints
+end
+
+local function smooth(x)
+	return x * x * (3 - 2 * x)
+end
+
+-- The pose at this moment of the swing, and how much of it to show
+local function swingPose(body, rest)
+	local time = body.SwingAt and os.clock() - body.SwingAt or math.huge
+	if time >= SWING_TIME then
+		return nil, 0
+	end
+	local keys = SWINGS[body.Swing]
+	local before, start = rest, 0
+	for i, key in keys do
+		if time < key[1] then
+			local part = (time - start) / (key[1] - start)
+			part = i == 2 and part * part or smooth(part) -- the strike speeds up
+			local pose = {}
+			for name, target in key[2] do
+				pose[name] = (before[name] or CFrame.identity):Lerp(target, part)
+			end
+			return pose, i == 1 and smooth(part) or 1
+		end
+		before, start = key[2], key[1]
+	end
+	return before, 1 - smooth((time - start) / (SWING_TIME - start))
+end
+
+-- The lantern hangs straight down from the hand, whatever the arm does
+local function hangLantern(character, root, dt, body)
+	local lantern = character:FindFirstChild("HeldLantern")
+	local hand = character:FindFirstChild("LeftHand")
+	local grip = hand and hand:FindFirstChild("LeftGripAttachment")
+	local cage = lantern and lantern:FindFirstChild("Cage")
+	if not cage or not grip then
+		return
+	end
+	local speed = root.AssemblyLinearVelocity.Magnitude
+	body.Sway = (body.Sway or 0) + dt * (2 + speed * 0.5)
+	local sway = turn(math.sin(body.Sway) * math.min(2 + speed, 14), 0, math.sin(body.Sway * 0.5) * 4)
+	local hang = CFrame.new(grip.Position) * (hand.CFrame.Rotation:Inverse() * root.CFrame.Rotation) * sway * CFrame.new(0, 0.15 - cage.Size.Y / 2, 0)
+	for _, part in lantern:GetChildren() do
+		local weld = part:FindFirstChildOfClass("Weld")
+		if weld then
+			weld.C0 = part == cage and hang or hang * CFrame.new(0, -0.15, 0)
+		end
+	end
+end
+
+local function pose(player, body, dt)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > 160 then
+		return
+	end
+	local joints = jointsOf(body, character)
+	hangLantern(character, root, dt, body)
+
+	local state = humanoid:GetState()
+	local free = player:GetAttribute("Status") == "Alive"
+		and state ~= Enum.HumanoidStateType.Climbing
+		and state ~= Enum.HumanoidStateType.Swimming
+		and character:FindFirstChild("HeldWeapon") ~= nil
+	local blend = 1 - math.exp(-dt * 10)
+	body.Weight += ((free and 1 or 0) - body.Weight) * blend
+	if body.Weight < 0.01 then
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
+	body.Run += (math.clamp(speed / 12, 0, 1) - body.Run) * blend
+
+	-- The weapon arm keeps still and only follows the steps a little
+	local bob = math.sin(os.clock() * 13) * 5 * body.Run
+	local rest = {
+		RightShoulder = IDLE.RightShoulder:Lerp(RUN.RightShoulder, body.Run) * turn(bob),
+		RightElbow = IDLE.RightElbow:Lerp(RUN.RightElbow, body.Run) * turn(-bob * 0.6),
+		RightWrist = IDLE.RightWrist:Lerp(RUN.RightWrist, body.Run),
+	}
+	for name, target in rest do
+		local joint = joints[name]
+		if joint then
+			joint.Transform = joint.Transform:Lerp(target, body.Weight)
+		end
+	end
+	-- The lantern arm: held out when it burns, calmer than a bare arm when it does not
+	local lit = player:GetAttribute("LanternOn") == true
+	body.Lit = (body.Lit or 0) + ((lit and 1 or 0) - (body.Lit or 0)) * blend
+	local hold = body.Weight * (0.55 * body.Run + (1 - 0.55 * body.Run) * body.Lit)
+	if joints.LeftShoulder and joints.LeftElbow then
+		joints.LeftShoulder.Transform = joints.LeftShoulder.Transform:Lerp(turn(8 + 44 * body.Lit, 0, -6), hold)
+		joints.LeftElbow.Transform = joints.LeftElbow.Transform:Lerp(turn(28 + 16 * body.Lit), hold)
+	end
+
+	local moves, amount = swingPose(body, rest)
+	if moves then
+		for name, target in moves do
+			local joint = joints[name]
+			if joint then
+				joint.Transform = joint.Transform:Lerp(target, amount * body.Weight)
+			end
+		end
+	end
+
+	-- Hit: the upper body is thrown away from the blow and comes back
+	local since = body.HurtAt and os.clock() - body.HurtAt or 1
+	if since < 0.4 and joints.Waist then
+		local strength = since < 0.07 and since / 0.07 or 1 - smooth((since - 0.07) / 0.33)
+		local axis = Vector3.yAxis:Cross(body.HurtWay)
+		if axis.Magnitude > 0.1 then
+			local tilt = CFrame.fromAxisAngle(axis.Unit, math.rad(26) * strength)
+			joints.Waist.Transform = tilt * joints.Waist.Transform
+			if joints.Neck then
+				joints.Neck.Transform = CFrame.fromAxisAngle(axis.Unit, math.rad(-14) * strength) * joints.Neck.Transform
+			end
+			if joints.LeftShoulder then
+				joints.LeftShoulder.Transform = joints.LeftShoulder.Transform:Lerp(turn(40, 0, -45), strength * 0.7)
+			end
+		end
+	end
+end
+
+-- After Roblox has set its own animation for this frame, before the body moves
+RunService.PreSimulation:Connect(function(dt)
+	for player, body in bodies do
+		pose(player, body, dt)
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{63E5D4BB-70C2-431F-BFFB-7747AED396E9}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Moves</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">688fed761b05e2b00b413ee000003ae4</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXEC7387A2457A442FBCC058D5A9F480CA">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- How creatures walk, attack, flinch and fall. The server only says when, with attributes.
+
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+
+local FLINCH_TIME = 0.25
+local FLASH_TIME = 0.18
+local FALL_TIME = 0.45
+local FADE_START = 0.7
+local FADE_TIME = 0.5
+local MAX_DIST = 180
+
+local rigs = {}
+
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+local function smooth(t)
+	return t * t * (3 - 2 * t)
+end
+
+local function easeIn(t)
+	return t * t
+end
+
+local function easeOut(t)
+	return 1 - (1 - t) ^ 2
+end
+
+local function easeInOut(t)
+	return if t < 0.5 then 2 * t * t else 1 - (-2 * t + 2) ^ 2 * 0.5
+end
+
+local function clearFlash(rig)
+	if rig.Highlight then
+		rig.Highlight:Destroy()
+		rig.Highlight = nil
+	end
+end
+
+local function checkDescendant(rig, object)
+	if object:IsA("Weld") and object.Name == "Joint" then
+		if not rig.Joints[object] then
+			local part = object.Part1 or object.Parent
+			local name = part and part.Name or ""
+			local swing = object:GetAttribute("Swing")
+			local base = object.C0
+			local rightArm = name == "Arm" and swing ~= nil and (if rig.Kind == "HollowKing" then swing > 0 else swing < 0)
+			rig.Joints[object] = {
+				Base = base,
+				Swing = swing,
+				Name = name,
+				Front = base.Position.Z < 0,
+				Side = if base.Position.X >= 0 then 1 else -1,
+				RightArm = rightArm,
+			}
+		end
+	elseif object:IsA("BasePart") or object:IsA("Decal") then
+		rig.Fades[object] = true
+	elseif object:IsA("Light") then
+		rig.Lights[object] = true
+		if rig.Dead then
+			object.Enabled = false
+		end
+	elseif object:IsA("BillboardGui") and object.Name == "HealthBar" then
+		rig.HealthBar = object
+		if rig.Dead then
+			object.Enabled = false
+		end
+	elseif object:IsA("Humanoid") then
+		rig.Humanoid = object
+	end
+end
+
+local function uncheckDescendant(rig, object)
+	rig.Joints[object] = nil
+	rig.Fades[object] = nil
+	rig.Lights[object] = nil
+	if rig.HealthBar == object then
+		rig.HealthBar = nil
+	end
+	if rig.Humanoid == object then
+		rig.Humanoid = nil
+	end
+end
+
+local function markDead(rig)
+	if rig.Dead then
+		return
+	end
+	rig.Dead = true
+	rig.DeadTime = 0
+	rig.Attack = nil
+	rig.Flinch = nil
+	clearFlash(rig)
+	for light in rig.Lights do
+		light.Enabled = false
+	end
+	if rig.HealthBar then
+		rig.HealthBar.Enabled = false
+	end
+end
+
+local function addRig(model)
+	if rigs[model] then
+		return
+	end
+	local rig = {
+		Kind = model.Name,
+		Joints = {},
+		Fades = {},
+		Lights = {},
+		Time = math.random() * 6,
+		Breath = math.random() * 6,
+		FallSide = if math.random(0, 1) == 0 then 1 else -1,
+		AttackSide = 1,
+		Dead = false,
+		DeadTime = 0,
+		Flash = 0,
+	}
+	for _, object in model:GetDescendants() do
+		checkDescendant(rig, object)
+	end
+
+	rig.Added = model.DescendantAdded:Connect(function(object)
+		checkDescendant(rig, object)
+	end)
+	rig.Removed = model.DescendantRemoving:Connect(function(object)
+		uncheckDescendant(rig, object)
+	end)
+	rig.AttackConn = model:GetAttributeChangedSignal("Attack"):Connect(function()
+		if rig.Dead or model:GetAttribute("Dead") then
+			return
+		end
+		local windup = model:GetAttribute("Windup")
+		if type(windup) ~= "number" or windup <= 0 then
+			windup = 0.4
+		end
+		rig.AttackSide = -rig.AttackSide
+		rig.Attack = {
+			Elapsed = 0,
+			Windup = windup,
+			Recover = if rig.Kind == "HollowKing" then 0.45 else 0.35,
+			Side = rig.AttackSide,
+		}
+	end)
+	rig.HurtConn = model:GetAttributeChangedSignal("Hurt"):Connect(function()
+		if rig.Dead or model:GetAttribute("Dead") then
+			return
+		end
+		rig.Flinch = {
+			Elapsed = 0,
+			Dir = model:GetAttribute("HurtFrom"),
+		}
+		local root = model.PrimaryPart
+		local camera = workspace.CurrentCamera
+		if root and camera and (root.Position - camera.CFrame.Position).Magnitude < MAX_DIST then
+			if not rig.Highlight then
+				local highlight = Instance.new("Highlight")
+				highlight.OutlineTransparency = 1
+				highlight.FillColor = Color3.fromRGB(255, 90, 70)
+				highlight.Parent = model
+				rig.Highlight = highlight
+			end
+			rig.Highlight.FillTransparency = 0.35
+			rig.Flash = 0
+		end
+	end)
+	rig.DeadConn = model:GetAttributeChangedSignal("Dead"):Connect(function()
+		if model:GetAttribute("Dead") then
+			markDead(rig)
+		end
+	end)
+	if model:GetAttribute("Dead") then
+		markDead(rig)
+	end
+	rigs[model] = rig
+end
+
+local function removeRig(model)
+	local rig = rigs[model]
+	if rig then
+		rig.Added:Disconnect()
+		rig.Removed:Disconnect()
+		rig.AttackConn:Disconnect()
+		rig.HurtConn:Disconnect()
+		rig.DeadConn:Disconnect()
+		clearFlash(rig)
+		rigs[model] = nil
+	end
+end
+
+-- Computes root-space flinch offset pushing and tipping away from HurtFrom
+local function getFlinchOffset(rig, root)
+	local flinch = rig.Flinch
+	if not flinch then
+		return CFrame.identity
+	end
+	local u = math.clamp(flinch.Elapsed / FLINCH_TIME, 0, 1)
+	local k = math.sin((1 - (1 - u) ^ 2) * math.pi)
+	local dir = flinch.Dir
+	local localDir = if typeof(dir) == "Vector3" and dir.Magnitude > 0.001
+		then root.CFrame:VectorToObjectSpace(dir)
+		else Vector3.new(0, 0, 1)
+	local flat = Vector3.new(localDir.X, 0, localDir.Z)
+	local push = if flat.Magnitude > 0.001 then flat.Unit else Vector3.new(0, 0, 1)
+	return CFrame.new(push * (0.5 * k)) * CFrame.fromAxisAngle(Vector3.new(push.Z, 0, -push.X), math.rad(12) * k)
+end
+
+-- Wolf crouch-then-lunge bounded under 2.2 * size studs
+local function wolfAttackPose(attack, size)
+	local t = attack.Elapsed
+	local w = attack.Windup
+	local windSplit = 0.65 * w
+	local z, y, pitch, frontLeg, backLeg, blend
+	if t <= windSplit then
+		local e = smooth(t / windSplit)
+		z, y, pitch = 0.6 * size * e, -0.35 * size * e, -0.18 * e
+		frontLeg, backLeg, blend = -0.25 * e, 0.25 * e, e
+	elseif t <= w then
+		local u = (t - windSplit) / (w - windSplit)
+		local e = easeOut(u)
+		z = lerp(0.6 * size, -1.7 * size, e)
+		y = lerp(-0.35 * size, 0, e) + math.sin(u * math.pi) * 0.45 * size
+		pitch = lerp(-0.18, -0.12, e) + math.sin(u * math.pi) * 0.3
+		frontLeg, backLeg, blend = lerp(-0.25, 0.85, e), lerp(0.25, -0.55, e), 1
+	else
+		local e = smooth(math.clamp((t - w) / attack.Recover, 0, 1))
+		z, y, pitch = lerp(-1.7 * size, 0, e), 0, lerp(-0.12, 0, e)
+		frontLeg, backLeg, blend = lerp(0.85, 0, e), lerp(-0.55, 0, e), 1 - e
+	end
+	return CFrame.new(0, 0, z), CFrame.new(0, y, 0) * CFrame.Angles(pitch, 0, 0), frontLeg, backLeg, blend
+end
+
+-- Bear rear around hind feet then slam down with one swiping front leg
+local function bearAttackPose(attack, feetY, hindZ)
+	local t = attack.Elapsed
+	local w = attack.Windup
+	local windSplit = 0.72 * w
+	local rear, z, raise, splay, swipe, blend
+	if t <= windSplit then
+		local e = easeInOut(t / windSplit)
+		rear, z, raise, splay, swipe, blend = math.rad(35) * e, 0, 0.65 * e, 0.25 * e, 0, e
+	elseif t <= w then
+		local e = easeIn((t - windSplit) / (w - windSplit))
+		rear = lerp(math.rad(35), -math.rad(5), e)
+		z, raise, splay, swipe, blend = -0.8 * e, lerp(0.65, -0.2, e), lerp(0.25, 0, e), 1.25 * e, 1
+	else
+		local e = smooth(math.clamp((t - w) / attack.Recover, 0, 1))
+		rear = lerp(-math.rad(5), 0, e)
+		z, raise, splay, swipe, blend = lerp(-0.8, 0, e), lerp(-0.2, 0, e), 0, lerp(1.25, 0, e), 1 - e
+	end
+	local body = CFrame.new(0, 0, z) * CFrame.new(0, feetY, hindZ) * CFrame.Angles(rear, 0, 0) * CFrame.new(0, -feetY, -hindZ)
+	return body, rear, raise, splay, swipe, blend
+end
+
+-- Raider and King overhead wind-up then forward cleave
+local function slashAttackPose(attack, isKing)
+	local t = attack.Elapsed
+	local w = attack.Windup
+	local windSplit = 0.7 * w
+	local peakArm = if isKing then 2.7 else 2.5
+	local endArm = if isKing then -0.25 else -0.1
+	local leanBack = if isKing then 0.22 else 0.18
+	local leanFwd = if isKing then -0.35 else -0.30
+	local twistBack = if isKing then -0.42 else -0.35
+	local twistFwd = if isKing then 0.35 else 0.30
+	local stepZ = if isKing then -0.9 else -0.5
+	local arm, armZ, lean, twist, z, blend
+	if t <= windSplit then
+		local e = easeInOut(t / windSplit)
+		arm, armZ, lean, twist, z = peakArm * e, 0.25 * e, leanBack * e, twistBack * e, 0
+		blend = smooth(math.min(t / (0.25 * w), 1))
+	elseif t <= w then
+		local e = easeIn((t - windSplit) / (w - windSplit))
+		arm, armZ = lerp(peakArm, endArm, e), lerp(0.25, -0.18, e)
+		lean, twist, z, blend = lerp(leanBack, leanFwd, e), lerp(twistBack, twistFwd, e), stepZ * e, 1
+	else
+		local e = smooth(math.clamp((t - w) / attack.Recover, 0, 1))
+		arm, armZ = lerp(endArm, 0, e), lerp(-0.18, 0, e)
+		lean, twist, z, blend = lerp(leanFwd, 0, e), lerp(twistFwd, 0, e), lerp(stepZ, 0, e), 1 - e
+	end
+	return CFrame.new(0, 0, z), CFrame.Angles(lean, twist, 0), arm, armZ, blend
+end
+
+local function updateRig(rig, root, dt)
+	local isKing = rig.Kind == "HollowKing"
+	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf"
+	local isBear = rig.Kind == "Bear"
+	local isQuad = isWolf or isBear
+	local feetY = if rig.Humanoid then -(rig.Humanoid.HipHeight + root.Size.Y * 0.5) else -3.2
+
+	if rig.Dead then
+		rig.DeadTime += dt
+		local fall = easeIn(math.clamp(rig.DeadTime / FALL_TIME, 0, 1))
+		local xOff = rig.FallSide * root.Size.X * 0.35
+		local allOff = CFrame.new(xOff, feetY, 0) * CFrame.Angles(0, 0, -rig.FallSide * math.pi * 0.5 * fall) * CFrame.new(-xOff, -feetY, 0)
+		for joint, info in rig.Joints do
+			if joint.Part1 then
+				local limp = CFrame.identity
+				if info.Name == "Leg" and info.Swing then
+					limp = CFrame.Angles(info.Swing * 0.25 * fall, 0, info.Side * 0.15 * fall)
+				elseif info.Name == "Arm" then
+					limp = CFrame.Angles(0.15 * fall, 0, info.Side * 0.25 * fall)
+				end
+				joint.C0 = allOff * info.Base * limp
+			end
+		end
+		local fade = math.clamp((rig.DeadTime - FADE_START) / FADE_TIME, 0, 1)
+		if fade > 0 then
+			for part in rig.Fades do
+				part.LocalTransparencyModifier = fade
+			end
+		end
+		return
+	end
+
+	local vel = root.AssemblyLinearVelocity
+	local speed = Vector2.new(vel.X, vel.Z).Magnitude
+	rig.Time += dt * (if isKing then 2.4 else math.clamp(speed * 0.75, 0, 13))
+	rig.Breath += dt * 2.2
+
+	if rig.Attack then
+		rig.Attack.Elapsed += dt
+		if rig.Attack.Elapsed >= rig.Attack.Windup + rig.Attack.Recover then
+			rig.Attack = nil
+		end
+	end
+	if rig.Flinch then
+		rig.Flinch.Elapsed += dt
+		if rig.Flinch.Elapsed >= FLINCH_TIME then
+			rig.Flinch = nil
+		end
+	end
+
+	local move = math.clamp(speed / 12, 0, 1)
+	local amount = if isKing then 0.35 else move * 0.75
+	local size = root.Size.Z / 3.6
+	local breath = math.sin(rig.Breath) * 0.05 * (if isWolf then size else 1) * (1 - move)
+
+	local allOff = getFlinchOffset(rig, root)
+	local upperOff = CFrame.identity
+	if isQuad then
+		local bob = math.sin(rig.Time * 2) * 0.14 * (if isWolf then size else 1) * move
+		upperOff = CFrame.new(0, bob + breath, 0) * CFrame.Angles(math.cos(rig.Time) * 0.06 * move, 0, 0)
+	elseif isKing then
+		allOff = allOff * CFrame.new(0, math.sin(rig.Breath) * 0.18, 0)
+	else
+		local bob = math.abs(math.sin(rig.Time)) * 0.12 * move
+		upperOff = CFrame.new(0, bob + breath, 0) * CFrame.Angles(-0.1 * move, 0, 0)
+	end
+
+	local attackBlend = 0
+	local frontLeg, backLeg = 0, 0
+	local bearRear, bearRaise, bearSplay, bearSwipe = 0, 0, 0, 0
+	local armX, armZ = 0, 0
+	local swipeSide = rig.Attack and rig.Attack.Side
+	if rig.Attack then
+		if isWolf then
+			local aOff, uOff
+			aOff, uOff, frontLeg, backLeg, attackBlend = wolfAttackPose(rig.Attack, size)
+			allOff *= aOff
+			upperOff *= uOff
+		elseif isBear then
+			local aOff
+			aOff, bearRear, bearRaise, bearSplay, bearSwipe, attackBlend = bearAttackPose(rig.Attack, feetY, root.Size.Z * 0.32)
+			allOff *= aOff
+		else
+			local aOff, uOff
+			aOff, uOff, armX, armZ, attackBlend = slashAttackPose(rig.Attack, isKing)
+			allOff *= aOff
+			upperOff *= uOff
+		end
+	end
+
+	for joint, info in rig.Joints do
+		if not joint.Part1 then
+			continue
+		end
+		local swing = info.Swing
+		local walk = if swing then math.sin(rig.Time) * swing * amount else 0
+		local localRot = CFrame.identity
+		if isWolf and info.Name == "Leg" and swing then
+			local target = if info.Front then frontLeg else backLeg
+			localRot = CFrame.Angles(lerp(walk, target, attackBlend), 0, 0)
+		elseif isBear and info.Name == "Leg" and swing then
+			if info.Front then
+				local rx = lerp(walk, bearRaise + (if info.Side == swipeSide then bearSwipe else 0), attackBlend)
+				local rz = -info.Side * (bearSplay - (if info.Side == swipeSide then bearSwipe * 0.2 else 0)) * attackBlend
+				localRot = CFrame.Angles(rx, 0, rz)
+			else
+				localRot = CFrame.Angles(lerp(walk, -bearRear * 0.7, attackBlend), 0, 0)
+			end
+		elseif (info.RightArm or info.Name == "Blade" or info.Name == "Greatsword") and swing then
+			local rest = if rig.Kind == "Oathbroken" then walk * 0.25 else walk
+			localRot = CFrame.Angles(lerp(rest, armX, attackBlend), 0, armZ * attackBlend)
+		elseif isKing and info.Name == "Arm" and swing then
+			localRot = CFrame.Angles(lerp(walk, -armX * 0.15, attackBlend), 0, -0.2 * attackBlend)
+		elseif isKing and info.Name == "Cape" and swing then
+			localRot = CFrame.Angles(walk - 0.35 * attackBlend, 0, 0)
+		elseif swing then
+			localRot = CFrame.Angles(walk, 0, 0)
+		end
+		local body = if info.Name == "Leg" then allOff else allOff * upperOff
+		joint.C0 = body * info.Base * localRot
+	end
+end
+
+CollectionService:GetInstanceAddedSignal("Rig"):Connect(addRig)
+CollectionService:GetInstanceRemovedSignal("Rig"):Connect(removeRig)
+for _, model in CollectionService:GetTagged("Rig") do
+	addRig(model)
+end
+
+RunService.PreRender:Connect(function(dt)
+	dt = math.min(dt, 0.1)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local camPos = camera.CFrame.Position
+	for model, rig in rigs do
+		if rig.Highlight then
+			rig.Flash += dt
+			if rig.Flash >= FLASH_TIME then
+				clearFlash(rig)
+			else
+				rig.Highlight.FillTransparency = lerp(0.35, 1, rig.Flash / FLASH_TIME)
+			end
+		end
+		local root = model.PrimaryPart
+		if root and (root.Position - camPos).Magnitude < MAX_DIST then
+			updateRig(rig, root, dt)
+		end
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{3DFA6ADD-04C6-4DEA-8237-4B63A46D2B34}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Creatures</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">688fed761b05e2b00b413ee000003ae6</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -35276,15 +35881,10 @@ Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the 
 Config.RestartDelay = 15
 
 Config.Beacon = {
-	StartFuel = 70,
-	MaxFuel = 100,
-	DrainDay = 0.15,
-	DrainNight = 0.55,
-	NightGrowth = 0.01, -- every night burns this much more than the first
-	-- Each extra player makes the fire burn this much faster and count this much less for levels
-	TeamBurn = 0.35,
-	TeamBurnMax = 2.2,
-	RaiderDamage = 3, -- fuel lost per raider strike
+	-- The fire never goes out. Feeding it only makes it grow.
+	-- Each extra player makes every log and coal count this much less, because more hands bring more
+	TeamNeed = 0.35,
+	TeamNeedMax = 2.2,
 	-- Fed = total fuel ever fed that is needed to reach the level.
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
@@ -35390,12 +35990,13 @@ Config.Weapons = {
 	Axe2 = { Enemy = 18, Tree = 2, Range = 9, Cooldown = 0.55 },
 	Sword2 = { Enemy = 42, Tree = 0, Range = 10.5, Cooldown = 0.5 },
 }
+Config.SwingImpact = 0.17 -- the blow lands this long after the swing starts
 Config.TreeHits = 4
 Config.LogsPerTree = 2
 
 Config.Vows = {
 	{
-		{ Id = "DeepRoots", Name = "Deep Roots", Info = "The Beacon burns 25% slower" },
+		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 25% more" },
 		{ Id = "HeavyCleave", Name = "Heavy Cleave", Info = "Every tree drops 1 more log" },
 	},
 	{
@@ -35405,12 +36006,13 @@ Config.Vows = {
 }
 Config.VowSeconds = 20
 
+-- Stand = how far from you they stop to fight. Windup = seconds you see the blow coming
 Config.Enemies = {
-	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6, Cooldown = 1.2, Sight = 45 },
-	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.5, Cooldown = 1.2, Sight = 45 },
-	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 9, Cooldown = 2.2, Sight = 42 },
-	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 7, Cooldown = 1.5, Sight = 400 },
-	King = { Speed = 17, Damage = 45, Range = 8, Cooldown = 2.2, StaggerSeconds = 3.5, StaggerRange = 32 },
+	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
+	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	King = { Speed = 17, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 
 -- Four lost children, each locked in a cave that is somewhere else in every run.
@@ -35419,7 +36021,7 @@ Config.Enemies = {
 -- 1 more night pass at dawn and helps in their own way.
 Config.Children = {
 	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 150, 176 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
-	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "tends the fire, so it burns slower" },
+	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "feeds the fire 5 logs every dawn" },
 	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
 	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 4, Gift = "stores 2 iron and 2 coal every dawn" },
 }
@@ -35480,7 +36082,6 @@ local ANVIL_LONG = clip(9113445305, 0, 0.216)
 local BELL = clip(1835336539, 0.15, 0.206)
 local THUMP = clip(9119330371, 0.19, 0.374)
 local WHOOSH = clip(9120742716, 0.07, 0.379)
-local SEAR = clip(9119165650, 0.18, 0.22)
 local SEAR_LONG = clip(9119166424, 0.16, 0.207)
 local FIRE_WHOOSH = clip(9114439212, 1.2, 0.365)
 local FLAME_LICK = clip(9114463219, 0.38, 0.177)
@@ -35517,9 +36118,6 @@ return {
 	-- The Beacon
 	feed = { Clips = { FLAME_LICK }, Loud = 0.18, Length = 1.3 },
 	levelUp = { Clips = { FIRE_WHOOSH }, Loud = 0.28, Speed = 0.9, Length = 7, Everywhere = true },
-	beaconHit = { Clips = { SEAR }, Loud = 0.2, Speed = 0.85, Length = 1.3, Reach = 170 },
-	beaconOut = { Clips = { BELL }, Loud = 0.15, Speed = 0.6, Length = 7, Everywhere = true, Also = "quench" },
-	quench = { Clips = { SEAR_LONG }, Loud = 0.22, Speed = 0.6, Length = 2.6, Everywhere = true },
 
 	-- Time and warnings
 	bell = { Clips = { BELL }, Loud = 0.2, Length = 6, Everywhere = true },
@@ -49139,7 +49737,7 @@ return {
 			<Item class="ModuleScript" referent="RBX3">
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
-					<ProtectedString name="Source"><![CDATA[-- The Beacon: fuel, levels, safe light, vows, cooking and torch stakes.
+					<ProtectedString name="Source"><![CDATA[-- The Beacon: levels, safe light, vows, cooking and torch stakes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49154,16 +49752,11 @@ local Beacon = {}
 local torches = {} -- { Part, Position, Expires }
 local vowVotes = {}
 local pendingVows = {}
-local warnedLow = false
 local model, flame, glow, fire
-
-function Beacon.isLit()
-	return State.get("BeaconFuel") > 0
-end
 
 -- Is this position inside protective light?
 function Beacon.isSafe(position)
-	if Beacon.isLit() and State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
+	if State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
 		return true
 	end
 	for _, torch in torches do
@@ -49175,46 +49768,13 @@ function Beacon.isSafe(position)
 end
 
 local function updateLook()
-	local ratio = State.get("BeaconFuel") / Config.Beacon.MaxFuel
-	local lit = ratio > 0
-	model.Coals.Material = lit and Enum.Material.CrackedLava or Enum.Material.Slate
-	model.Coals.Color = lit and Color3.fromRGB(226, 92, 30) or Color3.fromRGB(40, 36, 36)
-	fire.Enabled = lit
 	-- Every level makes the fire visibly bigger
 	local level = State.get("BeaconLevel")
-	fire.Size = 5 + (7 + 2.5 * level) * ratio
+	fire.Size = 7 + 3.6 * level
 	fire.Heat = 12 + level * 2
-	glow.Enabled = lit
+	glow.Range = math.min(36 + 6 * level, 60)
 	-- Softer by day, so it does not flood the courtyard
-	local strength = State.isNight() and 0.6 or 0.3
-	glow.Range = 30 + (18 + 7 * level) * ratio
-	glow.Brightness = (1.2 + 2.2 * ratio) * strength
-end
-
-local function setFuel(value)
-	local before = State.get("BeaconFuel")
-	local after = math.clamp(value, 0, Config.Beacon.MaxFuel)
-	State.set("BeaconFuel", after)
-	if before > 0 and after <= 0 then
-		State.notify("The Beacon has gone out!", "danger")
-		State.fx("beaconOut", flame.Position)
-	elseif before <= 0 and after > 0 then
-		State.notify("The Beacon burns again", "good")
-	end
-	if after < 25 and not warnedLow then
-		warnedLow = true
-		if after > 0 then
-			State.notify("The Beacon is burning low", "danger")
-		end
-	elseif after > 40 then
-		warnedLow = false
-	end
-	updateLook()
-end
-
-function Beacon.damage(amount)
-	setFuel(State.get("BeaconFuel") - amount)
-	State.fx("beaconHit", flame.Position)
+	glow.Brightness = (2.2 + 0.2 * level) * (State.isNight() and 0.6 or 0.3)
 end
 
 local function offerNextVow()
@@ -49229,7 +49789,7 @@ end
 local function applyVow(offer, choice)
 	local vow = Config.Vows[offer][choice]
 	if vow.Id == "DeepRoots" then
-		State.mods.Burn *= 0.75
+		State.mods.Feed *= 1.25
 	elseif vow.Id == "HeavyCleave" then
 		State.mods.ExtraLogs += 1
 	elseif vow.Id == "IronBlood" then
@@ -49263,10 +49823,10 @@ function Beacon.vote(player, choice)
 	vowVotes[player] = choice
 end
 
--- More hands bring more wood, so a bigger team has a hungrier fire
-local function teamBurn()
+-- More hands bring more wood, so a bigger team has to feed more
+local function teamNeed()
 	local settings = Config.Beacon
-	return math.min(1 + settings.TeamBurn * math.max(#Players:GetPlayers() - 1, 0), settings.TeamBurnMax)
+	return math.min(1 + settings.TeamNeed * math.max(#Players:GetPlayers() - 1, 0), settings.TeamNeedMax)
 end
 
 local function updateLevel()
@@ -49287,6 +49847,13 @@ local function updateLevel()
 	State.set("BeaconNextFed", levels[level + 1] and levels[level + 1].Fed or 0)
 end
 
+function Beacon.addFuel(amount)
+	State.set("BeaconFed", State.get("BeaconFed") + amount * State.mods.Feed / teamNeed())
+	State.fx("feed", flame.Position)
+	updateLevel()
+	updateLook()
+end
+
 local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
@@ -49296,7 +49863,7 @@ local function feed(player)
 		total += Items.take(player, id, math.huge) * value
 	end
 	-- Meat roasts over the same fire
-	local raw = (Beacon.isLit() or total > 0) and Items.take(player, "RawMeat", math.huge) or 0
+	local raw = Items.take(player, "RawMeat", math.huge)
 	if raw > 0 then
 		Items.give(player, "CookedMeat", raw)
 		State.notify("Roasted " .. raw .. " meat", "good", player)
@@ -49308,10 +49875,7 @@ local function feed(player)
 		end
 		return
 	end
-	State.set("BeaconFed", State.get("BeaconFed") + total / teamBurn())
-	setFuel(State.get("BeaconFuel") + total)
-	State.fx("feed", flame.Position)
-	updateLevel()
+	Beacon.addFuel(total)
 end
 
 local function cook(player)
@@ -49374,23 +49938,11 @@ function Beacon.reset()
 	table.clear(torches)
 	table.clear(vowVotes)
 	table.clear(pendingVows)
-	warnedLow = false
 	updateLook()
 end
 
-function Beacon.step(dt)
-	local rate = Config.Beacon.DrainDay
-	if State.isNight() then
-		rate = Config.Beacon.DrainNight * (1 + Config.Beacon.NightGrowth * State.get("Night"))
-	end
-	rate *= State.mods.Burn * teamBurn()
-	if State.isHome(2) then
-		rate *= 0.85 -- Tobin tends the fire
-	end
-	if Beacon.isLit() then
-		setFuel(State.get("BeaconFuel") - rate * dt)
-	end
-
+function Beacon.step()
+	updateLook()
 	for i = #torches, 1, -1 do
 		if os.clock() > torches[i].Expires then
 			torches[i].Part:Destroy()
@@ -49458,17 +50010,12 @@ local hitParams = OverlapParams.new()
 hitParams.FilterType = Enum.RaycastFilterType.Include
 hitParams.FilterDescendantsInstances = { Resources.folder, Enemies.folder }
 
-function actions.Swing(player)
-	local now = os.clock()
-	local weapon = PlayerSystem.weapon(player)
-	if not weapon or now < (nextSwing[player] or 0) then
+local function land(player, weapon)
+	local root = State.isAlive(player) and State.rootOf(player)
+	if not root then
 		return
 	end
-	nextSwing[player] = now + weapon.Cooldown - 0.05 -- small allowance for lag
-
-	local root = State.rootOf(player)
 	local centre = root.Position + root.CFrame.LookVector * (weapon.Range * 0.45)
-	State.fx("swing", root.Position)
 	local bestModel, bestKind, bestScore = nil, nil, math.huge
 	local seen = {}
 	for _, part in workspace:GetPartBoundsInRadius(centre, weapon.Range * 0.65, hitParams) do
@@ -49497,6 +50044,18 @@ function actions.Swing(player)
 	else
 		Resources.hit(bestModel, weapon.Tree)
 	end
+end
+
+function actions.Swing(player)
+	local now = os.clock()
+	local weapon = PlayerSystem.weapon(player)
+	if not weapon or now < (nextSwing[player] or 0) then
+		return
+	end
+	nextSwing[player] = now + weapon.Cooldown - 0.05 -- small allowance for lag
+	player:SetAttribute("Swings", (player:GetAttribute("Swings") or 0) + 1) -- the others see it
+	State.fx("swing", State.rootOf(player).Position)
+	task.delay(Config.SwingImpact, land, player, weapon)
 end
 
 actions.Craft = Crafting.craft
@@ -49750,6 +50309,17 @@ function Enemies.spawn(kind, position, toughness)
 	local gui, fill = healthBar(model, root)
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
+	model:SetAttribute("Windup", stats.Windup)
+	-- Turns it to its target while it fights, also when it steps back
+	local hold = Instance.new("Attachment")
+	hold.Parent = root
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = hold
+	turn.MaxTorque = math.huge
+	turn.Responsiveness = 18
+	turn.Enabled = false
+	turn.Parent = root
 	local enemy = {
 		Kind = kind,
 		Stats = stats,
@@ -49759,7 +50329,10 @@ function Enemies.spawn(kind, position, toughness)
 		Health = stats.Health * (toughness or 1),
 		MaxHealth = stats.Health * (toughness or 1),
 		Home = position,
+		Turn = turn,
 		NextAttack = 0,
+		BusyUntil = 0,
+		BackUntil = 0,
 		NextWander = 0,
 		Bar = gui,
 		Fill = fill,
@@ -49783,6 +50356,19 @@ local function remove(enemy)
 	enemy.Model:Destroy()
 end
 
+-- Falls over where it stands. The clients show it
+local function die(enemy)
+	local model = enemy.Model
+	active[model] = nil
+	model:SetAttribute("Kind", nil) -- nothing left to hit
+	model:SetAttribute("Hunting", false)
+	enemy.Bar.Enabled = false
+	enemy.Root.Anchored = true
+	enemy.Root.CanCollide = false
+	model:SetAttribute("Dead", true)
+	task.delay(1.2, model.Destroy, model)
+end
+
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
 
@@ -49803,9 +50389,11 @@ function Enemies.damage(model, amount, attacker)
 		local push = enemy.Root.Position - root.Position
 		push = Vector3.new(push.X, 0, push.Z)
 		if push.Magnitude > 0.1 then
-			enemy.Root:ApplyImpulse((push.Unit * 26 + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			enemy.Model:SetAttribute("HurtFrom", push.Unit)
+			enemy.Root:ApplyImpulse((push.Unit * (enemy.Kind == "Bear" and 12 or 26) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
 		end
 	end
+	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
 		State.fx(enemy.Kind == "Oathbroken" and "raiderDown" or "wolfDown", at)
@@ -49820,7 +50408,7 @@ function Enemies.damage(model, amount, attacker)
 				Items.drop("Sigil", at, 1)
 			end
 		end
-		remove(enemy)
+		die(enemy)
 	end
 end
 
@@ -49841,10 +50429,63 @@ local function strike(enemy, target)
 	if now < enemy.NextAttack then
 		return
 	end
-	enemy.NextAttack = now + enemy.Stats.Cooldown
+	local stats = enemy.Stats
+	enemy.NextAttack = now + stats.Cooldown
+	enemy.BusyUntil = now + stats.Windup + 0.15
 	enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-	local root = State.rootOf(target)
-	PlayerSystem.damage(target, enemy.Stats.Damage, root and root.Position)
+	-- The blow lands after the wind-up, and only on someone who is still there
+	task.delay(stats.Windup, function()
+		local root = State.isAlive(target) and State.rootOf(target)
+		if active[enemy.Model] ~= enemy or os.clock() < (enemy.HeldUntil or 0) or not root then
+			return
+		end
+		if State.flatDistance(root.Position, enemy.Root.Position) <= stats.Range + 0.8 then
+			PlayerSystem.damage(target, stats.Damage, root.Position, enemy.Root.Position)
+		end
+		if enemy.Kind == "Wolf" or enemy.Kind == "AlphaWolf" then
+			enemy.BackUntil = os.clock() + 0.65 -- wolves jump back after a bite
+		end
+	end)
+end
+
+local function look(enemy, direction)
+	enemy.Humanoid.AutoRotate = direction == nil
+	enemy.Turn.Enabled = direction ~= nil
+	if direction then
+		enemy.Turn.CFrame = CFrame.lookAt(Vector3.zero, direction)
+	end
+end
+
+-- Runs up to the target, then stops at arm's length and fights from there.
+-- It never walks into them, and it steps back when they come too close
+local function fight(enemy, target)
+	local stats = enemy.Stats
+	local at, goal = enemy.Root.Position, State.rootOf(target).Position
+	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+	local distance = away.Magnitude
+	if distance < 0.1 or distance > stats.Stand + 5 or workspace:Raycast(at, goal - at, sightParams) then
+		look(enemy, nil)
+		enemy.Humanoid.WalkSpeed = stats.Speed
+		steer(enemy, goal)
+		return
+	end
+	away = away.Unit
+	look(enemy, -away)
+	local now = os.clock()
+	if now < enemy.BusyUntil then
+		enemy.Humanoid:MoveTo(at)
+		return
+	end
+	local stand = stats.Stand + (now < enemy.BackUntil and 3 or 0)
+	if math.abs(distance - stand) > 0.5 then
+		enemy.Humanoid.WalkSpeed = distance > stand and stats.Speed or stats.Speed * 0.75
+		enemy.Humanoid:MoveTo(goal + away * stand)
+	else
+		enemy.Humanoid:MoveTo(at)
+	end
+	if distance <= stats.Range and now >= enemy.BackUntil then
+		strike(enemy, target)
+	end
 end
 
 local function stepWolf(enemy)
@@ -49860,14 +50501,10 @@ local function stepWolf(enemy)
 	target = target or nearestPlayer(at, enemy.Stats.Sight * (night and 1.5 or 1), true)
 	enemy.Model:SetAttribute("Hunting", target ~= nil) -- the clients growl on this
 	if target then
-		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
-		local goal = State.rootOf(target).Position
-		if State.flatDistance(goal, at) <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, goal)
+		fight(enemy, target)
 		return
 	end
+	look(enemy, nil)
 	-- Fire scares wolves away
 	if Beacon.isSafe(at) then
 		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
@@ -49903,27 +50540,15 @@ end
 
 local function stepRaider(enemy)
 	local at = enemy.Root.Position
-	-- With the fire out there is nothing left to smother, so they hunt people anywhere
-	local target, distance = nearestPlayer(at, Beacon.isLit() and 26 or math.huge, false)
+	-- They cannot smother the Beacon, so they come for the people, even into the light
+	local target = nearestPlayer(at, math.huge, false)
 	if target then
-		if distance <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, State.rootOf(target).Position)
-	elseif Beacon.isLit() and State.flatDistance(at, Vector3.zero) < 13 then
-		-- Stop at the edge of the brazier and strike from there
-		if State.flatDistance(at, Vector3.zero) > 9.5 then
-			steer(enemy, Vector3.zero)
-		else
-			enemy.Humanoid:MoveTo(at)
-		end
-		if os.clock() >= enemy.NextAttack then
-			enemy.NextAttack = os.clock() + 2
-			enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-			Beacon.damage(Config.Beacon.RaiderDamage)
-		end
+		fight(enemy, target)
 	else
-		steer(enemy, Vector3.zero)
+		look(enemy, nil)
+		if State.flatDistance(at, Vector3.zero) > 14 then
+			steer(enemy, Vector3.zero)
+		end
 	end
 	-- Break walls that are in the way
 	local wall = nearbyPalisade(at)
@@ -49942,7 +50567,7 @@ end
 -- Guards and keepers hold their place and never march on the keep
 local function stepGuard(enemy)
 	local at = enemy.Root.Position
-	local target, distance = nearestPlayer(at, 42, false)
+	local target = nearestPlayer(at, 42, false)
 	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) >= 60 then
 		target = nil
 	end
@@ -49950,11 +50575,11 @@ local function stepGuard(enemy)
 		enemy.Model:SetAttribute("Hunting", target ~= nil)
 	end
 	if target then
-		if distance <= enemy.Stats.Range then
-			strike(enemy, target)
-		end
-		steer(enemy, State.rootOf(target).Position)
-	elseif State.flatDistance(at, enemy.Home) > 4 then
+		fight(enemy, target)
+		return
+	end
+	look(enemy, nil)
+	if State.flatDistance(at, enemy.Home) > 4 then
 		steer(enemy, enemy.Home)
 	end
 end
@@ -50361,6 +50986,7 @@ local function create()
 	orientation.CFrame = root.CFrame.Rotation
 	orientation.Parent = root
 
+	model:SetAttribute("Windup", stats.Windup)
 	model.Parent = workspace
 	root:SetNetworkOwner(nil)
 	king = {
@@ -50413,9 +51039,6 @@ end
 local function aroundLight(goal)
 	local at = king.Root.Position
 	local edge = State.get("SafeRadius") + 3
-	if not Beacon.isLit() then
-		return goal
-	end
 	local from, to = Vector3.new(at.X, 0, at.Z), Vector3.new(goal.X, 0, goal.Z)
 	local way = to - from
 	if way.Magnitude < 0.1 then
@@ -50505,12 +51128,23 @@ function King.step()
 
 	if target then
 		local goal = State.rootOf(target).Position
-		glide(aroundLight(goal), speed, goal)
+		-- He stops at sword's length
+		local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+		glide(aroundLight(away.Magnitude > 0.1 and goal + away.Unit * stats.Stand or goal), speed, goal)
 		king.Orbit = math.atan2(at.Z, at.X) -- so he starts circling from where he stands
 		if best <= stats.Range and now >= king.NextAttack then
 			king.NextAttack = now + stats.Cooldown
 			king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
-			PlayerSystem.damage(target, stats.Damage, goal)
+			local striker = king
+			task.delay(stats.Windup, function()
+				local root = State.isAlive(target) and State.rootOf(target)
+				if king ~= striker or os.clock() < striker.StaggerUntil or not root then
+					return
+				end
+				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
+					PlayerSystem.damage(target, stats.Damage, root.Position, striker.Root.Position)
+				end
+			end)
 		end
 	else
 		-- Circle the edge of the light, staring in
@@ -50579,9 +51213,10 @@ local function attach(character, name, limbName, parts)
 		part.CanTouch = false
 		part.Massless = true
 		part.CFrame = limb.CFrame * origin * info.Offset
-		local weld = Instance.new("WeldConstraint")
+		local weld = Instance.new("Weld")
 		weld.Part0 = limb
 		weld.Part1 = part
+		weld.C0 = origin * info.Offset
 		weld.Parent = part
 		part.Parent = model
 	end
@@ -50607,7 +51242,7 @@ local function updateHeld(player)
 		})
 	else
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Head", Model = "Axe", Scale = player:GetAttribute("Own_Axe2") and 1.4 or 1.15, Offset = CFrame.new(0, 0.9, 0) * turned },
+			{ Name = "Head", Model = "Axe", Scale = player:GetAttribute("Own_Axe2") and 1.4 or 1.15, Offset = CFrame.new(0, 0.9, 0) * turned:Inverse() },
 		})
 	end
 	local on = player:GetAttribute("LanternOn")
@@ -50741,7 +51376,8 @@ local function down(player)
 	end
 end
 
-function PlayerSystem.damage(player, amount, position)
+-- from: where the attacker stands
+function PlayerSystem.damage(player, amount, position, from)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
@@ -50753,6 +51389,9 @@ function PlayerSystem.damage(player, amount, position)
 	local health = player:GetAttribute("Health") - amount * State.mods.DamageTaken
 	player:SetAttribute("Health", math.max(health, 0))
 	if position then
+		local push = from and Vector3.new(position.X - from.X, 0, position.Z - from.Z) or Vector3.zero
+		player:SetAttribute("HurtFrom", push.Magnitude > 0.1 and push.Unit or Vector3.zero)
+		player:SetAttribute("Hurts", (player:GetAttribute("Hurts") or 0) + 1) -- the clients show the flinch
 		State.fx("hurt", position)
 	end
 	if health <= 0 then
@@ -51486,15 +52125,13 @@ end
 State.mods = {}
 
 function State.resetRun()
-	State.mods = { Burn = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
+	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
 	local first = Config.Beacon.Levels[1]
 	local defaults = {
 		Phase = "Waiting",
 		Night = 0,
 		TargetNight = Config.TargetNight,
 		PhaseEndsAt = 0,
-		BeaconFuel = Config.Beacon.StartFuel,
-		BeaconMaxFuel = Config.Beacon.MaxFuel,
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,
@@ -52585,7 +53222,7 @@ local function stepCarried(kid)
 	end
 	kid.At = root.Position
 	setPosition(kid.Index, kid.At)
-	if Beacon.isLit() and State.flatDistance(kid.At, Vector3.zero) < State.get("SafeRadius") - 8 then
+	if State.flatDistance(kid.At, Vector3.zero) < State.get("SafeRadius") - 8 then
 		bringHome(kid)
 	end
 end
@@ -52686,6 +53323,13 @@ end
 
 -- What the children at the keep bring in every morning
 function Children.dawn()
+	if State.isHome(2) then
+		if State.get("BeaconNextFed") > 0 then
+			Beacon.addFuel(5 * Config.Fuel.Log)
+		else
+			State.set("Stock_Log", State.get("Stock_Log") + 5) -- the fire is as big as it gets
+		end
+	end
 	if State.isHome(3) then
 		Items.drop("Turnip", kids[3].Root.Position, 2)
 	end
@@ -52865,7 +53509,7 @@ local function runPhase(name, seconds, onStep)
 		local now = os.clock()
 		local dt = math.min(now - last, 1)
 		last = now
-		guard("Beacon", Beacon.step, dt)
+		guard("Beacon", Beacon.step)
 		guard("Players", PlayerSystem.step, dt)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)

@@ -56,6 +56,7 @@ local function create()
 	orientation.CFrame = root.CFrame.Rotation
 	orientation.Parent = root
 
+	model:SetAttribute("Windup", stats.Windup)
 	model.Parent = workspace
 	root:SetNetworkOwner(nil)
 	king = {
@@ -108,9 +109,6 @@ end
 local function aroundLight(goal)
 	local at = king.Root.Position
 	local edge = State.get("SafeRadius") + 3
-	if not Beacon.isLit() then
-		return goal
-	end
 	local from, to = Vector3.new(at.X, 0, at.Z), Vector3.new(goal.X, 0, goal.Z)
 	local way = to - from
 	if way.Magnitude < 0.1 then
@@ -200,12 +198,23 @@ function King.step()
 
 	if target then
 		local goal = State.rootOf(target).Position
-		glide(aroundLight(goal), speed, goal)
+		-- He stops at sword's length
+		local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+		glide(aroundLight(away.Magnitude > 0.1 and goal + away.Unit * stats.Stand or goal), speed, goal)
 		king.Orbit = math.atan2(at.Z, at.X) -- so he starts circling from where he stands
 		if best <= stats.Range and now >= king.NextAttack then
 			king.NextAttack = now + stats.Cooldown
 			king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
-			PlayerSystem.damage(target, stats.Damage, goal)
+			local striker = king
+			task.delay(stats.Windup, function()
+				local root = State.isAlive(target) and State.rootOf(target)
+				if king ~= striker or os.clock() < striker.StaggerUntil or not root then
+					return
+				end
+				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
+					PlayerSystem.damage(target, stats.Damage, root.Position, striker.Root.Position)
+				end
+			end)
 		end
 	else
 		-- Circle the edge of the light, staring in

@@ -21,7 +21,6 @@ local ANVIL_LONG = clip(9113445305, 0, 0.216)
 local BELL = clip(1835336539, 0.15, 0.206)
 local THUMP = clip(9119330371, 0.19, 0.374)
 local WHOOSH = clip(9120742716, 0.07, 0.379)
-local SEAR = clip(9119165650, 0.18, 0.22)
 local SEAR_LONG = clip(9119166424, 0.16, 0.207)
 local FIRE_WHOOSH = clip(9114439212, 1.2, 0.365)
 local FLAME_LICK = clip(9114463219, 0.38, 0.177)
@@ -58,9 +57,6 @@ return {
 	-- The Beacon
 	feed = { Clips = { FLAME_LICK }, Loud = 0.18, Length = 1.3 },
 	levelUp = { Clips = { FIRE_WHOOSH }, Loud = 0.28, Speed = 0.9, Length = 7, Everywhere = true },
-	beaconHit = { Clips = { SEAR }, Loud = 0.2, Speed = 0.85, Length = 1.3, Reach = 170 },
-	beaconOut = { Clips = { BELL }, Loud = 0.15, Speed = 0.6, Length = 7, Everywhere = true, Also = "quench" },
-	quench = { Clips = { SEAR_LONG }, Loud = 0.22, Speed = 0.6, Length = 2.6, Everywhere = true },
 
 	-- Time and warnings
 	bell = { Clips = { BELL }, Loud = 0.2, Length = 6, Everywhere = true },

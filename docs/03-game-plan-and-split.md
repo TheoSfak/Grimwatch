@@ -1,6 +1,6 @@
 # Grimwatch: game plan and job split
 
-> The MVP plan. Since v0.5.0 the fire, raids and crafting, and since v0.6.0 the children (there is no squire any more), follow `docs/04-status.md`.
+> The MVP plan. Since v0.5.0 the fire, raids and crafting, and since v0.6.0 the children (there is no squire any more), follow `docs/04-status.md`. Since v0.7.0 the fire never goes out, so BeaconFuel is gone.
 
 ## Pitch
 You and up to four friends hold a ruined keep. One Beacon keeps the dark out. Gather by day, defend by night, and never let the fire die: the Hollow King is waiting just outside the light.
@@ -52,7 +52,6 @@ Antigravity works from text and returns code as text. Claude checks it and puts 
 | Night | number | nights survived so far |
 | TargetNight | number | nights needed to win |
 | PhaseEndsAt | number | compare with workspace:GetServerTimeNow() |
-| BeaconFuel / BeaconMaxFuel | number | current and full fuel |
 | BeaconLevel | number | 1 to 3 |
 | BeaconFed / BeaconNextFed | number | progress to next level. BeaconNextFed is 0 at max level |
 | SafeRadius / WorldRadius | number | studs from the Beacon at (0, y, 0) |

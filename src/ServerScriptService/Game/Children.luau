@@ -249,7 +249,7 @@ local function stepCarried(kid)
 	end
 	kid.At = root.Position
 	setPosition(kid.Index, kid.At)
-	if Beacon.isLit() and State.flatDistance(kid.At, Vector3.zero) < State.get("SafeRadius") - 8 then
+	if State.flatDistance(kid.At, Vector3.zero) < State.get("SafeRadius") - 8 then
 		bringHome(kid)
 	end
 end
@@ -350,6 +350,13 @@ end
 
 -- What the children at the keep bring in every morning
 function Children.dawn()
+	if State.isHome(2) then
+		if State.get("BeaconNextFed") > 0 then
+			Beacon.addFuel(5 * Config.Fuel.Log)
+		else
+			State.set("Stock_Log", State.get("Stock_Log") + 5) -- the fire is as big as it gets
+		end
+	end
 	if State.isHome(3) then
 		Items.drop("Turnip", kids[3].Root.Position, 2)
 	end

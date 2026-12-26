@@ -147,7 +147,7 @@ local function runPhase(name, seconds, onStep)
 		local now = os.clock()
 		local dt = math.min(now - last, 1)
 		last = now
-		guard("Beacon", Beacon.step, dt)
+		guard("Beacon", Beacon.step)
 		guard("Players", PlayerSystem.step, dt)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)

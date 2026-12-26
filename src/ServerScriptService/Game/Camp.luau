@@ -26,17 +26,12 @@ local hitParams = OverlapParams.new()
 hitParams.FilterType = Enum.RaycastFilterType.Include
 hitParams.FilterDescendantsInstances = { Resources.folder, Enemies.folder }
 
-function actions.Swing(player)
-	local now = os.clock()
-	local weapon = PlayerSystem.weapon(player)
-	if not weapon or now < (nextSwing[player] or 0) then
+local function land(player, weapon)
+	local root = State.isAlive(player) and State.rootOf(player)
+	if not root then
 		return
 	end
-	nextSwing[player] = now + weapon.Cooldown - 0.05 -- small allowance for lag
-
-	local root = State.rootOf(player)
 	local centre = root.Position + root.CFrame.LookVector * (weapon.Range * 0.45)
-	State.fx("swing", root.Position)
 	local bestModel, bestKind, bestScore = nil, nil, math.huge
 	local seen = {}
 	for _, part in workspace:GetPartBoundsInRadius(centre, weapon.Range * 0.65, hitParams) do
@@ -65,6 +60,18 @@ function actions.Swing(player)
 	else
 		Resources.hit(bestModel, weapon.Tree)
 	end
+end
+
+function actions.Swing(player)
+	local now = os.clock()
+	local weapon = PlayerSystem.weapon(player)
+	if not weapon or now < (nextSwing[player] or 0) then
+		return
+	end
+	nextSwing[player] = now + weapon.Cooldown - 0.05 -- small allowance for lag
+	player:SetAttribute("Swings", (player:GetAttribute("Swings") or 0) + 1) -- the others see it
+	State.fx("swing", State.rootOf(player).Position)
+	task.delay(Config.SwingImpact, land, player, weapon)
 end
 
 actions.Craft = Crafting.craft

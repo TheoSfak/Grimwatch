@@ -555,8 +555,7 @@ local function updateMap()
 
 	local worldRadius = math.max(0, getNumberAttribute(runState, "WorldRadius", 0))
 	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
-	local beaconFuel = getNumberAttribute(runState, "BeaconFuel", 0)
-	local lightOn = beaconFuel > 0 and safeRadius > 0
+	local lightOn = safeRadius > 0
 
 	local localRoot = getCharacterRoot(localPlayer)
 	if localRoot then

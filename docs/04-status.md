@@ -1,10 +1,10 @@
-# Status: v0.6.0 (2026-12-26)
+# Status: v0.7.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
 ## Checked in single-player playtests
 Chop, carry, feed, cook, eat, craft, store, chests, palisade, torch, bandage, lantern, Beacon levels and vows,
-Gloom, wolves, squire rescue, raid with horn, Hollow King (watch, hunt, stagger, walks around the light, enters when the fire is out),
+Gloom, wolves, squire rescue, raid with horn, Hollow King (watch, hunt, stagger, walks around the light),
 bell, win, loss, automatic restart. Some checks used shortened days or values set by script.
 
 ## Checked with 2 to 3 simulated players on one PC
@@ -22,6 +22,26 @@ Fixed in v0.3.1:
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
 
+## A fire that never goes out, and better fighting (v0.7.0)
+**Fire.** It needs no feeding to stay alive. Feeding only fills the bar to the next level, and that never goes down.
+Total fuel for levels 2 to 6: 80, 330, 1000, 2400, 5000 (a log is 12, a coal 30). Every extra player makes fuel count for less.
+Raiders can no longer smother it, so they come into the light for the people. Tobin adds 5 logs every dawn.
+The Deep Roots vow makes fuel count 25% more.
+
+**Fighting.** Creatures stop at fighting distance (`Stand` in `Config.Enemies`) instead of walking into you, and step back if you come closer.
+You see every blow coming (`Windup`), and it misses if you get away in time. Wolves jump back after a bite.
+Your own blow lands 0.17 s after the click, when the weapon comes down, and you turn to the enemy in front of you.
+
+**Animations**, made in code, so nothing has to be uploaded.
+- `Moves.client.luau`: how players carry, run with and swing weapons, flinch when hit, and how the lantern hangs
+- `Creatures.client.luau` by Antigravity: gallop, bite, bear slam, sword chop, flinch and falling over
+
+Checked alone: a night without feeding, all 6 levels by real feeding, wolf, bear and raider attacks, raider death, a raid on night 15 (5 raiders),
+chopping a tree by mouse, sword and lantern while running. Closest a lone wolf came: 5.1 studs between centres.
+Checked with 2 simulated players: a friend's swings and flinches are visible. No script errors.
+Also checked with values set by script: the King stops at 6 studs, Tobin's 5 logs arrive at dawn.
+Not checked: Deep Roots, a close look at the King's swing, touch, gamepad, and how hard fights are now.
+
 ## Four lost children (v0.6.0)
 They replace the squire. Each is locked in a cave that is somewhere else in every run.
 1. The Beacon reaches the child's level. The panel at the top right shows direction and distance.
@@ -33,7 +53,7 @@ They replace the squire. Each is locked in a cave that is somewhere else in ever
 | Child | Beacon level | Keepers (alone) | At home |
 |---|---|---|---|
 | Wren | 2 | 3 wolves | sounds the horn before a raid |
-| Tobin | 4 | 3 alpha wolves | the fire burns 15% slower |
+| Tobin | 4 | 3 alpha wolves | feeds the fire 5 logs every dawn |
 | Elsie | 5 | 2 bears | 2 turnips every dawn |
 | Corin | 6 | 4 bears | 2 iron and 2 coal every dawn |
 
@@ -48,6 +68,7 @@ So **how hard the keepers are is not measured**, above all the bears for one pla
 ## Closer to 99 Nights (v0.5.0)
 **Fire.** 6 levels. Feeding it raises the level, and every level makes the light reach further at night: 32, 46, 62, 80, 100, 122 studs.
 The edge of the light is drawn on the ground, and beyond it the night is nearly black. The HUD shows "Light 32 → 46" and the fuel still needed.
+Since v0.7.0 it never goes out (see above).
 The same fire roasts raw meat.
 
 **Long run.** 100 nights. Raids on nights 15, 30, 45... Every bed and every rescued child makes one more night pass at each dawn, up to 9 per dawn.
@@ -67,7 +88,7 @@ Oath Sigils drop from raiders and from the guards who now hold the Fallen Fort a
 Checked alone: every recipe and level lock, feeding, roasting, stew, turnips at dawn, beds, trap, guards, raid when night 15 is passed, loss and clean restart.
 Checked with 3 simulated players: shared table, beds and map, own gear per player, Life Candle, raid size. No script errors.
 Days and nights were shortened and materials were given by script, so **the pace of a 100-night run is not measured yet**.
-Not checked: Beacon levels reached by real feeding above 2, touch and gamepad.
+Not checked: touch and gamepad.
 Guides describe raids in 99 Nights about every 4 nights. Ours come every 15 by choice: `Config.RaidEvery`.
 
 ## Balance (v0.4.0, before the changes above)
