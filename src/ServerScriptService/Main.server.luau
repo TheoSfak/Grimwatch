@@ -182,9 +182,7 @@ end
 -- of the nights that pass is a raid night. raid: 1 for the first, 2 for the second...
 local function startRaid(raid)
 	local earlier = raid - 1
-	local players = #State.alivePlayers()
-	local amount = players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
-		+ (players - 1) * Config.RaidTeamGrowth * earlier
+	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
 	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier)
 end
 
@@ -199,7 +197,8 @@ local function night()
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
 	guard("Enemies", Enemies.fillWolves)
 
-	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
+	local reached = math.min(number - 1 + passing, Config.TargetNight)
+	local raidNumber = math.floor(reached / Config.RaidEvery)
 	local raid = raidNumber > math.floor((number - 1) / Config.RaidEvery)
 	local raidAt = Config.NightSeconds - 25
 	local warned, raided = false, false

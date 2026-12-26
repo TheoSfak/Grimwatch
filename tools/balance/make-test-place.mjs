@@ -1,6 +1,5 @@
 // Copies the saved place, adds the bot and the log, and swaps in the scripts from src/.
 // The real place is not touched. Usage: node tools/balance/make-test-place.mjs <output.rbxlx> [DaySeconds=40 ...]
-// "raids" as an extra word adds RaidTrial, which repeats the last two raids with geared players.
 import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,11 +22,16 @@ for (const change of process.argv.slice(3).filter((word) => word.includes("=")))
   if (!line.test(sources.get("Config"))) throw new Error(`No number called Config.${name}`);
   sources.set("Config", sources.get("Config").replace(line, `Config.${name} = ${value}`));
 }
+// A fall is written down but does not end the run, so its whole length can be measured
+const lost = "return #State.alivePlayers() == 0";
+if (!sources.get("Main").includes(lost)) throw new Error("Main has no everyoneLost check");
+sources.set("Main", sources.get("Main").replace(lost, "return false"));
 
 copyFileSync(join(root, "Grimwatch.rbxlx"), output);
 let added = 0;
 const extra = { Input: ["LocalScript", "TestBot", "Bot.client.luau"], Main: ["Script", "TestLog", "Log.server.luau"] };
-if (process.argv.includes("raids")) extra.State = ["Script", "RaidTrial", "RaidTrial.server.luau"];
+// "fights" as an extra word: only repeated fights, see Trial.server.luau
+if (process.argv.includes("fights")) extra.State = ["Script", "Trial", "Trial.server.luau"];
 const text = readFileSync(output, "utf8").replace(
   /<Item class="(?:Script|LocalScript|ModuleScript)"[^>]*>\s*<Properties>[\s\S]*?<\/Properties>/g,
   (item) => {

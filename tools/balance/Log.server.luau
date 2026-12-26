@@ -1,4 +1,6 @@
 -- Test only: writes what happens in a run to ServerStorage.BalanceLog.
+-- Falls do not end the run here (make-test-place switches that off): the player gets up again,
+-- the fall is written down, and the pace of the whole run can still be measured.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,7 +18,7 @@ local function write(text)
 	count += 1
 	local line = Instance.new("StringValue")
 	line.Name = string.format("%05d", count)
-	line.Value = string.format("%4d %s", os.clock() - started, text)
+	line.Value = string.format("%5.1f n%-3d %s", (os.clock() - started) / 60, run:GetAttribute("Night"), text)
 	line.Parent = folder
 end
 
@@ -26,41 +28,72 @@ local function add(name, amount)
 end
 
 -- Health only drops in known steps, so the size says what did it
-local SOURCES = {
-	{ "wolf", Config.Enemies.Wolf.Damage },
-	{ "raider", Config.Enemies.Oathbroken.Damage },
-	{ "king", Config.Enemies.King.Damage },
-}
-local function sourceOf(amount, before)
-	for _, scale in { 1, 0.75 } do
-		for _, source in SOURCES do
-			if math.abs(amount - source[2] * scale) < 0.3 then
-				return source[1]
+local SOURCES = { "Wolf", "AlphaWolf", "Bear", "Oathbroken", "King" }
+local function sourceOf(player, amount)
+	local armour = player:GetAttribute("Own_Armor2") and Config.Armor.Armor2 or player:GetAttribute("Own_Armor") and Config.Armor.Armor or 1
+	for _, vow in { 0.75, 1 } do
+		for _, name in SOURCES do
+			if math.abs(amount - Config.Enemies[name].Damage * armour * vow) < 0.04 then
+				return name
 			end
 		end
 	end
-	if amount < 3 then
-		return "hunger or gloom"
+	return amount < 3 and "hunger or gloom" or "other"
+end
+
+local lastHit = {}
+local function getUp(player)
+	task.wait(3)
+	if player:GetAttribute("Status") ~= "Downed" then
+		return
 	end
-	return before == amount and "last hit" or "raw meat"
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local prompt = character and character:FindFirstChild("RevivePrompt", true)
+	if prompt then
+		prompt:Destroy()
+	end
+	player:SetAttribute("Status", "Alive")
+	player:SetAttribute("Health", 60)
+	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), 40))
+	if humanoid then
+		humanoid.PlatformStand = false
+		humanoid.WalkSpeed = Config.WalkSpeed
+		humanoid.JumpHeight = 7.2
+	end
 end
 
 local function watch(player)
 	local health = player:GetAttribute("Health") or 100
 	player:GetAttributeChangedSignal("Health"):Connect(function()
 		local now = player:GetAttribute("Health")
-		if now < health and player:GetAttribute("Status") == "Alive" then
-			add(player.Name .. " " .. sourceOf(health - now, health), health - now)
+		if now < health then
+			lastHit[player] = sourceOf(player, health - now)
+			add(player.Name .. " hurt by " .. lastHit[player], health - now)
 		end
 		health = now
 	end)
 	player:GetAttributeChangedSignal("Status"):Connect(function()
-		write(player.Name .. " " .. player:GetAttribute("Status"))
+		local status = player:GetAttribute("Status")
+		if status == "Downed" then
+			write(string.format("FALL %s by %s in the %s, %d studs from the fire", player.Name, tostring(lastHit[player]),
+				run:GetAttribute("Phase"), player.Character.PrimaryPart.Position.Magnitude))
+			-- With friends around, they get the chance to help first
+			if #Players:GetPlayers() == 1 then
+				getUp(player)
+			end
+		else
+			write(player.Name .. " " .. status)
+		end
 	end)
-	for _, name in { "HasSword", "SatchelCap" } do
-		player:GetAttributeChangedSignal(name):Connect(function()
-			write(player.Name .. " " .. name .. " " .. tostring(player:GetAttribute(name)))
-		end)
+	for _, recipe in Config.Recipes do
+		if recipe.Kind == "Gear" then
+			player:GetAttributeChangedSignal("Own_" .. recipe.Id):Connect(function()
+				if player:GetAttribute("Own_" .. recipe.Id) then
+					write("GET " .. player.Name .. " " .. recipe.Id)
+				end
+			end)
+		end
 	end
 end
 Players.PlayerAdded:Connect(watch)
@@ -68,73 +101,95 @@ for _, player in Players:GetPlayers() do
 	watch(player)
 end
 
-local task_ = {}
+local doing = {}
 ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action").OnServerEvent:Connect(function(player, name, text)
 	if name == "BotStatus" then
-		local last = task_[player]
+		local last = doing[player]
 		if last then
-			add(player.Name .. " t:" .. last.Text, os.clock() - last.At)
+			add("t:" .. last.Text, os.clock() - last.At)
 		end
-		task_[player] = { Text = text, At = os.clock() }
+		doing[player] = { Text = text, At = os.clock() }
 	end
 end)
 
-local lowest = 100
-local function snapshot(label)
-	local line = { label }
-	table.insert(line, string.format("night %d fuel %.0f (lowest %.0f) fed %d level %d squire %s stock L%d C%d I%d P%d",
-		run:GetAttribute("Night"), run:GetAttribute("BeaconFuel"), lowest, run:GetAttribute("BeaconFed"), run:GetAttribute("BeaconLevel"),
-		run:GetAttribute("Squire"), run:GetAttribute("Stock_Log"), run:GetAttribute("Stock_Coal"), run:GetAttribute("Stock_Iron"), run:GetAttribute("Stock_Pelt")))
-	for _, player in Players:GetPlayers() do
-		local held = {}
-		for _, id in Config.ItemOrder do
-			local amount = player:GetAttribute("Inv_" .. id) or 0
-			if amount > 0 then
-				table.insert(held, id .. amount)
-			end
+local function list(ids, prefix, source)
+	local parts = {}
+	for _, id in ids do
+		local amount = source:GetAttribute(prefix .. id) or 0
+		if amount > 0 then
+			table.insert(parts, id .. amount)
 		end
-		table.insert(line, string.format("  %s %s hp %.0f food %.0f bandage %d sword %s [%s]", player.Name, player:GetAttribute("Status"),
+	end
+	return table.concat(parts, " ")
+end
+
+local function snapshot(label)
+	local lines = { string.format("%s fire %d (%d) table %d nights/dawn %d stock [%s]", label, run:GetAttribute("BeaconLevel"),
+		run:GetAttribute("BeaconFed"), run:GetAttribute("TableLevel"), run:GetAttribute("NightsPerDawn") or 1, list(Config.StockItems, "Stock_", run)) }
+	for _, player in Players:GetPlayers() do
+		table.insert(lines, string.format("  %s %s hp %.0f food %.0f bandage %d [%s]", player.Name, player:GetAttribute("Status"),
 			player:GetAttribute("Health") or 0, player:GetAttribute("Hunger") or 0, player:GetAttribute("Kit_Bandage") or 0,
-			tostring(player:GetAttribute("HasSword")), table.concat(held, " ")))
+			list(Config.ItemOrder, "Inv_", player)))
 	end
 	local sums = {}
 	for name, amount in totals do
 		table.insert(sums, string.format("%s %.0f", name, amount))
 	end
 	table.sort(sums)
-	table.insert(line, "  since last: " .. table.concat(sums, ", "))
+	table.insert(lines, "  since last: " .. table.concat(sums, ", "))
 	table.clear(totals)
-	lowest = run:GetAttribute("BeaconFuel")
-	write(table.concat(line, "\n"))
+	write(table.concat(lines, "\n"))
 end
 
 run:GetAttributeChangedSignal("Phase"):Connect(function()
 	snapshot("== " .. run:GetAttribute("Phase"))
 end)
-run:GetAttributeChangedSignal("BeaconFuel"):Connect(function()
-	local fuel = run:GetAttribute("BeaconFuel")
-	if fuel <= 0 and lowest > 0 then
-		write("BEACON OUT")
-	end
-	lowest = math.min(lowest, fuel)
-end)
-for _, name in { "BeaconLevel", "Squire", "RaidWarning" } do
+local watched = { "BeaconLevel", "TableLevel" }
+for index in Config.Children do
+	table.insert(watched, "Child" .. index)
+end
+for _, name in watched do
 	run:GetAttributeChangedSignal(name):Connect(function()
-		write(name .. " " .. tostring(run:GetAttribute(name)))
+		write("GET " .. name .. " " .. tostring(run:GetAttribute(name)))
 	end)
 end
+for _, recipe in Config.Recipes do
+	if recipe.Max then
+		local before = 0
+		run:GetAttributeChangedSignal("Built_" .. recipe.Id):Connect(function()
+			local now = run:GetAttribute("Built_" .. recipe.Id)
+			if now > before then
+				write("GET " .. recipe.Id .. " " .. now)
+			end
+			before = now
+		end)
+	end
+end
 
+-- Things cut down, and creatures: how many died, how many raiders came
+workspace:WaitForChild("Resources").ChildRemoved:Connect(function(model)
+	if (model:GetAttribute("Hits") or 1) <= 0 then
+		add("cut " .. model:GetAttribute("Kind"), 1)
+	end
+end)
 local enemies = workspace:WaitForChild("Enemies")
 local raiders = 0
 enemies.ChildAdded:Connect(function(model)
-	if model.Name == "Oathbroken" then
+	if model.Name == "Oathbroken" and run:GetAttribute("Phase") == "Night" then
 		raiders += 1
-		write("raider " .. raiders .. " appears")
+		task.delay(1, function()
+			if raiders > 0 then
+				write("RAID of " .. raiders)
+				raiders = 0
+			end
+		end)
 	end
 end)
 enemies.ChildRemoved:Connect(function(model)
-	if model.Name == "Oathbroken" then
-		raiders -= 1
-		write("raiders left " .. raiders)
+	if model:GetAttribute("Dead") then
+		add("killed " .. model.Name, 1)
+	elseif model.Name == "Oathbroken" and model.PrimaryPart then
+		local at = model.PrimaryPart.Position
+		write(string.format("a raider was still alive at %d, %d, %d", at.X, at.Y, at.Z))
 	end
 end)

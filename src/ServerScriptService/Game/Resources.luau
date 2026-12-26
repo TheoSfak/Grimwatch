@@ -15,8 +15,6 @@ folder.Name = "Resources"
 folder.Parent = workspace
 Resources.folder = folder
 
-local TREE_COUNT = 430
-
 local rng = Random.new()
 local felled = {} -- positions waiting to regrow
 
@@ -185,7 +183,7 @@ function Resources.reset()
 	folder:ClearAllChildren()
 	table.clear(felled)
 
-	for i = 1, TREE_COUNT do
+	for i = 1, Config.Trees do
 		local ground = findSpot(62, 345, 26)
 		if ground then
 			spawnTree(ground).Parent = folder
@@ -195,17 +193,7 @@ function Resources.reset()
 		end
 	end
 
-	-- { kind, inner radius, outer radius, amount }: something useful in every ring
-	for _, batch in
-		{
-			{ "Iron", 65, 130, 7 },
-			{ "Coal", 65, 130, 7 },
-			{ "Iron", 145, 225, 10 },
-			{ "Coal", 145, 225, 9 },
-			{ "Iron", 235, 320, 12 },
-			{ "Coal", 235, 320, 10 },
-		}
-	do
+	for _, batch in Config.Rocks do
 		for _ = 1, batch[4] do
 			local ground = findSpot(batch[2], batch[3], 24)
 			if ground then
@@ -257,7 +245,7 @@ function Resources.hit(model, damage)
 		end)
 	else
 		model:Destroy()
-		Items.drop(kind, ground, kind == "Iron" and 2 or 1)
+		Items.drop(kind, ground, kind == "Iron" and Config.IronPerRock or Config.CoalPerSeam)
 	end
 end
 

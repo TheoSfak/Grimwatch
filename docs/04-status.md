@@ -1,4 +1,4 @@
-# Status: v0.8.0 (2026-12-26)
+# Status: v0.9.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -22,6 +22,65 @@ Fixed in v0.3.1:
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
 
+## Balance of a full run (v0.9.0)
+Played by a bot in the real game (`tools/balance/Bot.client.luau`), and by a simulator that uses the bot's speeds.
+
+**What was wrong** (from the simulator). Alone, a run was over after about 68 minutes, before fire level 6, table level 5 and the last two children.
+60% of the night was waiting, now 20%. 44% of lone runs passed without a lost fight, now 69%. Tobin's 3 alpha wolves cost a lone player about 190 health. The Mine Shaft never paid itself back.
+
+| | Before | Now |
+|---|---|---|
+| Day / night | 150 s / 90 s | 180 s / 75 s |
+| Light, levels 2 to 6 | 46, 62, 80, 100, 122 | 50, 72, 90, 108, 126, so from level 3 there are trees inside it |
+| Total fuel, levels 2 to 6 | 80, 330, 1000, 2400, 5000 | 80, 300, 750, 1500, 2700 |
+| Fuel needed per extra player | 35% more | 60% more |
+| Logs per tree, iron per rock | 2, 2 | 3, 3 |
+| Table level 5 | 50 logs, 40 iron, 5 sigils | 40 logs, 30 iron, 5 sigils |
+| Keepers of Tobin and Corin, alone | 3 alpha wolves, 4 bears | 2 alpha wolves, 3 bears |
+| Raiders per player, first raid | 3 | 3.5 |
+| Every later raid | 30% more, and more again for teams | 25% more |
+| Mine Shaft | 35 iron, gives 2 iron and 2 coal | 20 iron, gives 6 iron and 4 coal |
+| Iron Jaws / Spikes | 60 damage / 30 wounds | 120 damage / 20 wounds |
+| Great Lantern | 10 iron, 8 coal | 8 iron, 3 coal |
+| Deep Roots / Long Light | 25% more fuel / lanterns last 2 times as long | 40% more / 4 times |
+
+Fixed: when many nights passed at once, a raid could come for a night after 100.
+
+**A whole run in the real game, one player:** won after 63 minutes and 16 days, without a fall. All 6 fire levels, table level 5, all 4 children.
+
+| Reached | Bot, minute (night) | Simulator |
+|---|---|---|
+| Fire 4 | 24 (23) | 24 (24) |
+| Tobin home | 26 (29) | 28 (30) |
+| Royal Bed | 36 (43) | 40 (51) |
+| Table 5 | 48 (68) | 51 (68) |
+| Fire 6 | 54 (76) | 56 (86) |
+| Corin home | 56 (84) | 60 (95) |
+| Night 100 | 63 | 64 |
+
+That run still had raids of 3 per player with 15% more health each time, the old Mine Shaft, lantern, trap, spikes and vows. The raids cost 36 to 94 health each and
+did not get harder, so they were raised afterwards.
+
+**Three simulated players, final numbers:** table level 3 after 9.5 minutes. Then set by script to night 85 with late gear: 23 raiders,
+beaten in 30 seconds, nobody fell, one player used 3 bandages, server at 60 fps.
+
+**Simulator, 300 runs each, final numbers.** It uses no walls, spikes, traps or stew, so a player who builds does better.
+| Players | Minutes | Runs without a lost fight | Raiders in the last raid |
+|---|---|---|---|
+| 1 | 64 | 69% | 7 |
+| 2 | 60 | 99% | 15 |
+| 3 | 56 | 100% | 23 |
+| 5 | 56 | 100% | 39 |
+
+A lost fight means that everyone is down. In teams single players do fall, mostly in the last raid.
+
+Not measured: a whole team run in the real game, a real raid of 39, a whole run with the final raid numbers, the cost of walls and defences.
+Bots do not panic, get lost or read menus slowly. Real players will be slower and lose more.
+
+**To repeat.** `node tools/balance/simulate.mjs players=3 RaidPerPlayer=4` tries a number in a second (`show=1` prints one run day by day).
+`node tools/balance/make-test-place.mjs <output.rbxlx>` writes a test place where the bot plays, with the log in `ServerStorage.BalanceLog`.
+Add `fights DaySeconds=100000` to repeat single fights instead (`ServerStorage.Trial`). In test places a fall does not end the run.
+
 ## Build your own base (v0.8.0)
 Everything big is now placed by the player, wherever they want: 19 kinds of pieces, 11 of them new, plus the Builder's Hammer.
 Craft a piece at the table, then press G (R1), aim, R (L2) to turn, click (R2) to place. The preview is green or red and says why not.
@@ -32,7 +91,7 @@ Walls join end to end. Limits count for the whole team, with the pieces still in
 | 1 | Snare | 1 raw meat every dawn | Bunny Trap |
 | 2 | Builder's Hammer | pick up any piece and move it (H, R3) | Hammer |
 | 2 | Gate | a wall that opens and closes | Log Gate |
-| 2 | Spikes | wounds enemies, breaks after 30 wounds | Defence blueprints |
+| 2 | Spikes | wounds enemies, breaks after 20 wounds | Defence blueprints |
 | 2 | Larder | one food store for the team | Shelf, Freezer |
 | 2 | Sun Dial | shows the nights to the next raid | Sun Dial |
 | 3 | Stone Wall | 360 health, a palisade has 120 | Log Wall |
@@ -40,7 +99,7 @@ Walls join end to end. Limits count for the whole team, with the pieces still in
 | 3 | Charcoal Kiln | 2 logs become 1 coal | Biofuel Processor |
 | 3 | Swift Stone | run 50% faster for 6 seconds | Boost Pad |
 | 4 | Waystone | travel between 2 to 4 of them | Teleporter |
-| 4 | Mine Shaft | 2 iron and 2 coal every dawn | Oil Drill |
+| 4 | Mine Shaft | 6 iron and 4 coal every dawn | Oil Drill |
 
 Beds, farm plots, palisades, torches and Iron Jaws are placed the same way. The Map and the Cook Pot still have a fixed place.
 
@@ -54,13 +113,13 @@ Checked alone: crafting and placing all 19 pieces, mouse and keys, the reasons f
 larder, kiln, travelling, running, dawn harvest, spikes and a trap in a raid, a raid against closed gates, raiders breaking in
 to a walled-in player, and that the server refuses wrong orders.
 Checked with 2 simulated players: shared limits, seeing and moving a friend's pieces.
-Not checked: touch, gamepad, whether the costs feel right in a full run.
+Not checked: touch, gamepad.
 
 ## A fire that never goes out, and better fighting (v0.7.0)
 **Fire.** It needs no feeding to stay alive. Feeding only fills the bar to the next level, and that never goes down.
-Total fuel for levels 2 to 6: 80, 330, 1000, 2400, 5000 (a log is 12, a coal 30). Every extra player makes fuel count for less.
+Total fuel for levels 2 to 6: 80, 300, 750, 1500, 2700 (a log is 12, a coal 30). Every extra player makes fuel count for less.
 Raiders can no longer smother it, so they come into the light for the people. Tobin adds 5 logs every dawn.
-The Deep Roots vow makes fuel count 25% more.
+The Deep Roots vow makes fuel count 40% more.
 
 **Fighting.** Creatures stop at fighting distance (`Stand` in `Config.Enemies`) instead of walking into you, and step back if you come closer.
 You see every blow coming (`Windup`), and it misses if you get away in time. Wolves jump back after a bite.
@@ -87,9 +146,9 @@ They replace the squire. Each is locked in a cave that is somewhere else in ever
 | Child | Beacon level | Keepers (alone) | At home |
 |---|---|---|---|
 | Wren | 2 | 3 wolves | sounds the horn before a raid |
-| Tobin | 4 | 3 alpha wolves | feeds the fire 5 logs every dawn |
+| Tobin | 4 | 2 alpha wolves | feeds the fire 5 logs every dawn |
 | Elsie | 5 | 2 bears | 2 turnips every dawn |
-| Corin | 6 | 4 bears | 2 iron and 2 coal every dawn |
+| Corin | 6 | 3 bears | 2 iron and 2 coal every dawn |
 
 Every extra player adds 1 keeper to each cave. Numbers are in `Config.Children`.
 Panel (`LostChildren.client.luau`) and map markers by Antigravity.
@@ -97,11 +156,11 @@ Panel (`LostChildren.client.luau`) and map markers by Antigravity.
 Checked alone: locked cage, fight with wolves and bears, key, unlock, carry, death while carrying, home, new run with new caves.
 Checked with 3 simulated players: three rescues at once, a carrier knocked down and a friend taking over, all four home, gifts at dawn, large map.
 Fire levels were set by script, players were kept at full health, and in the team test the keepers were removed by script.
-So **how hard the keepers are is not measured**, above all the bears for one player. Touch and gamepad are not checked.
+How hard the keepers are is measured in v0.9.0. Touch and gamepad are not checked.
 
 ## Closer to 99 Nights (v0.5.0)
-**Fire.** 6 levels. Feeding it raises the level, and every level makes the light reach further at night: 32, 46, 62, 80, 100, 122 studs.
-The edge of the light is drawn on the ground, and beyond it the night is nearly black. The HUD shows "Light 32 → 46" and the fuel still needed.
+**Fire.** 6 levels. Feeding it raises the level, and every level makes the light reach further at night: 32, 50, 72, 90, 108, 126 studs.
+The edge of the light is drawn on the ground, and beyond it the night is nearly black. The HUD shows "Light 32 → 50" and the fuel still needed.
 Since v0.7.0 it never goes out (see above).
 The same fire roasts raw meat.
 
@@ -114,39 +173,16 @@ The same fire roasts raw meat.
 | 2 | 6 logs, 2 iron | Iron Sword, Large Satchel, Farm Plot, Palisade, Iron Jaws (trap), Wooden Bed |
 | 3 | 15 logs, 8 iron | Cook Pot (stew from meat and turnips), Steel Axe, Grand Satchel, Leather Armour, Good Bed |
 | 4 | 30 logs, 18 iron, 2 sigils | Knight's Blade, Great Lantern, Royal Bed |
-| 5 | 50 logs, 40 iron, 5 sigils | Plate Armour, Life Candle (brings the fallen back) |
+| 5 | 40 logs, 30 iron, 5 sigils | Plate Armour, Life Candle (brings the fallen back) |
 
 Oath Sigils drop from raiders and from the guards who now hold the Fallen Fort and the Raider Camp. Both open at Beacon level 4.
 **Map** by Antigravity (`Map.client.luau`): small map and a large one on M, once built.
 
 Checked alone: every recipe and level lock, feeding, roasting, stew, turnips at dawn, beds, trap, guards, raid when night 15 is passed, loss and clean restart.
 Checked with 3 simulated players: shared table, beds and map, own gear per player, Life Candle, raid size. No script errors.
-Days and nights were shortened and materials were given by script, so **the pace of a 100-night run is not measured yet**.
+Days and nights were shortened and materials were given by script (the pace is measured in v0.9.0).
 Not checked: touch and gamepad.
 Guides describe raids in 99 Nights about every 4 nights. Ours come every 15 by choice: `Config.RaidEvery`.
-
-## Balance (v0.4.0, before the changes above)
-The numbers below are for the old 7-night run. The bot in `tools/balance` does not know the Craft Table or the children yet.
-
-Measured with a bot that plays like an average, careful person (`tools/balance`), at real length and without protection.
-
-| | Before | Now |
-|---|---|---|
-| Solo: Beacon level 3 | day 3 | day 5 |
-| Solo: largest satchel | day 2 | day 5 |
-| Raids | nights 3 and 6 | nights 2, 4, 6 and always the last night |
-| Raiders, solo | 3, 4 | 2, 2, 3, 3 |
-| Raiders, team of 3 | 5, 6 | 6, 8, 10, 12, from two gates |
-| Night fire | same every night | 12% more each night, 35% more per extra player |
-
-Full runs: solo lost on night 6 with the old numbers and won with the final ones (198 health lost in the last raid).
-A team of 3 won a full run with nearly the final numbers (the last two raids were 9 and 10 raiders then).
-Last two raids repeated with geared bots: solo held 11 of 11, team of 3 held 10 of 12.
-Each full run is a single sample, and bots do not panic, scatter or get lost. Real players will tell more.
-Not measured: teams of 2, 4 or more, the King as a threat (the bots stay in the light at night), palisades, torches and the bell.
-
-To repeat: `node tools/balance/make-test-place.mjs <output.rbxlx>` writes a separate test place with the bot and a log in
-`ServerStorage.BalanceLog`. Add `raids DaySeconds=8 NightSeconds=65 RestartDelay=3` to repeat only the last raids.
 
 ## Visuals (v0.2.0)
 Generated 3D models for the keep, landmarks, trees, rocks, creatures, tools and most items.
@@ -170,7 +206,7 @@ and going quiet when the Beacon is out, wolves, raiders, King hunting and stagge
 - Balance with real players (measured with bots only)
 
 ## Known gaps
-- Nights without a raid are quiet: 90 seconds with little to do in the keep
+- The first nights are quiet: until fire level 3 there are no trees inside the light
 - No music except the hunt theme, no footsteps of our own for players, no menu sounds
 - The pelt, ore veins, torches, gate posts and bell frame are still simple parts
 - Tree undersides show pale patches

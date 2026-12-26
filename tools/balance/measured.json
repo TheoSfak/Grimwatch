@@ -1,0 +1,10 @@
+{
+  "walk": 13,
+  "treeSeconds": 5,
+  "rockSeconds": 7,
+  "wolfSeconds": 5,
+  "homeSeconds": 12,
+  "craftSeconds": 5,
+  "swingShare": 1.27,
+  "hitShare": 0.65
+}

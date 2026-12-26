@@ -4,25 +4,25 @@
 local Config = {}
 
 Config.TargetNight = 100
-Config.DaySeconds = 150
-Config.NightSeconds = 90
+Config.DaySeconds = 180
+Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
 Config.RestartDelay = 15
 
 Config.Beacon = {
 	-- The fire never goes out. Feeding it only makes it grow.
 	-- Each extra player makes every log and coal count this much less, because more hands bring more
-	TeamNeed = 0.35,
-	TeamNeedMax = 2.2,
+	TeamNeed = 0.6,
+	TeamNeedMax = 3.4,
 	-- Fed = total fuel ever fed that is needed to reach the level.
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
 		{ Fed = 0, SafeRadius = 32, WorldRadius = 140 },
-		{ Fed = 80, SafeRadius = 46, WorldRadius = 195 },
-		{ Fed = 330, SafeRadius = 62, WorldRadius = 240 },
-		{ Fed = 1000, SafeRadius = 80, WorldRadius = 300 },
-		{ Fed = 2400, SafeRadius = 100, WorldRadius = 335 },
-		{ Fed = 5000, SafeRadius = 122, WorldRadius = 370 },
+		{ Fed = 80, SafeRadius = 50, WorldRadius = 195 },
+		{ Fed = 300, SafeRadius = 72, WorldRadius = 240 },
+		{ Fed = 750, SafeRadius = 90, WorldRadius = 300 },
+		{ Fed = 1500, SafeRadius = 108, WorldRadius = 335 },
+		{ Fed = 2700, SafeRadius = 126, WorldRadius = 370 },
 	},
 	GloomDamage = 6, -- per second outside WorldRadius
 }
@@ -75,7 +75,7 @@ Config.TableUpgrades = {
 	[2] = { Log = 6, Iron = 2 },
 	[3] = { Log = 15, Iron = 8 },
 	[4] = { Log = 30, Iron = 18, Sigil = 2 },
-	[5] = { Log = 50, Iron = 40, Sigil = 5 },
+	[5] = { Log = 40, Iron = 30, Sigil = 5 },
 }
 -- Kind: "Kit" = used up, make as many as you like. "Gear" = one per player, After = needs that gear first.
 -- "Build" = belongs to the keep for everyone, up to Max. "Place" = put it where you want, up to Max for the whole team.
@@ -109,10 +109,10 @@ Config.Recipes = {
 	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
 	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
-	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 10, Coal = 8 } },
+	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
 	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
-	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 2 iron and 2 coal every dawn", Cost = { Log = 25, Iron = 35, Sigil = 1 } },
+	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
 
 	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings the fallen back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
@@ -121,17 +121,17 @@ Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
 Config.TurnipsPerPlot = 2
 Config.MeatPerSnare = 1
-Config.MineYield = { Iron = 2, Coal = 2 }
+Config.MineYield = { Iron = 6, Coal = 4 }
 Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
-Config.Trap = { Damage = 60, HoldSeconds = 4, Reach = 5 }
+Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.BandageHeal = 50
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
 Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360 }
 -- Every so many seconds they wound each enemy in reach, until all uses are gone
-Config.Spikes = { Damage = 12, Every = 0.8, Uses = 30, Reach = 5.2 }
+Config.Spikes = { Damage = 12, Every = 0.8, Uses = 20, Reach = 5.2 }
 
 Config.Weapons = {
 	Axe = { Enemy = 12, Tree = 1, Range = 9, Cooldown = 0.55 },
@@ -141,16 +141,28 @@ Config.Weapons = {
 }
 Config.SwingImpact = 0.17 -- the blow lands this long after the swing starts
 Config.TreeHits = 4
-Config.LogsPerTree = 2
+Config.LogsPerTree = 3
+Config.Trees = 430
+-- { kind, inner radius, outer radius, amount }: something useful in every ring
+Config.Rocks = {
+	{ "Iron", 65, 130, 7 },
+	{ "Coal", 65, 130, 7 },
+	{ "Iron", 145, 225, 10 },
+	{ "Coal", 145, 225, 9 },
+	{ "Iron", 235, 320, 12 },
+	{ "Coal", 235, 320, 10 },
+}
+Config.IronPerRock = 3
+Config.CoalPerSeam = 1
 
 Config.Vows = {
 	{
-		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 25% more" },
+		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 40% more" },
 		{ Id = "HeavyCleave", Name = "Heavy Cleave", Info = "Every tree drops 1 more log" },
 	},
 	{
 		{ Id = "IronBlood", Name = "Iron Blood", Info = "Everyone takes 25% less damage" },
-		{ Id = "LongLight", Name = "Long Light", Info = "Lanterns drain half as fast" },
+		{ Id = "LongLight", Name = "Long Light", Info = "Lanterns last four times as long" },
 	},
 }
 Config.VowSeconds = 20
@@ -170,9 +182,9 @@ Config.Enemies = {
 -- 1 more night pass at dawn and helps in their own way.
 Config.Children = {
 	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 150, 176 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
-	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "feeds the fire 5 logs every dawn" },
+	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 2, Gift = "feeds the fire 5 logs every dawn" },
 	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
-	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 4, Gift = "stores 2 iron and 2 coal every dawn" },
+	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 3, Gift = "stores 2 iron and 2 coal every dawn" },
 }
 Config.WalkSpeed = 16
 Config.CarrySpeed = 14 -- with a child on the back
@@ -184,9 +196,8 @@ Config.WolfHealthGrowth = 0.01 -- per night
 Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
 Config.GuardsReturn = 5 -- killed guards are back after this many nights
 Config.RaidEvery = 15 -- a raid on nights 15, 30, 45...
-Config.RaidPerPlayer = 3
-Config.RaidGrowth = 0.3 -- every raid is this much bigger than the first
-Config.RaidTeamGrowth = 0.3 -- and brings this many more per extra player
+Config.RaidPerPlayer = 3.5
+Config.RaidGrowth = 0.25 -- every raid is this much bigger than the first
 Config.RaidHealthGrowth = 0.2 -- and its raiders are this much tougher
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15

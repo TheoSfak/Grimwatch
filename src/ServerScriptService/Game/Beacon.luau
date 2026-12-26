@@ -50,13 +50,13 @@ end
 local function applyVow(offer, choice)
 	local vow = Config.Vows[offer][choice]
 	if vow.Id == "DeepRoots" then
-		State.mods.Feed *= 1.25
+		State.mods.Feed *= 1.4
 	elseif vow.Id == "HeavyCleave" then
 		State.mods.ExtraLogs += 1
 	elseif vow.Id == "IronBlood" then
 		State.mods.DamageTaken *= 0.75
 	elseif vow.Id == "LongLight" then
-		State.mods.LanternDrain *= 0.5
+		State.mods.LanternDrain *= 0.25
 	end
 	State.notify("Vow sworn: " .. vow.Name, "good")
 end
