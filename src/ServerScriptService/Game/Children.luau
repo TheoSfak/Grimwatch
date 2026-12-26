@@ -138,10 +138,7 @@ end
 local function leave(player)
 	if player.Parent then
 		player:SetAttribute("Carrying", 0)
-		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid and State.isAlive(player) then
-			humanoid.WalkSpeed = Config.WalkSpeed
-		end
+		State.updateSpeed(player)
 	end
 end
 
@@ -180,10 +177,7 @@ local function pickUp(kid, player)
 	weld.Parent = kid.Root
 	kid.Weld = weld
 	player:SetAttribute("Carrying", kid.Index)
-	local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.WalkSpeed = Config.CarrySpeed
-	end
+	State.updateSpeed(player)
 	set(kid.Index, "Carried")
 	State.fx("pickup", root.Position)
 	State.notify(player.DisplayName .. " carries " .. kid.Info.Name, "good")

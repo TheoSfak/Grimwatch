@@ -636,7 +636,7 @@ local function refreshUI()
 
 			local suffixText: string? = nil
 			local isBuiltMax = false
-			if recipe.Kind == "Build" then
+			if recipe.Max then
 				local builtCount = getNumberAttr(runState, "Built_" .. recipe.Id, 0)
 				local maxCount = recipe.Max or 1
 				if maxCount > 1 then
@@ -645,10 +645,11 @@ local function refreshUI()
 				if builtCount >= maxCount then
 					isBuiltMax = true
 				end
-			elseif recipe.Kind == "Kit" then
+			end
+			if recipe.Kind == "Kit" or recipe.Kind == "Place" then
 				local kitCount = getNumberAttr(localPlayer, "Kit_" .. recipe.Id, 0)
 				if kitCount > 0 then
-					suffixText = string.format("You have %d", kitCount)
+					suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
 				end
 			end
 

@@ -291,6 +291,27 @@ local phaseLabel = makeLabel(headerRow, {
 	Position = UDim2.fromScale(0.5, 0),
 })
 
+-- Shown once a Sun Dial stands
+local raidCountLabel = makeLabel(topBlock, {
+	Font = FONT_BODY,
+	Text = "",
+	TextSize = 12,
+	TextColor = C_TEXT_DIM,
+	Size = UDim2.new(1, 0, 0, 14),
+	LayoutOrder = 7,
+	Visible = false,
+})
+
+local function updateRaidCount()
+	local every = Config.RaidEvery
+	local left = every - getNumberAttr(RunState, "Night", 0) % every
+	raidCountLabel.Visible = RunState:GetAttribute("Sundial") == true
+	raidCountLabel.Text = left == 1 and "Raid in the next night" or "Raid in " .. left .. " nights"
+end
+RunState:GetAttributeChangedSignal("Sundial"):Connect(updateRaidCount)
+RunState:GetAttributeChangedSignal("Night"):Connect(updateRaidCount)
+updateRaidCount()
+
 local beaconLabelRow = Instance.new("Frame")
 beaconLabelRow.BackgroundTransparency = 1
 beaconLabelRow.Size = UDim2.new(1, 0, 0, 16)
@@ -523,48 +544,6 @@ for idx, itemId in ipairs(Config.ItemOrder) do
 	satchelItemRows[itemId] = { Row = row, Count = countLbl }
 end
 
--- 5: Place buttons row
-local placeRow = Instance.new("Frame")
-placeRow.BackgroundTransparency = 1
-placeRow.Size = UDim2.new(1, 0, 0, 32)
-placeRow.LayoutOrder = 2
-placeRow.Visible = false
-placeRow.Parent = bottomCenterStack
-
-local placeRowLayout = Instance.new("UIListLayout")
-placeRowLayout.FillDirection = Enum.FillDirection.Horizontal
-placeRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-placeRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-placeRowLayout.Padding = UDim.new(0, 8)
-placeRowLayout.Parent = placeRow
-
-local palisadeBtn = makeButton(placeRow, {
-	Text = "Palisade x0",
-	Size = UDim2.fromOffset(118, 32),
-	TextSize = 12,
-	StrokeColor = C_EMBER,
-	LayoutOrder = 1,
-	Visible = false,
-})
-
-local torchBtn = makeButton(placeRow, {
-	Text = "Torch x0",
-	Size = UDim2.fromOffset(104, 32),
-	TextSize = 12,
-	StrokeColor = C_EMBER,
-	LayoutOrder = 2,
-	Visible = false,
-})
-
-local trapBtn = makeButton(placeRow, {
-	Text = "Trap x0",
-	Size = UDim2.fromOffset(104, 32),
-	TextSize = 12,
-	StrokeColor = C_EMBER,
-	LayoutOrder = 3,
-	Visible = false,
-})
-
 -- Bottom centre main bar
 local bottomBar = makePanel(bottomCenterStack, {
 	Size = UDim2.new(1, 0, 0, 88),
@@ -780,9 +759,8 @@ local KEY_HINTS = {
 	"F Lantern",
 	"Q Eat",
 	"B Bandage",
-	"Z Palisade",
-	"X Torch",
-	"C Trap",
+	"G Build",
+	"H Pick up",
 	"M Map",
 }
 for i, hintText in ipairs(KEY_HINTS) do
@@ -1216,23 +1194,10 @@ end
 
 local function updateKits()
 	local bandageCount = getNumberAttr(localPlayer, "Kit_Bandage", 0)
-	local palisadeCount = getNumberAttr(localPlayer, "Kit_Palisade", 0)
-	local torchCount = getNumberAttr(localPlayer, "Kit_TorchStake", 0)
 
 	bandageTouchBtn.Text = string.format("Bandage\n%d", bandageCount)
 	bandageTouchBtn.TextColor3 = bandageCount > 0 and C_TEXT or C_TEXT_DIM
 
-	palisadeBtn.Text = string.format("Palisade x%d", palisadeCount)
-	palisadeBtn.Visible = palisadeCount > 0
-
-	torchBtn.Text = string.format("Torch x%d", torchCount)
-	torchBtn.Visible = torchCount > 0
-
-	local trapCount = getNumberAttr(localPlayer, "Kit_Trap", 0)
-	trapBtn.Text = string.format("Trap x%d", trapCount)
-	trapBtn.Visible = trapCount > 0
-
-	placeRow.Visible = palisadeCount > 0 or torchCount > 0 or trapCount > 0
 end
 
 local function updateVow()
@@ -1400,18 +1365,6 @@ satchelBtn.Activated:Connect(function()
 	satchelStroke.Color = satchelPopup.Visible and C_EMBER or C_BORDER
 end)
 
-palisadeBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Place", "Palisade")
-end)
-
-trapBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Place", "Trap")
-end)
-
-torchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Place", "TorchStake")
-end)
-
 swingTouchBtn.Activated:Connect(function()
 	ActionRemote:FireServer("Swing")
 end)
@@ -1510,7 +1463,7 @@ for _, itemId in ipairs(Config.ItemOrder) do
 	localPlayer:GetAttributeChangedSignal("Inv_" .. itemId):Connect(updateSatchelContents)
 end
 
-for _, kitAttr in ipairs({ "Kit_Bandage", "Kit_Palisade", "Kit_TorchStake", "Kit_Trap" }) do
+for _, kitAttr in ipairs({ "Kit_Bandage" }) do
 	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
 end
 

@@ -112,7 +112,7 @@ local function freeze(player, frozen)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.WalkSpeed = frozen and 0 or Config.WalkSpeed
+		State.updateSpeed(player)
 		humanoid.JumpHeight = frozen and 0 or 7.2
 		humanoid.PlatformStand = frozen
 	end
@@ -243,9 +243,6 @@ function PlayerSystem.prepare(player)
 		HasSword = false,
 		SatchelCap = Config.SatchelTiers[1],
 		Kit_Bandage = 1,
-		Kit_Palisade = 0,
-		Kit_TorchStake = 0,
-		Kit_Trap = 0,
 		Carrying = 0,
 		Hunted = false,
 		Status = "Dead",
@@ -253,6 +250,8 @@ function PlayerSystem.prepare(player)
 	for _, recipe in Config.Recipes do
 		if recipe.Kind == "Gear" then
 			defaults["Own_" .. recipe.Id] = false
+		elseif recipe.Kind == "Place" then
+			defaults["Kit_" .. recipe.Id] = 0
 		end
 	end
 	for name, value in defaults do

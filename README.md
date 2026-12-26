@@ -6,6 +6,8 @@ A medieval co-op survival game for Roblox. Feed the Beacon to push back the Gloo
 
 **Status:** playable MVP. See [docs/04-status.md](docs/04-status.md) for what is tested and what is missing.
 
+![A base built by the player](docs/images/building.jpg)
+
 ## Play
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 

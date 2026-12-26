@@ -342,9 +342,9 @@ local function stepWolf(enemy)
 	end
 end
 
-local function nearbyPalisade(position)
-	for _, wall in workspace:GetChildren() do
-		if wall.Name == "Palisade" and State.flatDistance(wall:GetPivot().Position, position) < 7 then
+local function nearbyWall(position)
+	for _, wall in workspace.Built:GetChildren() do
+		if wall:GetAttribute("Health") and State.flatDistance(wall:GetPivot().Position, position) < 7 then
 			return wall
 		end
 	end
@@ -364,7 +364,7 @@ local function stepRaider(enemy)
 		end
 	end
 	-- Break walls that are in the way
-	local wall = nearbyPalisade(at)
+	local wall = nearbyWall(at)
 	if wall and os.clock() >= enemy.NextAttack then
 		enemy.NextAttack = os.clock() + enemy.Stats.Cooldown
 		local health = wall:GetAttribute("Health") - 20
@@ -485,6 +485,20 @@ function Enemies.spring(position, trap)
 		end
 	end
 	return false
+end
+
+-- Wounds everyone who touches the spikes. Returns how many
+function Enemies.prick(position, spikes)
+	local touched = {}
+	for model, enemy in active do
+		if State.flatDistance(enemy.Root.Position, position) < spikes.Reach then
+			table.insert(touched, model)
+		end
+	end
+	for _, model in touched do
+		Enemies.damage(model, spikes.Damage)
+	end
+	return #touched
 end
 
 function Enemies.endRaid()

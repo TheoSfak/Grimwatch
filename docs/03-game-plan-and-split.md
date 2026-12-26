@@ -74,12 +74,12 @@ Antigravity works from text and returns code as text. Claude checks it and puts 
 | HasSword | boolean | |
 | SatchelCap / SatchelUsed | number | |
 | Inv_<ItemId> | number | for every id in Config.ItemOrder |
-| Kit_Bandage, Kit_Palisade, Kit_TorchStake | number | crafted items, use no satchel space |
+| Kit_Bandage, Kit_(piece) | number | crafted items, use no satchel space |
 | Hunted | boolean | the King is chasing this player |
 
 ### ReplicatedStorage.Remotes
 - `Action` (RemoteEvent, client to server): `FireServer(name, arg?)` with
-  "Swing", "Equip" ("Axe"/"Sword"), "Lantern", "Eat", "Bandage", "Craft" (recipe id), "Place" ("Palisade"/"TorchStake"), "Vow" (1 or 2)
+  "Swing", "Equip" ("Axe"/"Sword"), "Lantern", "Eat", "Bandage", "Craft" (recipe id), "Place" ({ Id, Position, Turn }), "TakeDown" (model), "Vow" (1 or 2)
 - `Notify` (RemoteEvent, server to client): `(text: string, kind: "info" | "good" | "danger")`
 - `RunEnded` (RemoteEvent, server to client): `(won: boolean, nights: number, restartAt: number)`
 

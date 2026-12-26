@@ -1,5 +1,6 @@
 -- Keyboard, mouse and gamepad controls, and which prompt gets the key. Touch buttons live in the HUD.
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,7 +65,7 @@ end
 
 local K = Enum.KeyCode
 bind("Swing", { K.MouseLeftButton, K.ButtonR2 }, function()
-	if not mouseOverButton() then
+	if not mouseOverButton() and not player:GetAttribute("Building") then
 		swing()
 	end
 end)
@@ -73,9 +74,6 @@ bind("Sword", { K.Two, K.DPadRight }, send("Equip", "Sword"))
 bind("Lantern", { K.F, K.ButtonL1 }, send("Lantern"))
 bind("Eat", { K.Q, K.DPadUp }, send("Eat"))
 bind("Bandage", { K.B, K.DPadDown }, send("Bandage"))
-bind("Palisade", { K.Z, K.ButtonR1 }, send("Place", "Palisade"))
-bind("Torch", { K.X, K.ButtonL2 }, send("Place", "TorchStake"))
-bind("Trap", { K.C, K.ButtonR3 }, send("Place", "Trap"))
 
 context.Parent = ReplicatedStorage
 
@@ -138,6 +136,9 @@ local function sortPrompts()
 				lootWaits = true
 			end
 		end
+	end
+	for _, prompt in CollectionService:GetTagged("BuiltPrompt") do
+		enable(prompt, not friendDown and not prompt:GetAttribute("Idle"))
 	end
 	for _, item in loot:GetChildren() do
 		local prompt = item:FindFirstChildOfClass("ProximityPrompt")

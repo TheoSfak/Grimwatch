@@ -10,7 +10,7 @@ local Models = require(script.Parent.Models)
 
 local Beacon = {}
 
-local torches = {} -- { Part, Position, Expires }
+local lights = {} -- { Model, Position, Radius }
 local vowVotes = {}
 local pendingVows = {}
 local model, flame, glow, fire
@@ -20,8 +20,8 @@ function Beacon.isSafe(position)
 	if State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
 		return true
 	end
-	for _, torch in torches do
-		if State.flatDistance(position, torch.Position) <= Config.TorchStake.Radius then
+	for _, light in lights do
+		if light.Model.Parent and State.flatDistance(position, light.Position) <= light.Radius then
 			return true
 		end
 	end
@@ -157,18 +157,9 @@ local function cook(player)
 	State.fx("cook", workspace.World.Cauldron.CookCore.Position)
 end
 
-function Beacon.addTorch(position)
-	local pole = Instance.new("Part")
-	pole.Name = "TorchStake"
-	pole.Size = Vector3.new(0.5, 5, 0.5)
-	pole.Color = Color3.fromRGB(92, 64, 42)
-	pole.Material = Enum.Material.Wood
-	pole.Anchored = true
-	pole.CanCollide = false
-	pole.CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0))
-	Models.flame(pole, "Head", pole.CFrame * CFrame.new(0, 2.8, 0), Config.TorchStake.Radius + 8, 2)
-	pole.Parent = workspace
-	table.insert(torches, { Part = pole, Position = position, Expires = os.clock() + Config.TorchStake.Seconds })
+-- A placed light that keeps the King away for as long as its model stands
+function Beacon.addLight(model, position, radius)
+	table.insert(lights, { Model = model, Position = position, Radius = radius })
 end
 
 local function prompt(part, action, object, hold, callback)
@@ -193,10 +184,7 @@ function Beacon.setup()
 end
 
 function Beacon.reset()
-	for _, torch in torches do
-		torch.Part:Destroy()
-	end
-	table.clear(torches)
+	table.clear(lights)
 	table.clear(vowVotes)
 	table.clear(pendingVows)
 	updateLook()
@@ -204,10 +192,9 @@ end
 
 function Beacon.step()
 	updateLook()
-	for i = #torches, 1, -1 do
-		if os.clock() > torches[i].Expires then
-			torches[i].Part:Destroy()
-			table.remove(torches, i)
+	for i = #lights, 1, -1 do
+		if not lights[i].Model.Parent then
+			table.remove(lights, i)
 		end
 	end
 

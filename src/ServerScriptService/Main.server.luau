@@ -20,6 +20,7 @@ local King = require(modules.King)
 local Camp = require(modules.Camp)
 local Crafting = require(modules.Crafting)
 local Children = require(modules.Children)
+local Structures = require(modules.Structures)
 
 local STEP = 0.2
 local ready = {}
@@ -232,7 +233,7 @@ local function dawn()
 	guard("Resources", Resources.regrow)
 	guard("Enemies", Enemies.fillWolves)
 	guard("Enemies", Enemies.fillGuards)
-	guard("Crafting", Crafting.harvest)
+	guard("Structures", Structures.dawn)
 	guard("Children", Children.dawn)
 end
 

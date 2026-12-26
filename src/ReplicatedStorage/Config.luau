@@ -78,29 +78,41 @@ Config.TableUpgrades = {
 	[5] = { Log = 50, Iron = 40, Sigil = 5 },
 }
 -- Kind: "Kit" = used up, make as many as you like. "Gear" = one per player, After = needs that gear first.
--- "Build" = stands in the keep for everyone, up to Max.
+-- "Build" = belongs to the keep for everyone, up to Max. "Place" = put it where you want, up to Max for the whole team.
 Config.Recipes = {
 	{ Id = "Map", Level = 1, Kind = "Build", Max = 1, Name = "Map", Info = "Shows the land and your friends", Cost = { Log = 3 } },
-	{ Id = "TorchStake", Level = 1, Kind = "Kit", Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
+	{ Id = "TorchStake", Level = 1, Kind = "Place", Max = 12, Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
 	{ Id = "Bandage", Level = 1, Kind = "Kit", Name = "Bandage", Info = "Heals 50 health", Cost = { Pelt = 1 } },
-	{ Id = "BedStraw", Level = 1, Kind = "Build", Max = 1, Name = "Straw Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 20 } },
+	{ Id = "BedStraw", Level = 1, Kind = "Place", Max = 1, Name = "Straw Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 20 } },
+	{ Id = "Snare", Level = 1, Kind = "Place", Max = 4, Name = "Snare", Info = "Catches 1 raw meat every dawn", Cost = { Log = 5 } },
 
 	{ Id = "Sword", Level = 2, Kind = "Gear", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
 	{ Id = "Satchel2", Level = 2, Kind = "Gear", Name = "Large Satchel", Info = "Carry 12 items", Cost = { Pelt = 3, Iron = 4 } },
-	{ Id = "FarmPlot", Level = 2, Kind = "Build", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
-	{ Id = "Palisade", Level = 2, Kind = "Kit", Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
-	{ Id = "Trap", Level = 2, Kind = "Kit", Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
-	{ Id = "BedWood", Level = 2, Kind = "Build", Max = 1, Name = "Wooden Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 15, Pelt = 4 } },
+	{ Id = "FarmPlot", Level = 2, Kind = "Place", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
+	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 40, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
+	{ Id = "Trap", Level = 2, Kind = "Place", Max = 16, Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
+	{ Id = "BedWood", Level = 2, Kind = "Place", Max = 1, Name = "Wooden Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 15, Pelt = 4 } },
+	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Pick up what you built and move it", Cost = { Log = 5, Iron = 5 } },
+	{ Id = "Gate", Level = 2, Kind = "Place", Max = 8, Name = "Gate", Info = "A wall that you can open", Cost = { Log = 10, Iron = 2 } },
+	{ Id = "Spikes", Level = 2, Kind = "Place", Max = 16, Name = "Spikes", Info = "Wounds enemies until it breaks", Cost = { Log = 8 } },
+	{ Id = "Larder", Level = 2, Kind = "Place", Max = 1, Name = "Larder", Info = "Stores food for everyone", Cost = { Log = 6, Iron = 4 } },
+	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
 	{ Id = "CookPot", Level = 3, Kind = "Build", Max = 1, Name = "Cook Pot", Info = "Cook stew from meat and turnips", Cost = { Log = 15, Iron = 10 } },
 	{ Id = "Axe2", Level = 3, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 8 } },
 	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "Carry 20 items", Cost = { Pelt = 7, Iron = 9 } },
 	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
-	{ Id = "BedGood", Level = 3, Kind = "Build", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
+	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
+	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 40, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
+	{ Id = "Brazier", Level = 3, Kind = "Place", Max = 6, Name = "Fire Basket", Info = "A safe light that never burns out", Cost = { Log = 6, Iron = 6, Coal = 4 } },
+	{ Id = "Kiln", Level = 3, Kind = "Place", Max = 2, Name = "Charcoal Kiln", Info = "Turns 2 logs into 1 coal", Cost = { Log = 12, Iron = 12 } },
+	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
 	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
 	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 10, Coal = 8 } },
-	{ Id = "BedRoyal", Level = 4, Kind = "Build", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
+	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
+	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
+	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 2 iron and 2 coal every dawn", Cost = { Log = 25, Iron = 35, Sigil = 1 } },
 
 	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings the fallen back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
@@ -108,10 +120,18 @@ Config.Recipes = {
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
 Config.TurnipsPerPlot = 2
+Config.MeatPerSnare = 1
+Config.MineYield = { Iron = 2, Coal = 2 }
+Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
+Config.Swift = { Boost = 1.5, Seconds = 6 }
+Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 60, HoldSeconds = 4, Reach = 5 }
 Config.BandageHeal = 50
 Config.TorchStake = { Radius = 14, Seconds = 180 }
-Config.PalisadeHealth = 120
+Config.BrazierRadius = 18
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360 }
+-- Every so many seconds they wound each enemy in reach, until all uses are gone
+Config.Spikes = { Damage = 12, Every = 0.8, Uses = 30, Reach = 5.2 }
 
 Config.Weapons = {
 	Axe = { Enemy = 12, Tree = 1, Range = 9, Cooldown = 0.55 },

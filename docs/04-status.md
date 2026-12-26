@@ -1,4 +1,4 @@
-# Status: v0.7.0 (2026-12-26)
+# Status: v0.8.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -21,6 +21,40 @@ Fixed in v0.3.1:
 - Loot on the ground hid the Revive and Feed prompts. Order is now: fallen friend, then a station you can use, then loot
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
+
+## Build your own base (v0.8.0)
+Everything big is now placed by the player, wherever they want: 19 kinds of pieces, 11 of them new, plus the Builder's Hammer.
+Craft a piece at the table, then press G (R1), aim, R (L2) to turn, click (R2) to place. The preview is green or red and says why not.
+Walls join end to end. Limits count for the whole team, with the pieces still in someone's hands.
+
+| Table level | New | What it does | Like in 99 Nights |
+|---|---|---|---|
+| 1 | Snare | 1 raw meat every dawn | Bunny Trap |
+| 2 | Builder's Hammer | pick up any piece and move it (H, R3) | Hammer |
+| 2 | Gate | a wall that opens and closes | Log Gate |
+| 2 | Spikes | wounds enemies, breaks after 30 wounds | Defence blueprints |
+| 2 | Larder | one food store for the team | Shelf, Freezer |
+| 2 | Sun Dial | shows the nights to the next raid | Sun Dial |
+| 3 | Stone Wall | 360 health, a palisade has 120 | Log Wall |
+| 3 | Fire Basket | safe light, 18 studs, never burns out | Torch |
+| 3 | Charcoal Kiln | 2 logs become 1 coal | Biofuel Processor |
+| 3 | Swift Stone | run 50% faster for 6 seconds | Boost Pad |
+| 4 | Waystone | travel between 2 to 4 of them | Teleporter |
+| 4 | Mine Shaft | 2 iron and 2 coal every dawn | Oil Drill |
+
+Beds, farm plots, palisades, torches and Iron Jaws are placed the same way. The Map and the Cook Pot still have a fixed place.
+
+**Where it is.** `Building.luau` (shared): looks, sizes and where a piece may stand, used by the preview and by the server.
+`Structures.luau` (server): what every piece does. `Builder.client.luau` by Antigravity: preview, build bar, picking up.
+Costs and limits are in `Config.Recipes`.
+
+Fixed on the way: raiders climbed over walls. Now they look for a gap, and break a wall when there is none.
+
+Checked alone: crafting and placing all 19 pieces, mouse and keys, the reasons for refusal, joined walls, the gate,
+larder, kiln, travelling, running, dawn harvest, spikes and a trap in a raid, a raid against closed gates, raiders breaking in
+to a walled-in player, and that the server refuses wrong orders.
+Checked with 2 simulated players: shared limits, seeing and moving a friend's pieces.
+Not checked: touch, gamepad, whether the costs feel right in a full run.
 
 ## A fire that never goes out, and better fighting (v0.7.0)
 **Fire.** It needs no feeding to stay alive. Feeding only fills the bar to the next level, and that never goes down.

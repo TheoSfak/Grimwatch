@@ -5,10 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
-local Items = require(script.Parent.Items)
 local Models = require(script.Parent.Models)
 local PlayerSystem = require(script.Parent.PlayerSystem)
-local Enemies = require(script.Parent.Enemies)
+local Structures = require(script.Parent.Structures)
 
 local Crafting = {}
 
@@ -22,36 +21,14 @@ for _, recipe in Config.Recipes do
 	recipes[recipe.Id] = recipe
 end
 
--- Beds, plots and traps. Emptied at every new run.
-local folder = Instance.new("Folder")
-folder.Name = "Built"
-folder.Parent = workspace
-
 local cauldron -- hidden until the Cook Pot is built
 local bench, core
-local plots = {}
-local traps = {}
-
--- A place in the courtyard: angle in degrees around the Beacon, facing it
-local function spot(angle, radius)
-	local at = Vector3.new(math.cos(math.rad(angle)) * radius, GROUND, math.sin(math.rad(angle)) * radius)
-	return CFrame.lookAt(at, Vector3.new(0, GROUND, 0))
-end
-
-local BED_SPOTS = { BedStraw = 192, BedWood = 206, BedGood = 220, BedRoyal = 234 }
-local BED_LOOKS = {
-	BedStraw = { "StrawBed", 0.95 },
-	BedWood = { "Bed", 0.75 },
-	BedGood = { "Bed", 0.88 },
-	BedRoyal = { "Bed", 1.05 },
-}
-local PLOT_SPOTS = { 38, 52, 66, 118 }
 
 -- Nights that pass at dawn: one, plus one for every bed and every child at home
 local function countNights()
 	local nights = 1
 	for _, id in Config.Beds do
-		nights += State.get("Built_" .. id) or 0
+		nights += Structures.count(id)
 	end
 	for index in Config.Children do
 		nights += State.isHome(index) and 1 or 0
@@ -89,19 +66,6 @@ local function dressTable()
 end
 
 local build = {}
-
-for id, angle in BED_SPOTS do
-	build[id] = function()
-		local look = BED_LOOKS[id]
-		Models.place(folder, look[1], spot(angle, 27), look[2], true).Name = id
-		countNights()
-	end
-end
-
-function build.FarmPlot(count)
-	local plot = Models.place(folder, "FarmPlot", spot(PLOT_SPOTS[count], 27), Vector3.new(1.15, 0.65, 0.95), true)
-	table.insert(plots, plot)
-end
 
 function build.CookPot()
 	cauldron.Parent = workspace.World
@@ -153,6 +117,9 @@ function Crafting.craft(player, id)
 		end
 	elseif recipe.Kind == "Build" and State.get("Built_" .. id) >= recipe.Max then
 		return
+	elseif recipe.Kind == "Place" and Structures.made(id) >= recipe.Max then
+		State.notify("The keep has enough of these", "info", player)
+		return
 	elseif id == "LifeCandle" then
 		local fallen = false
 		for _, friend in Players:GetPlayers() do
@@ -170,7 +137,7 @@ function Crafting.craft(player, id)
 	if recipe.Kind == "Build" then
 		local count = State.get("Built_" .. id) + 1
 		State.set("Built_" .. id, count)
-		build[id](count)
+		build[id]()
 		State.notify(player.DisplayName .. " built: " .. recipe.Name, "good")
 	elseif recipe.Kind == "Gear" then
 		PlayerSystem.giveGear(player, id)
@@ -185,35 +152,19 @@ function Crafting.craft(player, id)
 	State.fx("forge", core.Position)
 end
 
-function Crafting.addTrap(cframe)
-	local part = Models.place(folder, "Trap", cframe, 1)
-	table.insert(traps, part)
-end
-
-function Crafting.step()
-	for i = #traps, 1, -1 do
-		local at = traps[i].Position
-		if Enemies.spring(at, Config.Trap) then
-			traps[i]:Destroy()
-			table.remove(traps, i)
+-- How many of each piece the team has, for the menu
+local function countPieces()
+	for _, recipe in Config.Recipes do
+		if recipe.Kind == "Place" then
+			State.set("Built_" .. recipe.Id, Structures.made(recipe.Id))
 		end
 	end
 	countNights()
 end
 
--- Every dawn the plots give turnips, but they do not pile up
-function Crafting.harvest()
-	for _, plot in plots do
-		local lying = 0
-		for _, item in Items.folder:GetChildren() do
-			if item:GetAttribute("ItemId") == "Turnip" and State.flatDistance(item.Position, plot.Position) < 6 then
-				lying += 1
-			end
-		end
-		if lying < Config.TurnipsPerPlot * 2 then
-			Items.drop("Turnip", plot.Position + Vector3.new(0, 2, 0), Config.TurnipsPerPlot)
-		end
-	end
+function Crafting.step()
+	Structures.step()
+	countPieces()
 end
 
 function Crafting.setup()
@@ -235,9 +186,7 @@ function Crafting.setup()
 end
 
 function Crafting.reset()
-	folder:ClearAllChildren()
-	table.clear(plots)
-	table.clear(traps)
+	Structures.reset()
 	cauldron.Parent = nil
 	dressTable()
 	countNights()

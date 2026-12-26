@@ -57,7 +57,7 @@ function State.resetRun()
 		defaults["Child" .. index] = "Hidden"
 	end
 	for _, recipe in Config.Recipes do
-		if recipe.Kind == "Build" then
+		if recipe.Max then
 			defaults["Built_" .. recipe.Id] = 0
 		end
 	end
@@ -110,6 +110,19 @@ end
 
 function State.isAlive(player)
 	return player:GetAttribute("Status") == "Alive" and State.rootOf(player) ~= nil
+end
+
+-- The one place that decides how fast someone walks
+function State.updateSpeed(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local speed = (player:GetAttribute("Carrying") or 0) > 0 and Config.CarrySpeed or Config.WalkSpeed
+	if player:GetAttribute("Swift") then
+		speed *= Config.Swift.Boost
+	end
+	humanoid.WalkSpeed = player:GetAttribute("Status") == "Downed" and 0 or speed
 end
 
 function State.alivePlayers()

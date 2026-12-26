@@ -24,6 +24,17 @@ Collected 2026-12-25 from third-party guides, not from playing the game or its o
 
 Examples: Map 3 wood, Bunny Trap 5 wood, Old Bed 20 wood, Log Wall 12 wood, Farm Plot 10 wood, Bear Trap 3 scrap, Crock Pot 15 wood + 10 scrap.
 
+Base items, collected 2026-12-26 from one guide (another guide gives different costs for some):
+| Level | Items (wood / scrap / cultist gem) |
+|---|---|
+| 1 | Map 3/0, Old Bed 20/0, Bunny Trap 5/0 |
+| 2 | Sun Dial 0/5, Farm Plot 10/0, Regular Bed 0/5, Compass 0/3, Wood Rain Storage 0/5, Shelf 0/2, Freezer 0/4, Log Wall 12/0, Bear Trap 0/3 |
+| 3 | Crock Pot 15/10, Good Bed 10/10, Radar 15/10, Boost Pad 15/10, Biofuel Processor 12/12, Torch 6/6, Lightning Rod 0/8 |
+| 4 | Ammo Crate 20/30/1, Giant Bed 20/30/1, Oil Drill 25/35/1, Teleporter 15/25/1 |
+| 5 | Respawn Capsule, Temporal Accelerometer, Weather Machine: 40/40 and 1 forest gem each |
+
+A hammer moves what is placed. Spikes and barbed wire are found as blueprints. Walls guide enemies to one opening.
+
 ## Survival
 - Hunger bar. Raw meat has a penalty, cooked meat doesn't, stew is best.
 - Sack carries items physically. Capacity: starting with 5 (got more with 15 and 30 capacity).

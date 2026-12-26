@@ -5,16 +5,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
-local Models = require(script.Parent.Models)
 local Resources = require(script.Parent.Resources)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local Crafting = require(script.Parent.Crafting)
+local Structures = require(script.Parent.Structures)
 
 local Camp = {}
 
-local MAX_PALISADES = 40
 local nextSwing = {}
 
 local actions = {}
@@ -77,55 +76,8 @@ end
 actions.Craft = Crafting.craft
 actions.UpgradeTable = Crafting.upgrade
 
-local function buildPalisade(cframe)
-	local model = Instance.new("Model")
-	model.Name = "Palisade"
-	model:SetAttribute("Health", Config.PalisadeHealth)
-	Models.place(model, "Palisade", cframe * CFrame.new(0, -0.4, 0), Vector3.new(2.06, 2.2, 1.2), true)
-	model.WorldPivot = cframe
-	model.Parent = workspace
-end
-
-function actions.Place(player, id)
-	if id ~= "Palisade" and id ~= "TorchStake" and id ~= "Trap" then
-		return
-	end
-	local count = player:GetAttribute("Kit_" .. id) or 0
-	if count <= 0 then
-		return
-	end
-	local root = State.rootOf(player)
-	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-	if not (look.Magnitude > 0.01) then
-		return -- facing straight up or down has no "in front"
-	end
-	look = look.Unit
-	local spot = root.Position + look * 6
-	if State.flatDistance(spot, Vector3.zero) < 12 then
-		State.notify("Too close to the Beacon", "info", player)
-		return
-	end
-	local ground = Items.groundAt(spot.X, spot.Z)
-	if id == "Palisade" then
-		local existing = 0
-		for _, child in workspace:GetChildren() do
-			if child.Name == "Palisade" then
-				existing += 1
-			end
-		end
-		if existing >= MAX_PALISADES then
-			State.notify("The keep has enough walls", "info", player)
-			return
-		end
-		buildPalisade(CFrame.lookAt(ground, ground + look))
-	elseif id == "Trap" then
-		Crafting.addTrap(CFrame.lookAt(ground, ground + look))
-	else
-		Beacon.addTorch(ground)
-	end
-	player:SetAttribute("Kit_" .. id, count - 1)
-	State.fx("place", ground)
-end
+actions.Place = Structures.place
+actions.TakeDown = Structures.takeDown
 
 function actions.Vow(player, choice)
 	Beacon.vote(player, choice)
@@ -173,14 +125,10 @@ end
 
 function Camp.forget(player)
 	nextSwing[player] = nil
+	Structures.forget(player)
 end
 
 function Camp.reset()
-	for _, child in workspace:GetChildren() do
-		if child.Name == "Palisade" then
-			child:Destroy()
-		end
-	end
 	Crafting.reset()
 end
 
