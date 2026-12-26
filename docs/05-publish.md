@@ -1,7 +1,7 @@
 # Publish Grimwatch on Roblox
 
 **Public since 2026-12-26** for age-checked players of 16 and over, version 0.9.2, 5 players per server.
-Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). Still to do: pictures 2 to 4, and the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
+Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
 the account that made them. **Publish from that same account**, or players will not see the models.
@@ -43,7 +43,8 @@ Survive 100 nights together
    What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No gore, alcohol, gambling, romance or
    bad language. No blood from v0.9.2 on. All answers: `docs/06-content-answers.md`. Nothing is for sale.
 4. Press **Publish**. Roblox may ask for an age check first.
-5. On the Creator Dashboard, open the game: **Configurations > Places > Thumbnails** for the other pictures.
+5. On the Creator Dashboard, open the game: **Configurations > Places > Thumbnails > Experience Detail Page** for the other pictures. (Done.)
+   A new picture goes live at once, on top of the list. Drag the list into order, then **Save Changes**.
 
 ## Who can play
 | | Who | What it needs |
