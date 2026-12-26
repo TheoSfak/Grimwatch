@@ -31,7 +31,7 @@ Checked in Studio's device simulator with simulated taps: small phones (Galaxy A
 - Fixed on every device: the large map did not show the open land.
 - A server holds 5 players in the file (was 12), the number the game is balanced for. The Roblox page has its own setting, see `docs/05-publish.md`.
 
-How to publish: `docs/05-publish.md`.
+Public on Roblox since 2026-12-26 for players of 16 and over. How to publish and update: `docs/05-publish.md`.
 
 ## Balance of a full run (v0.9.0)
 Played by a bot in the real game (`tools/balance/Bot.client.luau`), and by a simulator that uses the bot's speeds.
