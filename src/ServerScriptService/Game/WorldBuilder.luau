@@ -27,6 +27,8 @@ WorldBuilder.Landmarks = {
 
 -- Where the children are locked up in this run. Children.luau fills it
 WorldBuilder.Caves = {}
+-- Where the old houses stand in this run. Houses.luau fills it
+WorldBuilder.Houses = {}
 
 local function block(parent, name, size, cframe, color, material, extra)
 	local part = Instance.new("Part")
@@ -97,7 +99,7 @@ local function buildTerrain(rng)
 	local terrain = workspace.Terrain
 	terrain:Clear()
 	-- Muted forest colours
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(74, 92, 54))
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(100, 122, 62))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(92, 76, 58))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(112, 108, 104))
 	terrain:FillBlock(CFrame.new(0, -8, 0), Vector3.new(896, 16, 896), Enum.Material.Grass)

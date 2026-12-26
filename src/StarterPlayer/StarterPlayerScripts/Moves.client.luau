@@ -1,13 +1,20 @@
--- How players hold, carry and swing their weapon, and how they flinch when hit.
+-- How players hold, carry, swing and shoot, eat and bandage, run, flinch, and fall.
 -- Every client shows this for every player, on top of Roblox's own walk and run.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 
 local me = Players.LocalPlayer
 local bodies = {} -- player -> what is needed to move their body
 
-local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "Waist", "Neck" }
+local JOINTS = {
+	"RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "Waist", "Neck",
+	"Root", "RightHip", "RightKnee", "RightAnkle", "LeftHip", "LeftKnee", "LeftAnkle",
+}
 
 local function turn(x, y, z)
 	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
@@ -21,6 +28,41 @@ end
 -- Poses of the right arm. An arm that hangs down points the weapon forward
 local IDLE = { RightShoulder = arm(-6, 0), RightElbow = turn(38), RightWrist = turn(0) }
 local RUN = { RightShoulder = arm(-18, -6), RightElbow = turn(82), RightWrist = turn(-8) }
+
+-- A gun is held in both hands. The barrel points where the hand points
+local GUN_CARRY = {
+	RightShoulder = arm(-8, 0), RightElbow = turn(78), RightWrist = turn(-52),
+	LeftShoulder = arm(36, -34), LeftElbow = turn(66), LeftWrist = turn(0, 0, 0),
+}
+local GUN_AIM = {
+	RightShoulder = arm(38, 4), RightElbow = turn(62), RightWrist = turn(-100),
+	LeftShoulder = arm(78, -30), LeftElbow = turn(20), LeftWrist = turn(0, 0, 0), Waist = turn(0, -12), Neck = turn(0, 10),
+}
+
+-- Falling: time, pose. First a jolt, then to the knees, then down on the side
+local FALL = {
+	{ 0.28, {
+		Root = CFrame.new(0, -0.1, 0.15) * turn(7), Waist = turn(12), Neck = turn(16),
+		RightShoulder = arm(46, 34), RightElbow = turn(30), LeftShoulder = turn(46, 0, -34), LeftElbow = turn(30),
+		RightHip = turn(10), LeftHip = turn(4), RightKnee = turn(-14), LeftKnee = turn(-10),
+	} },
+	{ 0.85, {
+		Root = CFrame.new(0, -1.15, 0.1) * turn(-3), Waist = turn(-12), Neck = turn(-26),
+		RightShoulder = arm(8, 8), RightElbow = turn(18), LeftShoulder = turn(8, 0, -8), LeftElbow = turn(18),
+		RightHip = turn(6), LeftHip = turn(2), RightKnee = turn(-96), LeftKnee = turn(-92), RightAnkle = turn(-40), LeftAnkle = turn(-40),
+	} },
+	{ 1.35, {
+		Root = CFrame.new(0, -1.18, 0.05) * turn(-6, 0, 4), Waist = turn(-20, 0, 6), Neck = turn(-38, 0, 8),
+		RightShoulder = arm(14, 6), RightElbow = turn(24), LeftShoulder = turn(12, 0, -5), LeftElbow = turn(20),
+		RightHip = turn(8), LeftHip = turn(6), RightKnee = turn(-98), LeftKnee = turn(-96), RightAnkle = turn(-40), LeftAnkle = turn(-40),
+	} },
+	{ 2, {
+		Root = CFrame.new(-0.7, -1.5, 0) * turn(-8, 12, 84), Waist = turn(-14, 0, 6), Neck = turn(-20, 0, -14),
+		RightShoulder = arm(58, 10), RightElbow = turn(40), LeftShoulder = turn(74, 0, 8), LeftElbow = turn(30),
+		RightHip = turn(34), LeftHip = turn(18), RightKnee = turn(-58), LeftKnee = turn(-34), RightAnkle = turn(-20), LeftAnkle = turn(-24),
+	} },
+}
+local GESTURE_TIME = 1.1
 
 -- Each swing: time, pose. The blow lands at 0.17
 local SWINGS = {
@@ -97,6 +139,12 @@ local function add(player)
 	player:GetAttributeChangedSignal("Hurts"):Connect(function()
 		flinch(player, body)
 	end)
+	player:GetAttributeChangedSignal("Shots"):Connect(function()
+		body.ShotAt = os.clock()
+	end)
+	player:GetAttributeChangedSignal("Gesture"):Connect(function()
+		body.StartGesture = true
+	end)
 end
 
 Players.PlayerAdded:Connect(add)
@@ -105,6 +153,69 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 for _, player in Players:GetPlayers() do
 	add(player)
+end
+
+-- Turn towards the shot
+me:GetAttributeChangedSignal("AimAt"):Connect(function()
+	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	local aim = me:GetAttribute("AimAt")
+	local way = root and aim and (aim - root.Position) * Vector3.new(1, 0, 1)
+	if way and way.Magnitude > 2 and not root.Anchored then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + way)
+	end
+end)
+
+-- The food or bandage in the hand while it is used
+local function startGesture(player, body)
+	local word = player:GetAttribute("Gesture")
+	local character = player.Character
+	local hand = character and character:FindFirstChild("LeftHand")
+	if not word or not hand then
+		return
+	end
+	body.GestureAt = os.clock()
+	body.Gesture = string.match(word, "^%a+")
+	if body.GestureItem then
+		body.GestureItem:Destroy()
+	end
+	local item = ItemLook.make(player:GetAttribute("GestureItem") or "Bread")
+	local parts = item:GetChildren()
+	table.insert(parts, item)
+	local held = Instance.new("Model")
+	held.Name = "GestureItem"
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			local place = CFrame.new(0, -0.35, -0.35) * CFrame.new(part.Position * 0.55) * part.CFrame.Rotation
+			part.Size *= 0.55
+			part.Anchored = false
+			part.Massless = true
+			part.CFrame = hand.CFrame * place
+			part.Parent = held
+			local weld = Instance.new("Weld")
+			weld.Part0 = hand
+			weld.Part1 = part
+			weld.C0 = place
+			weld.Parent = part
+		end
+	end
+	held.Parent = character
+	body.GestureItem = held
+	-- The lantern goes to the belt while the hand is busy
+	local lantern = character:FindFirstChild("HeldLantern")
+	local function showLantern(shown)
+		for _, part in lantern and lantern:GetDescendants() or {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = shown and 0 or 1
+			end
+		end
+	end
+	showLantern(false)
+	task.delay(GESTURE_TIME * 0.85, function()
+		held:Destroy()
+		if body.GestureItem == held then
+			showLantern(true)
+		end
+	end)
 end
 
 -- The joints of the character they have now
@@ -171,6 +282,70 @@ local function hangLantern(character, root, dt, body)
 	end
 end
 
+-- The body falls over, from any pose, and gets up again the same way it blends into walking
+local function fallPose(player, body, joints, dt)
+	local fallen = player:GetAttribute("Status") == "Downed"
+	local time = workspace:GetServerTimeNow() - (player:GetAttribute("DownedAt") or 0)
+	body.Fall = body.Fall or 0
+	body.Fall += ((fallen and 1 or 0) - body.Fall) * (1 - math.exp(-dt * (fallen and 18 or 5)))
+	if body.Fall < 0.01 then
+		return false
+	end
+	if fallen then
+		local before, start = {}, 0
+		local now = FALL[#FALL][2]
+		for i, key in FALL do
+			if time < key[1] then
+				local part = math.clamp((time - start) / (key[1] - start), 0, 1)
+				part = i == 4 and part * part * part or smooth(part) -- the last bit is a drop
+				now = {}
+				for name, target in key[2] do
+					now[name] = (before[name] or CFrame.identity):Lerp(target, part)
+				end
+				break
+			end
+			before, start = key[2], key[1]
+		end
+		body.FallNow = now
+		-- Slow breathing: still alive
+		if time > 2 then
+			body.FallNow = table.clone(now)
+			body.FallNow.Waist = now.Waist * turn(math.sin(time * 1.6) * 2.5)
+		end
+	end
+	for name, target in body.FallNow or {} do
+		local joint = joints[name]
+		if joint then
+			joint.Transform = joint.Transform:Lerp(target, body.Fall)
+		end
+	end
+	return fallen
+end
+
+-- Eating and bandaging, with the left hand
+local function gesturePose(body, joints)
+	local time = body.GestureAt and os.clock() - body.GestureAt or math.huge
+	if time >= GESTURE_TIME then
+		return
+	end
+	local amount = math.min(smooth(math.clamp(time / 0.2, 0, 1)), smooth(math.clamp((GESTURE_TIME - time) / 0.25, 0, 1)))
+	local beat = math.sin(time * 18) * 7
+	local moves
+	if body.Gesture == "Eat" then
+		moves = { LeftShoulder = arm(62 + beat * 0.5, -26), LeftElbow = turn(112 + beat), LeftWrist = turn(10), Neck = turn(-10 - beat * 0.4) }
+	else
+		moves = {
+			LeftShoulder = arm(52, -40 + beat), LeftElbow = turn(78 + beat), Neck = turn(-22, 8),
+			RightShoulder = arm(48, 16), RightElbow = turn(70), RightWrist = turn(-20),
+		}
+	end
+	for name, target in moves do
+		if joints[name] then
+			joints[name].Transform = joints[name].Transform:Lerp(target, amount)
+		end
+	end
+end
+
 local function pose(player, body, dt)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -180,6 +355,13 @@ local function pose(player, body, dt)
 	end
 	local joints = jointsOf(body, character)
 	hangLantern(character, root, dt, body)
+	if body.StartGesture then
+		body.StartGesture = false
+		startGesture(player, body)
+	end
+	if fallPose(player, body, joints, dt) then
+		return
+	end
 
 	local state = humanoid:GetState()
 	local free = player:GetAttribute("Status") == "Alive"
@@ -195,6 +377,16 @@ local function pose(player, body, dt)
 	local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
 	body.Run += (math.clamp(speed / 12, 0, 1) - body.Run) * blend
 
+	-- The whole body leans into a run and into turns
+	local ahead = root.CFrame:VectorToObjectSpace(velocity)
+	local turning = root.AssemblyAngularVelocity.Y
+	local fast = math.clamp((speed - 15) / 8, 0, 1)
+	body.LeanX = (body.LeanX or 0) + (math.clamp(-ahead.Z / 16, -1, 1.4) * (3 + 7 * fast) - (body.LeanX or 0)) * blend
+	body.LeanZ = (body.LeanZ or 0) + (math.clamp(turning * 1.6 * body.Run - ahead.X * 0.3, -9, 9) - (body.LeanZ or 0)) * blend * 0.7
+	if joints.Root then
+		joints.Root.Transform *= turn(-body.LeanX, 0, body.LeanZ)
+	end
+
 	-- The weapon arm keeps still and only follows the steps a little
 	local bob = math.sin(os.clock() * 13) * 5 * body.Run
 	local rest = {
@@ -202,6 +394,24 @@ local function pose(player, body, dt)
 		RightElbow = IDLE.RightElbow:Lerp(RUN.RightElbow, body.Run) * turn(-bob * 0.6),
 		RightWrist = IDLE.RightWrist:Lerp(RUN.RightWrist, body.Run),
 	}
+	-- With a gun in hand: carried low, raised for a moment around a shot
+	local weapon = character:FindFirstChild("HeldWeapon")
+	local held = weapon and weapon:GetAttribute("Id")
+	local gun = Config.Guns[held]
+	if gun then
+		local since = body.ShotAt and os.clock() - body.ShotAt or 99
+		local aiming = since < 1.1
+		body.Aim = (body.Aim or 0) + ((aiming and 1 or 0) - (body.Aim or 0)) * (1 - math.exp(-dt * (aiming and 30 or 7)))
+		local kick = since < 0.05 and since / 0.05 or math.exp(-(since - 0.05) * 7)
+		kick *= gun.Powder and 1 or 0.35
+		for name, target in GUN_AIM do
+			local carry = GUN_CARRY[name] or (joints[name] and joints[name].Transform) or CFrame.identity
+			rest[name] = carry:Lerp(target, body.Aim)
+		end
+		rest.RightShoulder *= turn(bob * 0.4 + kick * 16)
+		rest.LeftShoulder *= turn(bob * 0.4 + kick * 14)
+		rest.Waist *= turn(kick * 13)
+	end
 	for name, target in rest do
 		local joint = joints[name]
 		if joint then
@@ -212,7 +422,7 @@ local function pose(player, body, dt)
 	local lit = player:GetAttribute("LanternOn") == true
 	body.Lit = (body.Lit or 0) + ((lit and 1 or 0) - (body.Lit or 0)) * blend
 	local hold = body.Weight * (0.55 * body.Run + (1 - 0.55 * body.Run) * body.Lit)
-	if joints.LeftShoulder and joints.LeftElbow then
+	if joints.LeftShoulder and joints.LeftElbow and not gun then
 		joints.LeftShoulder.Transform = joints.LeftShoulder.Transform:Lerp(turn(8 + 44 * body.Lit, 0, -6), hold)
 		joints.LeftElbow.Transform = joints.LeftElbow.Transform:Lerp(turn(28 + 16 * body.Lit), hold)
 	end
@@ -226,6 +436,8 @@ local function pose(player, body, dt)
 			end
 		end
 	end
+
+	gesturePose(body, joints)
 
 	-- Hit: the upper body is thrown away from the blow and comes back
 	local since = body.HurtAt and os.clock() - body.HurtAt or 1

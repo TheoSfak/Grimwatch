@@ -1,10 +1,47 @@
-# Status: v0.9.2 (2026-12-26)
+# Status: v0.10.0 (2026-12-26)
 
-v0.9.2: hits throw off pale dust instead of red bits. Published on Roblox the same evening.
+v0.10.0 is **not published yet**: the public game is still v0.9.2.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
-## Checked in single-player playtests
+## Real survival (v0.10.0)
+The owner found the game boring, too easy at the start, and could not see items, open the bag or eat. Ideas came from Antigravity too, and it wrote the houses and the bag.
+
+**Fixed**
+- Items on the ground were small and lay flat in the tall grass. They now float, turn, glow and have a name, and they jump out of whatever dropped them.
+- The bag is a real one: slots with pictures, and Eat, Use, Drop and Hold buttons. Tab, I, or the Bag button. The list of players is off, because it uses Tab too.
+- Eating was refused above 97 food. Cooked meat can now be eaten from the bag or with Q.
+- Days looked grey: the dark ring around the land and the "Retro" tone setting took the light away. Days are bright now, with golden mornings and evenings.
+- An opening screen hides the world while it loads.
+
+**Falling.** Nobody comes back on their own, not even at dawn. A friend holds the prompt for 3.5 s and uses a bandage (35 health) or a medkit (85).
+When nobody is left standing, the run ends after the 4.6 s scene. Alone, one fall ends the run. The Life Candle (table level 5) still raises everyone, and leaving and coming back does not help.
+While they wait, the fallen fly as a spirit up to 150 studs from the body: they keep friends warm, see chests and traps through walls, and point at things.
+
+**Harder**
+| | Before | Now |
+|---|---|---|
+| Food at the start, and lost per second | 100, 0.3 | 70, 0.34 |
+| Healing on its own | 1 per second above 50 food | 0.7 above 55 |
+| Lantern at the start | full | 45% |
+| Blows for a tree with the first axe | 4 | 5 |
+
+- **Cold.** At night away from fire it takes about 45 s to freeze, about 2 minutes with a lantern. A roof, fire, warm food and the Fur Cloak help.
+- **Noise.** Chopping, mining, traps and guns gather noise at one place. At 100 a wolf pack comes there.
+- **Rain** makes people cold, and powder guns misfire 35% of the time in the open.
+- **Running** (Shift) costs stamina.
+
+**The land.** 15 buildings in rings around the keep, in new places every run: cottages, stables, smithies, tollhouses, chapels and barns, with 4 or 5 things to search in each.
+Traps: trip wire, iron jaws, rotten floor, falling bell, dust, and rigged chests. All can be seen and disarmed (T). Loose walls hide a better chest. Wolves, bears or raiders live in some of them. A merchant's cart breaks down every fourth morning.
+
+**Weapons.** Steel Axe (level 2), Black Broadaxe (4) and Sunfire Axe (5), Oathbreaker sword (5). Crossbow (2, quiet), Handgonne (3), Blunderbuss (4), Long Musket (5). Powder comes from old houses and raiders.
+
+**Checked in Studio:** bag and eating by mouse, dropping, the four guns against wolves, the wolf pack that noise calls, all five traps, disarming, chests, a barrel, the loose walls, healing with a bandage, 60 frames per second on this PC, crafting ten of the new things, chopping, rain, cold, the scene, a lone fall that ends the run and starts the next.
+With two simulated players: a fall, the spirit flying, a friend bringing the other back with a bandage, and both down ending the run.
+**Not checked:** a whole run with the new numbers, so difficulty is a guess after the first days; raiders and bears in the houses, shooting the King, using a medkit, the new buttons on a phone, a gamepad, and more than two players.
+The bot and simulator in `tools/balance` still use the old numbers and names (`Kit_Bandage`, `BandageHeal`) and must be updated before they are used again.
+
+## Checked in single-player playtests (up to v0.9.2)
 Chop, carry, feed, cook, eat, craft, store, chests, palisade, torch, bandage, lantern, Beacon levels and vows,
 Gloom, wolves, squire rescue, raid with horn, Hollow King (watch, hunt, stagger, walks around the light),
 bell, win, loss, automatic restart. Some checks used shortened days or values set by script.

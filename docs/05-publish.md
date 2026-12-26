@@ -1,6 +1,6 @@
 # Publish Grimwatch on Roblox
 
-**Public since 2026-12-26** for age-checked players of 16 and over, version 0.9.2, 5 players per server.
+**Public since 2026-12-26** for age-checked players of 16 and over, version 0.9.2, 5 players per server. v0.10.0 is ready but not published.
 Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to

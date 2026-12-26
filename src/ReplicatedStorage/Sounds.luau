@@ -54,6 +54,29 @@ return {
 	},
 	wallBreak = { Clips = { clip(9120828053, 0, 0.284) }, Loud = 0.26, Length = 1.5, Reach = 150 },
 
+	-- Shots. No licensed library here has an old gun, so the bang is a crack, a boom and a
+	-- rolling echo on top of each other
+	gunshot = { Clips = { clip(9120828053, 0, 0.284) }, Loud = 0.42, Speed = 1.7, Length = 0.7, Reach = 260, Also = "gunBoom" },
+	gunBoom = { Clips = { THUMP }, Loud = 0.5, Speed = 0.55, Length = 1.3, Reach = 260, Also = "gunEcho" },
+	gunEcho = { Clips = { clip(9126100301, 0.33, 0.339) }, Loud = 0.16, Speed = 1.3, Length = 2.6, Reach = 320 },
+	bowshot = { Clips = { clip(9114001369, 0.03, 0.196) }, Loud = 0.22, Length = 1, Reach = 110 },
+	click = { Clips = { WOOD_TAP }, Loud = 0.1, Speed = 2.4, Length = 0.4, Reach = 40 },
+
+	-- Old houses
+	search = { Clips = { clip(9125407239, 0.16, 0.203) }, Loud = 0.08, Length = 0.9, Reach = 50 },
+	creak = { Clips = { clip(9120839010, 0.2, 0.06), clip(9120839174, 0.1, 0.027) }, Loud = 0.13, Length = 1.4, Reach = 60 },
+	dust = { Clips = { FLAME_LICK }, Loud = 0.14, Speed = 0.7, Length = 1.6, Reach = 60 },
+	bellFall = { Clips = { BELL }, Loud = 0.34, Speed = 1.2, Length = 4, Reach = 200, Also = "wallBreak" },
+
+	-- Falling and getting up
+	bandage = { Clips = { clip(9113138343, 0.58, 0.142) }, Loud = 0.07, Speed = 0.7, Length = 1.2, Reach = 45 },
+	fallen = { Clips = { BELL }, Loud = 0.2, Speed = 0.55, Length = 8, Everywhere = true },
+	revive = { Clips = { FIRE_WHOOSH }, Loud = 0.2, Speed = 1.3, Length = 4, Reach = 120, Also = "reviveBell" },
+	reviveBell = { Clips = { BELL }, Loud = 0.1, Speed = 1.8, Length = 3, Reach = 120 },
+	ping = { Clips = { BELL }, Loud = 0.07, Speed = 2.4, Length = 1.6, Everywhere = true },
+
+	thunder = { Clips = { clip(9120018411, 5.7, 0.04) }, Loud = 0.13, Length = 8, Everywhere = true },
+
 	-- The Beacon
 	feed = { Clips = { FLAME_LICK }, Loud = 0.18, Length = 1.3 },
 	levelUp = { Clips = { FIRE_WHOOSH }, Loud = 0.28, Speed = 0.9, Length = 7, Everywhere = true },
@@ -113,6 +136,7 @@ return {
 	-- Loops. Level here is the average, because these never stop
 	DayLoop = { Clips = { clip(9112749254, 0, 0.002) }, Loud = 0.012 },
 	NightLoop = { Clips = { clip(9114057104, 0, 0.005) }, Loud = 0.016, Speed = 0.7 },
+	RainLoop = { Clips = { clip(9112856553, 0.3, 0.012) }, Loud = 0.035 },
 	HuntLoop = { Clips = { clip(1843866957, 0, 0.119) }, Loud = 0.06 },
 	FireLoop = { Clips = { clip(90958708122471, 0, 0.017) }, Loud = 0.045, Reach = 75 },
 	SmallFire = { Share = 0.4, Reach = 26 }, -- torches and hearths, fed by FireLoop

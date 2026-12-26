@@ -1,0 +1,282 @@
+-- How every item, gun and piece of ammo looks: on the ground, in the hand and in the bag.
+-- A mesh from ReplicatedStorage.Models when there is one, otherwise a few simple blocks.
+-- ItemLook.make(id) gives one anchored part, maybe with smaller parts inside it.
+-- Guns point to -Z and have their origin at the trigger. Axes and swords stand upright.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ItemLook = {}
+
+local WOOD = Color3.fromRGB(96, 62, 38)
+local DARK_WOOD = Color3.fromRGB(62, 40, 28)
+local IRON = Color3.fromRGB(104, 108, 118)
+local DARK_IRON = Color3.fromRGB(56, 58, 66)
+local BRASS = Color3.fromRGB(196, 150, 74)
+local LINEN = Color3.fromRGB(228, 216, 186)
+local LEAF = Color3.fromRGB(92, 146, 70)
+
+local M = Enum.Material
+local Ball, Block, Tube = Enum.PartType.Ball, Enum.PartType.Block, Enum.PartType.Cylinder
+
+local function part(shape, size, cframe, color, material)
+	local p = Instance.new("Part")
+	p.Shape = shape
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material or M.SmoothPlastic
+	return p
+end
+
+-- A cylinder along Z, or upright
+local function barrel(length, width, cframe, color, material)
+	return part(Tube, Vector3.new(length, width, width), cframe * CFrame.Angles(0, math.pi / 2, 0), color, material)
+end
+local function post(height, width, cframe, color, material)
+	return part(Tube, Vector3.new(height, width, width), cframe * CFrame.Angles(0, 0, math.pi / 2), color, material)
+end
+
+local at = CFrame.new
+local function tilt(x, y, z)
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+-- Items that are only a mesh: template, scale
+local MESH = {
+	Log = { "Log", 1.35 },
+	Coal = { "Coal", 0.95 },
+	Iron = { "Iron", 0.95 },
+	Pelt = { "Pelt", 1.35 },
+	Turnip = { "Turnip", 1 },
+	RawMeat = { "RawMeat", Vector3.new(2, 3.4, 1.7) },
+	CookedMeat = { "CookedMeat", Vector3.new(2, 3.4, 1.7) },
+	Berries = { "Berries", 1 },
+	Stew = { "StewBowl", 1 },
+	Bandage = { "Bandage", 1 },
+	Medkit = { "Medkit", 1 },
+	Powder = { "Powder", 1 },
+	Axe = { "Axe", 1.15 },
+	Axe2 = { "Axe", 1.4 },
+	Axe3 = { "Broadaxe", 1 },
+	Axe4 = { "SunAxe", 1 },
+	Sword = { "Sword", 1.15 },
+	Sword2 = { "Sword", 1.4 },
+	Sword3 = { "Greatsword", 1.25 },
+}
+
+-- Items made of blocks, or what to show while a mesh is missing. The first part is the main one
+local BLOCKS = {}
+
+function BLOCKS.Pelt()
+	return { part(Tube, Vector3.new(1.9, 1.1, 1.1), at(), Color3.fromRGB(150, 118, 92), M.Fabric) }
+end
+
+function BLOCKS.Turnip()
+	return {
+		part(Ball, Vector3.new(1.2, 1.2, 1.2), at(), Color3.fromRGB(196, 150, 190)),
+		part(Block, Vector3.new(0.5, 0.8, 0.12), at(0, 0.85, 0), LEAF),
+	}
+end
+
+function BLOCKS.Bread()
+	return {
+		part(Ball, Vector3.new(1.25, 1.25, 1.25), at(), Color3.fromRGB(190, 134, 70)),
+		part(Ball, Vector3.new(1.15, 1.15, 1.15), at(0.45, -0.02, 0), Color3.fromRGB(190, 134, 70)),
+		part(Block, Vector3.new(0.1, 0.1, 0.8), at(0, 0.6, 0), Color3.fromRGB(232, 196, 136)),
+		part(Block, Vector3.new(0.1, 0.1, 0.8), at(0.45, 0.55, 0), Color3.fromRGB(232, 196, 136)),
+	}
+end
+
+function BLOCKS.Berries()
+	local red = Color3.fromRGB(206, 44, 62)
+	return {
+		part(Ball, Vector3.new(0.62, 0.62, 0.62), at(), red),
+		part(Ball, Vector3.new(0.58, 0.58, 0.58), at(0.45, -0.05, 0.1), red),
+		part(Ball, Vector3.new(0.58, 0.58, 0.58), at(0.18, 0.02, -0.45), Color3.fromRGB(178, 34, 58)),
+		part(Ball, Vector3.new(0.54, 0.54, 0.54), at(0.22, 0.4, -0.1), red),
+		part(Block, Vector3.new(0.9, 0.08, 0.4), at(0.15, 0.72, 0) * tilt(10, 30, 14), LEAF),
+		part(Block, Vector3.new(0.7, 0.08, 0.36), at(0.2, 0.7, 0.1) * tilt(-12, -50, 10), LEAF),
+	}
+end
+
+function BLOCKS.Stew()
+	return {
+		post(0.65, 1.6, at(), WOOD, M.Wood),
+		post(0.1, 1.36, at(0, 0.3, 0), Color3.fromRGB(196, 116, 48)),
+		part(Block, Vector3.new(0.3, 0.2, 0.3), at(0.25, 0.4, 0.2) * tilt(20, 30, 0), Color3.fromRGB(226, 130, 52)),
+		part(Block, Vector3.new(0.34, 0.2, 0.3), at(-0.3, 0.4, -0.1) * tilt(0, 60, 14), Color3.fromRGB(136, 76, 46)),
+		part(Block, Vector3.new(0.26, 0.16, 0.26), at(0.05, 0.4, -0.35) * tilt(0, 10, 14), LEAF),
+	}
+end
+
+function BLOCKS.Bandage()
+	return {
+		barrel(1.05, 1.05, at(), LINEN, M.Fabric),
+		barrel(1.07, 0.4, at(), Color3.fromRGB(196, 180, 146), M.Fabric),
+		barrel(0.24, 1.1, at(), LEAF, M.Fabric),
+		part(Block, Vector3.new(0.7, 0.08, 1), at(0.5, -0.5, 0) * tilt(0, 0, -6), LINEN, M.Fabric),
+	}
+end
+
+function BLOCKS.Medkit()
+	return {
+		part(Block, Vector3.new(1.8, 1.1, 1.1), at(), Color3.fromRGB(120, 74, 44), M.Leather),
+		part(Block, Vector3.new(1.9, 0.3, 1.2), at(0, 0.5, 0), Color3.fromRGB(92, 56, 36), M.Leather),
+		part(Tube, Vector3.new(0.1, 0.8, 0.8), at(0, 0, -0.56) * tilt(0, 90, 0), LINEN, M.Fabric),
+		part(Block, Vector3.new(0.18, 0.5, 0.1), at(0, 0, -0.63) * tilt(0, 0, 24), LEAF),
+		part(Block, Vector3.new(0.18, 0.42, 0.1), at(0.12, 0.02, -0.64) * tilt(0, 0, -34), LEAF),
+		barrel(0.9, 0.42, at(-0.45, 0.78, 0), LINEN, M.Fabric),
+		post(0.5, 0.34, at(0.45, 0.85, 0), Color3.fromRGB(104, 190, 140), M.Glass),
+		post(0.14, 0.2, at(0.45, 1.15, 0), WOOD, M.Wood),
+	}
+end
+
+function BLOCKS.Powder()
+	return {
+		barrel(1.1, 0.8, at(), DARK_WOOD, M.Wood),
+		barrel(0.6, 0.55, at(0, 0.1, -0.75) * tilt(14, 0, 0), DARK_WOOD, M.Wood),
+		barrel(0.3, 0.34, at(0, 0.22, -1.12) * tilt(14, 0, 0), BRASS, M.Metal),
+		barrel(0.12, 0.88, at(0, 0, 0.4), BRASS, M.Metal),
+		barrel(0.12, 0.88, at(0, 0, -0.3), BRASS, M.Metal),
+	}
+end
+
+function BLOCKS.Sigil()
+	return {
+		part(Tube, Vector3.new(0.24, 1.3, 1.3), at() * tilt(0, 90, 0), Color3.fromRGB(176, 32, 40), M.SmoothPlastic),
+		part(Tube, Vector3.new(0.16, 1.5, 1.5), at() * tilt(0, 90, 0), BRASS, M.Metal),
+		part(Block, Vector3.new(0.7, 0.18, 0.34), at(0, -0.16, 0), BRASS, M.Neon),
+		part(Block, Vector3.new(0.16, 0.42, 0.34), at(-0.27, 0.1, 0), BRASS, M.Neon),
+		part(Block, Vector3.new(0.16, 0.5, 0.34), at(0, 0.12, 0), BRASS, M.Neon),
+		part(Block, Vector3.new(0.16, 0.42, 0.34), at(0.27, 0.1, 0), BRASS, M.Neon),
+	}
+end
+
+function BLOCKS.Bolt()
+	local list = { barrel(1.9, 0.14, at(), WOOD, M.Wood) }
+	for i = -1, 1 do
+		if i ~= 0 then
+			table.insert(list, barrel(1.9, 0.14, at(0.2 * i, 0.04, 0), WOOD, M.Wood))
+		end
+		table.insert(list, part(Block, Vector3.new(0.16, 0.16, 0.4), at(0.2 * i, 0.02, -1.05) * tilt(0, 0, 45), IRON, M.Metal))
+		table.insert(list, part(Block, Vector3.new(0.04, 0.34, 0.44), at(0.2 * i, 0.02, 0.78), Color3.fromRGB(176, 56, 48), M.Fabric))
+	end
+	table.insert(list, barrel(0.2, 0.62, at(), LINEN, M.Fabric))
+	return list
+end
+
+function BLOCKS.Shot()
+	return {
+		part(Ball, Vector3.new(1, 1, 1), at(), Color3.fromRGB(120, 78, 48), M.Leather),
+		post(0.24, 0.86, at(0, 0.42, 0), Color3.fromRGB(92, 58, 38), M.Leather),
+		part(Ball, Vector3.new(0.36, 0.36, 0.36), at(0.16, 0.62, 0.1), IRON, M.Metal),
+		part(Ball, Vector3.new(0.36, 0.36, 0.36), at(-0.18, 0.6, 0.12), IRON, M.Metal),
+		part(Ball, Vector3.new(0.36, 0.36, 0.36), at(0, 0.64, -0.18), IRON, M.Metal),
+	}
+end
+
+function BLOCKS.Crossbow()
+	return {
+		part(Block, Vector3.new(0.34, 0.4, 2.9), at(0, 0.18, -0.55), WOOD, M.Wood),
+		part(Block, Vector3.new(0.3, 0.62, 0.9), at(0, -0.06, 1.05) * tilt(-14, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.12, 0.08, 2.4), at(0, 0.41, -0.6), DARK_WOOD, M.Wood),
+		part(Block, Vector3.new(1.35, 0.2, 0.24), at(0.64, 0.3, -1.72) * tilt(0, -16, 0), IRON, M.Metal),
+		part(Block, Vector3.new(1.35, 0.2, 0.24), at(-0.64, 0.3, -1.72) * tilt(0, 16, 0), IRON, M.Metal),
+		part(Block, Vector3.new(1.42, 0.05, 0.05), at(0.62, 0.42, -0.98) * tilt(0, 40, 0), LINEN),
+		part(Block, Vector3.new(1.42, 0.05, 0.05), at(-0.62, 0.42, -0.98) * tilt(0, -40, 0), LINEN),
+		barrel(1.5, 0.1, at(0, 0.5, -1), LINEN, M.Wood),
+		part(Block, Vector3.new(0.14, 0.14, 0.3), at(0, 0.5, -1.85) * tilt(0, 0, 45), IRON, M.Metal),
+		part(Block, Vector3.new(0.5, 0.08, 0.4), at(0, 0.14, -2.1), DARK_IRON, M.Metal),
+		part(Block, Vector3.new(0.08, 0.4, 0.1), at(0, -0.18, 0.2) * tilt(20, 0, 0), IRON, M.Metal),
+	}
+end
+
+function BLOCKS.Handgonne()
+	return {
+		barrel(2, 0.3, at(0, 0.05, 0.7), WOOD, M.Wood),
+		barrel(1.7, 0.52, at(0, 0.12, -1), DARK_IRON, M.Metal),
+		barrel(0.2, 0.66, at(0, 0.12, -1.75), IRON, M.Metal),
+		barrel(0.16, 0.64, at(0, 0.12, -1), IRON, M.Metal),
+		barrel(0.2, 0.64, at(0, 0.12, -0.3), BRASS, M.Metal),
+		barrel(0.06, 0.34, at(0, 0.12, -1.86), Color3.fromRGB(14, 12, 14)),
+		part(Block, Vector3.new(0.12, 0.3, 0.12), at(0.1, 0.46, -0.35) * tilt(0, 0, -20), LINEN, M.Fabric),
+	}
+end
+
+function BLOCKS.Blunderbuss()
+	return {
+		part(Block, Vector3.new(0.36, 0.4, 1.9), at(0, 0.02, -0.55), WOOD, M.Wood),
+		part(Block, Vector3.new(0.34, 0.66, 1.2), at(0, -0.16, 0.95) * tilt(-14, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.38, 0.7, 0.12), at(0, -0.3, 1.56) * tilt(-14, 0, 0), BRASS, M.Metal),
+		barrel(1.7, 0.4, at(0, 0.3, -0.95), BRASS, M.Metal),
+		barrel(0.4, 0.56, at(0, 0.3, -1.9), BRASS, M.Metal),
+		barrel(0.28, 0.76, at(0, 0.3, -2.14), BRASS, M.Metal),
+		barrel(0.14, 0.92, at(0, 0.3, -2.3), Color3.fromRGB(222, 178, 96), M.Metal),
+		barrel(0.04, 0.68, at(0, 0.3, -2.37), Color3.fromRGB(14, 12, 14)),
+		part(Block, Vector3.new(0.14, 0.4, 0.3), at(0.22, 0.4, 0.1) * tilt(-24, 0, 0), IRON, M.Metal),
+		part(Block, Vector3.new(0.08, 0.3, 0.1), at(0, -0.26, 0.1) * tilt(18, 0, 0), IRON, M.Metal),
+	}
+end
+
+function BLOCKS.Musket()
+	return {
+		part(Block, Vector3.new(0.3, 0.36, 3.6), at(0, 0.02, -1.4), DARK_WOOD, M.Wood),
+		part(Block, Vector3.new(0.3, 0.66, 1.3), at(0, -0.18, 1) * tilt(-13, 0, 0), DARK_WOOD, M.Wood),
+		part(Block, Vector3.new(0.34, 0.72, 0.12), at(0, -0.33, 1.66) * tilt(-13, 0, 0), BRASS, M.Metal),
+		barrel(4.2, 0.24, at(0, 0.28, -1.9), IRON, M.Metal),
+		barrel(0.14, 0.44, at(0, 0.2, -1.2), BRASS, M.Metal),
+		barrel(0.14, 0.44, at(0, 0.2, -2.3), BRASS, M.Metal),
+		barrel(0.14, 0.44, at(0, 0.2, -3.1), BRASS, M.Metal),
+		part(Block, Vector3.new(0.06, 0.12, 0.1), at(0, 0.44, -3.85), BRASS, M.Metal),
+		part(Block, Vector3.new(0.14, 0.4, 0.28), at(0.2, 0.4, 0.1) * tilt(-24, 0, 0), IRON, M.Metal),
+		part(Block, Vector3.new(0.08, 0.3, 0.1), at(0, -0.26, 0.1) * tilt(18, 0, 0), IRON, M.Metal),
+	}
+end
+
+-- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
+local function axeWith(scale, color, material)
+	return function()
+		local axe = ReplicatedStorage.Models.Axe:Clone()
+		axe.Size *= scale
+		axe.CFrame = at()
+		local h, w = axe.Size.Y, axe.Size.X
+		return {
+			axe,
+			part(Block, Vector3.new(w * 0.2, h * 0.36, 0.16), at(w * 0.42, h * 0.27, 0), color, material),
+			part(Block, Vector3.new(w * 0.2, h * 0.36, 0.16), at(-w * 0.42, h * 0.27, 0), color, material),
+		}
+	end
+end
+BLOCKS.Axe3 = axeWith(1.55, DARK_IRON, M.Metal)
+BLOCKS.Axe4 = axeWith(1.7, Color3.fromRGB(255, 150, 50), M.Neon)
+
+function ItemLook.make(id)
+	local info = MESH[id]
+	local template = info and ReplicatedStorage:WaitForChild("Models"):FindFirstChild(info[1])
+	local list
+	if template and template:IsA("BasePart") then
+		local mesh = template:Clone()
+		mesh.Size *= info[2]
+		mesh.CFrame = CFrame.identity
+		list = { mesh }
+	elseif BLOCKS[id] then
+		list = BLOCKS[id]()
+	else
+		list = { part(Block, Vector3.new(1.2, 1.2, 1.2), at(), Color3.fromRGB(200, 60, 200)) }
+	end
+	local main = list[1]
+	main.Name = id
+	for i, piece in list do
+		piece.Anchored = true
+		piece.CanCollide = false
+		piece.CanQuery = false
+		piece.CanTouch = false
+		piece.CastShadow = false
+		if i > 1 then
+			piece.Parent = main
+		end
+	end
+	return main
+end
+
+return ItemLook

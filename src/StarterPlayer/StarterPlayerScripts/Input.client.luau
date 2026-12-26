@@ -18,9 +18,64 @@ end
 
 -- The swing plays whenever the server is asked to swing, from any device
 local lastSwing = 0
+
+-- Where a shot goes: the point under the mouse, or what stands in front of you on other devices
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
+local function aimPoint()
+	local camera = workspace.CurrentCamera
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local ray
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	else
+		local best, bestScore = nil, 0.9 -- within about 25 degrees of where you look
+		local look = (camera.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+		for _, model in workspace.Enemies:GetChildren() do
+			local body = model:GetAttribute("Kind") == "Enemy" and model.PrimaryPart
+			local way = body and (body.Position - root.Position) * Vector3.new(1, 0, 1)
+			if way and way.Magnitude > 1 and way.Magnitude < 120 then
+				local score = way.Unit:Dot(look) - way.Magnitude / 1000
+				if score > bestScore then
+					best, bestScore = body, score
+				end
+			end
+		end
+		if best then
+			return best.Position
+		end
+		ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.45)
+	end
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	-- Start past the character, so that nothing behind it is hit
+	local skip = (camera.CFrame.Position - root.Position).Magnitude
+	local hit = workspace:Raycast(ray.Origin + ray.Direction * skip, ray.Direction * 300, aimParams)
+	return hit and hit.Position or ray.Origin + ray.Direction * 300
+end
+
+local function shoot()
+	local aim = aimPoint()
+	if aim and workspace:GetServerTimeNow() >= (player:GetAttribute("ReloadEnds") or 0) and os.clock() - lastSwing > 0.25 then
+		lastSwing = os.clock()
+		player:SetAttribute("AimAt", aim) -- Moves.client.luau turns the body
+		action:FireServer("Shoot", aim)
+	end
+end
+
 local function swing()
-	local weapon = Config.Weapons[player:GetAttribute("Equipped") or "Axe"]
-	if player:GetAttribute("Status") ~= "Alive" or os.clock() - lastSwing < weapon.Cooldown then
+	if player:GetAttribute("Status") ~= "Alive" then
+		return
+	elseif player:GetAttribute("Equipped") == "Gun" then
+		shoot()
+		return
+	end
+	local weapon = Config.Weapons[Config.meleeId(player)]
+	if os.clock() - lastSwing < weapon.Cooldown then
 		return
 	end
 	lastSwing = os.clock()
@@ -70,10 +125,42 @@ bind("Swing", { K.MouseLeftButton, K.ButtonR2 }, function()
 	end
 end)
 bind("Axe", { K.One, K.DPadLeft }, send("Equip", "Axe"))
-bind("Sword", { K.Two, K.DPadRight }, send("Equip", "Sword"))
+bind("Sword", { K.Two }, send("Equip", "Sword"))
+bind("NextWeapon", { K.DPadRight }, function() -- sword, then gun
+	local hand = player:GetAttribute("Equipped")
+	local gun = (player:GetAttribute("Gun") or "") ~= ""
+	action:FireServer("Equip", (hand == "Sword" or not player:GetAttribute("HasSword")) and gun and "Gun" or "Sword")
+end)
+bind("Gun", { K.Three }, send("Equip", "Gun"))
 bind("Lantern", { K.F, K.ButtonL1 }, send("Lantern"))
 bind("Eat", { K.Q, K.DPadUp }, send("Eat"))
-bind("Bandage", { K.B, K.DPadDown }, send("Bandage"))
+bind("Heal", { K.B, K.DPadDown }, send("Heal"))
+bind("Ping", { K.E, K.ButtonX }, function()
+	if player:GetAttribute("Status") == "Downed" then
+		action:FireServer("Ping")
+	end
+end)
+
+-- Hold to run. On a gamepad a click on the stick, until you stop
+do
+	local run = Instance.new("InputAction")
+	run.Name = "Run"
+	run.Type = Enum.InputActionType.Bool
+	for _, key in { K.LeftShift, K.ButtonL3 } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = key
+		binding.Parent = run
+	end
+	run.Pressed:Connect(function()
+		action:FireServer("Sprint", true)
+	end)
+	run.Released:Connect(function()
+		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+			action:FireServer("Sprint", false)
+		end
+	end)
+	run.Parent = context
+end
 
 context.Parent = ReplicatedStorage
 

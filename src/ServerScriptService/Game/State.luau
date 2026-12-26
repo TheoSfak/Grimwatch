@@ -48,6 +48,9 @@ function State.resetRun()
 		BellVotes = 0,
 		BellNeeded = 1,
 		RaidWarning = false,
+		Raining = false,
+		RainComing = false,
+		LastFell = 0,
 		VowOffer = 0,
 		VowEndsAt = 0,
 		TableLevel = 1,
@@ -99,8 +102,9 @@ function State.notify(text, kind, player)
 	end
 end
 
-function State.fx(name, position)
-	State.remotes.Fx:FireAllClients(name, position)
+-- extra: a direction or an end point, for shots
+function State.fx(name, position, extra)
+	State.remotes.Fx:FireAllClients(name, position, extra)
 end
 
 function State.rootOf(player)
@@ -119,10 +123,18 @@ function State.updateSpeed(player)
 		return
 	end
 	local speed = (player:GetAttribute("Carrying") or 0) > 0 and Config.CarrySpeed or Config.WalkSpeed
+	if player:GetAttribute("Sprinting") and (player:GetAttribute("Carrying") or 0) == 0 then
+		speed = Config.Sprint.Speed
+	end
 	if player:GetAttribute("Swift") then
 		speed *= Config.Swift.Boost
 	end
-	humanoid.WalkSpeed = player:GetAttribute("Status") == "Downed" and 0 or speed
+	if (player:GetAttribute("Cold") or 0) >= Config.Cold.Slow then
+		speed *= Config.Cold.SlowBy
+	end
+	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
+	humanoid.WalkSpeed = stuck and 0 or speed
+	humanoid.JumpHeight = stuck and 0 or 7.2
 end
 
 function State.alivePlayers()

@@ -11,6 +11,8 @@ local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local Crafting = require(script.Parent.Crafting)
 local Structures = require(script.Parent.Structures)
+local Guns = require(script.Parent.Guns)
+local Wilds = require(script.Parent.Wilds)
 
 local Camp = {}
 
@@ -31,7 +33,8 @@ local function land(player, weapon)
 		return
 	end
 	local centre = root.Position + root.CFrame.LookVector * (weapon.Range * 0.45)
-	local bestModel, bestKind, bestScore = nil, nil, math.huge
+	local enemies = {}
+	local work, workDistance = nil, math.huge
 	local seen = {}
 	for _, part in workspace:GetPartBoundsInRadius(centre, weapon.Range * 0.65, hitParams) do
 		local model = part:FindFirstAncestorOfClass("Model")
@@ -39,27 +42,28 @@ local function land(player, weapon)
 		local standing = kind == "Enemy" or (kind and (model:GetAttribute("Hits") or 0) > 0) -- skip falling trees
 		if standing and model.PrimaryPart and not seen[model] then
 			seen[model] = true
-			local at = model.PrimaryPart.Position
-			local score = State.flatDistance(at, root.Position)
+			local distance = State.flatDistance(model.PrimaryPart.Position, root.Position)
 			if kind == "Enemy" then
-				score -= 100 -- enemies first
-			elseif weapon.Tree == 0 then
-				score = math.huge
-			end
-			if score < bestScore then
-				bestModel, bestKind, bestScore = model, kind, score
+				table.insert(enemies, { Model = model, Distance = distance })
+			elseif weapon.Tree > 0 and distance < workDistance then
+				work, workDistance = model, distance
 			end
 		end
 	end
-	if not bestModel then
-		return
-	end
-	if bestKind == "Enemy" then
-		Enemies.damage(bestModel, weapon.Enemy, player)
-	else
-		Resources.hit(bestModel, weapon.Tree)
+	if #enemies > 0 then -- enemies first
+		table.sort(enemies, function(a, b)
+			return a.Distance < b.Distance
+		end)
+		for i = 1, math.min(#enemies, weapon.Cleave or 1) do
+			Enemies.damage(enemies[i].Model, weapon.Enemy, player)
+		end
+	elseif work then
+		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
+		Resources.hit(work, weapon.Tree)
 	end
 end
+
+actions.Shoot = Guns.shoot
 
 function actions.Swing(player)
 	local now = os.clock()
@@ -116,6 +120,10 @@ function Camp.setup()
 	Crafting.setup()
 
 	State.remotes.Action.OnServerEvent:Connect(function(player, name, argument)
+		if name == "Ping" then
+			PlayerSystem.ping(player)
+			return
+		end
 		local callback = type(name) == "string" and actions[name]
 		if callback and State.isRunning() and (State.isAlive(player) or name == "Vow") then
 			callback(player, argument)
@@ -125,6 +133,7 @@ end
 
 function Camp.forget(player)
 	nextSwing[player] = nil
+	Guns.forget(player)
 	Structures.forget(player)
 end
 

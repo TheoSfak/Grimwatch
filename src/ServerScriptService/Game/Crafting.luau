@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Models = require(script.Parent.Models)
+local Items = require(script.Parent.Items)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Structures = require(script.Parent.Structures)
 
@@ -123,7 +124,7 @@ function Crafting.craft(player, id)
 	elseif id == "LifeCandle" then
 		local fallen = false
 		for _, friend in Players:GetPlayers() do
-			fallen = fallen or friend:GetAttribute("Status") == "Dead"
+			fallen = fallen or friend:GetAttribute("Status") == "Downed"
 		end
 		if not fallen then
 			State.notify("Nobody has fallen", "info", player)
@@ -144,9 +145,14 @@ function Crafting.craft(player, id)
 		State.notify("Made: " .. recipe.Name, "good", player)
 	elseif id == "LifeCandle" then
 		State.notify("The Life Candle calls the fallen back", "good")
-		PlayerSystem.returnFallen()
+		PlayerSystem.raiseAll()
+	elseif Config.Items[id] then
+		if Items.give(player, id, 1) == 0 then
+			Items.drop(id, State.rootOf(player).Position, 1) -- the bag is full
+		end
+		State.notify("Made: " .. recipe.Name, "good", player)
 	else
-		player:SetAttribute("Kit_" .. id, (player:GetAttribute("Kit_" .. id) or 0) + 1)
+		player:SetAttribute("Kit_" .. id, (player:GetAttribute("Kit_" .. id) or 0) + (recipe.Gives or 1))
 		State.notify("Made: " .. recipe.Name, "good", player)
 	end
 	State.fx("forge", core.Position)

@@ -44,6 +44,11 @@ local function nearLandmark(x, z, margin)
 			return true
 		end
 	end
+	for _, spot in WorldBuilder.Houses do
+		if Vector2.new(x - spot.X, z - spot.Z).Magnitude < 24 then
+			return true
+		end
+	end
 	return false
 end
 
@@ -140,8 +145,7 @@ local function openChest(player, model)
 	Items.drop("Iron", front, rng:NextInteger(2, 4))
 	Items.drop("Coal", front, rng:NextInteger(1, 2))
 	if rng:NextNumber() < 0.5 then
-		player:SetAttribute("Kit_Bandage", (player:GetAttribute("Kit_Bandage") or 0) + 1)
-		State.notify("You found a bandage", "good", player)
+		Items.drop("Bandage", front, 1)
 	end
 	State.fx("chest", at)
 end
@@ -179,9 +183,77 @@ local function spawnChest(spot)
 	model.Parent = folder
 end
 
+-- Berry bushes. Picked bare, they are full again after a night
+local bushes = {}
+local BERRY_SPOTS = { Vector3.new(1, 2.3, 0.5), Vector3.new(-0.9, 2, 0.8), Vector3.new(0.2, 2.8, -0.8), Vector3.new(-0.5, 1.5, -1.3), Vector3.new(1.3, 1.4, -0.6), Vector3.new(0.2, 1.7, 1.5) }
+
+local function spawnBush(ground)
+	local model = Instance.new("Model")
+	model.Name = "Bush"
+	local base = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	local body
+	if game:GetService("ReplicatedStorage").Models:FindFirstChild("Bush") then
+		body = Models.place(model, "Bush", base * CFrame.new(0, -0.2, 0), rng:NextNumber(1.2, 1.5))
+	else
+		body = make(model, "Leaves", Vector3.new(3.6, 3.6, 3.6), base * CFrame.new(0, 1.3, 0), Color3.fromRGB(62, 98, 52), Enum.Material.Grass, false)
+		body.Shape = Enum.PartType.Ball
+	end
+	model.PrimaryPart = body
+	local berries = {}
+	for _, spot in BERRY_SPOTS do
+		local berry = make(model, "Berry", Vector3.new(0.45, 0.45, 0.45), base * CFrame.new(spot * 1.15), Color3.fromRGB(214, 44, 58), Enum.Material.SmoothPlastic, false)
+		berry.Shape = Enum.PartType.Ball
+		table.insert(berries, berry)
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Pick"
+	prompt.ObjectText = "Berries"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = body
+	local bush = { Prompt = prompt, Berries = berries, Bare = false }
+	prompt.Triggered:Connect(function(player)
+		if bush.Bare or not State.isAlive(player) or not State.isRunning() then
+			return
+		end
+		bush.Bare = true
+		prompt.Enabled = false
+		for _, berry in berries do
+			berry.Transparency = 1
+		end
+		State.fx("search", body.Position)
+		Items.drop("Berries", ground + Vector3.new(0, 2, 0), Config.BerriesPerBush)
+	end)
+	table.insert(bushes, bush)
+	model.Parent = folder
+end
+
+local function ripen()
+	for _, bush in bushes do
+		if bush.Bare and rng:NextNumber() < 0.6 then
+			bush.Bare = false
+			bush.Prompt.Enabled = true
+			for _, berry in bush.Berries do
+				berry.Transparency = 0
+			end
+		end
+	end
+end
+
 function Resources.reset()
 	folder:ClearAllChildren()
 	table.clear(felled)
+	table.clear(bushes)
+
+	for i = 1, Config.Bushes do
+		-- A third of them close to the keep, for the first hungry days
+		local near = i <= Config.Bushes / 3
+		local ground = findSpot(near and 64 or 130, near and 125 or 330, 24)
+		if ground then
+			spawnBush(ground)
+		end
+	end
 
 	for i = 1, Config.Trees do
 		local ground = findSpot(62, 345, 26)
@@ -198,6 +270,17 @@ function Resources.reset()
 			local ground = findSpot(batch[2], batch[3], 24)
 			if ground then
 				spawnRock(batch[1], ground).Parent = folder
+			end
+		end
+	end
+
+	-- Only to look at
+	for name, amount in { Fern = 90, Mushrooms = 36 } do
+		for _ = 1, amount do
+			local ground = findSpot(60, 335, 18)
+			if ground then
+				local turned = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+				Models.place(folder, name, turned, rng:NextNumber(0.8, 1.5)).CastShadow = false
 			end
 		end
 	end
@@ -251,6 +334,7 @@ end
 
 -- Every dawn part of what was cut grows back
 function Resources.regrow()
+	ripen()
 	for i = #felled, 1, -1 do
 		local entry = felled[i]
 		if rng:NextNumber() < 0.4 then

@@ -7,6 +7,9 @@ Regional IARC ratings were still pending that evening. The preview showed PEGI 7
 Things that would change it: red bits or wounds, selling anything, alcohol, bad language, jump scares, drawing or writing for others to see, AI chat.
 Roblox's guide: https://create.roblox.com/docs/production/promotion/content-ratings
 
+**Before v0.10.0 is published, look at the form again.** That version adds old guns (crossbow, handgonne, blunderbuss, musket) that players use against wolves, bears and raiders, traps that hurt players, and a scene in which a player kneels and lies down.
+There is still no blood, wound or jump scare, so most answers should stay. The ones to read again: weapons, reactions, and how it is shown (the scene is close up).
+
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
 |---|---|---|

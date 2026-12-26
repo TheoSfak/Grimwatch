@@ -23,28 +23,35 @@ end)
 
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 atmosphere.Parent = Lighting
+local tones = Lighting:FindFirstChildOfClass("ColorGradingEffect")
+if tones then
+	tones.TonemapperPreset = Enum.TonemapperPreset.Default -- Retro made the days grey
+end
 -- No BloomEffect here: with these lights it turned the whole night view white
 local grade = Instance.new("ColorCorrectionEffect")
 grade.Name = "GrimwatchGrade"
 grade.Parent = Lighting
 
 local DAY = {
-	Ambient = Color3.fromRGB(96, 92, 88),
+	Ambient = Color3.fromRGB(124, 120, 116),
 	Outdoor = Color3.fromRGB(132, 128, 120),
-	Brightness = 2.4,
-	Density = 0.27,
-	Fog = Color3.fromRGB(196, 190, 176),
+	Brightness = 2.9,
+	Exposure = 0.45,
+	Density = 0.25,
+	Fog = Color3.fromRGB(204, 206, 200),
 }
 local NIGHT = {
-	Ambient = Color3.fromRGB(28, 33, 50),
-	Outdoor = Color3.fromRGB(38, 46, 70),
-	Brightness = 0.6,
+	Ambient = Color3.fromRGB(50, 60, 92),
+	Outdoor = Color3.fromRGB(70, 86, 130),
+	Brightness = 1.1,
+	Exposure = 0.75,
 	Density = 0.36,
 	Fog = Color3.fromRGB(16, 22, 38),
 }
 
 local nightAmount = 0
 local gloomAmount = 0
+local golden = 0
 
 local function updateLight(dt)
 	local phase = run:GetAttribute("Phase")
@@ -76,6 +83,9 @@ local function updateLight(dt)
 	Lighting.Ambient = DAY.Ambient:Lerp(NIGHT.Ambient, nightAmount)
 	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(NIGHT.Outdoor, nightAmount)
 	Lighting.Brightness = DAY.Brightness + (NIGHT.Brightness - DAY.Brightness) * nightAmount
+	Lighting.ExposureCompensation = DAY.Exposure + (NIGHT.Exposure - DAY.Exposure) * nightAmount
+	-- Golden light in the first and last hours of the day
+	golden = phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
 	local fog = DAY.Fog:Lerp(NIGHT.Fog, nightAmount):Lerp(Color3.fromRGB(10, 10, 16), gloomAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
@@ -124,7 +134,8 @@ local function shadeGloom()
 	end
 	shownGloom = nightAmount
 	for _, entry in gloomParts do
-		entry.Part.Transparency = entry.Layer == 1 and 0.82 - 0.32 * nightAmount or 0.6 - 0.3 * nightAmount
+		entry.Part.Transparency = entry.Layer == 1 and 0.93 - 0.43 * nightAmount or 0.8 - 0.5 * nightAmount
+		entry.Part.Color = Color3.fromRGB(92, 106, 116):Lerp(Color3.fromRGB(12, 11, 18), math.min(nightAmount * 1.6, 1))
 	end
 end
 gloomRadius.Value = run:GetAttribute("WorldRadius") or 140
@@ -281,8 +292,12 @@ local function updateScreen(dt)
 	if hunted then
 		strength = 0.38 + math.sin(os.clock() * 5) * 0.1
 	end
-	local weak = health < 30 and player:GetAttribute("Status") ~= "Dead"
+	local weak = health < 30 and player:GetAttribute("Status") == "Alive"
+	local cold = player:GetAttribute("Status") == "Alive" and math.clamp(((player:GetAttribute("Cold") or 0) - 45) / 55, 0, 1) or 0
 	local pain = math.max(hurtFlash, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
+	if cold * 0.75 > strength then
+		color, strength = Color3.fromRGB(196, 228, 255), cold * 0.75 -- frost creeps in from the edges
+	end
 	if pain > strength then
 		color, strength = Color3.fromRGB(150, 14, 14), pain
 	end
@@ -290,8 +305,9 @@ local function updateScreen(dt)
 		frame.BackgroundColor3 = color
 		frame.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.8)
 	end
+	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount))
 	grade.Brightness = whiteFlash * 0.5
-	grade.Saturation = -0.12 * nightAmount - (hunted and 0.35 or 0) - gloomAmount * 0.4
+	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0) - gloomAmount * 0.4
 	grade.Contrast = 0.06 + 0.06 * nightAmount
 	if shake > 0 then
 		camera.CFrame *= CFrame.Angles(
@@ -345,6 +361,12 @@ local bursts = {
 	place = { Color3.fromRGB(120, 96, 70), 12 },
 	pickup = { Color3.fromRGB(230, 214, 170), 5 },
 	cook = { Color3.fromRGB(220, 220, 220), 12 },
+	search = { Color3.fromRGB(190, 170, 130), 8 },
+	click = { Color3.fromRGB(255, 236, 180), 6 },
+	eat = { Color3.fromRGB(226, 180, 120), 6 },
+	bandage = { Color3.fromRGB(150, 226, 150), 16 },
+	revive = { Color3.fromRGB(255, 224, 140), 60 },
+	bellFall = { Color3.fromRGB(196, 170, 120), 40 },
 }
 
 local function burst(name, position)
@@ -389,7 +411,7 @@ fx.OnClientEvent:Connect(function(name, position)
 	end
 end)
 
--- Fallen and late players watch a living friend until dawn ------------------------------
+-- Late players watch a living friend until dawn ------------------------------
 
 local watched = nil
 

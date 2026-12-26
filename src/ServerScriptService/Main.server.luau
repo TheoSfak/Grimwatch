@@ -20,6 +20,8 @@ local King = require(modules.King)
 local Camp = require(modules.Camp)
 local Crafting = require(modules.Crafting)
 local Children = require(modules.Children)
+local Houses = require(modules.Houses)
+local Wilds = require(modules.Wilds)
 local Structures = require(modules.Structures)
 
 local STEP = 0.2
@@ -137,6 +139,17 @@ local function everyoneLost()
 	return #State.alivePlayers() == 0
 end
 
+-- When nobody is left standing, everyone sees the last one fall before the run ends
+local lostSince = nil
+local function runIsOver()
+	if not everyoneLost() then
+		lostSince = nil
+		return false
+	end
+	lostSince = lostSince or os.clock()
+	return os.clock() - lostSince >= Config.SceneSeconds
+end
+
 -- Runs one phase. Returns false when the run is over.
 local function runPhase(name, seconds, onStep)
 	local endsAt = workspace:GetServerTimeNow() + seconds
@@ -152,9 +165,10 @@ local function runPhase(name, seconds, onStep)
 		guard("Players", PlayerSystem.step, dt)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)
+		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
-		if everyoneLost() then
+		if runIsOver() then
 			return false
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
@@ -196,6 +210,7 @@ local function night()
 	State.fx("nightfall", Vector3.zero)
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
 	guard("Enemies", Enemies.fillWolves)
+	guard("Houses", Houses.nightfall)
 
 	local reached = math.min(number - 1 + passing, Config.TargetNight)
 	local raidNumber = math.floor(reached / Config.RaidEvery)
@@ -234,17 +249,22 @@ local function dawn()
 	guard("Enemies", Enemies.fillGuards)
 	guard("Structures", Structures.dawn)
 	guard("Children", Children.dawn)
+	guard("Houses", Houses.dawn)
 end
 
 local function startRun()
 	State.resetRun()
+	lostSince = nil
+	PlayerSystem.newRun()
 	Items.reset()
 	Camp.reset()
 	Beacon.reset()
 	King.leave()
 	Children.reset() -- first the caves, then the trees around them
+	Enemies.reset() -- before the houses, because some of them are lived in
+	Houses.reset()
 	Resources.reset()
-	Enemies.reset()
+	Wilds.reset()
 	-- Spawning waits, and players can join or leave meanwhile, so look again until all are in
 	local started = {}
 	local found
@@ -300,7 +320,7 @@ while true do
 			won = true
 			break
 		end
-		PlayerSystem.returnFallen()
+		PlayerSystem.spawnWaiting()
 	end
 	finish(won)
 end

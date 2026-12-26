@@ -135,7 +135,7 @@ local function loop(name, placed)
 	audio:Play()
 	return last
 end
-for _, name in { "DayLoop", "NightLoop", "HuntLoop" } do
+for _, name in { "DayLoop", "NightLoop", "RainLoop", "HuntLoop" } do
 	wire(loop(name), output)
 end
 
@@ -172,6 +172,7 @@ local function updateLoops(dt)
 		NightLoop = night and 1 or 0.25,
 		HuntLoop = player:GetAttribute("Hunted") and 1 or 0,
 		FireLoop = 1,
+		RainLoop = run:GetAttribute("Raining") and 1 or 0,
 	}
 	for name, entry in loops do
 		local goal = goals[name] * entry.Full

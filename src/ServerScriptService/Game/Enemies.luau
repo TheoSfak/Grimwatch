@@ -29,7 +29,7 @@ sightParams.RespectCanCollide = true
 
 local function refreshSight()
 	local ignore = { folder, Items.folder }
-	for _, player in State.alivePlayers() do
+	for _, player in Players:GetPlayers() do
 		table.insert(ignore, player.Character)
 	end
 	sightParams.FilterDescendantsInstances = ignore
@@ -157,7 +157,7 @@ end
 function Enemies.count(kind)
 	local total = 0
 	for _, enemy in active do
-		if enemy.Kind == kind and not enemy.Keeper then
+		if enemy.Kind == kind and not enemy.Keeper and not enemy.Camp and not enemy.Pack then
 			total += 1
 		end
 	end
@@ -185,7 +185,8 @@ end
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
 
-function Enemies.damage(model, amount, attacker)
+-- force: how hard a shot throws it back
+function Enemies.damage(model, amount, attacker, force)
 	local enemy = active[model]
 	if not enemy then
 		return
@@ -203,7 +204,7 @@ function Enemies.damage(model, amount, attacker)
 		push = Vector3.new(push.X, 0, push.Z)
 		if push.Magnitude > 0.1 then
 			enemy.Model:SetAttribute("HurtFrom", push.Unit)
-			enemy.Root:ApplyImpulse((push.Unit * (enemy.Kind == "Bear" and 12 or 26) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			enemy.Root:ApplyImpulse((push.Unit * (force or 26) * (enemy.Kind == "Bear" and 0.45 or 1) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
 		end
 	end
 	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
@@ -219,6 +220,9 @@ function Enemies.damage(model, amount, attacker)
 			Items.drop("Coal", at, 1)
 			if enemy.Camp or rng:NextNumber() < 0.5 then
 				Items.drop("Sigil", at, 1)
+			end
+			if rng:NextNumber() < 0.35 then
+				Items.drop("Powder", at, 1)
 			end
 		end
 		die(enemy)
@@ -463,6 +467,24 @@ function Enemies.spawnKeepers(index, info, centre)
 		local enemy = Enemies.spawn(info.Keeper, at, 1 + Config.WolfHealthGrowth * State.get("Night"))
 		enemy.Keeper = index
 		Rigs.collar(enemy.Model, info.Keeper, info.Color)
+	end
+end
+
+-- Something that lives in an old house. It stays close to it
+function Enemies.spawnSquatter(kind, position, house)
+	Enemies.spawn(kind, position, 1 + Config.WolfHealthGrowth * State.get("Night")).Camp = house
+end
+
+-- Wolves that come to a loud noise. They run straight to it
+function Enemies.spawnPack(position, noise)
+	local enemy = Enemies.spawn("Wolf", position, 1 + Config.WolfHealthGrowth * State.get("Night"))
+	enemy.Pack = true
+	enemy.Home = noise
+	enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
+	local target = nearestPlayer(noise, 60, false)
+	if target then
+		enemy.Angry = target
+		enemy.AngryUntil = os.clock() + 25
 	end
 end
 

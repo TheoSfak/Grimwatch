@@ -656,7 +656,7 @@ local function refreshUI()
 				end
 			end
 			if recipe.Kind == "Kit" or recipe.Kind == "Place" then
-				local kitCount = getNumberAttr(localPlayer, "Kit_" .. recipe.Id, 0)
+				local kitCount = getNumberAttr(localPlayer, (Config.Items[recipe.Id] and "Inv_" or "Kit_") .. recipe.Id, 0)
 				if kitCount > 0 then
 					suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
 				end
@@ -757,7 +757,7 @@ localPlayer.AttributeChanged:Connect(function(attrName: string)
 		end
 		return
 	end
-	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" then
+	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" or attrName == "Inv_Bandage" or attrName == "Inv_Medkit" then
 		scheduleRefresh()
 	end
 end)

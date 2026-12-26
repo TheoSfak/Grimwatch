@@ -146,6 +146,29 @@ local function lanternHits()
 	return nil
 end
 
+local function stagger(from)
+	local now = os.clock()
+	king.StaggerUntil = now + stats.StaggerSeconds
+	king.RetreatUntil = king.StaggerUntil + 4
+	king.ImmuneUntil = king.RetreatUntil + 3
+	king.FleeFrom = Vector3.new(from.X, 0, from.Z)
+	setHunted(nil)
+	State.fx("stagger", king.Root.Position)
+end
+
+-- The big guns stop him too, for a moment. Nothing kills him
+function King.shot(from, way, range)
+	if not king or os.clock() < king.ImmuneUntil then
+		return
+	end
+	local offset = king.Root.Position - from
+	local along = offset:Dot(way)
+	if along > 0 and along < range and (offset - way * along).Magnitude < 4.5 then
+		stagger(from)
+		State.notify("The shot staggers him!", "good")
+	end
+end
+
 function King.step()
 	if spawnAt and os.clock() >= spawnAt then
 		spawnAt = nil
@@ -172,14 +195,8 @@ function King.step()
 
 	local holder = lanternHits()
 	if holder then
-		king.StaggerUntil = now + stats.StaggerSeconds
-		king.RetreatUntil = king.StaggerUntil + 4
-		king.ImmuneUntil = king.RetreatUntil + 3
-		local origin = State.rootOf(holder).Position
-		king.FleeFrom = Vector3.new(origin.X, 0, origin.Z)
+		stagger(State.rootOf(holder).Position)
 		holder:SetAttribute("Lantern", math.max(holder:GetAttribute("Lantern") - Config.Player.LanternStaggerCost, 0))
-		setHunted(nil)
-		State.fx("stagger", at)
 		State.notify("The light staggers him. Run!", "good", holder)
 		return
 	end

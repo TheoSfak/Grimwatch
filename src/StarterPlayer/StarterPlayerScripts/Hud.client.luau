@@ -453,12 +453,12 @@ teammatesLayout.SortOrder = Enum.SortOrder.LayoutOrder
 teammatesLayout.Padding = UDim.new(0, 4)
 teammatesLayout.Parent = teammatesContainer
 
--- 3 & 5: Bottom centre container (Satchel popup + Place buttons + Bottom bar)
+-- 3 & 5: Bottom centre container (noise + bottom bar). The open bag is in Bag.client.luau
 local bottomCenterStack = Instance.new("Frame")
 bottomCenterStack.BackgroundTransparency = 1
 bottomCenterStack.AnchorPoint = Vector2.new(0.5, 1)
 bottomCenterStack.Position = UDim2.new(0.5, 0, 1, -8)
-bottomCenterStack.Size = UDim2.fromOffset(316, 0)
+bottomCenterStack.Size = UDim2.fromOffset(384, 0)
 bottomCenterStack.AutomaticSize = Enum.AutomaticSize.Y
 bottomCenterStack.ZIndex = 10
 bottomCenterStack.Parent = rootFrame
@@ -471,82 +471,28 @@ bottomStackLayout.SortOrder = Enum.SortOrder.LayoutOrder
 bottomStackLayout.Padding = UDim.new(0, 6)
 bottomStackLayout.Parent = bottomCenterStack
 
--- Satchel item list popup
-local satchelPopup = makePanel(bottomCenterStack, {
-	Size = UDim2.fromOffset(224, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	LayoutOrder = 1,
+-- How much noise hangs in the air here. Only shown when it matters
+local noisePanel, noiseStroke = makePanel(bottomCenterStack, {
+	Size = UDim2.fromOffset(190, 24),
+	LayoutOrder = 2,
 	Visible = false,
-	ZIndex = 12,
 })
-addPadding(satchelPopup, 8, 10, 8, 10)
-
-local satchelPopupLayout = Instance.new("UIListLayout")
-satchelPopupLayout.FillDirection = Enum.FillDirection.Vertical
-satchelPopupLayout.SortOrder = Enum.SortOrder.LayoutOrder
-satchelPopupLayout.Padding = UDim.new(0, 4)
-satchelPopupLayout.Parent = satchelPopup
-
-makeLabel(satchelPopup, {
-	Font = FONT_HEAD,
-	Text = "Satchel",
-	TextSize = 14,
-	TextColor = C_EMBER,
-	Size = UDim2.new(1, 0, 0, 18),
-	LayoutOrder = 0,
+local noiseTrack, noiseFill = makeBar(noisePanel, {
+	Size = UDim2.new(1, -12, 0, 5),
+	Position = UDim2.new(0, 6, 1, -8),
+	FillColor = C_EMBER,
+	InitialScale = 0,
 })
-
-local satchelEmptyLabel = makeLabel(satchelPopup, {
-	Font = FONT_BODY,
-	Text = "Empty",
-	TextSize = 12,
-	TextColor = C_TEXT_DIM,
-	Size = UDim2.new(1, 0, 0, 16),
-	LayoutOrder = 99,
+local noiseLbl = makeLabel(noisePanel, {
+	Text = "Noise",
+	TextSize = 11,
+	XAlign = Enum.TextXAlignment.Center,
+	Size = UDim2.new(1, 0, 0, 15),
 })
-
-local satchelItemRows = {}
-for idx, itemId in ipairs(Config.ItemOrder) do
-	local itemInfo = Config.Items[itemId]
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 18)
-	row.LayoutOrder = idx
-	row.Visible = false
-	row.Parent = satchelPopup
-
-	local swatch = Instance.new("Frame")
-	swatch.BackgroundColor3 = (itemInfo and itemInfo.Color) or C_BORDER
-	swatch.BorderSizePixel = 0
-	swatch.AnchorPoint = Vector2.new(0, 0.5)
-	swatch.Position = UDim2.new(0, 0, 0.5, 0)
-	swatch.Size = UDim2.fromOffset(10, 10)
-	addCorner(swatch, 3)
-	swatch.Parent = row
-
-	makeLabel(row, {
-		Font = FONT_BODY,
-		Text = (itemInfo and itemInfo.Name) or itemId,
-		TextSize = 12,
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.new(1, -56, 1, 0),
-	})
-
-	local countLbl = makeLabel(row, {
-		Font = FONT_BODY,
-		Text = "x0",
-		TextSize = 12,
-		XAlign = Enum.TextXAlignment.Right,
-		Position = UDim2.new(1, -40, 0, 0),
-		Size = UDim2.fromOffset(40, 18),
-	})
-
-	satchelItemRows[itemId] = { Row = row, Count = countLbl }
-end
 
 -- Bottom centre main bar
 local bottomBar = makePanel(bottomCenterStack, {
-	Size = UDim2.new(1, 0, 0, 88),
+	Size = UDim2.new(1, 0, 0, 96),
 	LayoutOrder = 3,
 })
 addPadding(bottomBar, 7, 8, 7, 8)
@@ -560,7 +506,7 @@ vitalsRow.Parent = bottomBar
 -- Health bar
 local healthBox = Instance.new("Frame")
 healthBox.BackgroundTransparency = 1
-healthBox.Size = UDim2.new(0.49, 0, 1, 0)
+healthBox.Size = UDim2.new(0.36, 0, 1, 0)
 healthBox.Parent = vitalsRow
 
 local healthTrack, healthFill = makeBar(healthBox, {
@@ -580,8 +526,8 @@ local healthText = makeLabel(healthTrack, {
 -- Hunger bar
 local hungerBox = Instance.new("Frame")
 hungerBox.BackgroundTransparency = 1
-hungerBox.Size = UDim2.new(0.49, 0, 1, 0)
-hungerBox.Position = UDim2.fromScale(0.51, 0)
+hungerBox.Size = UDim2.new(0.3, 0, 1, 0)
+hungerBox.Position = UDim2.fromScale(0.38, 0)
 hungerBox.Parent = vitalsRow
 
 local hungerTrack, hungerFill = makeBar(hungerBox, {
@@ -598,10 +544,38 @@ local hungerText = makeLabel(hungerTrack, {
 	ZIndex = 3,
 })
 
--- Loadout row: Axe, Sword, Lantern, Satchel
+-- Warmth bar: full is warm, empty is frozen
+local warmBox = Instance.new("Frame")
+warmBox.BackgroundTransparency = 1
+warmBox.Size = UDim2.new(0.3, 0, 1, 0)
+warmBox.Position = UDim2.fromScale(0.7, 0)
+warmBox.Parent = vitalsRow
+local warmTrack, warmFill = makeBar(warmBox, {
+	Size = UDim2.fromScale(1, 1),
+	FillColor = C_EMBER,
+	InitialScale = 1,
+})
+local warmText = makeLabel(warmTrack, {
+	Font = FONT_BODY,
+	Text = "Warm",
+	TextSize = 12,
+	XAlign = Enum.TextXAlignment.Center,
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 3,
+})
+
+-- Stamina: a thin line under the bars
+local _, staminaFill = makeBar(bottomBar, {
+	Position = UDim2.fromOffset(0, 26),
+	Size = UDim2.new(1, 0, 0, 5),
+	FillColor = Color3.fromRGB(196, 206, 120),
+	InitialScale = 1,
+})
+
+-- Loadout row: Axe, Sword, Gun, Lantern, Bag
 local loadoutRow = Instance.new("Frame")
 loadoutRow.BackgroundTransparency = 1
-loadoutRow.Position = UDim2.fromOffset(0, 28)
+loadoutRow.Position = UDim2.fromOffset(0, 36)
 loadoutRow.Size = UDim2.new(1, 0, 0, 46)
 loadoutRow.Parent = bottomBar
 
@@ -622,16 +596,46 @@ local axeBtn, axeStroke = makeButton(loadoutRow, {
 
 local swordBtn, swordStroke = makeButton(loadoutRow, {
 	Text = "Sword",
-	Size = UDim2.fromOffset(68, 46),
+	Size = UDim2.fromOffset(64, 46),
 	Font = FONT_HEAD,
 	TextSize = 14,
 	LayoutOrder = 2,
 })
 
+local gunBtn, gunStroke = makeButton(loadoutRow, {
+	Text = "",
+	Size = UDim2.fromOffset(84, 46),
+	LayoutOrder = 3,
+	Visible = false,
+})
+local gunNameLbl = makeLabel(gunBtn, {
+	Font = FONT_HEAD,
+	Text = "Gun",
+	TextSize = 13,
+	XAlign = Enum.TextXAlignment.Center,
+	Position = UDim2.fromOffset(0, 4),
+	Size = UDim2.new(1, 0, 0, 16),
+	Truncate = Enum.TextTruncate.AtEnd,
+})
+local gunAmmoLbl = makeLabel(gunBtn, {
+	Text = "0",
+	TextSize = 12,
+	TextColor = C_EMBER,
+	XAlign = Enum.TextXAlignment.Center,
+	Position = UDim2.fromOffset(0, 20),
+	Size = UDim2.new(1, 0, 0, 14),
+})
+local _, gunLoadFill = makeBar(gunBtn, {
+	Size = UDim2.new(1, -12, 0, 5),
+	Position = UDim2.new(0, 6, 1, -8),
+	FillColor = C_GOOD,
+	InitialScale = 1,
+})
+
 local lanternBtn, lanternStroke = makeButton(loadoutRow, {
 	Text = "",
-	Size = UDim2.fromOffset(82, 46),
-	LayoutOrder = 3,
+	Size = UDim2.fromOffset(76, 46),
+	LayoutOrder = 4,
 })
 addPadding(lanternBtn, 4, 6, 5, 6)
 local lanternBtnTitle = makeLabel(lanternBtn, {
@@ -659,13 +663,13 @@ local _, lanternChargeFill = makeBar(lanternBtn, {
 
 local satchelBtn, satchelStroke = makeButton(loadoutRow, {
 	Text = "",
-	Size = UDim2.fromOffset(68, 46),
-	LayoutOrder = 4,
+	Size = UDim2.fromOffset(60, 46),
+	LayoutOrder = 5,
 })
 makeLabel(satchelBtn, {
 	Font = FONT_HEAD,
-	Text = "Satchel",
-	TextSize = 13,
+	Text = "Bag",
+	TextSize = 14,
 	XAlign = Enum.TextXAlignment.Center,
 	Position = UDim2.fromOffset(0, 4),
 	Size = UDim2.new(1, 0, 0, 16),
@@ -705,7 +709,7 @@ local touchAuxRow = Instance.new("Frame")
 touchAuxRow.BackgroundTransparency = 1
 touchAuxRow.AnchorPoint = Vector2.new(1, 1)
 touchAuxRow.Position = UDim2.new(1, -10, 1, -140)
-touchAuxRow.Size = UDim2.fromOffset(214, 54)
+touchAuxRow.Size = UDim2.fromOffset(276, 54)
 touchAuxRow.Parent = touchCluster
 
 local touchAuxLayout = Instance.new("UIListLayout")
@@ -714,6 +718,13 @@ touchAuxLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 touchAuxLayout.SortOrder = Enum.SortOrder.LayoutOrder
 touchAuxLayout.Padding = UDim.new(0, 6)
 touchAuxLayout.Parent = touchAuxRow
+
+local runTouchBtn, runTouchStroke = makeButton(touchAuxRow, {
+	Text = "Run",
+	TextSize = 14,
+	Size = UDim2.fromOffset(56, 54),
+	LayoutOrder = 0,
+})
 
 local lanternTouchBtn = makeButton(touchAuxRow, {
 	Text = "Lantern",
@@ -754,11 +765,14 @@ keyHintsGrid.Parent = keyHintsPanel
 
 local KEY_HINTS = {
 	"LMB Swing",
+	"Shift Run",
 	"1 Axe",
 	"2 Sword",
+	"3 Gun",
 	"F Lantern",
+	"Tab Bag",
 	"Q Eat",
-	"B Bandage",
+	"B Heal",
 	"G Build",
 	"H Pick up",
 	"M Map",
@@ -879,7 +893,7 @@ addPadding(downCard, 12, 14, 12, 14)
 
 local downTitleLbl = makeLabel(downCard, {
 	Font = FONT_HEAD,
-	Text = "You are down",
+	Text = "",
 	TextSize = 22,
 	TextColor = C_DANGER_BRIGHT,
 	XAlign = Enum.TextXAlignment.Center,
@@ -1034,13 +1048,13 @@ local function updateTeammateRow(otherPlayer)
 
 	if status == "Dead" then
 		entry.Fill.Size = UDim2.fromScale(0, 1)
-		entry.State.Text = "DEAD"
+		entry.State.Text = "..."
 		entry.State.TextColor3 = C_TEXT_DIM
 		entry.State.Visible = true
 	elseif status == "Downed" then
 		entry.Fill.Size = UDim2.fromScale(pct, 1)
 		entry.Fill.BackgroundColor3 = C_DANGER
-		entry.State.Text = "DOWN"
+		entry.State.Text = "FALLEN"
 		entry.State.TextColor3 = C_DANGER_BRIGHT
 		entry.State.Visible = true
 	else
@@ -1135,6 +1149,35 @@ local function updateVitalsAndLoadout()
 
 	hungerFill.Size = UDim2.fromScale(maxHunger > 0 and math.clamp(hunger / maxHunger, 0, 1) or 0, 1)
 	hungerText.Text = string.format("Food %d", math.floor(hunger + 0.5))
+	hungerText.TextColor3 = hunger < 25 and C_DANGER_BRIGHT or C_TEXT
+
+	local warmth = 100 - getNumberAttr(localPlayer, "Cold", 0)
+	warmFill.Size = UDim2.fromScale(math.clamp(warmth / 100, 0, 1), 1)
+	warmFill.BackgroundColor3 = Color3.fromRGB(110, 176, 230):Lerp(C_EMBER, math.clamp(warmth / 100, 0, 1))
+	warmText.Text = warmth < 1 and "Freezing!" or warmth < 100 - Config.Cold.Slow and "Cold" or "Warm"
+	warmText.TextColor3 = warmth < 100 - Config.Cold.Slow and Color3.fromRGB(190, 226, 255) or C_TEXT
+
+	staminaFill.Size = UDim2.fromScale(math.clamp(getNumberAttr(localPlayer, "Stamina", 100) / 100, 0, 1), 1)
+	runTouchStroke.Color = getBoolAttr(localPlayer, "Sprinting", false) and C_EMBER or C_BORDER
+
+	local noise = getNumberAttr(localPlayer, "Noise", 0)
+	noisePanel.Visible = noise >= 25
+	noiseFill.Size = UDim2.fromScale(math.clamp(noise / 100, 0, 1), 1)
+	noiseLbl.Text = noise >= 70 and "The wolves hear you!" or "You are loud"
+	noiseLbl.TextColor3 = noise >= 70 and C_DANGER_BRIGHT or C_TEXT_DIM
+	noiseStroke.Color = noise >= 70 and C_DANGER or C_BORDER
+
+	local gun = Config.Guns[getStringAttr(localPlayer, "Gun", "")]
+	gunBtn.Visible = gun ~= nil
+	if gun then
+		local ammo = getNumberAttr(localPlayer, "Kit_" .. gun.Ammo, 0)
+		gunNameLbl.Text = gun.Name
+		gunAmmoLbl.Text = ammo .. " " .. Config.AmmoNames[gun.Ammo]
+		gunAmmoLbl.TextColor3 = ammo > 0 and C_EMBER or C_DANGER_BRIGHT
+		gunStroke.Color = equipped == "Gun" and C_EMBER or C_BORDER
+		gunStroke.Thickness = equipped == "Gun" and 2 or 1
+	end
+	swingTouchBtn.TextColor3 = C_TEXT
 
 	lanternChargeFill.Size = UDim2.fromScale(maxLantern > 0 and math.clamp(lantern / maxLantern, 0, 1) or 0, 1)
 	lanternChargeFill.BackgroundColor3 = lanternOn and C_CYAN or C_EMBER
@@ -1171,31 +1214,13 @@ local function updateVitalsAndLoadout()
 	end
 
 	satchelCountLbl.Text = string.format("%d/%d", satchelUsed, satchelCap)
-	satchelStroke.Color = satchelPopup.Visible and C_EMBER or C_BORDER
-end
-
-local function updateSatchelContents()
-	local anyItems = false
-	for _, itemId in ipairs(Config.ItemOrder) do
-		local count = getNumberAttr(localPlayer, "Inv_" .. itemId, 0)
-		local entry = satchelItemRows[itemId]
-		if entry then
-			if count > 0 then
-				anyItems = true
-				entry.Row.Visible = true
-				entry.Count.Text = "x" .. tostring(count)
-			else
-				entry.Row.Visible = false
-			end
-		end
-	end
-	satchelEmptyLabel.Visible = not anyItems
+	satchelStroke.Color = satchelUsed >= satchelCap and C_DANGER or C_BORDER
 end
 
 local function updateKits()
-	local bandageCount = getNumberAttr(localPlayer, "Kit_Bandage", 0)
+	local bandageCount = getNumberAttr(localPlayer, "Inv_Bandage", 0) + getNumberAttr(localPlayer, "Inv_Medkit", 0)
 
-	bandageTouchBtn.Text = string.format("Bandage\n%d", bandageCount)
+	bandageTouchBtn.Text = string.format("Heal\n%d", bandageCount)
 	bandageTouchBtn.TextColor3 = bandageCount > 0 and C_TEXT or C_TEXT_DIM
 
 end
@@ -1231,29 +1256,20 @@ local function updateVow()
 	vowPanel.Visible = true
 end
 
+-- Falling has its own scene in Fallen.client.luau. This is only for people who joined at night
 local function updateStatusOverlay()
 	local status = getStringAttr(localPlayer, "Status", "Alive")
-	-- A fallen player watches a friend, so keep the view and the messages clear
-	downOverlay.BackgroundTransparency = status == "Dead" and 0.85 or 0.45
-	downCard.Position = UDim2.fromScale(0.5, status == "Dead" and 0.72 or 0.46)
-	if status == "Downed" then
-		downTitleLbl.Text = "You are down"
-		downTitleLbl.TextColor3 = C_DANGER_BRIGHT
-		local endsAt = getNumberAttr(localPlayer, "DownedEndsAt", 0)
-		local rem = endsAt > 0 and math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow())) or 0
-		downSubLbl.Text = string.format("%ds remaining", rem)
-		downSubLbl.Visible = true
-		downOverlay.Visible = true
-	elseif status == "Dead" then
-		downTitleLbl.Text = "You will return at dawn"
-		downTitleLbl.TextColor3 = C_TEXT
-		local friend = getStringAttr(localPlayer, "Watching", "")
-		downSubLbl.Text = "Watching " .. friend
-		downSubLbl.Visible = friend ~= ""
-		downOverlay.Visible = true
-	else
-		downOverlay.Visible = false
-	end
+	local phase = getStringAttr(RunState, "Phase", "Waiting")
+	bottomBar.Visible = status == "Alive"
+	keyHintsPanel.Visible = status == "Alive" and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+	downOverlay.Visible = status == "Dead" and phase == "Night"
+	downOverlay.BackgroundTransparency = 0.85
+	downCard.Position = UDim2.fromScale(0.5, 0.72)
+	downTitleLbl.Text = "You arrive with the dawn"
+	downTitleLbl.TextColor3 = C_TEXT
+	local friend = getStringAttr(localPlayer, "Watching", "")
+	downSubLbl.Text = "Watching " .. friend
+	downSubLbl.Visible = friend ~= ""
 end
 
 local function updateScale()
@@ -1280,7 +1296,7 @@ end
 local function updateLayoutMode()
 	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	touchCluster.Visible = isTouch
-	keyHintsPanel.Visible = not isTouch
+	keyHintsPanel.Visible = not isTouch and getStringAttr(localPlayer, "Status", "Alive") == "Alive"
 	updateScale()
 	-- On a phone the build buttons take the place of the bottom bar
 	local building = isTouch and localPlayer:GetAttribute("Building") == true
@@ -1375,8 +1391,15 @@ lanternBtn.Activated:Connect(function()
 end)
 
 satchelBtn.Activated:Connect(function()
-	satchelPopup.Visible = not satchelPopup.Visible
-	satchelStroke.Color = satchelPopup.Visible and C_EMBER or C_BORDER
+	localPlayer:SetAttribute("BagToggle", getNumberAttr(localPlayer, "BagToggle", 0) + 1)
+end)
+
+gunBtn.Activated:Connect(function()
+	ActionRemote:FireServer("Equip", "Gun")
+end)
+
+runTouchBtn.Activated:Connect(function()
+	ActionRemote:FireServer("Sprint", not getBoolAttr(localPlayer, "Sprinting", false))
 end)
 
 lanternTouchBtn.Activated:Connect(function()
@@ -1388,7 +1411,7 @@ eatTouchBtn.Activated:Connect(function()
 end)
 
 bandageTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Bandage")
+	ActionRemote:FireServer("Heal")
 end)
 
 for i = 1, 2 do
@@ -1441,6 +1464,7 @@ RunState:GetAttributeChangedSignal("Phase"):Connect(function()
 	if phase == "Day" or phase == "Waiting" then
 		endScreen.Visible = false
 	end
+	updateStatusOverlay()
 end)
 
 for _, attrName in ipairs({ "BellOpen", "BellVotes", "BellNeeded" }) do
@@ -1462,6 +1486,13 @@ local playerLoadoutAttrs = {
 	"HasSword",
 	"SatchelCap",
 	"SatchelUsed",
+	"Cold",
+	"Stamina",
+	"Sprinting",
+	"Noise",
+	"Gun",
+	"Kit_Bolt",
+	"Kit_Shot",
 }
 for _, attrName in ipairs(playerLoadoutAttrs) do
 	localPlayer:GetAttributeChangedSignal(attrName):Connect(updateVitalsAndLoadout)
@@ -1469,15 +1500,11 @@ end
 
 localPlayer:GetAttributeChangedSignal("Hunted"):Connect(updateTopBlock)
 
-for _, itemId in ipairs(Config.ItemOrder) do
-	localPlayer:GetAttributeChangedSignal("Inv_" .. itemId):Connect(updateSatchelContents)
-end
-
-for _, kitAttr in ipairs({ "Kit_Bandage" }) do
+for _, kitAttr in ipairs({ "Inv_Bandage", "Inv_Medkit" }) do
 	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
 end
 
-for _, statusAttr in ipairs({ "Status", "DownedEndsAt", "Watching" }) do
+for _, statusAttr in ipairs({ "Status", "Watching" }) do
 	localPlayer:GetAttributeChangedSignal(statusAttr):Connect(updateStatusOverlay)
 end
 
@@ -1498,7 +1525,6 @@ updateLayoutMode()
 updateTopBlock()
 updateBell()
 updateVitalsAndLoadout()
-updateSatchelContents()
 updateKits()
 updateVow()
 updateStatusOverlay()
@@ -1519,10 +1545,10 @@ task.spawn(function()
 			vowCountdownLbl.Text = string.format("%ds", vowRem)
 		end
 
-		if downOverlay.Visible and getStringAttr(localPlayer, "Status", "Alive") == "Downed" then
-			local downEndsAt = getNumberAttr(localPlayer, "DownedEndsAt", 0)
-			local downRem = downEndsAt > 0 and math.max(0, math.ceil(downEndsAt - now)) or 0
-			downSubLbl.Text = string.format("%ds remaining", downRem)
+		if gunBtn.Visible then
+			local left = getNumberAttr(localPlayer, "ReloadEnds", 0) - now
+			local whole = math.max(getNumberAttr(localPlayer, "ReloadFor", 1), 0.1)
+			gunLoadFill.Size = UDim2.fromScale(1 - math.clamp(left / whole, 0, 1), 1)
 		end
 
 		if endScreen.Visible then

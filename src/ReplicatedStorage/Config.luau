@@ -32,42 +32,79 @@ Config.Fuel = { Log = 12, Coal = 30 }
 Config.Player = {
 	MaxHealth = 100,
 	MaxHunger = 100,
-	HungerDrain = 0.3,
+	StartHunger = 70,
+	HungerDrain = 0.34,
 	StarveDamage = 2,
-	RegenPerSecond = 1, -- only while hunger is above RegenHunger
-	RegenHunger = 50,
-	DownedSeconds = 30,
-	ReviveHealth = 40,
+	RegenPerSecond = 0.7, -- only while hunger is above RegenHunger
+	RegenHunger = 55,
 	LanternMax = 100,
+	LanternStart = 45,
 	LanternDrain = 3,
 	LanternRecharge = 12,
 	LanternStaggerCost = 20,
 }
 
-Config.SatchelTiers = { 6, 12, 20 }
+-- Nobody comes back on their own. A friend has to reach the body with a bandage or a medkit,
+-- and when nobody is left standing the run is over.
+Config.SceneSeconds = 4.6 -- how long the death scene lasts before the spirit rises, or the run ends
+Config.Spirit = { Leash = 150, Warmth = 14 } -- how far it can fly from the body, and who it keeps warm
 
--- Items that use satchel space
-Config.Items = {
-	Log = { Name = "Log", Color = Color3.fromRGB(134, 92, 56) },
-	Coal = { Name = "Coal", Color = Color3.fromRGB(45, 45, 52) },
-	Iron = { Name = "Iron", Color = Color3.fromRGB(150, 158, 170) },
-	Pelt = { Name = "Pelt", Color = Color3.fromRGB(120, 104, 92) },
-	RawMeat = { Name = "Raw Meat", Color = Color3.fromRGB(196, 74, 74) },
-	CookedMeat = { Name = "Cooked Meat", Color = Color3.fromRGB(150, 84, 44) },
-	Sigil = { Name = "Oath Sigil", Color = Color3.fromRGB(196, 60, 60) }, -- dropped by the Oathbroken
-	Turnip = { Name = "Turnip", Color = Color3.fromRGB(196, 150, 190) },
-	Stew = { Name = "Stew", Color = Color3.fromRGB(190, 120, 60) },
+-- Nights outside the light, and rain, make people cold. At 100 they freeze
+Config.Cold = {
+	Night = 2.2, -- per second
+	Lantern = 0.4, -- share that is left with a burning lantern in hand
+	Cloak = 0.5, -- share that is left with the cloak
+	Rain = 1.3, -- added in the rain
+	Warm = 14, -- lost per second in the light of a fire
+	Day = 4, -- lost per second on a dry day
+	Roof = 1.5, -- lost per second under a roof
+	Slow = 60, -- from here on they walk slower
+	SlowBy = 0.82,
+	Damage = 3, -- per second at 100
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "Sigil", "RawMeat", "CookedMeat", "Turnip", "Stew" }
-Config.StockItems = { "Log", "Coal", "Iron", "Pelt", "Sigil" }
+-- Noise gathers where it is made. At 100 a wolf pack comes to that place
+Config.Noise = { Merge = 45, Fade = 1.6, Rest = 45, Pack = 2, Chop = 4, Mine = 5, Trap = 45 }
+Config.Rain = { First = { 150, 330 }, Every = { 260, 520 }, Seconds = { 55, 85 }, Warning = 12, Misfire = 0.35 }
+Config.Sprint = { Speed = 23, Drain = 15, Gain = 11, Again = 25 } -- stamina per second, and how much it takes to start again
+
+Config.SatchelTiers = { 8, 14, 22 }
+
+-- Everything that takes a slot in the bag
+Config.Items = {
+	Log = { Name = "Log", Color = Color3.fromRGB(134, 92, 56), Info = "Feeds the fire, and builds almost everything" },
+	Coal = { Name = "Coal", Color = Color3.fromRGB(70, 70, 82), Info = "Burns longer than a log" },
+	Iron = { Name = "Iron", Color = Color3.fromRGB(150, 158, 170), Info = "For tools, armour and guns" },
+	Pelt = { Name = "Pelt", Color = Color3.fromRGB(150, 118, 92), Info = "For bandages, bags and warm clothes" },
+	Powder = { Name = "Black Powder", Color = Color3.fromRGB(110, 96, 120), Info = "For guns. Found in old houses" },
+	Sigil = { Name = "Oath Sigil", Color = Color3.fromRGB(214, 60, 60), Info = "Dropped by the Oathbroken. For the best gear", Rare = true },
+	Bandage = { Name = "Bandage", Color = Color3.fromRGB(226, 214, 180), Info = "Heals 40 health, or brings back a fallen friend" },
+	Medkit = { Name = "Medkit", Color = Color3.fromRGB(110, 190, 110), Info = "Heals everything, or brings a friend back strong", Rare = true },
+	Berries = { Name = "Berries", Color = Color3.fromRGB(206, 66, 74), Info = "A small bite. Grows on bushes" },
+	RawMeat = { Name = "Raw Meat", Color = Color3.fromRGB(206, 84, 84), Info = "Roast it over a fire first, or it makes you ill" },
+	CookedMeat = { Name = "Cooked Meat", Color = Color3.fromRGB(176, 104, 54), Info = "A warm meal" },
+	Turnip = { Name = "Turnip", Color = Color3.fromRGB(196, 150, 190), Info = "Good in a stew" },
+	Bread = { Name = "Bread", Color = Color3.fromRGB(206, 156, 92), Info = "Old, but it fills you" },
+	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
+}
+Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
+Config.StockItems = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil" }
 
 Config.Food = {
+	Berries = { Hunger = 10, Health = 0 },
 	RawMeat = { Hunger = 15, Health = -10 },
-	CookedMeat = { Hunger = 45, Health = 5 },
+	CookedMeat = { Hunger = 45, Health = 8, Warmth = 25 },
 	Turnip = { Hunger = 20, Health = 0 },
-	Stew = { Hunger = 100, Health = 40 }, -- one meat and one turnip in the Cook Pot
+	Bread = { Hunger = 35, Health = 0 },
+	Stew = { Hunger = 100, Health = 40, Warmth = 100 }, -- one meat and one turnip in the Cook Pot
 }
-Config.EatOrder = { "Stew", "CookedMeat", "Turnip", "RawMeat" }
+Config.EatOrder = { "Stew", "CookedMeat", "Bread", "Turnip", "Berries", "RawMeat" }
+-- Health for yourself, health of the friend you bring back, and how long that takes
+Config.Heal = {
+	Bandage = { Health = 40, Revive = 35 },
+	Medkit = { Health = 100, Revive = 85 },
+}
+Config.HealOrder = { "Bandage", "Medkit" }
+Config.ReviveSeconds = 3.5
 
 -- The Craft Table. Costs are paid from the shared stockpile.
 -- What it costs to raise the table to level 2, 3, 4 and 5
@@ -82,12 +119,15 @@ Config.TableUpgrades = {
 Config.Recipes = {
 	{ Id = "Map", Level = 1, Kind = "Build", Max = 1, Name = "Map", Info = "Shows the land and your friends", Cost = { Log = 3 } },
 	{ Id = "TorchStake", Level = 1, Kind = "Place", Max = 12, Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
-	{ Id = "Bandage", Level = 1, Kind = "Kit", Name = "Bandage", Info = "Heals 50 health", Cost = { Pelt = 1 } },
+	{ Id = "Bandage", Level = 1, Kind = "Kit", Name = "Bandage", Info = "Heals 40, or revives a friend", Cost = { Pelt = 1 } },
 	{ Id = "BedStraw", Level = 1, Kind = "Place", Max = 1, Name = "Straw Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 20 } },
 	{ Id = "Snare", Level = 1, Kind = "Place", Max = 4, Name = "Snare", Info = "Catches 1 raw meat every dawn", Cost = { Log = 5 } },
 
 	{ Id = "Sword", Level = 2, Kind = "Gear", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
-	{ Id = "Satchel2", Level = 2, Kind = "Gear", Name = "Large Satchel", Info = "Carry 12 items", Cost = { Pelt = 3, Iron = 4 } },
+	{ Id = "Satchel2", Level = 2, Kind = "Gear", Name = "Large Satchel", Info = "14 slots in your bag", Cost = { Pelt = 3, Iron = 4 } },
+	{ Id = "Cloak", Level = 2, Kind = "Gear", Name = "Fur Cloak", Info = "The cold bites half as fast", Cost = { Pelt = 5 } },
+	{ Id = "Crossbow", Level = 2, Kind = "Gear", Name = "Crossbow", Info = "Quiet, and it reaches far. Needs bolts", Cost = { Log = 8, Iron = 6 } },
+	{ Id = "Bolt", Level = 2, Kind = "Kit", Gives = 6, Name = "6 Bolts", Info = "For the crossbow", Cost = { Log = 1, Iron = 1 } },
 	{ Id = "FarmPlot", Level = 2, Kind = "Place", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
 	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 40, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
 	{ Id = "Trap", Level = 2, Kind = "Place", Max = 16, Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
@@ -99,8 +139,11 @@ Config.Recipes = {
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
 	{ Id = "CookPot", Level = 3, Kind = "Build", Max = 1, Name = "Cook Pot", Info = "Cook stew from meat and turnips", Cost = { Log = 15, Iron = 10 } },
-	{ Id = "Axe2", Level = 3, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 8 } },
-	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "Carry 20 items", Cost = { Pelt = 7, Iron = 9 } },
+	{ Id = "Axe2", Level = 2, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 7 } },
+	{ Id = "Medkit", Level = 3, Kind = "Kit", Name = "Medkit", Info = "Heals all, or revives a friend strong", Cost = { Pelt = 4, Iron = 2, Coal = 1 } },
+	{ Id = "Handgonne", Level = 3, Kind = "Gear", Name = "Handgonne", Info = "A loud iron tube that kicks. Needs shot", Cost = { Log = 6, Iron = 12, Powder = 2 } },
+	{ Id = "Shot", Level = 3, Kind = "Kit", Gives = 5, Name = "5 Shot", Info = "For every powder gun", Cost = { Iron = 1, Powder = 1 } },
+	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "22 slots in your bag", Cost = { Pelt = 7, Iron = 9 } },
 	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
 	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
 	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 40, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
@@ -109,13 +152,18 @@ Config.Recipes = {
 	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
 	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
+	{ Id = "Axe3", Level = 4, Kind = "Gear", After = "Axe2", Name = "Black Broadaxe", Info = "Cleaves two enemies, fells trees in two blows", Cost = { Log = 10, Iron = 20, Sigil = 1 } },
+	{ Id = "Blunderbuss", Level = 4, Kind = "Gear", Name = "Blunderbuss", Info = "Five shots at once. Staggers the King", Cost = { Log = 10, Iron = 18, Powder = 4 } },
 	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
 	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
 	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
 
 	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
-	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings the fallen back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
+	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { Iron = 30, Coal = 15, Sigil = 4 } },
+	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { Iron = 32, Sigil = 5 } },
+	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, Iron = 28, Powder = 6, Sigil = 2 } },
+	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
@@ -126,21 +174,45 @@ Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a lo
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
-Config.BandageHeal = 50
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
 Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360 }
 -- Every so many seconds they wound each enemy in reach, until all uses are gone
 Config.Spikes = { Damage = 12, Every = 0.8, Uses = 20, Reach = 5.2 }
 
+-- Tree = blows taken off a tree or rock. Cleave = how many enemies one swing hits
 Config.Weapons = {
-	Axe = { Enemy = 12, Tree = 1, Range = 9, Cooldown = 0.55 },
+	Axe = { Enemy = 11, Tree = 1, Range = 9, Cooldown = 0.6 },
+	Axe2 = { Enemy = 19, Tree = 2, Range = 9, Cooldown = 0.58 },
+	Axe3 = { Enemy = 34, Tree = 3, Range = 9.5, Cooldown = 0.66, Cleave = 2 },
+	Axe4 = { Enemy = 52, Tree = 5, Range = 10, Cooldown = 0.66, Cleave = 3, Stagger = true },
 	Sword = { Enemy = 25, Tree = 0, Range = 10, Cooldown = 0.5 },
-	Axe2 = { Enemy = 18, Tree = 2, Range = 9, Cooldown = 0.55 },
 	Sword2 = { Enemy = 42, Tree = 0, Range = 10.5, Cooldown = 0.5 },
+	Sword3 = { Enemy = 66, Tree = 0, Range = 11, Cooldown = 0.5, Cleave = 2 },
 }
+-- Reload in seconds, Noise as in Config.Noise, Spread in degrees, Push = how hard it throws them back
+Config.Guns = {
+	Crossbow = { Name = "Crossbow", Damage = 34, Reload = 1.7, Range = 95, Ammo = "Bolt", Noise = 6, Push = 14 },
+	Handgonne = { Name = "Handgonne", Damage = 78, Reload = 3, Range = 65, Ammo = "Shot", Noise = 45, Spread = 1.5, Push = 34, Powder = true },
+	Blunderbuss = { Name = "Blunderbuss", Damage = 27, Pellets = 5, Reload = 3.4, Range = 38, Ammo = "Shot", Noise = 65, Spread = 8, Push = 42, Powder = true, Stagger = true },
+	Musket = { Name = "Long Musket", Damage = 165, Reload = 3.9, Range = 170, Ammo = "Shot", Noise = 55, Push = 30, Powder = true, Stagger = true },
+}
+Config.GunOrder = { "Crossbow", "Handgonne", "Blunderbuss", "Musket" }
+Config.AmmoNames = { Bolt = "bolts", Shot = "shot" }
+
+-- The best axe or sword someone owns
+function Config.meleeId(player)
+	local base = player:GetAttribute("Equipped") == "Sword" and "Sword" or "Axe"
+	for tier = 4, 2, -1 do
+		if player:GetAttribute("Own_" .. base .. tier) then
+			return base .. tier
+		end
+	end
+	return base
+end
+
 Config.SwingImpact = 0.17 -- the blow lands this long after the swing starts
-Config.TreeHits = 4
+Config.TreeHits = 5
 Config.LogsPerTree = 3
 Config.Trees = 430
 -- { kind, inner radius, outer radius, amount }: something useful in every ring
@@ -167,13 +239,33 @@ Config.Vows = {
 }
 Config.VowSeconds = 20
 
+-- Old houses, somewhere else in every run. { inner radius, outer radius, amount, how good the loot is }
+Config.Houses = {
+	{ 74, 122, 4, 1 },
+	{ 150, 186, 3, 2 },
+	{ 200, 232, 3, 2 },
+	{ 252, 292, 3, 3 },
+	{ 306, 328, 2, 4 },
+}
+Config.HouseRefill = 12 -- searched houses fill again after this many nights
+Config.Squatters = 0.4 -- how often something lives in a house further out
+Config.Bushes = 34
+Config.BerriesPerBush = 2
+Config.Traps = {
+	Wire = { Name = "Tripwire", Damage = 24 },
+	Jaws = { Name = "Hidden Jaws", Damage = 18, Hold = 2.4 },
+	Floor = { Name = "Rotten Floor", Damage = 16, Hold = 1.2 },
+	Bell = { Name = "Loose Bell", Damage = 34, Delay = 0.85 },
+	Dust = { Name = "Rigged Chest", Damage = 5, Seconds = 5, Reach = 10 },
+}
+
 -- Stand = how far from you they stop to fight. Windup = seconds you see the blow coming
 Config.Enemies = {
-	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
-	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	Wolf = { Health = 48, Speed = 17.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
+	AlphaWolf = { Health = 110, Speed = 18, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45 },
 	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
 	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
-	King = { Speed = 17, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
+	King = { Speed = 18.5, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 
 -- Four lost children, each locked in a cave that is somewhere else in every run.
@@ -190,7 +282,7 @@ Config.WalkSpeed = 16
 Config.CarrySpeed = 14 -- with a child on the back
 Config.KeepersPerFriend = 1 -- extra keepers in every cave per extra player
 
-Config.WolfCount = { 4, 6, 8, 10, 12, 14 } -- by Beacon level
+Config.WolfCount = { 5, 7, 9, 11, 13, 15 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
 Config.WolfHealthGrowth = 0.01 -- per night
 Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
