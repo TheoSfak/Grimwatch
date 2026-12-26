@@ -60,6 +60,9 @@ local GRIPS = {
 }
 
 local function holdWeapon(player, character)
+	if player:GetAttribute("Mount") then
+		return -- both hands are on the ballista
+	end
 	local slot = player:GetAttribute("Equipped")
 	local id = slot == "Gun" and player:GetAttribute("Gun") or Config.meleeId(player)
 	local limb = character:FindFirstChild("RightHand")
@@ -137,6 +140,9 @@ local function updateHeld(player)
 	if player:GetAttribute("Status") == "Downed" then
 		return -- it lies on the ground. The clients show it
 	end
+	if player:GetAttribute("Sleeping") then
+		return
+	end
 	holdWeapon(player, character)
 	wearShield(player, character)
 	local on = player:GetAttribute("LanternOn")
@@ -192,7 +198,7 @@ local roofParams = RaycastParams.new()
 roofParams.FilterType = Enum.RaycastFilterType.Include
 roofParams.RespectCanCollide = true
 function PlayerSystem.underRoof(position)
-	roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("World") }
+	roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("World"), workspace:FindFirstChild("Indoors") }
 	return workspace:Raycast(position, Vector3.new(0, 34, 0), roofParams) ~= nil
 end
 
@@ -403,6 +409,9 @@ function PlayerSystem.damage(player, amount, position, from, push)
 	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
 		return
 	end
+	if from and position and math.abs(from.Y - position.Y) > 60 then
+		return -- the rooms of the house are far above the ground
+	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
 		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
 			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
@@ -448,6 +457,10 @@ function PlayerSystem.prepare(player)
 		Stamina = 100,
 		Sprinting = false,
 		Held = false,
+		Mount = false,
+		Inside = false,
+		Sleeping = false,
+		Passing = false,
 		Kneeling = false,
 		Noise = 0,
 		Lantern = P.LanternStart,
@@ -524,11 +537,12 @@ function PlayerSystem.spawn(player, at)
 		local at = lastSeen[player] or Vector3.new(0, 4, 12)
 		fellInRun[player.UserId] = true
 		player:SetAttribute("Status", "Dead")
-		PlayerSystem.spawn(player, Items.groundAt(at.X, at.Z))
+		PlayerSystem.spawn(player, at.Y > State.INDOORS and at - Vector3.new(0, 2, 0) or Items.groundAt(at.X, at.Z))
 	end)
 	State.updateSpeed(player)
 	player:SetAttribute("Health", math.max(player:GetAttribute("Health"), 60))
 	player:SetAttribute("Status", "Alive")
+	player:SetAttribute("Inside", at ~= nil and at.Y > State.INDOORS)
 	if at then
 		character:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	end
@@ -560,14 +574,14 @@ function actions.Equip(player, weapon)
 	local owned = weapon == "Axe"
 		or (weapon == "Sword" and player:GetAttribute("HasSword"))
 		or (weapon == "Gun" and player:GetAttribute("Gun") ~= "")
-	if owned and player:GetAttribute("Equipped") ~= weapon then
+	if owned and player:GetAttribute("Equipped") ~= weapon and not player:GetAttribute("Mount") then
 		player:SetAttribute("Equipped", weapon)
 		updateHeld(player)
 	end
 end
 
 function actions.PickGun(player, id)
-	if type(id) == "string" and Config.Guns[id] and player:GetAttribute("Own_" .. id) then
+	if type(id) == "string" and Config.Guns[id] and not player:GetAttribute("Mount") and player:GetAttribute("Own_" .. id) then
 		player:SetAttribute("Gun", id)
 		player:SetAttribute("Equipped", "Gun")
 		updateHeld(player)

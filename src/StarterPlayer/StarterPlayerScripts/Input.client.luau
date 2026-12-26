@@ -56,6 +56,13 @@ local function aimPoint()
 		ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.45)
 	end
 	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	if player:GetAttribute("Mount") then -- not at the ballista itself
+		for _, model in workspace.Built:GetChildren() do
+			if model.Name == "Ballista" then
+				aimParams:AddToFilter(model)
+			end
+		end
+	end
 	-- Start past the character, so that nothing behind it is hit
 	local skip = (camera.CFrame.Position - root.Position).Magnitude
 	local hit = workspace:Raycast(ray.Origin + ray.Direction * skip, ray.Direction * 300, aimParams)

@@ -249,7 +249,7 @@ local function updateRain(dt, camera, root)
 	-- Under a roof it stays dry
 	local covered = false
 	if root then
-		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children") }
+		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Indoors") }
 		covered = workspace:Raycast(root.Position, Vector3.new(0, 34, 0), roofParams) ~= nil
 	end
 	drops.Rate = covered and 0 or 1500

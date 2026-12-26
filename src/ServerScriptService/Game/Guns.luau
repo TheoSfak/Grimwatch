@@ -10,6 +10,7 @@ local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local King = require(script.Parent.King)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
 local Wilds = require(script.Parent.Wilds)
 
 local Guns = {}
@@ -53,6 +54,10 @@ function Guns.shoot(player, aim)
 		return
 	end
 	if typeof(aim) ~= "Vector3" or aim ~= aim or (aim - root.Position).Magnitude > 2000 then
+		return
+	end
+	if gun.Mounted then
+		Defences.fire(player, aim)
 		return
 	end
 	local times = loadedAt[player] or {}

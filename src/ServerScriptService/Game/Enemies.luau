@@ -365,12 +365,17 @@ end
 
 local function hitWall(wall, damage)
 	local at = wall:GetPivot().Position
+	if wall:GetAttribute("Health") <= 0 then
+		return
+	end
 	local health = wall:GetAttribute("Health") - damage
 	wall:SetAttribute("Health", health)
 	State.fx("chop", at + Vector3.new(0, 3, 0))
 	if health <= 0 then
 		State.fx("wallBreak", at)
-		wall:Destroy()
+		if wall:GetAttribute("Piece") ~= "Home" then -- the house only loses its door (Home.luau)
+			wall:Destroy()
+		end
 	end
 end
 
@@ -528,10 +533,28 @@ local function stepBeast(enemy)
 	end
 end
 
+-- Everything with health gets in the way of raiders. The house is wide, so they reach it from further away
 local function nearbyWall(position)
 	for _, wall in workspace.Built:GetChildren() do
-		if wall:GetAttribute("Health") and State.flatDistance(wall:GetPivot().Position, position) < 7 then
-			return wall
+		local health = wall:GetAttribute("Health")
+		if health and health > 0 then
+			local reach = wall:GetAttribute("Piece") == "Home" and 12.5 or 7
+			if State.flatDistance(wall:GetPivot().Position, position) < reach then
+				return wall
+			end
+		end
+	end
+	return nil
+end
+
+-- The house, while people hide in it and its door still holds
+local function refuge()
+	local house = workspace.Built:FindFirstChild("Home")
+	if house and house:GetAttribute("Health") > 0 then
+		for _, player in State.alivePlayers() do
+			if State.rootOf(player).Position.Y > State.INDOORS then
+				return house
+			end
 		end
 	end
 	return nil
@@ -545,8 +568,11 @@ local function stepRaider(enemy)
 		fight(enemy, target)
 	else
 		look(enemy, nil)
-		if State.flatDistance(at, Vector3.zero) > 14 then
-			steer(enemy, Vector3.zero)
+		local house = refuge()
+		local goal = house and house:GetPivot().Position or Vector3.zero
+		enemy.Humanoid.WalkSpeed = enemy.Speed
+		if State.flatDistance(at, goal) > (house and 9.5 or 14) then
+			steer(enemy, goal)
 		end
 	end
 	-- Break walls that are in the way
@@ -703,6 +729,9 @@ function Enemies.sendThieves()
 	for _, id in Config.StockItems do
 		stock += State.get("Stock_" .. id)
 	end
+	if State.get("HomeLevel") >= 4 and State.get("HomeStands") then
+		return -- the stockpile is locked up in the vault of the manor
+	end
 	if State.get("Night") < thieves.From or stock < thieves.Stock or rng:NextNumber() > thieves.Chance then
 		return
 	end
@@ -805,6 +834,52 @@ function Enemies.keepersLeft(index)
 		total += enemy.Keeper == index and 1 or 0
 	end
 	return total
+end
+
+-- The nearest one that means harm right now: raiders, thieves and whatever hunts someone
+function Enemies.threat(position, reach)
+	local best, bestDistance = nil, reach
+	for model, enemy in active do
+		if enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") then
+			local distance = State.flatDistance(enemy.Root.Position, position)
+			if distance < bestDistance then
+				best, bestDistance = model, distance
+			end
+		end
+	end
+	return best
+end
+
+-- Everyone on a line, the nearest first, not more than `most`. Returns them and how far the last one is
+function Enemies.onLine(from, way, reach, most)
+	local list = {}
+	for model, enemy in active do
+		local body = enemy.Root
+		local offset = body.Position - from
+		local along = offset:Dot(way)
+		local width = math.max(body.Size.X, body.Size.Y, 2.4) * 0.5 + 1.4
+		if along > 0 and along < reach and (offset - way * along).Magnitude < width then
+			table.insert(list, { Model = model, Along = along })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Along < b.Along
+	end)
+	for i = #list, most + 1, -1 do
+		list[i] = nil
+	end
+	return list
+end
+
+-- Fire on the ground: beasts and goblins run from it, raiders do not
+function Enemies.scareNear(position, reach, seconds)
+	for _, enemy in active do
+		if not enemy.Raid and not enemy.Thief or enemy.Kind == "Goblin" and not enemy.Loot then
+			if State.flatDistance(enemy.Root.Position, position) < reach then
+				scare(enemy, seconds)
+			end
+		end
+	end
 end
 
 -- A trap closes on the first enemy that steps in it

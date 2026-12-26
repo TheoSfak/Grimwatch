@@ -467,7 +467,7 @@ local function pose(player, body, dt)
 	local free = player:GetAttribute("Status") == "Alive"
 		and state ~= Enum.HumanoidStateType.Climbing
 		and state ~= Enum.HumanoidStateType.Swimming
-		and character:FindFirstChild("HeldWeapon") ~= nil
+		and (character:FindFirstChild("HeldWeapon") ~= nil or player:GetAttribute("Mount") == true)
 	local blend = 1 - math.exp(-dt * 10)
 	body.Weight += ((free and 1 or 0) - body.Weight) * blend
 	if body.Weight < 0.01 then
@@ -533,6 +533,17 @@ local function pose(player, body, dt)
 			local joint = joints[name]
 			if joint then
 				joint.Transform = joint.Transform:Lerp(target, amount * body.Weight)
+			end
+		end
+	end
+
+	-- Both hands on the ballista
+	if player:GetAttribute("Mount") then
+		for _, side in { "Left", "Right" } do
+			local shoulder, elbow = joints[side .. "Shoulder"], joints[side .. "Elbow"]
+			if shoulder and elbow then
+				shoulder.Transform = turn(62, 0, side == "Left" and -8 or 8)
+				elbow.Transform = turn(22)
 			end
 		end
 	end

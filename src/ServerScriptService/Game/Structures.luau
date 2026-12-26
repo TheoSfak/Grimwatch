@@ -15,6 +15,7 @@ local Enemies = require(script.Parent.Enemies)
 local King = require(script.Parent.King)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Wilds = require(script.Parent.Wilds)
+local Resources = require(script.Parent.Resources)
 
 local Structures = {}
 
@@ -74,9 +75,15 @@ local function yield(piece, item, amount)
 	end
 end
 
+Structures.addPrompt = addPrompt
+Structures.setIdle = setIdle
+Structures.pieces = pieces
+
 -- What each piece does: setup when placed, step five times a second, dawn once a night ------
+-- Defences.luau and Home.luau add theirs to the same tables
 
 local setup, step, dawn = {}, {}, {}
+Structures.kinds = { setup = setup, step = step, dawn = dawn }
 
 function setup.TorchStake(piece)
 	Models.flame(piece.Model, "Head", piece.CFrame * CFrame.new(0, 5.3, 0), Config.TorchStake.Radius + 8, 2)
@@ -96,9 +103,10 @@ function setup.Brazier(piece)
 end
 
 function setup.Gate(piece)
+	-- Closed: seen from the gate, because the light can move it
 	local leaves = {
-		{ Part = piece.Model.Left, Closed = piece.Model.Left.CFrame, Side = -1 },
-		{ Part = piece.Model.Right, Closed = piece.Model.Right.CFrame, Side = 1 },
+		{ Part = piece.Model.Left, Closed = piece.CFrame:ToObjectSpace(piece.Model.Left.CFrame), Side = -1 },
+		{ Part = piece.Model.Right, Closed = piece.CFrame:ToObjectSpace(piece.Model.Right.CFrame), Side = 1 },
 	}
 	local open = false
 	addPrompt(piece, "Open", "Gate", 0, function(_, prompt)
@@ -110,11 +118,12 @@ function setup.Gate(piece)
 			local swung = hinge * CFrame.Angles(0, math.rad(open and 95 * leaf.Side or 0), 0)
 			leaf.Part.CanCollide = not open
 			TweenService:Create(leaf.Part, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
-				CFrame = swung * hinge:ToObjectSpace(leaf.Closed),
+				CFrame = swung * hinge:ToObjectSpace(piece.CFrame * leaf.Closed),
 			}):Play()
 		end
 	end)
 end
+setup.IronGate = setup.Gate
 
 function step.Trap(piece)
 	if Enemies.spring(piece.At, Config.Trap) then
@@ -336,7 +345,8 @@ end
 
 function step.SwiftStone(piece, now)
 	for _, player in State.alivePlayers() do
-		if State.flatDistance(State.rootOf(player).Position, piece.At) < 3.4 then
+		local at = State.rootOf(player).Position
+		if State.flatDistance(at, piece.At) < 3.4 and math.abs(at.Y - piece.At.Y) < 20 then
 			if not swiftUntil[player] then
 				State.fx("swing", piece.At)
 				player:SetAttribute("Swift", true)
@@ -383,7 +393,7 @@ end
 function Structures.count(id)
 	local total = 0
 	for _, piece in pieces do
-		if piece.Id == id and piece.Model.Parent then
+		if piece.Id == id and piece.Model.Parent and not piece.Bonus then
 			total += 1
 		end
 	end
@@ -402,6 +412,81 @@ function Structures.made(id)
 end
 
 -- Placing and picking up ------------------------------------------------------------
+
+local function newModel(id, cframe, width, level)
+	local model = Building.make(id, width, level)
+	model:PivotTo(cframe)
+	local full = id == "Home" and Config.Home[level or 1].Health or Config.WallHealth[id]
+	model:SetAttribute("Health", full)
+	model:SetAttribute("Full", full)
+	return model
+end
+
+-- bonus: grown between moved walls. It cost nothing and does not count
+local function add(id, cframe, width, level, bonus)
+	local piece = { Id = id, Model = newModel(id, cframe, width, level), CFrame = cframe, At = cframe.Position, Width = width, Level = level, Bonus = bonus }
+	piece.Model.Parent = folder
+	table.insert(pieces, piece)
+	if setup[id] then
+		setup[id](piece)
+	end
+	return piece
+end
+
+-- Turns a piece into another one, or into the next level of itself, on the same spot
+local function remodel(piece, id, cframe, width, level)
+	local old = piece.Model
+	local share = old:GetAttribute("Health") and old:GetAttribute("Health") / old:GetAttribute("Full")
+	piece.Id, piece.CFrame, piece.At, piece.Width, piece.Level = id, cframe, cframe.Position, width, level
+	piece.Model = newModel(id, cframe, width, level)
+	if share then
+		piece.Model:SetAttribute("Health", piece.Model:GetAttribute("Full") * share)
+	end
+	piece.Model.Parent = folder
+	old:Destroy()
+	if setup[id] then
+		setup[id](piece)
+	end
+end
+
+Structures.remodel = remodel
+
+local function pieceOf(player, model)
+	for _, piece in pieces do
+		if piece.Model == model and model.Parent then
+			return State.flatDistance(piece.At, State.rootOf(player).Position) <= 14 and piece or nil
+		end
+	end
+	return nil
+end
+
+-- The hammer: mends what is damaged, otherwise makes a better wall out of it
+function Structures.improve(player, model)
+	local piece = player:GetAttribute("Own_Hammer") and pieceOf(player, model)
+	if not piece then
+		return
+	end
+	local health, full = model:GetAttribute("Health"), model:GetAttribute("Full")
+	if health and health < full and Config.Repair[piece.Id] then
+		if State.pay(player, Config.Repair[piece.Id]) then
+			model:SetAttribute("Health", full)
+			State.fx("place", piece.At + Vector3.new(0, 3, 0))
+			player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		end
+		return
+	end
+	local better = Config.Improve[piece.Id]
+	if not better then
+		return
+	elseif State.get("TableLevel") < recipes[better.To].Level then
+		State.notify("The Craft Table must be level " .. recipes[better.To].Level .. " for a " .. recipes[better.To].Name, "info", player)
+		return
+	elseif State.pay(player, better.Cost) then
+		remodel(piece, better.To, piece.CFrame, piece.Width)
+		State.fx("forge", piece.At + Vector3.new(0, 4, 0))
+		player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+	end
+end
 
 local function isNumber(value)
 	return type(value) == "number" and value == value and math.abs(value) < 1e5
@@ -438,15 +523,7 @@ function Structures.place(player, order)
 		return
 	end
 
-	local model = Building.make(id)
-	model:PivotTo(cframe)
-	model:SetAttribute("Health", Config.WallHealth[id])
-	local piece = { Id = id, Model = model, CFrame = cframe, At = cframe.Position }
-	model.Parent = folder
-	table.insert(pieces, piece)
-	if setup[id] then
-		setup[id](piece)
-	end
+	add(id, cframe, nil, id == "Home" and math.max(State.get("HomeLevel"), 1) or nil)
 	player:SetAttribute("Kit_" .. id, kits - 1)
 	State.fx("place", cframe.Position)
 end
@@ -455,21 +532,204 @@ function Structures.takeDown(player, model)
 	if not player:GetAttribute("Own_Hammer") then
 		return
 	end
-	for _, piece in pieces do
-		if piece.Model == model and model.Parent then
-			if State.flatDistance(piece.At, State.rootOf(player).Position) > 14 then
-				return
+	local piece = pieceOf(player, model)
+	if not piece then
+		return
+	end
+	local full = model:GetAttribute("Full")
+	local busy = piece.Busy and piece.Busy() -- Defences.luau and Home.luau know when someone uses it
+	if busy or (piece.Level or 1) > 1 and piece.Id ~= "Home" then
+		State.notify(busy or "It is too big to move now", "info", player)
+		return
+	elseif piece.Expires or piece.ReadyAt or piece.Lit or piece.Fire or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
+		State.notify(piece.ReadyAt and "The kiln is burning" or piece.Lit and "It is about to blow up!" or piece.Fire and "The sigil is still burning" or "Too worn to move", "info", player)
+		return
+	end
+	model:Destroy()
+	State.fx("chop", piece.At)
+	if piece.Bonus then
+		return -- it cost nothing
+	end
+	player:SetAttribute("Kit_" .. piece.Id, (player:GetAttribute("Kit_" .. piece.Id) or 0) + 1)
+end
+
+-- The light grows ---------------------------------------------------------------------
+-- What stands near its edge moves out with it. Walls that were joined stay joined: they are drawn
+-- apart from the Beacon by the same factor, and where one becomes too wide, another one rises.
+
+local EDGE = {
+	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true,
+	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
+	Ballista = true, EmberTrench = true,
+}
+local WIDEST = 13
+local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate
+local GATE = 10.4
+
+function Structures.onRing(id)
+	return EDGE[id] == true
+end
+
+local function flatLength(vector)
+	return Vector2.new(vector.X, vector.Z).Magnitude
+end
+
+local function ends(piece)
+	local half = piece.CFrame.RightVector * ((piece.Width or GATE) / 2)
+	return piece.At + half, piece.At - half
+end
+
+local function joined(a, b)
+	for _, mine in { ends(a) } do
+		for _, theirs in { ends(b) } do
+			if flatLength(mine - theirs) < 2 then
+				return true
 			end
-			local full = Config.WallHealth[piece.Id]
-			if piece.Expires or piece.ReadyAt or piece.Lit or piece.Fire or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
-				State.notify(piece.ReadyAt and "The kiln is burning" or piece.Lit and "It is about to blow up!" or piece.Fire and "The sigil is still burning" or "Too worn to move", "info", player)
-				return
-			end
-			model:Destroy()
-			player:SetAttribute("Kit_" .. piece.Id, (player:GetAttribute("Kit_" .. piece.Id) or 0) + 1)
-			State.fx("chop", piece.At)
-			return
 		end
+	end
+	return false
+end
+
+-- Which pieces go with the light
+local function pickEdge(old)
+	local moving = {}
+	for _, piece in pieces do
+		local out = flatLength(piece.At)
+		if piece.Model.Parent and EDGE[piece.Id] and out >= math.max(old * 0.72, old - 18) and out <= math.min(old * 1.25, old + 14) then
+			moving[piece] = true
+		end
+	end
+	-- A row of walls stays whole
+	local more
+	repeat
+		more = false
+		for _, piece in pieces do
+			if not moving[piece] and piece.Model.Parent and Building.isWall(piece.Id) and flatLength(piece.At) >= old * 0.55 then
+				for other in moving do
+					if Building.isWall(other.Id) and joined(piece, other) then
+						moving[piece] = true
+						more = true
+						break
+					end
+				end
+			end
+		end
+	until not more
+	return moving
+end
+
+local function grounded(cframe)
+	return cframe.Rotation + Items.groundAt(cframe.X, cframe.Z)
+end
+
+local function mend(piece)
+	local full = piece.Model:GetAttribute("Full")
+	if full then
+		piece.Model:SetAttribute("Health", math.min(piece.Model:GetAttribute("Health") + full * Config.RingMend, full))
+	end
+end
+
+function Structures.grow(old, new, number)
+	local by = new / old
+	local moving = pickEdge(old)
+	local function drawn(model) -- the clients let it slide out from where it was
+		model:SetAttribute("SlideBy", 1 / by)
+		model:SetAttribute("SlideNo", number)
+	end
+	local function spread(piece, sections)
+		-- The piece itself takes the first free section, and new ones rise in the others
+		local mine
+		for _, section in sections do
+			section.Free = not Building.stuck(section.Id, section.At, section.Width)
+			if section.Free and section.Id == piece.Id and not mine then
+				mine = section
+			end
+		end
+		mine = mine or sections[1]
+		for _, section in sections do
+			if section == mine or section.Free then
+				Resources.clear(section.At, Vector3.new(section.Width + 1, 0, 5))
+				if section == mine and BESIDE[piece.Id] then
+					piece.CFrame, piece.At = section.At, section.At.Position
+					piece.Model:PivotTo(section.At)
+					drawn(piece.Model)
+				elseif section == mine then
+					remodel(piece, piece.Id, section.At, section.Width)
+					drawn(piece.Model)
+				else
+					drawn(add(section.Id, section.At, section.Width, nil, true).Model)
+				end
+			end
+		end
+		mend(piece)
+	end
+
+	local others = {}
+	local rows = {}
+	for piece in moving do
+		table.insert(Building.isWall(piece.Id) and rows or others, piece)
+	end
+	for _, piece in rows do
+		local length = (piece.Width or GATE) * by
+		local centre = piece.CFrame.Rotation + Vector3.new(piece.At.X * by, piece.At.Y, piece.At.Z * by)
+		local sections = {}
+		if BESIDE[piece.Id] then
+			table.insert(sections, { Id = piece.Id, At = grounded(centre), Width = GATE })
+			local rest = (length - GATE) / 2
+			local amount = rest > 0.6 and math.ceil(rest / WIDEST) or 0
+			for i = 1, amount do
+				local width = math.max(rest / amount, 5.2) -- a narrow one hides behind its neighbour
+				for _, side in { -1, 1 } do
+					local at = side * (GATE / 2 + (i - 0.5) * width)
+					table.insert(sections, { Id = BESIDE[piece.Id], At = grounded(centre * CFrame.new(at, 0, 0)), Width = width })
+				end
+			end
+		else
+			local amount = math.ceil(length / WIDEST)
+			for i = 1, amount do
+				local at = (i - (amount + 1) / 2) * length / amount
+				table.insert(sections, { Id = piece.Id, At = grounded(centre * CFrame.new(at, 0, 0)), Width = length / amount })
+			end
+		end
+		spread(piece, sections)
+	end
+
+	-- Everything else keeps its shape. It steps aside when something stands in its new place
+	for _, piece in others do
+		local first
+		local spot
+		for _, turn in { 0, 3, -3, 6, -6, 10, -10 } do
+			local at = CFrame.Angles(0, math.rad(turn), 0) * (piece.CFrame.Rotation + Vector3.new(piece.At.X * by, 0, piece.At.Z * by))
+			at = grounded(at)
+			first = first or at
+			local free = not Building.stuck(piece.Id, at)
+			for _, other in pieces do
+				if not free then
+					break
+				elseif other ~= piece and other.Model.Parent and not (moving[other] and not other.Moved and not Building.isWall(other.Id)) then
+					free = not Building.touches(piece.Id, at, other.Model)
+				end
+			end
+			if free then
+				spot = at
+				break
+			end
+		end
+		spot = spot or first
+		local from = piece.At
+		piece.CFrame, piece.At, piece.Moved = spot, spot.Position, true
+		piece.Model:PivotTo(spot)
+		piece.Model:SetAttribute("Slide", from - spot.Position)
+		piece.Model:SetAttribute("SlideNo", number)
+		Beacon.moveLight(piece.Model, piece.At)
+		Resources.clear(spot, Vector3.new(6, 0, 6))
+		mend(piece)
+	end
+	for _, piece in others do
+		piece.Moved = nil
+	end
+	if next(moving) then
+		State.notify("Your walls move out to the edge of the light", "good")
 	end
 end
 

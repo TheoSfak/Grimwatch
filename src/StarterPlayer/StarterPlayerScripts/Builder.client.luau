@@ -209,6 +209,13 @@ takeDownPad.Parent = takeDownBtn
 local takeDownStroke = addCornerAndStroke(takeDownBtn, COLOR_EMBER)
 takeDownStroke.Enabled = false
 
+-- The hammer also mends a damaged piece, or turns a wall into a better one
+local improveBtn = takeDownBtn:Clone()
+improveBtn.Name = "Improve"
+improveBtn.LayoutOrder = 0
+improveBtn.Parent = root
+local improveStroke = improveBtn:FindFirstChildOfClass("UIStroke") :: UIStroke
+
 local statusLabel = Instance.new("TextLabel")
 statusLabel.Name = "Status"
 statusLabel.LayoutOrder = 2
@@ -316,6 +323,41 @@ bindCameraScale()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCameraScale)
 
+local function costText(cost: { [string]: number }): string
+	local list = {}
+	for _, id in Config.StockItems do
+		if cost[id] then
+			table.insert(list, cost[id] .. " " .. Config.Items[id].Name)
+		end
+	end
+	return table.concat(list, ", ")
+end
+
+local function refreshImprove()
+	local text: string? = nil
+	if takeDownTarget and takeDownBtn.Visible then
+		local id = takeDownTarget:GetAttribute("Piece") :: string
+		local health = takeDownTarget:GetAttribute("Health") :: number?
+		local full = takeDownTarget:GetAttribute("Full") :: number?
+		local better = Config.Improve[id]
+		if health and full and health < full and Config.Repair[id] then
+			text = `Repair {math.floor(health / full * 100)}% ({costText(Config.Repair[id])})`
+		elseif better then
+			text = `Make it a {recipeById[better.To].Name} ({costText(better.Cost)})`
+		end
+	end
+	improveBtn.Visible = text ~= nil
+	if text then
+		local device = UserInputService.PreferredInput
+		local isTouch = device == Enum.PreferredInput.Touch
+		improveBtn.Text = isTouch and text or (device == Enum.PreferredInput.Gamepad and "B  " or "J  ") .. text
+		improveBtn.Size = UDim2.fromOffset(0, isTouch and 34 or 20)
+		improveBtn.BackgroundTransparency = isTouch and 0.1 or 1
+		improveBtn.Active = isTouch
+		improveStroke.Enabled = isTouch
+	end
+end
+
 local function refreshStatusUi()
 	local device = UserInputService.PreferredInput
 	local isTouch = device == Enum.PreferredInput.Touch
@@ -375,6 +417,7 @@ local function refreshStatusUi()
 	else
 		takeDownBtn.Visible = false
 	end
+	refreshImprove()
 end
 
 local startBuilding: (id: string) -> ()
@@ -606,7 +649,7 @@ local function setTakeDownTarget(model: Model?)
 end
 
 local function findTakeDownTarget(): Model?
-	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true then
+	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true or player:GetAttribute("Mount") or player:GetAttribute("Inside") then
 		return nil
 	end
 	local built = workspace:FindFirstChild("Built")
@@ -642,12 +685,18 @@ local function findTakeDownTarget(): Model?
 end
 
 local function performTakeDown()
-	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true then
+	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true or not takeDownTarget then
 		return
 	end
 	if takeDownTarget and takeDownTarget.Parent then
 		action:FireServer("TakeDown", takeDownTarget)
 		setTakeDownTarget(nil)
+	end
+end
+
+local function performImprove()
+	if not activeId and canBuild() and improveBtn.Visible and takeDownTarget and takeDownTarget.Parent then
+		action:FireServer("Improve", takeDownTarget)
 	end
 end
 
@@ -756,6 +805,7 @@ local buildContext = Instance.new("InputContext")
 buildContext.Name = "GrimwatchBuild"
 bind(buildContext, "StartOrNext", { K.G, K.ButtonR1 }, cycleOrStart)
 bind(buildContext, "TakeDown", { K.H, K.ButtonR3 }, performTakeDown)
+bind(buildContext, "Improve", { K.J, K.ButtonB }, performImprove)
 buildContext.Parent = ReplicatedStorage
 
 buildingContext = Instance.new("InputContext")
@@ -780,6 +830,12 @@ player:GetAttributeChangedSignal("BuildToggle"):Connect(cycleOrStart)
 takeDownBtn.Activated:Connect(function()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		performTakeDown()
+	end
+end)
+
+improveBtn.Activated:Connect(function()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		performImprove()
 	end
 end)
 
@@ -828,5 +884,6 @@ task.spawn(function()
 	while true do
 		task.wait(TAKEDOWN_RATE)
 		setTakeDownTarget(findTakeDownTarget())
+		refreshImprove() -- its health may have changed
 	end
 end)

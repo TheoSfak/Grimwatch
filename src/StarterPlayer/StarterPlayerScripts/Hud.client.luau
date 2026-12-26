@@ -890,8 +890,9 @@ local function updatePlayer()
 		Sword = gun and "Gun" or "Axe",
 		Gun = "Axe",
 	}
+	local mounted = getBoolAttr(localPlayer, "Mount", false) -- at the ballista there is nothing to choose
 	local function offered(kind)
-		return not touch or following[hand] == kind
+		return not mounted and (not touch or following[hand] == kind)
 	end
 	axeSlot.Button.Visible = offered("Axe")
 	axeSlot.show(bestOf("Axe"))
@@ -910,7 +911,7 @@ local function updatePlayer()
 	end
 	if touch then
 		swingSlot.show(hand == "Gun" and gun and gunId or hand == "Sword" and bestOf("Sword") or bestOf("Axe"))
-		swingSlot.Count.Text = hand == "Gun" and tostring(ammo) or ""
+		swingSlot.Count.Text = hand == "Gun" and not mounted and tostring(ammo) or ""
 		swingSlot.Count.TextColor3 = gunSlot.Count.TextColor3
 	end
 

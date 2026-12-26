@@ -518,7 +518,8 @@ local function updateScale()
 		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
 		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
 	end
-	smallMapFrame.Visible = not Screen.phone(screenGui) -- there the HUD has a button for the large one
+	-- On a phone the HUD has a button for the large one, and in the house there is nothing to see
+	smallMapFrame.Visible = not Screen.phone(screenGui) and not localPlayer:GetAttribute("Inside")
 	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
 	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
@@ -802,6 +803,7 @@ closeButton.Activated:Connect(function()
 	setLargeMapOpen(false)
 end)
 
+localPlayer:GetAttributeChangedSignal("Inside"):Connect(updateScale)
 localPlayer:GetAttributeChangedSignal("MapToggle"):Connect(function()
 	setLargeMapOpen(not largeOpen)
 end)

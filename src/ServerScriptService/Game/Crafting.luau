@@ -9,6 +9,9 @@ local Models = require(script.Parent.Models)
 local Items = require(script.Parent.Items)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
+local Home = require(script.Parent.Home)
+local Ring = require(script.Parent.Ring)
 
 local Crafting = {}
 
@@ -46,7 +49,7 @@ local function dressTable()
 	end
 	local top = bench.Workbench.Size.Y
 	for i = 1, State.get("TableLevel") do
-		local at = TABLE_SPOT * CFrame.new(-2.9 + (i - 1) * 0.5, top + 0.02, 1.1)
+		local at = TABLE_SPOT * CFrame.new(-2.9 + (i - 1) * 0.5, top - 0.55, 1.1)
 		local wax = Instance.new("Part")
 		wax.Name = "Candle"
 		wax.Size = Vector3.new(0.2, 0.5, 0.2)
@@ -74,17 +77,8 @@ end
 
 function build.Map() end
 
-local function pay(player, cost)
-	for item, amount in cost do
-		if State.get("Stock_" .. item) < amount then
-			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
-			return false
-		end
-	end
-	for item, amount in cost do
-		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
-	end
-	return true
+function build.RingLamps()
+	Ring.light()
 end
 
 local function atTable(player)
@@ -94,7 +88,7 @@ end
 function Crafting.upgrade(player)
 	local level = State.get("TableLevel") + 1
 	local cost = Config.TableUpgrades[level]
-	if not cost or not atTable(player) or not pay(player, cost) then
+	if not cost or not atTable(player) or not State.pay(player, cost) then
 		return
 	end
 	State.set("TableLevel", level)
@@ -131,7 +125,7 @@ function Crafting.craft(player, id)
 			return
 		end
 	end
-	if not pay(player, recipe.Cost) then
+	if not State.pay(player, recipe.Cost) then
 		return
 	end
 
@@ -171,6 +165,8 @@ end
 
 function Crafting.step()
 	Structures.step()
+	Defences.step()
+	Home.step()
 	countPieces()
 end
 
@@ -193,6 +189,9 @@ function Crafting.setup()
 end
 
 function Crafting.reset()
+	Defences.reset()
+	Home.reset()
+	Ring.reset()
 	Structures.reset()
 	cauldron.Parent = nil
 	dressTable()

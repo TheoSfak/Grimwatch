@@ -56,6 +56,9 @@ function State.resetRun()
 		CourageEnds = 0, -- until then a sigil burns at the Oath Banner
 		TableLevel = 1,
 		NightsPerDawn = 1,
+		HomeLevel = 0, -- how far the house has been built. It stays when the house is moved
+		HomeStands = false,
+		HomeBandages = 0,
 	}
 	for index in Config.Children do
 		defaults["Child" .. index] = "Hidden"
@@ -93,6 +96,20 @@ end
 function State.isRunning()
 	local phase = run:GetAttribute("Phase")
 	return phase == "Day" or phase == "Night"
+end
+
+-- Paid from the shared stockpile, or not at all
+function State.pay(player, cost)
+	for item, amount in cost do
+		if State.get("Stock_" .. item) < amount then
+			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
+			return false
+		end
+	end
+	for item, amount in cost do
+		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+	end
+	return true
 end
 
 function State.notify(text, kind, player)
@@ -163,7 +180,12 @@ function State.cloud(position, radius, seconds)
 	table.insert(clouds, { At = position, Radius = radius, Until = os.clock() + seconds })
 end
 
+State.INDOORS = 400 -- the rooms of the house float higher than this above the land
+
 function State.isHidden(position)
+	if position.Y > State.INDOORS then
+		return true
+	end
 	for i = #clouds, 1, -1 do
 		local cloud = clouds[i]
 		if os.clock() > cloud.Until then

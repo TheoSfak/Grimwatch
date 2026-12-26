@@ -11,6 +11,8 @@ local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local Crafting = require(script.Parent.Crafting)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
+local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 
@@ -82,6 +84,11 @@ actions.UpgradeTable = Crafting.upgrade
 
 actions.Place = Structures.place
 actions.TakeDown = Structures.takeDown
+actions.Improve = Structures.improve
+actions.Leave = function(player) -- the ballista, or the bed
+	Defences.forget(player)
+	Home.forget(player)
+end
 
 function actions.Vow(player, choice)
 	Beacon.vote(player, choice)
@@ -135,6 +142,8 @@ function Camp.forget(player)
 	nextSwing[player] = nil
 	Guns.forget(player)
 	Structures.forget(player)
+	Defences.forget(player)
+	Home.forget(player)
 end
 
 function Camp.reset()

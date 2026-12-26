@@ -1,9 +1,43 @@
-# Status: v0.14.0 (2026-12-27)
+# Status: v0.15.0 (2026-12-27)
 
-v0.14.0 is **finished but not published**. v0.13.0 (rise again for Robux) is **the public game** since 2026-12-27, with a server size of 50.
+v0.13.0 (rise again for Robux) is **the public game** since 2026-12-27, with a server size of 50. v0.14.0 and v0.15.0 go out together.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The keep grows (v0.15.0)
+**Walls follow the light.** When the fire gains a level, everything on the edge of the light slides out to the new edge in 3 seconds, together with the light. Rows of walls stay closed: they get longer, and new sections rise between them for free. What moves is mended by a quarter. The old ruins of the keep move too, and more of them rise. Trees and rocks in the way fall and leave their logs and stone. A section that would stand inside an old house is left out.
+Code: `Structures.grow` (what players built), `Ring.luau` (the ruins), `Base.client.luau` (the slide).
+
+**A house you can enter.** Craft it at table level 2 (30 logs, 3 pelts), place it, walk to the door. The screen goes dark with a small picture, and you stand inside. Upgrade it at the door, from the stockpile:
+
+| Level | Name | Cost | Inside |
+|---|---|---|---|
+| 1 | Timber Hut | - | 1 bed, hearth, table |
+| 2 | Cottage | 25 logs, 8 iron | 2 beds, a craft table |
+| 3 | Oak Hall | 40 logs, 20 iron, 5 pelts | 3 beds, 2 free bandages every dawn |
+| 4 | Keep Manor | 60 logs, 35 iron, 3 sigils | 5 beds, a vault: goblins cannot steal any more |
+
+Sleeping heals. When everyone alive sleeps and no raid comes, the night passes, for 12 hunger each. The hearth roasts meat, and one dish on the table feeds everyone inside. Nothing finds you in the house, but if everybody hides there in a raid, the raiders break the door down and you are thrown out. Repair costs 8 logs.
+The rooms (`HomeKits.luau`, by Antigravity) float 700 studs above the fire, so everything that measures its distance to the fire on the ground stays right.
+
+**Defences**
+| Table level | Piece | What it does |
+|---|---|---|
+| 2 | Ring of Lamps | 12 lamps on the edge of the light, archers see 20% farther |
+| 3 | Archer Tower | an archer shoots at raiders, thieves and what hunts you. 3 levels, the last has two archers |
+| 3 | Ember Trench | burns for 30 s for one coal and lights the trenches next to it. Beasts and goblins run from it |
+| 4 | Ballista | shoots slowly by itself. Stand at it for twice the damage, through 3 to 5 enemies; a friend cranks it to load faster. 3 levels |
+| 4 | Rampart, Iron Gate | twice and three times as strong as stone wall and gate |
+
+**The Builder's Hammer** now also repairs what is damaged, and turns a palisade into a stone wall and that into a rampart, or a gate into an iron gate (J, B on a gamepad, a button on a phone).
+All numbers: `Config.ArcherTower`, `Config.Ballista`, `Config.EmberTrench`, `Config.Home`, `Config.Improve`, `Config.Repair`.
+
+**Ideas from Antigravity:** built are the golden edge moving with the light, free wall sections, the healing wave, the ballista for two, the ember trench, the vault, raiders at the door, trees that fall. Not built: a two-storey house, pets, a windmill.
+
+**Checked in Studio:** the fire from level 1 to 6 with walls, gates, towers and spikes (98 pieces at level 6, 60 frames per second on the development PC); all four houses inside and outside; sleeping through a night alone and with two players; a raid that breaks the door; raid night 15 with towers; ballista alone, by mouse, by touch and cranked by a second player; trench; repair and upgrade with the hammer; a clean restart after a loss; the lobby start; a simulated Galaxy A16.
+
+**Not checked:** a full run at real length, gamepad, a real phone, the sounds by ear.
 
 ## Endless nights, goblins and orcs (v0.14.0)
 **No last night.** A run goes on until nobody stands. The end card shows the nights survived.

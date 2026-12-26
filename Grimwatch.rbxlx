@@ -30861,8 +30861,9 @@ local function updatePlayer()
 		Sword = gun and "Gun" or "Axe",
 		Gun = "Axe",
 	}
+	local mounted = getBoolAttr(localPlayer, "Mount", false) -- at the ballista there is nothing to choose
 	local function offered(kind)
-		return not touch or following[hand] == kind
+		return not mounted and (not touch or following[hand] == kind)
 	end
 	axeSlot.Button.Visible = offered("Axe")
 	axeSlot.show(bestOf("Axe"))
@@ -30881,7 +30882,7 @@ local function updatePlayer()
 	end
 	if touch then
 		swingSlot.show(hand == "Gun" and gun and gunId or hand == "Sword" and bestOf("Sword") or bestOf("Axe"))
-		swingSlot.Count.Text = hand == "Gun" and tostring(ammo) or ""
+		swingSlot.Count.Text = hand == "Gun" and not mounted and tostring(ammo) or ""
 		swingSlot.Count.TextColor3 = gunSlot.Count.TextColor3
 	end
 
@@ -31201,6 +31202,13 @@ local function aimPoint()
 		ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.45)
 	end
 	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	if player:GetAttribute("Mount") then -- not at the ballista itself
+		for _, model in workspace.Built:GetChildren() do
+			if model.Name == "Ballista" then
+				aimParams:AddToFilter(model)
+			end
+		end
+	end
 	-- Start past the character, so that nothing behind it is hit
 	local skip = (camera.CFrame.Position - root.Position).Magnitude
 	local hit = workspace:Raycast(ray.Origin + ray.Direction * skip, ray.Direction * 300, aimParams)
@@ -33120,7 +33128,8 @@ local function updateScale()
 		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
 		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
 	end
-	smallMapFrame.Visible = not Screen.phone(screenGui) -- there the HUD has a button for the large one
+	-- On a phone the HUD has a button for the large one, and in the house there is nothing to see
+	smallMapFrame.Visible = not Screen.phone(screenGui) and not localPlayer:GetAttribute("Inside")
 	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
 	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
@@ -33404,6 +33413,7 @@ closeButton.Activated:Connect(function()
 	setLargeMapOpen(false)
 end)
 
+localPlayer:GetAttributeChangedSignal("Inside"):Connect(updateScale)
 localPlayer:GetAttributeChangedSignal("MapToggle"):Connect(function()
 	setLargeMapOpen(not largeOpen)
 end)
@@ -34857,7 +34867,7 @@ local function pose(player, body, dt)
 	local free = player:GetAttribute("Status") == "Alive"
 		and state ~= Enum.HumanoidStateType.Climbing
 		and state ~= Enum.HumanoidStateType.Swimming
-		and character:FindFirstChild("HeldWeapon") ~= nil
+		and (character:FindFirstChild("HeldWeapon") ~= nil or player:GetAttribute("Mount") == true)
 	local blend = 1 - math.exp(-dt * 10)
 	body.Weight += ((free and 1 or 0) - body.Weight) * blend
 	if body.Weight < 0.01 then
@@ -34923,6 +34933,17 @@ local function pose(player, body, dt)
 			local joint = joints[name]
 			if joint then
 				joint.Transform = joint.Transform:Lerp(target, amount * body.Weight)
+			end
+		end
+	end
+
+	-- Both hands on the ballista
+	if player:GetAttribute("Mount") then
+		for _, side in { "Left", "Right" } do
+			local shoulder, elbow = joints[side .. "Shoulder"], joints[side .. "Elbow"]
+			if shoulder and elbow then
+				shoulder.Transform = turn(62, 0, side == "Left" and -8 or 8)
+				elbow.Transform = turn(22)
 			end
 		end
 	end
@@ -35740,6 +35761,13 @@ takeDownPad.Parent = takeDownBtn
 local takeDownStroke = addCornerAndStroke(takeDownBtn, COLOR_EMBER)
 takeDownStroke.Enabled = false
 
+-- The hammer also mends a damaged piece, or turns a wall into a better one
+local improveBtn = takeDownBtn:Clone()
+improveBtn.Name = "Improve"
+improveBtn.LayoutOrder = 0
+improveBtn.Parent = root
+local improveStroke = improveBtn:FindFirstChildOfClass("UIStroke") :: UIStroke
+
 local statusLabel = Instance.new("TextLabel")
 statusLabel.Name = "Status"
 statusLabel.LayoutOrder = 2
@@ -35847,6 +35875,41 @@ bindCameraScale()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCameraScale)
 
+local function costText(cost: { [string]: number }): string
+	local list = {}
+	for _, id in Config.StockItems do
+		if cost[id] then
+			table.insert(list, cost[id] .. " " .. Config.Items[id].Name)
+		end
+	end
+	return table.concat(list, ", ")
+end
+
+local function refreshImprove()
+	local text: string? = nil
+	if takeDownTarget and takeDownBtn.Visible then
+		local id = takeDownTarget:GetAttribute("Piece") :: string
+		local health = takeDownTarget:GetAttribute("Health") :: number?
+		local full = takeDownTarget:GetAttribute("Full") :: number?
+		local better = Config.Improve[id]
+		if health and full and health < full and Config.Repair[id] then
+			text = `Repair {math.floor(health / full * 100)}% ({costText(Config.Repair[id])})`
+		elseif better then
+			text = `Make it a {recipeById[better.To].Name} ({costText(better.Cost)})`
+		end
+	end
+	improveBtn.Visible = text ~= nil
+	if text then
+		local device = UserInputService.PreferredInput
+		local isTouch = device == Enum.PreferredInput.Touch
+		improveBtn.Text = isTouch and text or (device == Enum.PreferredInput.Gamepad and "B  " or "J  ") .. text
+		improveBtn.Size = UDim2.fromOffset(0, isTouch and 34 or 20)
+		improveBtn.BackgroundTransparency = isTouch and 0.1 or 1
+		improveBtn.Active = isTouch
+		improveStroke.Enabled = isTouch
+	end
+end
+
 local function refreshStatusUi()
 	local device = UserInputService.PreferredInput
 	local isTouch = device == Enum.PreferredInput.Touch
@@ -35906,6 +35969,7 @@ local function refreshStatusUi()
 	else
 		takeDownBtn.Visible = false
 	end
+	refreshImprove()
 end
 
 local startBuilding: (id: string) -> ()
@@ -36137,7 +36201,7 @@ local function setTakeDownTarget(model: Model?)
 end
 
 local function findTakeDownTarget(): Model?
-	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true then
+	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true or player:GetAttribute("Mount") or player:GetAttribute("Inside") then
 		return nil
 	end
 	local built = workspace:FindFirstChild("Built")
@@ -36173,12 +36237,18 @@ local function findTakeDownTarget(): Model?
 end
 
 local function performTakeDown()
-	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true then
+	if activeId or not canBuild() or player:GetAttribute("Own_Hammer") ~= true or not takeDownTarget then
 		return
 	end
 	if takeDownTarget and takeDownTarget.Parent then
 		action:FireServer("TakeDown", takeDownTarget)
 		setTakeDownTarget(nil)
+	end
+end
+
+local function performImprove()
+	if not activeId and canBuild() and improveBtn.Visible and takeDownTarget and takeDownTarget.Parent then
+		action:FireServer("Improve", takeDownTarget)
 	end
 end
 
@@ -36287,6 +36357,7 @@ local buildContext = Instance.new("InputContext")
 buildContext.Name = "GrimwatchBuild"
 bind(buildContext, "StartOrNext", { K.G, K.ButtonR1 }, cycleOrStart)
 bind(buildContext, "TakeDown", { K.H, K.ButtonR3 }, performTakeDown)
+bind(buildContext, "Improve", { K.J, K.ButtonB }, performImprove)
 buildContext.Parent = ReplicatedStorage
 
 buildingContext = Instance.new("InputContext")
@@ -36311,6 +36382,12 @@ player:GetAttributeChangedSignal("BuildToggle"):Connect(cycleOrStart)
 takeDownBtn.Activated:Connect(function()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		performTakeDown()
+	end
+end)
+
+improveBtn.Activated:Connect(function()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		performImprove()
 	end
 end)
 
@@ -36359,6 +36436,7 @@ task.spawn(function()
 	while true do
 		task.wait(TAKEDOWN_RATE)
 		setTakeDownTarget(findTakeDownTarget())
+		refreshImprove() -- its health may have changed
 	end
 end)
 ]]></ProtectedString>
@@ -38447,7 +38525,7 @@ local function updateRain(dt, camera, root)
 	-- Under a roof it stays dry
 	local covered = false
 	if root then
-		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children") }
+		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Indoors") }
 		covered = workspace:Raycast(root.Position, Vector3.new(0, 34, 0), roofParams) ~= nil
 	end
 	drops.Rate = covered and 0 or 1500
@@ -40102,6 +40180,479 @@ end)
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40003e15d</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBX1595AC2CD310471FB287A92000545E31">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- What the keep does on the screen: walls that slide out with the light, archers and ballistas that
+-- turn to what they shoot at, and the way in and out of the house.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+
+local player = Players.LocalPlayer
+local run = ReplicatedStorage:WaitForChild("RunState")
+local fx = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
+local built = workspace:WaitForChild("Built")
+local keep = workspace:WaitForChild("World"):WaitForChild("Keep")
+
+-- Walls that slide ---------------------------------------------------------------------
+-- The server has already put them in their new place. Here they start where they were and take as
+-- long as the light does (Effects.client.luau)
+
+local SLIDE = 3
+local DUST_NEAR = 160
+local slides = {} -- { Parts, From, To, Solid }
+local slideAt = nil
+
+local function dustAt(position)
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = position
+	local puff = Instance.new("ParticleEmitter")
+	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	puff.Color = ColorSequence.new(Color3.fromRGB(178, 158, 128))
+	puff.Size = NumberSequence.new(1.5, 5)
+	puff.Transparency = NumberSequence.new(0.5, 1)
+	puff.Lifetime = NumberRange.new(0.8, 1.6)
+	puff.Speed = NumberRange.new(2, 6)
+	puff.SpreadAngle = Vector2.new(180, 30)
+	puff.Rate = 0
+	puff.Parent = spot
+	spot.Parent = workspace.Terrain
+	puff:Emit(7)
+	task.delay(1.8, spot.Destroy, spot)
+end
+
+local function finishSlide()
+	for _, slide in slides do
+		for i, part in slide.Parts do
+			if part.Parent then
+				part.CFrame = slide.To[i]
+				part.CanCollide = slide.Solid[i]
+			end
+		end
+	end
+	table.clear(slides)
+	slideAt = nil
+end
+
+local function startSlide()
+	finishSlide()
+	local number = run:GetAttribute("RingMoved")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	for _, folder in { built, keep } do
+		for _, object in folder:GetChildren() do
+			if object:GetAttribute("SlideNo") ~= number then
+				continue
+			end
+			local by, away = object:GetAttribute("SlideBy"), object:GetAttribute("Slide")
+			local slide = { Object = object, Parts = {}, From = {}, To = {}, Solid = {} }
+			local list = object:IsA("BasePart") and { object } or object:GetDescendants()
+			for _, part in list do
+				if part:IsA("BasePart") then
+					local to = part.CFrame
+					local from = by and to.Rotation + Vector3.new(to.X * by, to.Y, to.Z * by) or to + (away or Vector3.zero)
+					table.insert(slide.Parts, part)
+					table.insert(slide.To, to)
+					table.insert(slide.From, from)
+					table.insert(slide.Solid, part.CanCollide)
+					part.CanCollide = false -- nobody is pushed around
+				end
+			end
+			if #slide.Parts > 0 then
+				table.insert(slides, slide)
+			end
+		end
+	end
+	if #slides == 0 then
+		return
+	end
+	slideAt = os.clock()
+	-- Dust where they leave and where they arrive, for the ones close by
+	for _, when in { 0.05, SLIDE * 0.55, SLIDE - 0.1 } do
+		task.delay(when, function()
+			for _, slide in slides do
+				local at = slide.Parts[1] and slide.Parts[1].Position
+				if at and root and (at - root.Position).Magnitude < DUST_NEAR then
+					dustAt(Vector3.new(at.X, Building.groundY(at), at.Z))
+				end
+			end
+		end)
+	end
+end
+
+local function updateSlide()
+	if not slideAt then
+		return
+	end
+	local share = (os.clock() - slideAt) / SLIDE
+	if share >= 1 then
+		finishSlide()
+		return
+	end
+	local alpha = TweenService:GetValue(share, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local parts, places = {}, {}
+	for _, slide in slides do
+		for i, part in slide.Parts do
+			table.insert(parts, part)
+			table.insert(places, slide.From[i]:Lerp(slide.To[i], alpha))
+		end
+	end
+	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+run:GetAttributeChangedSignal("RingMoved"):Connect(startSlide)
+
+-- Archers and ballistas ----------------------------------------------------------------
+
+local turrets = {} -- model -> { Tops = { { Model, Rel, Yaw, Pitch } }, Kick }
+
+local function addTurret(model)
+	local id = model:GetAttribute("Piece")
+	if id ~= "ArcherTower" and id ~= "Ballista" then
+		return
+	end
+	local turret = { Tops = {}, Kick = 0, Heavy = id == "Ballista" }
+	for _, child in model:GetChildren() do
+		if child.Name == "Top" then
+			table.insert(turret.Tops, { Model = child, Rel = model:GetPivot():ToObjectSpace(child:GetPivot()), Yaw = 0, Pitch = 0, Phase = math.random() * 6 })
+		end
+	end
+	turret.Shot = model:GetAttributeChangedSignal("Shots"):Connect(function()
+		turret.Kick = 1
+		turret.Until = os.clock() + 4
+	end)
+	turrets[model] = turret
+end
+
+built.ChildAdded:Connect(function(model)
+	task.defer(addTurret, model)
+end)
+built.ChildRemoved:Connect(function(model)
+	local turret = turrets[model]
+	if turret then
+		turret.Shot:Disconnect()
+		turrets[model] = nil
+	end
+end)
+for _, model in built:GetChildren() do
+	addTurret(model)
+end
+
+-- The one I stand at follows my own aim
+local function mine(model)
+	local root = player:GetAttribute("Mount") and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root and (root.Position - model:GetPivot().Position).Magnitude < 9
+end
+
+local function myAim(from)
+	local camera = workspace.CurrentCamera
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+		return ray.Origin + ray.Direction * 90 - from
+	end
+	return camera.CFrame.LookVector
+end
+
+local function updateTurrets(dt)
+	for model, turret in turrets do
+		if slideAt and model:GetAttribute("SlideNo") == run:GetAttribute("RingMoved") then
+			continue
+		end
+		turret.Kick *= math.exp(-dt * 7)
+		local base = model:GetPivot()
+		for _, top in turret.Tops do
+			local rest = base * top.Rel
+			local way
+			if turret.Heavy and mine(model) then
+				way = myAim(rest.Position)
+			elseif os.clock() < (turret.Until or 0) then
+				way = (model:GetAttribute("Aim") or rest.Position + rest.LookVector) - rest.Position
+			end
+			local yaw, pitch
+			if way and way.Magnitude > 0.1 then
+				local seen = rest:VectorToObjectSpace(way.Unit)
+				yaw = math.atan2(-seen.X, -seen.Z)
+				pitch = turret.Heavy and math.clamp(math.asin(seen.Y), -0.35, 0.35) or 0
+			else -- looks around slowly
+				yaw = math.sin(os.clock() * 0.35 + top.Phase) * (turret.Heavy and 0.25 or 0.9)
+				pitch = 0
+			end
+			local held = turret.Heavy and mine(model)
+			local blend = 1 - math.exp(-dt * (way and 12 or 2.5))
+			local left = (yaw - top.Yaw + math.pi) % (2 * math.pi) - math.pi
+			top.Yaw += left * blend
+			top.Pitch += (pitch - top.Pitch) * blend
+			top.Model:PivotTo(rest * CFrame.Angles(0, top.Yaw, 0) * CFrame.Angles(top.Pitch, 0, 0) * CFrame.new(0, 0, turret.Kick * (turret.Heavy and 0.9 or 0.25)))
+			if held then -- walk around it with the aim
+				local root = player.Character.HumanoidRootPart
+				local stand = rest * CFrame.Angles(0, top.Yaw, 0) * CFrame.new(0, 0, 4.6)
+				root.CFrame = stand.Rotation + Vector3.new(stand.X, root.Position.Y, stand.Z)
+			end
+		end
+	end
+end
+
+player:GetAttributeChangedSignal("Mount"):Connect(function()
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then -- see over your own head
+		humanoid.CameraOffset = player:GetAttribute("Mount") and Vector3.new(0, 2.6, 0) or Vector3.zero
+	end
+	local root = player:GetAttribute("Mount") and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then -- look over it, away from the fire
+		task.wait(0.1)
+		local way = (root.Position * Vector3.new(1, 0, 1)).Unit
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position - way * 11 + Vector3.new(0, 6, 0), root.Position + way * 25)
+	end
+end)
+
+-- Jumping leaves the ballista, or the bed
+local action = ReplicatedStorage.Remotes:WaitForChild("Action")
+UserInputService.JumpRequest:Connect(function()
+	if player:GetAttribute("Mount") or player:GetAttribute("Sleeping") then
+		action:FireServer("Leave")
+	end
+end)
+
+-- The prompt of a ballista says something else to the one who stands at it
+local function labelBallista()
+	for model, turret in turrets do
+		if turret.Heavy then
+			local prompt = model:FindFirstChild("BallistaPrompt", true)
+			if prompt then
+				if mine(model) then
+					turret.Mine = true
+					prompt.ActionText = "Step away"
+				elseif turret.Mine then
+					turret.Mine = nil
+					prompt.ActionText = "Man it"
+				end
+			end
+		end
+	end
+end
+
+-- Into the house -------------------------------------------------------------------------
+
+local screen = Instance.new("ScreenGui")
+screen.Name = "Doorway"
+screen.IgnoreGuiInset = true
+screen.ScreenInsets = Enum.ScreenInsets.None
+screen.ResetOnSpawn = false
+screen.DisplayOrder = 60
+screen.Enabled = false
+local dark = Instance.new("Frame")
+dark.Size = UDim2.fromScale(1, 1)
+dark.BackgroundColor3 = Color3.fromRGB(12, 9, 8)
+dark.BackgroundTransparency = 1
+dark.BorderSizePixel = 0
+dark.Active = true
+dark.Parent = screen
+local card = Instance.new("CanvasGroup")
+card.AnchorPoint = Vector2.new(0.5, 0.5)
+card.Position = UDim2.fromScale(0.5, 0.5)
+card.Size = UDim2.fromOffset(260, 230)
+card.BackgroundTransparency = 1
+card.GroupTransparency = 1
+card.Parent = dark
+local picture = Instance.new("Frame")
+picture.Size = UDim2.fromOffset(150, 150)
+picture.AnchorPoint = Vector2.new(0.5, 0)
+picture.Position = UDim2.fromScale(0.5, 0)
+picture.BackgroundTransparency = 1
+picture.Parent = card
+local title = Instance.new("TextLabel")
+title.Position = UDim2.fromOffset(0, 152)
+title.Size = UDim2.new(1, 0, 0, 34)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.Fondamento
+title.TextSize = 28
+title.TextColor3 = Color3.fromRGB(232, 220, 196)
+title.Parent = card
+local track = Instance.new("Frame")
+track.AnchorPoint = Vector2.new(0.5, 0)
+track.Position = UDim2.new(0.5, 0, 0, 200)
+track.Size = UDim2.fromOffset(170, 6)
+track.BackgroundColor3 = Color3.fromRGB(48, 38, 32)
+track.BorderSizePixel = 0
+track.Parent = card
+local bar = Instance.new("Frame")
+bar.Size = UDim2.fromScale(0, 1)
+bar.BackgroundColor3 = Color3.fromRGB(240, 142, 52)
+bar.BorderSizePixel = 0
+bar.Parent = track
+for _, frame in { track, bar } do
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = frame
+end
+screen.Parent = player:WaitForChild("PlayerGui")
+
+local shownLevel = nil
+local passes = 0
+
+local function showCard()
+	local level = math.clamp(run:GetAttribute("HomeLevel") or 1, 1, #Config.Home)
+	if level ~= shownLevel then
+		shownLevel = level
+		picture:ClearAllChildren()
+		ItemLook.picture(picture, Building.make("Home", nil, level))
+	end
+	title.Text = player:GetAttribute("Inside") and "Back to the keep" or Config.Home[level].Name
+end
+
+local function fade(seconds, transparency)
+	TweenService:Create(dark, TweenInfo.new(seconds), { BackgroundTransparency = transparency }):Play()
+	TweenService:Create(card, TweenInfo.new(seconds), { GroupTransparency = transparency }):Play()
+end
+
+player:GetAttributeChangedSignal("Passing"):Connect(function()
+	passes += 1
+	local pass = passes
+	if player:GetAttribute("Passing") then
+		showCard()
+		screen.Enabled = true
+		bar.Size = UDim2.fromScale(0, 1)
+		TweenService:Create(bar, TweenInfo.new(1.1, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(1, 1) }):Play()
+		fade(0.35, 0)
+		task.delay(5, function() -- never stay in the dark
+			if pass == passes then
+				fade(0.4, 1)
+			end
+		end)
+	else
+		task.wait(0.5)
+		if pass == passes then
+			fade(0.45, 1)
+			task.wait(0.5)
+			if pass == passes then
+				screen.Enabled = false
+			end
+		end
+	end
+end)
+
+-- Inside the camera stays close
+local farthest = player.CameraMaxZoomDistance
+local function indoors()
+	local inside = player:GetAttribute("Inside") == true
+	player.CameraMaxZoomDistance = inside and 13 or farthest
+	local camera = workspace.CurrentCamera
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if camera and root then -- look into the room, or away from the door
+		task.wait()
+		camera.CFrame = CFrame.lookAt(root.Position - root.CFrame.LookVector * (inside and 7 or 11) + Vector3.new(0, 4, 0), root.Position + Vector3.new(0, 1, 0))
+	end
+end
+player:GetAttributeChangedSignal("Inside"):Connect(indoors)
+
+-- Windows: day or night outside
+local function shadeWindows()
+	local night = run:GetAttribute("Phase") == "Night"
+	local rooms = workspace:FindFirstChild("Indoors")
+	for _, pane in rooms and rooms:GetDescendants() or {} do
+		if pane.Name == "Pane" then
+			pane.Color = night and Color3.fromRGB(30, 42, 78) or Color3.fromRGB(118, 142, 158)
+		end
+	end
+end
+
+-- Sleeping: letters rise from the bed
+task.spawn(function()
+	while true do
+		task.wait(1.1)
+		labelBallista()
+		shadeWindows()
+		for _, other in Players:GetPlayers() do
+			local head = other:GetAttribute("Sleeping") and other.Character and other.Character:FindFirstChild("Head")
+			if head then
+				local gui = Instance.new("BillboardGui")
+				gui.Size = UDim2.fromScale(1, 1)
+				gui.StudsOffsetWorldSpace = Vector3.new(0, 1.2, 0)
+				gui.Adornee = head
+				local letter = Instance.new("TextLabel")
+				letter.Size = UDim2.fromScale(1, 1)
+				letter.BackgroundTransparency = 1
+				letter.Font = Enum.Font.Fondamento
+				letter.TextScaled = true
+				letter.Text = "z"
+				letter.TextColor3 = Color3.fromRGB(226, 220, 255)
+				letter.Parent = gui
+				gui.Parent = head
+				local info = TweenInfo.new(2, Enum.EasingStyle.Sine)
+				TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(math.random() - 0.5, 4, 0) }):Play()
+				TweenService:Create(letter, info, { TextTransparency = 1 }):Play()
+				task.delay(2.1, gui.Destroy, gui)
+			end
+		end
+	end
+end)
+
+-- Shots of the ballista ---------------------------------------------------------------------
+
+fx.OnClientEvent:Connect(function(name, position, extra)
+	if name ~= "lance" then
+		return
+	end
+	local way = extra - position
+	if way.Magnitude < 1 then
+		return
+	end
+	local bolt = Instance.new("Part")
+	bolt.Size = Vector3.new(0.35, 0.35, 5)
+	bolt.Color = Color3.fromRGB(150, 110, 70)
+	bolt.Material = Enum.Material.Wood
+	bolt.Anchored = true
+	bolt.CanCollide, bolt.CanQuery, bolt.CanTouch, bolt.CastShadow = false, false, false, false
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Position, b.Position = Vector3.new(0, 0.3, 2.4), Vector3.new(0, -0.3, 2.4)
+	a.Parent, b.Parent = bolt, bolt
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a, b
+	trail.Lifetime = 0.25
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 232, 190))
+	trail.Transparency = NumberSequence.new(0.4, 1)
+	trail.Parent = bolt
+	local turned = CFrame.lookAt(Vector3.zero, way)
+	bolt.CFrame = turned + position
+	bolt.Parent = workspace
+	local move = TweenService:Create(bolt, TweenInfo.new(way.Magnitude / 200, Enum.EasingStyle.Linear), { CFrame = turned + extra })
+	move:Play()
+	move.Completed:Wait()
+	task.wait(2)
+	bolt:Destroy()
+end)
+
+RunService.PreRender:Connect(function(dt)
+	updateSlide()
+	updateTurrets(dt)
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{F053EF52-2053-4493-A53C-ABED65A0C34E}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Base</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba64</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -40854,11 +41405,13 @@ Config.Recipes = {
 	{ Id = "Cloak", Level = 2, Kind = "Gear", Name = "Fur Cloak", Info = "The cold bites half as fast", Cost = { Pelt = 5 } },
 	{ Id = "Crossbow", Level = 2, Kind = "Gear", Name = "Crossbow", Info = "Quiet, and it reaches far. Needs bolts", Cost = { Log = 8, Iron = 6 } },
 	{ Id = "Bolt", Level = 2, Kind = "Kit", Gives = 6, Name = "6 Bolts", Info = "For the crossbow", Cost = { Log = 1, Iron = 1 } },
+	{ Id = "Home", Level = 2, Kind = "Place", Max = 1, Name = "House", Info = "Walk in, sleep, and make it bigger at its door", Cost = { Log = 30, Pelt = 3 } },
+	{ Id = "RingLamps", Level = 2, Kind = "Build", Max = 1, Name = "Ring of Lamps", Info = "Lamps on the edge of the light. Archers see farther", Cost = { Log = 8, Iron = 3, Coal = 4 } },
 	{ Id = "FarmPlot", Level = 2, Kind = "Place", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
-	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 40, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
+	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 60, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
 	{ Id = "Trap", Level = 2, Kind = "Place", Max = 16, Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
 	{ Id = "BedWood", Level = 2, Kind = "Place", Max = 1, Name = "Wooden Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 15, Pelt = 4 } },
-	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Pick up what you built and move it", Cost = { Log = 5, Iron = 5 } },
+	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Move, repair and upgrade what you built", Cost = { Log = 5, Iron = 5 } },
 	{ Id = "Gate", Level = 2, Kind = "Place", Max = 8, Name = "Gate", Info = "A wall that you can open", Cost = { Log = 10, Iron = 2 } },
 	{ Id = "Spikes", Level = 2, Kind = "Place", Max = 16, Name = "Spikes", Info = "Wounds enemies until it breaks", Cost = { Log = 8 } },
 	{ Id = "Shield", Level = 2, Kind = "Gear", Name = "Round Shield", Info = "Blows from the front hurt 30% less", Cost = { Log = 6, Iron = 4, Pelt = 1 } },
@@ -40875,7 +41428,9 @@ Config.Recipes = {
 	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "22 slots in your bag", Cost = { Pelt = 7, Iron = 9 } },
 	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
 	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
-	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 40, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
+	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 60, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
+	{ Id = "ArcherTower", Level = 3, Kind = "Place", Max = 4, Name = "Archer Tower", Info = "An archer shoots at what attacks. Can be upgraded", Cost = { Log = 20, Iron = 8, Pelt = 2 } },
+	{ Id = "EmberTrench", Level = 3, Kind = "Place", Max = 10, Name = "Ember Trench", Info = "Light it with coal. Burns and scares what crosses it", Cost = { Log = 3, Iron = 3, Coal = 2 } },
 	{ Id = "Brazier", Level = 3, Kind = "Place", Max = 6, Name = "Fire Basket", Info = "A safe light that never burns out", Cost = { Log = 6, Iron = 6, Coal = 4 } },
 	{ Id = "Kiln", Level = 3, Kind = "Place", Max = 2, Name = "Charcoal Kiln", Info = "Turns 2 logs into 1 coal", Cost = { Log = 12, Iron = 12 } },
 	{ Id = "PowderKeg", Level = 3, Kind = "Place", Max = 6, Name = "Powder Keg", Info = "Light it or shoot it, and stay away", Cost = { Log = 4, Coal = 2, Powder = 2 } },
@@ -40887,6 +41442,9 @@ Config.Recipes = {
 	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
 	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
+	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, Iron = 16, Pelt = 2 } },
+	{ Id = "Rampart", Level = 4, Kind = "Place", Max = 60, Name = "Rampart", Info = "Twice as strong as a stone wall", Cost = { Log = 8, Iron = 10 } },
+	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, Iron = 14 } },
 	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
@@ -40908,7 +41466,54 @@ Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
-Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, StrawMan = 150 }
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240 }
+-- With the hammer: what a wall turns into, and what mending costs. Paid from the stockpile
+Config.Improve = {
+	Palisade = { To = "StrongWall", Cost = { Log = 5, Iron = 4 } },
+	StrongWall = { To = "Rampart", Cost = { Log = 4, Iron = 8 } },
+	Gate = { To = "IronGate", Cost = { Log = 4, Iron = 12 } },
+}
+Config.Repair = {
+	Palisade = { Log = 2 },
+	Gate = { Log = 3 },
+	StrongWall = { Log = 2, Iron = 1 },
+	Rampart = { Log = 2, Iron = 2 },
+	IronGate = { Iron = 3 },
+	StrawMan = { Log = 1 },
+	ArcherTower = { Log = 5 },
+	Ballista = { Log = 4, Iron = 2 },
+}
+-- When the light grows, what stands near its edge moves out with it, and is mended by this share
+Config.RingMend = 0.25
+
+-- Every = seconds between two arrows, Eyes = how many archers. Cost = to reach that level
+Config.ArcherTower = {
+	{ Damage = 11, Every = 2, Range = 48, Eyes = 1 },
+	{ Damage = 16, Every = 1.7, Range = 56, Eyes = 1, Cost = { Log = 15, Iron = 10 } },
+	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, Iron = 22, Sigil = 1 } },
+}
+Config.LampSight = 1.2 -- how much farther archers see with the Ring of Lamps
+-- Alone it shoots slowly. Auto = damage of those shots. Manned: Reload and Damage. Crank = seconds a friend saves
+Config.Ballista = {
+	{ Damage = 95, Reload = 2.8, Auto = 45, Every = 6, Pierce = 3 },
+	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, Iron = 18 } },
+	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, Iron = 26, Powder = 4, Sigil = 2 } },
+}
+Config.BallistaSight = 70
+Config.BallistaCrank = 0.9
+Config.EmberTrench = { Seconds = 30, Damage = 10, Every = 0.8, Reach = 5, Scare = 11, Chain = 11 }
+
+-- The house. Cost = to reach that level. Beds = how many can sleep in it
+Config.Home = {
+	{ Name = "Timber Hut", Health = 600, Beds = 1, Gives = "a bed, a hearth and a table" },
+	{ Name = "Cottage", Health = 1000, Beds = 2, Gives = "2 beds and a craft table inside", Cost = { Log = 25, Iron = 8 } },
+	{ Name = "Oak Hall", Health = 1600, Beds = 3, Gives = "3 beds and 2 bandages every dawn", Cost = { Log = 40, Iron = 20, Pelt = 5 } },
+	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, Iron = 35, Sigil = 3 } },
+}
+Config.HomeRepair = { Log = 8 }
+Config.HomeMeal = { Stew = { Hunger = 60, Health = 25 }, CookedMeat = { Hunger = 32, Health = 8 }, Bread = { Hunger = 22, Health = 0 } } -- for everyone inside
+Config.Sleep = { Heal = 3.5, Seconds = 5, Hunger = 12 } -- health per second, how long all must sleep, hunger for a night slept through
+Config.HomeBandages = { Dawn = 2, Most = 4 }
 Config.StrawMan = { Reach = 32 } -- enemies this near go for it first
 Config.AlarmBell = { Reach = 28, Rest = 20 }
 Config.SmokePot = { Radius = 13, Seconds = 12 }
@@ -40935,6 +41540,8 @@ Config.Guns = {
 	Blunderbuss = { Name = "Blunderbuss", Damage = 27, Pellets = 5, Reload = 3.4, Range = 38, Ammo = "Shot", Noise = 65, Spread = 8, Push = 42, Powder = true, Stagger = true },
 	Musket = { Name = "Long Musket", Damage = 165, Reload = 3.9, Range = 170, Ammo = "Shot", Noise = 55, Push = 30, Powder = true, Stagger = true },
 }
+-- Only while you stand at it
+Config.Guns.Ballista = { Name = "Ballista", Damage = 95, Reload = 2.8, Range = 140, Ammo = "Lance", Noise = 10, Push = 55, Mounted = true }
 Config.GunOrder = { "Crossbow", "Handgonne", "Blunderbuss", "Musket" }
 Config.AmmoNames = { Bolt = "bolts", Shot = "shot" }
 
@@ -41208,6 +41815,9 @@ return {
 	slam = { Clips = { THUMP }, Loud = 0.4, Speed = 0.5, Length = 1.4, Reach = 130 },
 
 	-- Things people build
+	-- Walls that grind over the ground to their new place
+	ringMove = { Clips = { ROCK_SCRAPE }, Loud = 0.24, Speed = 0.45, Length = 2.6, Everywhere = true, Again = 1.5, Also = "slam" },
+	ballista = { Clips = { clip(9114001369, 0.03, 0.196) }, Loud = 0.34, Speed = 0.6, Length = 1.4, Reach = 190, Also = "place" },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },
@@ -60749,10 +61359,13 @@ end
 -- Enemies climb rough shapes and jump, so an invisible smooth and higher block does the blocking
 local WALL_HEIGHT = 13
 
+local WALL_WIDTH = 10.4
+
+-- width: the light pushes walls outwards, and then they get a little wider or narrower
 local function wall(name, x, y, z, sink)
-	return function(model)
-		mesh(model, name, Vector3.new(x, y, z), CFrame.new(0, -sink, 0), false)
-		local size = Vector3.new(10.4, WALL_HEIGHT, math.min(z, 2.4))
+	return function(model, width)
+		mesh(model, name, Vector3.new(x * width / WALL_WIDTH, y, z), CFrame.new(0, -sink, 0), false)
+		local size = Vector3.new(width, WALL_HEIGHT, math.min(z, 2.4))
 		block(model, "Block", size, CFrame.new(0, WALL_HEIGHT / 2, 0), WOOD, Enum.Material.Wood, true).Transparency = 1
 	end
 end
@@ -60861,8 +61474,270 @@ local function banner(model)
 	tube(model, "Stand", 0.4, 2, CFrame.new(0, 0.2, 0), STONE, M.Slate, true)
 end
 
+-- Stone with battlements, the last step of a wall
+local MASONRY = Color3.fromRGB(122, 118, 114)
+local function rampart(model, width)
+	local share = width / WALL_WIDTH
+	block(model, "Block", Vector3.new(width, WALL_HEIGHT, 2.4), CFrame.new(0, WALL_HEIGHT / 2, 0), MASONRY, M.Cobblestone, true).Transparency = 1
+	block(model, "Body", Vector3.new(width, 10, 2.6), CFrame.new(0, 4.6, 0), MASONRY, M.Cobblestone, false)
+	block(model, "Foot", Vector3.new(width, 1.6, 3.4), CFrame.new(0, 0.4, 0), STONE, M.Slate, false)
+	block(model, "Ledge", Vector3.new(width, 0.5, 3.2), CFrame.new(0, 9.7, 0), STONE, M.Slate, false)
+	for i = -1, 1 do
+		block(model, "Merlon", Vector3.new(1.9 * share, 1.9, 1), CFrame.new(i * 3.45 * share, 10.9, -1), MASONRY, M.Cobblestone, false)
+	end
+	for _, side in { -1, 1 } do
+		block(model, "Buttress", Vector3.new(1.2, 7.6, 0.9), CFrame.new(side * 3.2 * share, 3.6, -1.6) * CFrame.Angles(math.rad(5), 0, 0), STONE, M.Cobblestone, false)
+	end
+	block(model, "Band", Vector3.new(width, 0.35, 2.8), CFrame.new(0, 7.2, 0), IRON, M.Metal, false)
+end
+
+local function ironGate(model)
+	for _, side in { -1, 1 } do
+		block(model, "Post", Vector3.new(1.3, 11.4, 2.4), CFrame.new(4.55 * side, 5.3, 0), MASONRY, M.Cobblestone, true)
+		block(model, "Cap", Vector3.new(1.7, 0.6, 2.8), CFrame.new(4.55 * side, 11.2, 0), STONE, M.Slate, false)
+		local leaf = block(model, side < 0 and "Left" or "Right", Vector3.new(3.9, 8.3, 0.6), CFrame.new(1.95 * side, 4.15, 0), Color3.fromRGB(74, 74, 82), M.DiamondPlate, true)
+		leaf.CastShadow = true
+	end
+	local above = Vector3.new(WALL_WIDTH, WALL_HEIGHT - 9, 1.6)
+	block(model, "Block", above, CFrame.new(0, 9 + above.Y / 2, 0), WOOD, M.Wood, true).Transparency = 1
+	block(model, "Beam", Vector3.new(10.4, 1.3, 2.2), CFrame.new(0, 9.1, 0), MASONRY, M.Cobblestone, true)
+	for i = -1, 1 do
+		block(model, "Merlon", Vector3.new(1.7, 1.3, 1), CFrame.new(i * 2.7, 10.4, -0.5), MASONRY, M.Cobblestone, false)
+	end
+end
+
+-- A part of a piece that turns on its own (Base.client.luau). It turns around `at`
+local function top(model, at)
+	local turning = Instance.new("Model")
+	turning.Name = "Top"
+	turning.WorldPivot = at
+	turning.Parent = model
+	return turning
+end
+
+-- A hooded archer with a bow, standing on `at` and looking to -Z
+local function archer(model, at)
+	local body = top(model, at)
+	local cloth, skin = Color3.fromRGB(62, 92, 62), Color3.fromRGB(222, 184, 146)
+	for _, side in { -1, 1 } do
+		block(body, "Leg", Vector3.new(0.55, 1.5, 0.6), at * CFrame.new(0.35 * side, 0.75, 0), Color3.fromRGB(74, 56, 42), M.Fabric, false)
+	end
+	block(body, "Coat", Vector3.new(1.5, 1.7, 0.9), at * CFrame.new(0, 2.3, 0), cloth, M.Fabric, false)
+	block(body, "Belt", Vector3.new(1.56, 0.25, 0.96), at * CFrame.new(0, 1.7, 0), Color3.fromRGB(60, 40, 28), M.Leather, false)
+	block(body, "Head", Vector3.new(0.95, 0.95, 0.95), at * CFrame.new(0, 3.6, 0), skin, M.SmoothPlastic, false).Shape = Enum.PartType.Ball
+	block(body, "Hood", Vector3.new(1.15, 1.1, 0.9), at * CFrame.new(0, 3.72, 0.18), cloth:Lerp(Color3.new(), 0.25), M.Fabric, false)
+	for _, side in { -1, 1 } do
+		block(body, "Eye", Vector3.new(0.1, 0.14, 0.06), at * CFrame.new(0.18 * side, 3.62, -0.47), Color3.fromRGB(26, 22, 22), M.SmoothPlastic, false)
+	end
+	-- The left arm holds the bow, the right one the string
+	block(body, "Arm", Vector3.new(0.4, 0.4, 1.5), at * CFrame.new(-0.8, 2.7, -0.8), cloth, M.Fabric, false)
+	block(body, "Arm", Vector3.new(0.4, 0.4, 1), at * CFrame.new(0.75, 2.7, -0.3) * CFrame.Angles(0, 0.5, 0), cloth, M.Fabric, false)
+	for _, side in { -1, 1 } do
+		block(body, "Bow", Vector3.new(0.14, 1.35, 0.2), at * CFrame.new(-0.75, 2.7 + side * 0.62, -1.55 + 0.17) * CFrame.Angles(math.rad(16) * side, 0, 0), WOOD, M.Wood, false)
+	end
+	block(body, "Arrow", Vector3.new(0.07, 0.07, 1.8), at * CFrame.new(-0.62, 2.7, -0.95), Color3.fromRGB(206, 184, 140), M.Wood, false)
+	block(body, "Quiver", Vector3.new(0.45, 1.3, 0.35), at * CFrame.new(0.3, 2.5, 0.6) * CFrame.Angles(0, 0, 0.3), Color3.fromRGB(96, 62, 40), M.Leather, false)
+end
+
+local function archerTower(model, _, level)
+	local high = 9 + level * 1.5
+	local stone = level >= 3
+	local legs, legColor = stone and M.Cobblestone or M.Wood, stone and MASONRY or WOOD
+	block(model, "Core", Vector3.new(4.6, high, 4.6), CFrame.new(0, high / 2, 0), legColor, legs, true).Transparency = stone and 0 or 1
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			block(model, "Leg", Vector3.new(0.7, high + (level >= 2 and 5.4 or 1.8), 0.7), CFrame.new(2.4 * x, (high + (level >= 2 and 5.4 or 1.8)) / 2, 2.4 * z), WOOD, M.Wood, false)
+		end
+	end
+	if not stone then
+		for _, side in { 0, 1, 2, 3 } do
+			local face = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, high / 2, -2.45)
+			local slant = math.atan2(high - 1, 4.8)
+			block(model, "Brace", Vector3.new(math.sqrt((high - 1) ^ 2 + 23), 0.35, 0.3), face * CFrame.Angles(0, 0, side % 2 == 0 and slant or -slant), WOOD, M.Wood, false)
+		end
+		-- A ladder up the back
+		for i = 1, math.floor(high / 1.4) do
+			block(model, "Rung", Vector3.new(1.6, 0.2, 0.2), CFrame.new(0, i * 1.4 - 0.6, 2.75), WOOD, M.Wood, false)
+		end
+	end
+	block(model, "Floor", Vector3.new(6.2, 0.5, 6.2), CFrame.new(0, high, 0), WOOD, M.WoodPlanks, true)
+	for side = 0, 3 do
+		local rail = CFrame.Angles(0, side * math.pi / 2, 0)
+		block(model, "Rail", Vector3.new(6.2, stone and 1.5 or 0.35, 0.35), rail * CFrame.new(0, high + (stone and 1 or 1.7), -2.9), stone and MASONRY or WOOD, stone and M.Cobblestone or M.Wood, false)
+	end
+	if level >= 2 then
+		local peak = high + 5.4
+		for side = 0, 3 do
+			local slope = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, peak + 0.9, -1.8) * CFrame.Angles(math.rad(-28), 0, 0)
+			block(model, "Roof", Vector3.new(level >= 3 and 7 or 6.8, 0.3, 4), slope, level >= 3 and Color3.fromRGB(74, 82, 98) or STRAW, level >= 3 and M.Slate or M.Fabric, false)
+		end
+	end
+	local stand = CFrame.new(0, high + 0.25, 0)
+	if level >= 3 then
+		archer(model, stand * CFrame.new(-1.3, 0, 0))
+		archer(model, stand * CFrame.new(1.3, 0, 0))
+		block(model, "Pennant", Vector3.new(0.1, 1.4, 2.2), CFrame.new(0, high + 8.6, 1.1), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		block(model, "Pole", Vector3.new(0.2, 3.4, 0.2), CFrame.new(0, high + 7.6, 0), WOOD, M.Wood, false)
+	else
+		archer(model, stand)
+	end
+end
+
+local function ballista(model, _, level)
+	tube(model, "Base", 0.7, 5, CFrame.new(0, 0.35, 0), level >= 2 and MASONRY or WOOD, level >= 2 and M.Cobblestone or M.WoodPlanks, true)
+	tube(model, "Hub", 1.9, 1.5, CFrame.new(0, 1.6, 0), WOOD, M.Wood, true)
+	for i = 0, 3 do
+		block(model, "Strut", Vector3.new(0.4, 2.4, 0.4), CFrame.Angles(0, math.pi / 4 + i * math.pi / 2, 0) * CFrame.new(0, 1.4, -1.2) * CFrame.Angles(math.rad(38), 0, 0), WOOD, M.Wood, false)
+	end
+	local at = CFrame.new(0, 3, 0)
+	local body = top(model, at)
+	local metal = level >= 3 and BRASS or IRON
+	block(body, "Rail", Vector3.new(0.9, 0.6, 6.4), at * CFrame.new(0, 0.2, 0.3), WOOD, M.Wood, false)
+	block(body, "Plate", Vector3.new(1.1, 0.3, 2), at * CFrame.new(0, 0.5, -1.9), metal, M.Metal, false)
+	for _, side in { -1, 1 } do
+		block(body, "Box", Vector3.new(0.9, 1.9, 0.9), at * CFrame.new(0.95 * side, 0.6, -2), metal, M.Metal, false)
+		block(body, "Limb", Vector3.new(3, 0.35, 0.4), at * CFrame.new(2.5 * side, 0.6, -1.6) * CFrame.Angles(0, math.rad(-24) * side, 0), WOOD, M.Wood, false)
+		block(body, "Tip", Vector3.new(0.4, 0.6, 0.5), at * CFrame.new(3.8 * side, 0.6, -1.05), metal, M.Metal, false)
+		local from, to = Vector3.new(3.8 * side, 0.6, -1), Vector3.new(0, 0.6, 1.5)
+		block(body, "String", Vector3.new(0.09, 0.09, (to - from).Magnitude), at * CFrame.lookAt((from + to) / 2, to), Color3.fromRGB(226, 214, 180), M.Fabric, false)
+		tube(body, "Handle", 0.3, 1.5, at * CFrame.new(0.75 * side, 0.2, 2.7) * CFrame.Angles(0, 0, math.pi / 2), metal, M.Metal, false)
+	end
+	block(body, "Bolt", Vector3.new(0.26, 0.26, 5), at * CFrame.new(0, 0.65, -0.9), Color3.fromRGB(150, 110, 70), M.Wood, false)
+	block(body, "BoltHead", Vector3.new(0.5, 0.5, 0.7), at * CFrame.new(0, 0.65, -3.5) * CFrame.Angles(0, 0, math.pi / 4), level >= 3 and EMBER or IRON, level >= 3 and M.Neon or M.Metal, false)
+end
+
+local function emberTrench(model)
+	block(model, "Pit", Vector3.new(8, 0.5, 2.6), CFrame.new(0, 0.12, 0), Color3.fromRGB(44, 38, 36), M.Slate, false)
+	for _, side in { -1, 1 } do
+		block(model, "Edge", Vector3.new(8.4, 0.6, 0.4), CFrame.new(0, 0.25, 1.4 * side), STONE, M.Cobblestone, false)
+		block(model, "End", Vector3.new(0.4, 0.6, 2.8), CFrame.new(4.1 * side, 0.25, 0), STONE, M.Cobblestone, false)
+	end
+	for i = -3, 3 do
+		block(model, "Coal", Vector3.new(0.8, 0.5, 0.8), CFrame.new(i * 1.1, 0.4, (i % 2 - 0.5) * 0.9) * CFrame.Angles(i, i * 2, 0), Color3.fromRGB(52, 48, 50), M.Slate, false)
+		block(model, "Bar", Vector3.new(0.14, 0.14, 2.8), CFrame.new(i * 1.1 + 0.4, 0.72, 0), IRON, M.Metal, false)
+	end
+end
+
+-- The house from outside. Every level stands on the same ground, so an upgrade always fits
+local HOUSE_WIDTH, HOUSE_DEPTH = 14, 12
+local HOUSES = {
+	{ High = 7.5, Rise = 5, Wall = Color3.fromRGB(112, 80, 52), WallM = M.WoodPlanks, Roof = Color3.fromRGB(168, 136, 76), RoofM = M.Fabric },
+	{ High = 8.5, Rise = 6, Wall = Color3.fromRGB(196, 178, 146), WallM = M.Plaster, Roof = Color3.fromRGB(150, 118, 66), RoofM = M.Fabric },
+	{ High = 13.5, Rise = 6.5, Wall = Color3.fromRGB(196, 178, 146), WallM = M.Plaster, Roof = Color3.fromRGB(74, 82, 98), RoofM = M.Slate },
+	{ High = 15, Rise = 7.5, Wall = Color3.fromRGB(128, 122, 116), WallM = M.Cobblestone, Roof = Color3.fromRGB(110, 48, 44), RoofM = M.Slate },
+}
+
+local function pane(model, cframe)
+	block(model, "Pane", Vector3.new(1.9, 2.1, 0.16), cframe, Color3.fromRGB(255, 206, 112), M.Neon, false)
+	block(model, "Frame", Vector3.new(2.4, 0.25, 0.3), cframe * CFrame.new(0, 1.15, 0), WOOD, M.Wood, false)
+	block(model, "Frame", Vector3.new(2.6, 0.3, 0.6), cframe * CFrame.new(0, -1.2, 0), WOOD, M.Wood, false)
+	block(model, "Frame", Vector3.new(0.16, 2.2, 0.24), cframe, WOOD, M.Wood, false)
+end
+
+local function home(model, _, level)
+	local look = HOUSES[level]
+	local dark = Color3.fromRGB(62, 44, 32)
+	local wide, deep, high = HOUSE_WIDTH - 2, HOUSE_DEPTH - 2, look.High
+	local front = -deep / 2
+	block(model, "Foot", Vector3.new(wide + 0.8, 1.6, deep + 0.8), CFrame.new(0, 0.2, 0), STONE, M.Cobblestone, true)
+	block(model, "Walls", Vector3.new(wide, high - 0.6, deep), CFrame.new(0, high / 2 + 0.3, 0), look.Wall, look.WallM, true)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			block(model, "Corner", Vector3.new(0.7, high, 0.7), CFrame.new(x * wide / 2, high / 2, z * deep / 2), level == 4 and STONE or dark, level == 4 and M.Slate or M.Wood, false)
+		end
+	end
+	-- The upper floor
+	if level >= 3 then
+		block(model, "Stone", Vector3.new(wide + 0.3, 6.6, deep + 0.3), CFrame.new(0, 3.6, 0), MASONRY, M.Cobblestone, true)
+		block(model, "Beam", Vector3.new(wide + 0.9, 0.6, deep + 0.9), CFrame.new(0, 7.1, 0), dark, M.Wood, false)
+		for _, x in { -3.4, 3.4 } do
+			pane(model, CFrame.new(x, 10.3, front - 0.05))
+			pane(model, CFrame.new(x, 10.3, -front + 0.05))
+		end
+	elseif level == 2 then
+		block(model, "Beam", Vector3.new(wide + 0.3, 0.45, deep + 0.3), CFrame.new(0, 6.6, 0), dark, M.Wood, false)
+	end
+	-- Roof with its two gables
+	local over, thick = 1.2, 0.5
+	local angle = math.atan2(look.Rise, wide / 2)
+	local slope = math.sqrt(look.Rise ^ 2 + (wide / 2) ^ 2) + over
+	for _, side in { -1, 1 } do
+		local tilt = CFrame.new(0, high + look.Rise, 0) * CFrame.Angles(0, 0, -side * angle)
+		block(model, "Roof", Vector3.new(slope, thick, deep + 2), tilt * CFrame.new(side * slope / 2, thick / 2, 0), look.Roof, look.RoofM, true)
+		for _, z in { -1, 1 } do
+			local gable = Instance.new("WedgePart")
+			gable.Name = "Gable"
+			gable.Size = Vector3.new(0.6, look.Rise, wide / 2)
+			gable.CFrame = CFrame.new(side * wide / 4, high + look.Rise / 2, z * (deep / 2 - 0.3)) * CFrame.Angles(0, -side * math.pi / 2, 0)
+			gable.Color, gable.Material = look.Wall, look.WallM
+			gable.Anchored, gable.CanCollide, gable.CanQuery, gable.CanTouch = true, false, false, false
+			gable.Parent = model
+		end
+	end
+	block(model, "Ridge", Vector3.new(0.7, 0.6, deep + 2.2), CFrame.new(0, high + look.Rise + 0.45, 0), dark, M.Wood, false)
+	-- Door, step and lamp
+	block(model, "Door", Vector3.new(3.2, 6, 0.4), CFrame.new(0, 3.9, front - 0.15), Color3.fromRGB(104, 66, 40), M.WoodPlanks, false)
+	block(model, "DoorBeam", Vector3.new(4.4, 0.6, 0.8), CFrame.new(0, 7.1, front - 0.2), dark, M.Wood, false)
+	for _, side in { -1, 1 } do
+		block(model, "DoorPost", Vector3.new(0.5, 6.4, 0.7), CFrame.new(1.85 * side, 4, front - 0.2), dark, M.Wood, false)
+	end
+	for _, y in { 2.4, 5.4 } do
+		block(model, "Band", Vector3.new(3, 0.3, 0.5), CFrame.new(0, y, front - 0.17), IRON, M.Metal, false)
+	end
+	block(model, "Knob", Vector3.new(0.35, 0.35, 0.35), CFrame.new(1.1, 3.8, front - 0.45), BRASS, M.Metal, false).Shape = Enum.PartType.Ball
+	block(model, "Step", Vector3.new(4.6, 0.7, 1.4), CFrame.new(0, 0.35, front - 1.1), STONE, M.Slate, true)
+	local lamp = block(model, "Lamp", Vector3.new(0.6, 0.8, 0.6), CFrame.new(2.7, 6, front - 0.7), Color3.fromRGB(255, 196, 110), M.Neon, false)
+	local shine = Instance.new("PointLight")
+	shine.Color, shine.Range, shine.Brightness = Color3.fromRGB(255, 190, 110), 16, 1.2
+	shine.Parent = lamp
+	for _, x in { -4, 4 } do
+		pane(model, CFrame.new(x, 4.4, front - (level >= 3 and 0.2 or 0.05)))
+	end
+	pane(model, CFrame.new(wide / 2 + (level >= 3 and 0.2 or 0.05), 4.4, 0) * CFrame.Angles(0, math.pi / 2, 0))
+	-- A chimney that smokes
+	local tall = high + look.Rise + 1.5
+	block(model, "Chimney", Vector3.new(2, tall, 2), CFrame.new(-wide / 2 - 0.2, tall / 2, 1.5), MASONRY, M.Cobblestone, false)
+	local mouth = block(model, "ChimneyTop", Vector3.new(2.4, 0.5, 2.4), CFrame.new(-wide / 2 - 0.2, tall, 1.5), STONE, M.Slate, false)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(190, 186, 182))
+	smoke.Size = NumberSequence.new(1, 4)
+	smoke.Transparency = NumberSequence.new(0.6, 1)
+	smoke.Lifetime = NumberRange.new(3, 5)
+	smoke.Speed = NumberRange.new(2, 3.5)
+	smoke.Rate = 5
+	smoke.Parent = mouth
+	if level >= 2 then
+		for _, x in { -4, 4 } do -- flower boxes
+			block(model, "Box", Vector3.new(2.4, 0.6, 0.7), CFrame.new(x, 2.8, front - 0.6), WOOD, M.Wood, false)
+			for i = -1, 1 do
+				block(model, "Flower", Vector3.new(0.5, 0.5, 0.5), CFrame.new(x + i * 0.7, 3.3, front - 0.6), i == 0 and Color3.fromRGB(226, 190, 80) or Color3.fromRGB(196, 74, 78), M.Grass, false).Shape = Enum.PartType.Ball
+			end
+		end
+	end
+	if level == 4 then
+		-- A round corner tower and two banners
+		tube(model, "Tower", 21, 4.4, CFrame.new(wide / 2 - 0.4, 10.5, -front - 0.4), MASONRY, M.Cobblestone, true)
+		tube(model, "TowerRing", 0.8, 5.2, CFrame.new(wide / 2 - 0.4, 20.6, -front - 0.4), STONE, M.Slate, false)
+		for i = 0, 5 do
+			block(model, "Merlon", Vector3.new(1.3, 1.5, 0.7), CFrame.new(wide / 2 - 0.4, 21.6, -front - 0.4) * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.new(0, 0, -2.2), MASONRY, M.Cobblestone, false)
+		end
+		for _, side in { -1, 1 } do
+			block(model, "Cloth", Vector3.new(1.5, 5, 0.12), CFrame.new(1.3 * side * 0 + side * 5.4, 10.6, front - 0.5), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		end
+		block(model, "Pennant", Vector3.new(0.1, 1.6, 2.6), CFrame.new(wide / 2 - 0.4, 25.4, -front + 0.9), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		block(model, "Pole", Vector3.new(0.25, 6, 0.25), CFrame.new(wide / 2 - 0.4, 23.6, -front - 0.4), WOOD, M.Wood, false)
+	end
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
+	Home = { Width = HOUSE_WIDTH, Depth = HOUSE_DEPTH + 1.6, Make = home },
+	ArcherTower = { Width = 6.2, Depth = 6.2, Make = archerTower },
+	Ballista = { Width = 5.4, Depth = 5.4, Make = ballista },
+	EmberTrench = { Width = 8.4, Depth = 3.2, Make = emberTrench },
+	Rampart = { Width = 10.4, Depth = 3.2, Wall = true, Make = rampart },
+	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
 	TorchStake = { Width = 1, Depth = 1, Make = torchStake },
 	Snare = { Width = 3.2, Depth = 3.2, Make = single("Snare", 3.3, 2.4, 3.3, false) },
 	Palisade = { Width = 10.4, Depth = 2.2, Wall = true, Make = wall("Palisade", 10.44, 8.36, 2.4, 0.4) },
@@ -60889,12 +61764,14 @@ local PIECES = {
 	Mine = { Width = 7, Depth = 7, Make = single("Mine", 7, 8.5, 6.9, true) },
 }
 
--- A new model standing on its bottom centre, facing -Z
-function Building.make(id)
+-- A new model standing on its bottom centre, facing -Z. width: only for walls. level: for what can be upgraded
+function Building.make(id, width, level)
 	local model = Instance.new("Model")
 	model.Name = id
 	model:SetAttribute("Piece", id)
-	PIECES[id].Make(model)
+	model:SetAttribute("Width", width)
+	model:SetAttribute("Level", level)
+	PIECES[id].Make(model, width or PIECES[id].Width, level or 1)
 	model.WorldPivot = CFrame.identity
 	return model
 end
@@ -60903,8 +61780,17 @@ function Building.isPiece(id)
 	return PIECES[id] ~= nil
 end
 
+function Building.isWall(id)
+	return PIECES[id].Wall == true
+end
+
 function Building.size(id)
 	return PIECES[id].Width, PIECES[id].Depth
+end
+
+-- Walls that the light has moved are not all equally wide
+local function widthOf(model, piece)
+	return model:GetAttribute("Width") or piece.Width
 end
 
 -- Room ------------------------------------------------------------------------------
@@ -60918,17 +61804,21 @@ local function onGround(position)
 	return Vector3.new(position.X, hit and hit.Position.Y or 0, position.Z)
 end
 
+function Building.groundY(position)
+	return onGround(position).Y
+end
+
 local function flat(vector)
 	return Vector2.new(vector.X, vector.Z)
 end
 
 -- Do two rectangles on the ground overlap? Walls count shorter, so that their ends may touch
-local function overlaps(a, pieceA, b, pieceB)
-	local function halves(piece)
-		return (piece.Width - (piece.Wall and 3 or 0.2)) / 2, (piece.Depth - 0.2) / 2
+local function overlaps(a, pieceA, b, pieceB, wideB)
+	local function halves(piece, wide)
+		return ((wide or piece.Width) - (piece.Wall and 3 or 0.2)) / 2, (piece.Depth - 0.2) / 2
 	end
 	local widthA, depthA = halves(pieceA)
-	local widthB, depthB = halves(pieceB)
+	local widthB, depthB = halves(pieceB, wideB)
 	local rightA, backA = flat(a.RightVector), flat(a.ZVector)
 	local rightB, backB = flat(b.RightVector), flat(b.ZVector)
 	local between = flat(b.Position - a.Position)
@@ -60951,7 +61841,7 @@ local function snapToWalls(built, piece, position, facing)
 		if otherPiece and otherPiece.Wall then
 			local at = other:GetPivot()
 			for _, side in { -1, 1 } do
-				local joint = at.Position + at.RightVector * (side * otherPiece.Width / 2)
+				local joint = at.Position + at.RightVector * (side * widthOf(other, otherPiece) / 2)
 				for _, mine in { -1, 1 } do
 					local centre = joint + facing.RightVector * (mine * piece.Width / 2)
 					local distance = (flat(centre) - flat(position)).Magnitude
@@ -60969,16 +61859,36 @@ local roomParams = OverlapParams.new()
 roomParams.FilterType = Enum.RaycastFilterType.Include
 roomParams.RespectCanCollide = true
 
-local function blocked(cframe, piece)
-	local obstacles = {}
-	for _, name in { "World", "Resources", "Children" } do
-		table.insert(obstacles, workspace:FindFirstChild(name))
+local function blocked(cframe, piece, wide, obstacles)
+	if not obstacles then
+		obstacles = {}
+		for _, name in { "World", "Resources", "Children", "Houses" } do
+			table.insert(obstacles, workspace:FindFirstChild(name))
+		end
 	end
 	roomParams.FilterDescendantsInstances = obstacles
 	-- Only the middle of a wall needs room, so it can close a gap between stones
-	local width = piece.Width * (piece.Wall and 0.45 or 0.9)
+	local width = (wide or piece.Width) * (piece.Wall and 0.45 or 0.9)
 	local size = Vector3.new(width, 4.5, piece.Depth * 0.9)
 	return #workspace:GetPartBoundsInBox(cframe * CFrame.new(0, 3.2, 0), size, roomParams) > 0
+end
+
+-- For pieces that the light moves. Trees do not count: they fall. Walls may run through the ruins of
+-- the keep, because those move on with the next level and would leave a gap
+function Building.stuck(id, cframe, width)
+	local obstacles = { workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses") }
+	for _, place in workspace.World:GetChildren() do
+		if place.Name ~= "Keep" or not PIECES[id].Wall then
+			table.insert(obstacles, place)
+		end
+	end
+	return blocked(cframe, PIECES[id], width, obstacles)
+end
+
+-- Does it touch this other piece?
+function Building.touches(id, cframe, other)
+	local otherPiece = PIECES[other:GetAttribute("Piece")]
+	return overlaps(cframe, PIECES[id], other:GetPivot(), otherPiece, widthOf(other, otherPiece))
 end
 
 -- Where a piece would stand, if that is allowed, and why not
@@ -61001,7 +61911,7 @@ function Building.find(id, position, turn)
 	if built then
 		for _, other in built:GetChildren() do
 			local otherPiece = PIECES[other:GetAttribute("Piece")]
-			if otherPiece and overlaps(cframe, piece, other:GetPivot(), otherPiece) then
+			if otherPiece and overlaps(cframe, piece, other:GetPivot(), otherPiece, widthOf(other, otherPiece)) then
 				return cframe, false, "Something stands here"
 			end
 		end
@@ -61387,6 +62297,26 @@ function BLOCKS.Map()
 	}
 end
 
+-- A heavy bolt, for the button while someone stands at the ballista
+function BLOCKS.Ballista()
+	return {
+		post(3, 0.24, at(), WOOD, M.Wood),
+		part(Block, Vector3.new(0.6, 0.6, 0.3), at(0, 1.6, 0) * tilt(0, 0, 45), IRON, M.Metal),
+		part(Block, Vector3.new(0.9, 0.5, 0.1), at(0, -1.2, 0), Color3.fromRGB(176, 52, 40)),
+	}
+end
+
+function BLOCKS.RingLamps()
+	local list = {
+		post(3.2, 0.26, at(-0.5, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(1.4, 0.2, 0.2), at(0.1, 1.5, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.62, 0.8, 0.62), at(0.65, 0.8, 0), Color3.fromRGB(255, 196, 110), M.Neon),
+		part(Block, Vector3.new(0.8, 0.16, 0.8), at(0.65, 1.26, 0), DARK_IRON, M.Metal),
+		part(Block, Vector3.new(0.8, 0.16, 0.8), at(0.65, 0.34, 0), DARK_IRON, M.Metal),
+	}
+	return list
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()
@@ -61768,6 +62698,17 @@ function Beacon.addFuel(amount)
 	updateLook()
 end
 
+-- Over any fire
+function Beacon.roast(player, at)
+	local raw = Items.take(player, "RawMeat", math.huge)
+	if raw > 0 then
+		Items.give(player, "CookedMeat", raw)
+		State.notify("Roasted " .. raw .. " meat", "good", player)
+		State.fx("cook", at)
+	end
+	return raw
+end
+
 local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
@@ -61777,12 +62718,7 @@ local function feed(player)
 		total += Items.take(player, id, math.huge) * value
 	end
 	-- Meat roasts over the same fire
-	local raw = Items.take(player, "RawMeat", math.huge)
-	if raw > 0 then
-		Items.give(player, "CookedMeat", raw)
-		State.notify("Roasted " .. raw .. " meat", "good", player)
-		State.fx("cook", flame.Position)
-	end
+	local raw = Beacon.roast(player, flame.Position)
 	if total == 0 then
 		if raw == 0 then
 			State.notify("Bring logs or coal to feed the Beacon", "info", player)
@@ -61813,6 +62749,14 @@ end
 -- A placed light that keeps the King away for as long as its model stands
 function Beacon.addLight(model, position, radius)
 	table.insert(lights, { Model = model, Position = position, Radius = radius })
+end
+
+function Beacon.moveLight(model, position)
+	for _, light in lights do
+		if light.Model == model then
+			light.Position = position
+		end
+	end
 end
 
 local function prompt(part, action, object, hold, callback)
@@ -61896,6 +62840,8 @@ local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local Crafting = require(script.Parent.Crafting)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
+local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 
@@ -61967,6 +62913,11 @@ actions.UpgradeTable = Crafting.upgrade
 
 actions.Place = Structures.place
 actions.TakeDown = Structures.takeDown
+actions.Improve = Structures.improve
+actions.Leave = function(player) -- the ballista, or the bed
+	Defences.forget(player)
+	Home.forget(player)
+end
 
 function actions.Vow(player, choice)
 	Beacon.vote(player, choice)
@@ -62020,6 +62971,8 @@ function Camp.forget(player)
 	nextSwing[player] = nil
 	Guns.forget(player)
 	Structures.forget(player)
+	Defences.forget(player)
+	Home.forget(player)
 end
 
 function Camp.reset()
@@ -62410,12 +63363,17 @@ end
 
 local function hitWall(wall, damage)
 	local at = wall:GetPivot().Position
+	if wall:GetAttribute("Health") <= 0 then
+		return
+	end
 	local health = wall:GetAttribute("Health") - damage
 	wall:SetAttribute("Health", health)
 	State.fx("chop", at + Vector3.new(0, 3, 0))
 	if health <= 0 then
 		State.fx("wallBreak", at)
-		wall:Destroy()
+		if wall:GetAttribute("Piece") ~= "Home" then -- the house only loses its door (Home.luau)
+			wall:Destroy()
+		end
 	end
 end
 
@@ -62573,10 +63531,28 @@ local function stepBeast(enemy)
 	end
 end
 
+-- Everything with health gets in the way of raiders. The house is wide, so they reach it from further away
 local function nearbyWall(position)
 	for _, wall in workspace.Built:GetChildren() do
-		if wall:GetAttribute("Health") and State.flatDistance(wall:GetPivot().Position, position) < 7 then
-			return wall
+		local health = wall:GetAttribute("Health")
+		if health and health > 0 then
+			local reach = wall:GetAttribute("Piece") == "Home" and 12.5 or 7
+			if State.flatDistance(wall:GetPivot().Position, position) < reach then
+				return wall
+			end
+		end
+	end
+	return nil
+end
+
+-- The house, while people hide in it and its door still holds
+local function refuge()
+	local house = workspace.Built:FindFirstChild("Home")
+	if house and house:GetAttribute("Health") > 0 then
+		for _, player in State.alivePlayers() do
+			if State.rootOf(player).Position.Y > State.INDOORS then
+				return house
+			end
 		end
 	end
 	return nil
@@ -62590,8 +63566,11 @@ local function stepRaider(enemy)
 		fight(enemy, target)
 	else
 		look(enemy, nil)
-		if State.flatDistance(at, Vector3.zero) > 14 then
-			steer(enemy, Vector3.zero)
+		local house = refuge()
+		local goal = house and house:GetPivot().Position or Vector3.zero
+		enemy.Humanoid.WalkSpeed = enemy.Speed
+		if State.flatDistance(at, goal) > (house and 9.5 or 14) then
+			steer(enemy, goal)
 		end
 	end
 	-- Break walls that are in the way
@@ -62748,6 +63727,9 @@ function Enemies.sendThieves()
 	for _, id in Config.StockItems do
 		stock += State.get("Stock_" .. id)
 	end
+	if State.get("HomeLevel") >= 4 and State.get("HomeStands") then
+		return -- the stockpile is locked up in the vault of the manor
+	end
 	if State.get("Night") < thieves.From or stock < thieves.Stock or rng:NextNumber() > thieves.Chance then
 		return
 	end
@@ -62850,6 +63832,52 @@ function Enemies.keepersLeft(index)
 		total += enemy.Keeper == index and 1 or 0
 	end
 	return total
+end
+
+-- The nearest one that means harm right now: raiders, thieves and whatever hunts someone
+function Enemies.threat(position, reach)
+	local best, bestDistance = nil, reach
+	for model, enemy in active do
+		if enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") then
+			local distance = State.flatDistance(enemy.Root.Position, position)
+			if distance < bestDistance then
+				best, bestDistance = model, distance
+			end
+		end
+	end
+	return best
+end
+
+-- Everyone on a line, the nearest first, not more than `most`. Returns them and how far the last one is
+function Enemies.onLine(from, way, reach, most)
+	local list = {}
+	for model, enemy in active do
+		local body = enemy.Root
+		local offset = body.Position - from
+		local along = offset:Dot(way)
+		local width = math.max(body.Size.X, body.Size.Y, 2.4) * 0.5 + 1.4
+		if along > 0 and along < reach and (offset - way * along).Magnitude < width then
+			table.insert(list, { Model = model, Along = along })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Along < b.Along
+	end)
+	for i = #list, most + 1, -1 do
+		list[i] = nil
+	end
+	return list
+end
+
+-- Fire on the ground: beasts and goblins run from it, raiders do not
+function Enemies.scareNear(position, reach, seconds)
+	for _, enemy in active do
+		if not enemy.Raid and not enemy.Thief or enemy.Kind == "Goblin" and not enemy.Loot then
+			if State.flatDistance(enemy.Root.Position, position) < reach then
+				scare(enemy, seconds)
+			end
+		end
+	end
 end
 
 -- A trap closes on the first enemy that steps in it
@@ -62991,7 +64019,7 @@ floorParams.FilterType = Enum.RaycastFilterType.Include
 floorParams.RespectCanCollide = true
 
 local function floorUnder(x, y, z)
-	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses") }
+	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Indoors") }
 	local hit = workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, -60, 0), floorParams)
 	return hit and hit.Position or Items.groundAt(x, z)
 end
@@ -63447,6 +64475,9 @@ local GRIPS = {
 }
 
 local function holdWeapon(player, character)
+	if player:GetAttribute("Mount") then
+		return -- both hands are on the ballista
+	end
 	local slot = player:GetAttribute("Equipped")
 	local id = slot == "Gun" and player:GetAttribute("Gun") or Config.meleeId(player)
 	local limb = character:FindFirstChild("RightHand")
@@ -63524,6 +64555,9 @@ local function updateHeld(player)
 	if player:GetAttribute("Status") == "Downed" then
 		return -- it lies on the ground. The clients show it
 	end
+	if player:GetAttribute("Sleeping") then
+		return
+	end
 	holdWeapon(player, character)
 	wearShield(player, character)
 	local on = player:GetAttribute("LanternOn")
@@ -63579,7 +64613,7 @@ local roofParams = RaycastParams.new()
 roofParams.FilterType = Enum.RaycastFilterType.Include
 roofParams.RespectCanCollide = true
 function PlayerSystem.underRoof(position)
-	roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("World") }
+	roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("World"), workspace:FindFirstChild("Indoors") }
 	return workspace:Raycast(position, Vector3.new(0, 34, 0), roofParams) ~= nil
 end
 
@@ -63790,6 +64824,9 @@ function PlayerSystem.damage(player, amount, position, from, push)
 	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
 		return
 	end
+	if from and position and math.abs(from.Y - position.Y) > 60 then
+		return -- the rooms of the house are far above the ground
+	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
 		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
 			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
@@ -63835,6 +64872,10 @@ function PlayerSystem.prepare(player)
 		Stamina = 100,
 		Sprinting = false,
 		Held = false,
+		Mount = false,
+		Inside = false,
+		Sleeping = false,
+		Passing = false,
 		Kneeling = false,
 		Noise = 0,
 		Lantern = P.LanternStart,
@@ -63911,11 +64952,12 @@ function PlayerSystem.spawn(player, at)
 		local at = lastSeen[player] or Vector3.new(0, 4, 12)
 		fellInRun[player.UserId] = true
 		player:SetAttribute("Status", "Dead")
-		PlayerSystem.spawn(player, Items.groundAt(at.X, at.Z))
+		PlayerSystem.spawn(player, at.Y > State.INDOORS and at - Vector3.new(0, 2, 0) or Items.groundAt(at.X, at.Z))
 	end)
 	State.updateSpeed(player)
 	player:SetAttribute("Health", math.max(player:GetAttribute("Health"), 60))
 	player:SetAttribute("Status", "Alive")
+	player:SetAttribute("Inside", at ~= nil and at.Y > State.INDOORS)
 	if at then
 		character:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	end
@@ -63947,14 +64989,14 @@ function actions.Equip(player, weapon)
 	local owned = weapon == "Axe"
 		or (weapon == "Sword" and player:GetAttribute("HasSword"))
 		or (weapon == "Gun" and player:GetAttribute("Gun") ~= "")
-	if owned and player:GetAttribute("Equipped") ~= weapon then
+	if owned and player:GetAttribute("Equipped") ~= weapon and not player:GetAttribute("Mount") then
 		player:SetAttribute("Equipped", weapon)
 		updateHeld(player)
 	end
 end
 
 function actions.PickGun(player, id)
-	if type(id) == "string" and Config.Guns[id] and player:GetAttribute("Own_" .. id) then
+	if type(id) == "string" and Config.Guns[id] and not player:GetAttribute("Mount") and player:GetAttribute("Own_" .. id) then
 		player:SetAttribute("Gun", id)
 		player:SetAttribute("Equipped", "Gun")
 		updateHeld(player)
@@ -64513,12 +65555,36 @@ function Resources.hit(model, damage)
 	end
 end
 
+-- What moves outwards with the light needs room: trees and rocks in its way give up what they hold
+local wayParams = OverlapParams.new()
+wayParams.FilterType = Enum.RaycastFilterType.Include
+function Resources.clear(cframe, size)
+	wayParams.FilterDescendantsInstances = { folder }
+	local found = {}
+	for _, part in workspace:GetPartBoundsInBox(cframe * CFrame.new(0, 5, 0), Vector3.new(size.X, 12, size.Z), wayParams) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		if model and (model:GetAttribute("Hits") or 0) > 0 then
+			found[model] = true
+		end
+	end
+	for model in found do
+		Resources.hit(model, math.huge)
+	end
+end
+
+-- Nothing grows into a wall
+local function taken(ground)
+	local world = workspace:FindFirstChild("World")
+	wayParams.FilterDescendantsInstances = { workspace:FindFirstChild("Built"), world and world:FindFirstChild("Keep") }
+	return #workspace:GetPartBoundsInRadius(ground + Vector3.new(0, 3, 0), 4, wayParams) > 0
+end
+
 -- Every dawn part of what was cut grows back
 function Resources.regrow()
 	ripen()
 	for i = #felled, 1, -1 do
 		local entry = felled[i]
-		if rng:NextNumber() < 0.4 then
+		if rng:NextNumber() < 0.4 and not taken(entry.Ground) then
 			table.remove(felled, i)
 			local model = entry.Kind == "Tree" and spawnTree(entry.Ground) or spawnRock(entry.Kind, entry.Ground)
 			model.Parent = folder
@@ -64860,6 +65926,9 @@ function State.resetRun()
 		CourageEnds = 0, -- until then a sigil burns at the Oath Banner
 		TableLevel = 1,
 		NightsPerDawn = 1,
+		HomeLevel = 0, -- how far the house has been built. It stays when the house is moved
+		HomeStands = false,
+		HomeBandages = 0,
 	}
 	for index in Config.Children do
 		defaults["Child" .. index] = "Hidden"
@@ -64897,6 +65966,20 @@ end
 function State.isRunning()
 	local phase = run:GetAttribute("Phase")
 	return phase == "Day" or phase == "Night"
+end
+
+-- Paid from the shared stockpile, or not at all
+function State.pay(player, cost)
+	for item, amount in cost do
+		if State.get("Stock_" .. item) < amount then
+			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
+			return false
+		end
+	end
+	for item, amount in cost do
+		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+	end
+	return true
 end
 
 function State.notify(text, kind, player)
@@ -64967,7 +66050,12 @@ function State.cloud(position, radius, seconds)
 	table.insert(clouds, { At = position, Radius = radius, Until = os.clock() + seconds })
 end
 
+State.INDOORS = 400 -- the rooms of the house float higher than this above the land
+
 function State.isHidden(position)
+	if position.Y > State.INDOORS then
+		return true
+	end
 	for i = #clouds, 1, -1 do
 		local cloud = clouds[i]
 		if os.clock() > cloud.Until then
@@ -65486,6 +66574,9 @@ local Models = require(script.Parent.Models)
 local Items = require(script.Parent.Items)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
+local Home = require(script.Parent.Home)
+local Ring = require(script.Parent.Ring)
 
 local Crafting = {}
 
@@ -65523,7 +66614,7 @@ local function dressTable()
 	end
 	local top = bench.Workbench.Size.Y
 	for i = 1, State.get("TableLevel") do
-		local at = TABLE_SPOT * CFrame.new(-2.9 + (i - 1) * 0.5, top + 0.02, 1.1)
+		local at = TABLE_SPOT * CFrame.new(-2.9 + (i - 1) * 0.5, top - 0.55, 1.1)
 		local wax = Instance.new("Part")
 		wax.Name = "Candle"
 		wax.Size = Vector3.new(0.2, 0.5, 0.2)
@@ -65551,17 +66642,8 @@ end
 
 function build.Map() end
 
-local function pay(player, cost)
-	for item, amount in cost do
-		if State.get("Stock_" .. item) < amount then
-			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
-			return false
-		end
-	end
-	for item, amount in cost do
-		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
-	end
-	return true
+function build.RingLamps()
+	Ring.light()
 end
 
 local function atTable(player)
@@ -65571,7 +66653,7 @@ end
 function Crafting.upgrade(player)
 	local level = State.get("TableLevel") + 1
 	local cost = Config.TableUpgrades[level]
-	if not cost or not atTable(player) or not pay(player, cost) then
+	if not cost or not atTable(player) or not State.pay(player, cost) then
 		return
 	end
 	State.set("TableLevel", level)
@@ -65608,7 +66690,7 @@ function Crafting.craft(player, id)
 			return
 		end
 	end
-	if not pay(player, recipe.Cost) then
+	if not State.pay(player, recipe.Cost) then
 		return
 	end
 
@@ -65648,6 +66730,8 @@ end
 
 function Crafting.step()
 	Structures.step()
+	Defences.step()
+	Home.step()
 	countPieces()
 end
 
@@ -65670,6 +66754,9 @@ function Crafting.setup()
 end
 
 function Crafting.reset()
+	Defences.reset()
+	Home.reset()
+	Ring.reset()
 	Structures.reset()
 	cauldron.Parent = nil
 	dressTable()
@@ -66093,6 +67180,7 @@ local Enemies = require(script.Parent.Enemies)
 local King = require(script.Parent.King)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Wilds = require(script.Parent.Wilds)
+local Resources = require(script.Parent.Resources)
 
 local Structures = {}
 
@@ -66152,9 +67240,15 @@ local function yield(piece, item, amount)
 	end
 end
 
+Structures.addPrompt = addPrompt
+Structures.setIdle = setIdle
+Structures.pieces = pieces
+
 -- What each piece does: setup when placed, step five times a second, dawn once a night ------
+-- Defences.luau and Home.luau add theirs to the same tables
 
 local setup, step, dawn = {}, {}, {}
+Structures.kinds = { setup = setup, step = step, dawn = dawn }
 
 function setup.TorchStake(piece)
 	Models.flame(piece.Model, "Head", piece.CFrame * CFrame.new(0, 5.3, 0), Config.TorchStake.Radius + 8, 2)
@@ -66174,9 +67268,10 @@ function setup.Brazier(piece)
 end
 
 function setup.Gate(piece)
+	-- Closed: seen from the gate, because the light can move it
 	local leaves = {
-		{ Part = piece.Model.Left, Closed = piece.Model.Left.CFrame, Side = -1 },
-		{ Part = piece.Model.Right, Closed = piece.Model.Right.CFrame, Side = 1 },
+		{ Part = piece.Model.Left, Closed = piece.CFrame:ToObjectSpace(piece.Model.Left.CFrame), Side = -1 },
+		{ Part = piece.Model.Right, Closed = piece.CFrame:ToObjectSpace(piece.Model.Right.CFrame), Side = 1 },
 	}
 	local open = false
 	addPrompt(piece, "Open", "Gate", 0, function(_, prompt)
@@ -66188,11 +67283,12 @@ function setup.Gate(piece)
 			local swung = hinge * CFrame.Angles(0, math.rad(open and 95 * leaf.Side or 0), 0)
 			leaf.Part.CanCollide = not open
 			TweenService:Create(leaf.Part, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
-				CFrame = swung * hinge:ToObjectSpace(leaf.Closed),
+				CFrame = swung * hinge:ToObjectSpace(piece.CFrame * leaf.Closed),
 			}):Play()
 		end
 	end)
 end
+setup.IronGate = setup.Gate
 
 function step.Trap(piece)
 	if Enemies.spring(piece.At, Config.Trap) then
@@ -66414,7 +67510,8 @@ end
 
 function step.SwiftStone(piece, now)
 	for _, player in State.alivePlayers() do
-		if State.flatDistance(State.rootOf(player).Position, piece.At) < 3.4 then
+		local at = State.rootOf(player).Position
+		if State.flatDistance(at, piece.At) < 3.4 and math.abs(at.Y - piece.At.Y) < 20 then
 			if not swiftUntil[player] then
 				State.fx("swing", piece.At)
 				player:SetAttribute("Swift", true)
@@ -66461,7 +67558,7 @@ end
 function Structures.count(id)
 	local total = 0
 	for _, piece in pieces do
-		if piece.Id == id and piece.Model.Parent then
+		if piece.Id == id and piece.Model.Parent and not piece.Bonus then
 			total += 1
 		end
 	end
@@ -66480,6 +67577,81 @@ function Structures.made(id)
 end
 
 -- Placing and picking up ------------------------------------------------------------
+
+local function newModel(id, cframe, width, level)
+	local model = Building.make(id, width, level)
+	model:PivotTo(cframe)
+	local full = id == "Home" and Config.Home[level or 1].Health or Config.WallHealth[id]
+	model:SetAttribute("Health", full)
+	model:SetAttribute("Full", full)
+	return model
+end
+
+-- bonus: grown between moved walls. It cost nothing and does not count
+local function add(id, cframe, width, level, bonus)
+	local piece = { Id = id, Model = newModel(id, cframe, width, level), CFrame = cframe, At = cframe.Position, Width = width, Level = level, Bonus = bonus }
+	piece.Model.Parent = folder
+	table.insert(pieces, piece)
+	if setup[id] then
+		setup[id](piece)
+	end
+	return piece
+end
+
+-- Turns a piece into another one, or into the next level of itself, on the same spot
+local function remodel(piece, id, cframe, width, level)
+	local old = piece.Model
+	local share = old:GetAttribute("Health") and old:GetAttribute("Health") / old:GetAttribute("Full")
+	piece.Id, piece.CFrame, piece.At, piece.Width, piece.Level = id, cframe, cframe.Position, width, level
+	piece.Model = newModel(id, cframe, width, level)
+	if share then
+		piece.Model:SetAttribute("Health", piece.Model:GetAttribute("Full") * share)
+	end
+	piece.Model.Parent = folder
+	old:Destroy()
+	if setup[id] then
+		setup[id](piece)
+	end
+end
+
+Structures.remodel = remodel
+
+local function pieceOf(player, model)
+	for _, piece in pieces do
+		if piece.Model == model and model.Parent then
+			return State.flatDistance(piece.At, State.rootOf(player).Position) <= 14 and piece or nil
+		end
+	end
+	return nil
+end
+
+-- The hammer: mends what is damaged, otherwise makes a better wall out of it
+function Structures.improve(player, model)
+	local piece = player:GetAttribute("Own_Hammer") and pieceOf(player, model)
+	if not piece then
+		return
+	end
+	local health, full = model:GetAttribute("Health"), model:GetAttribute("Full")
+	if health and health < full and Config.Repair[piece.Id] then
+		if State.pay(player, Config.Repair[piece.Id]) then
+			model:SetAttribute("Health", full)
+			State.fx("place", piece.At + Vector3.new(0, 3, 0))
+			player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		end
+		return
+	end
+	local better = Config.Improve[piece.Id]
+	if not better then
+		return
+	elseif State.get("TableLevel") < recipes[better.To].Level then
+		State.notify("The Craft Table must be level " .. recipes[better.To].Level .. " for a " .. recipes[better.To].Name, "info", player)
+		return
+	elseif State.pay(player, better.Cost) then
+		remodel(piece, better.To, piece.CFrame, piece.Width)
+		State.fx("forge", piece.At + Vector3.new(0, 4, 0))
+		player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+	end
+end
 
 local function isNumber(value)
 	return type(value) == "number" and value == value and math.abs(value) < 1e5
@@ -66516,15 +67688,7 @@ function Structures.place(player, order)
 		return
 	end
 
-	local model = Building.make(id)
-	model:PivotTo(cframe)
-	model:SetAttribute("Health", Config.WallHealth[id])
-	local piece = { Id = id, Model = model, CFrame = cframe, At = cframe.Position }
-	model.Parent = folder
-	table.insert(pieces, piece)
-	if setup[id] then
-		setup[id](piece)
-	end
+	add(id, cframe, nil, id == "Home" and math.max(State.get("HomeLevel"), 1) or nil)
 	player:SetAttribute("Kit_" .. id, kits - 1)
 	State.fx("place", cframe.Position)
 end
@@ -66533,21 +67697,204 @@ function Structures.takeDown(player, model)
 	if not player:GetAttribute("Own_Hammer") then
 		return
 	end
-	for _, piece in pieces do
-		if piece.Model == model and model.Parent then
-			if State.flatDistance(piece.At, State.rootOf(player).Position) > 14 then
-				return
+	local piece = pieceOf(player, model)
+	if not piece then
+		return
+	end
+	local full = model:GetAttribute("Full")
+	local busy = piece.Busy and piece.Busy() -- Defences.luau and Home.luau know when someone uses it
+	if busy or (piece.Level or 1) > 1 and piece.Id ~= "Home" then
+		State.notify(busy or "It is too big to move now", "info", player)
+		return
+	elseif piece.Expires or piece.ReadyAt or piece.Lit or piece.Fire or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
+		State.notify(piece.ReadyAt and "The kiln is burning" or piece.Lit and "It is about to blow up!" or piece.Fire and "The sigil is still burning" or "Too worn to move", "info", player)
+		return
+	end
+	model:Destroy()
+	State.fx("chop", piece.At)
+	if piece.Bonus then
+		return -- it cost nothing
+	end
+	player:SetAttribute("Kit_" .. piece.Id, (player:GetAttribute("Kit_" .. piece.Id) or 0) + 1)
+end
+
+-- The light grows ---------------------------------------------------------------------
+-- What stands near its edge moves out with it. Walls that were joined stay joined: they are drawn
+-- apart from the Beacon by the same factor, and where one becomes too wide, another one rises.
+
+local EDGE = {
+	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true,
+	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
+	Ballista = true, EmberTrench = true,
+}
+local WIDEST = 13
+local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate
+local GATE = 10.4
+
+function Structures.onRing(id)
+	return EDGE[id] == true
+end
+
+local function flatLength(vector)
+	return Vector2.new(vector.X, vector.Z).Magnitude
+end
+
+local function ends(piece)
+	local half = piece.CFrame.RightVector * ((piece.Width or GATE) / 2)
+	return piece.At + half, piece.At - half
+end
+
+local function joined(a, b)
+	for _, mine in { ends(a) } do
+		for _, theirs in { ends(b) } do
+			if flatLength(mine - theirs) < 2 then
+				return true
 			end
-			local full = Config.WallHealth[piece.Id]
-			if piece.Expires or piece.ReadyAt or piece.Lit or piece.Fire or model:GetAttribute("Worn") or (full and model:GetAttribute("Health") < full) then
-				State.notify(piece.ReadyAt and "The kiln is burning" or piece.Lit and "It is about to blow up!" or piece.Fire and "The sigil is still burning" or "Too worn to move", "info", player)
-				return
-			end
-			model:Destroy()
-			player:SetAttribute("Kit_" .. piece.Id, (player:GetAttribute("Kit_" .. piece.Id) or 0) + 1)
-			State.fx("chop", piece.At)
-			return
 		end
+	end
+	return false
+end
+
+-- Which pieces go with the light
+local function pickEdge(old)
+	local moving = {}
+	for _, piece in pieces do
+		local out = flatLength(piece.At)
+		if piece.Model.Parent and EDGE[piece.Id] and out >= math.max(old * 0.72, old - 18) and out <= math.min(old * 1.25, old + 14) then
+			moving[piece] = true
+		end
+	end
+	-- A row of walls stays whole
+	local more
+	repeat
+		more = false
+		for _, piece in pieces do
+			if not moving[piece] and piece.Model.Parent and Building.isWall(piece.Id) and flatLength(piece.At) >= old * 0.55 then
+				for other in moving do
+					if Building.isWall(other.Id) and joined(piece, other) then
+						moving[piece] = true
+						more = true
+						break
+					end
+				end
+			end
+		end
+	until not more
+	return moving
+end
+
+local function grounded(cframe)
+	return cframe.Rotation + Items.groundAt(cframe.X, cframe.Z)
+end
+
+local function mend(piece)
+	local full = piece.Model:GetAttribute("Full")
+	if full then
+		piece.Model:SetAttribute("Health", math.min(piece.Model:GetAttribute("Health") + full * Config.RingMend, full))
+	end
+end
+
+function Structures.grow(old, new, number)
+	local by = new / old
+	local moving = pickEdge(old)
+	local function drawn(model) -- the clients let it slide out from where it was
+		model:SetAttribute("SlideBy", 1 / by)
+		model:SetAttribute("SlideNo", number)
+	end
+	local function spread(piece, sections)
+		-- The piece itself takes the first free section, and new ones rise in the others
+		local mine
+		for _, section in sections do
+			section.Free = not Building.stuck(section.Id, section.At, section.Width)
+			if section.Free and section.Id == piece.Id and not mine then
+				mine = section
+			end
+		end
+		mine = mine or sections[1]
+		for _, section in sections do
+			if section == mine or section.Free then
+				Resources.clear(section.At, Vector3.new(section.Width + 1, 0, 5))
+				if section == mine and BESIDE[piece.Id] then
+					piece.CFrame, piece.At = section.At, section.At.Position
+					piece.Model:PivotTo(section.At)
+					drawn(piece.Model)
+				elseif section == mine then
+					remodel(piece, piece.Id, section.At, section.Width)
+					drawn(piece.Model)
+				else
+					drawn(add(section.Id, section.At, section.Width, nil, true).Model)
+				end
+			end
+		end
+		mend(piece)
+	end
+
+	local others = {}
+	local rows = {}
+	for piece in moving do
+		table.insert(Building.isWall(piece.Id) and rows or others, piece)
+	end
+	for _, piece in rows do
+		local length = (piece.Width or GATE) * by
+		local centre = piece.CFrame.Rotation + Vector3.new(piece.At.X * by, piece.At.Y, piece.At.Z * by)
+		local sections = {}
+		if BESIDE[piece.Id] then
+			table.insert(sections, { Id = piece.Id, At = grounded(centre), Width = GATE })
+			local rest = (length - GATE) / 2
+			local amount = rest > 0.6 and math.ceil(rest / WIDEST) or 0
+			for i = 1, amount do
+				local width = math.max(rest / amount, 5.2) -- a narrow one hides behind its neighbour
+				for _, side in { -1, 1 } do
+					local at = side * (GATE / 2 + (i - 0.5) * width)
+					table.insert(sections, { Id = BESIDE[piece.Id], At = grounded(centre * CFrame.new(at, 0, 0)), Width = width })
+				end
+			end
+		else
+			local amount = math.ceil(length / WIDEST)
+			for i = 1, amount do
+				local at = (i - (amount + 1) / 2) * length / amount
+				table.insert(sections, { Id = piece.Id, At = grounded(centre * CFrame.new(at, 0, 0)), Width = length / amount })
+			end
+		end
+		spread(piece, sections)
+	end
+
+	-- Everything else keeps its shape. It steps aside when something stands in its new place
+	for _, piece in others do
+		local first
+		local spot
+		for _, turn in { 0, 3, -3, 6, -6, 10, -10 } do
+			local at = CFrame.Angles(0, math.rad(turn), 0) * (piece.CFrame.Rotation + Vector3.new(piece.At.X * by, 0, piece.At.Z * by))
+			at = grounded(at)
+			first = first or at
+			local free = not Building.stuck(piece.Id, at)
+			for _, other in pieces do
+				if not free then
+					break
+				elseif other ~= piece and other.Model.Parent and not (moving[other] and not other.Moved and not Building.isWall(other.Id)) then
+					free = not Building.touches(piece.Id, at, other.Model)
+				end
+			end
+			if free then
+				spot = at
+				break
+			end
+		end
+		spot = spot or first
+		local from = piece.At
+		piece.CFrame, piece.At, piece.Moved = spot, spot.Position, true
+		piece.Model:PivotTo(spot)
+		piece.Model:SetAttribute("Slide", from - spot.Position)
+		piece.Model:SetAttribute("SlideNo", number)
+		Beacon.moveLight(piece.Model, piece.At)
+		Resources.clear(spot, Vector3.new(6, 0, 6))
+		mend(piece)
+	end
+	for _, piece in others do
+		piece.Moved = nil
+	end
+	if next(moving) then
+		State.notify("Your walls move out to the edge of the light", "good")
 	end
 end
 
@@ -68042,6 +69389,7 @@ local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
 local King = require(script.Parent.King)
 local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
 local Wilds = require(script.Parent.Wilds)
 
 local Guns = {}
@@ -68085,6 +69433,10 @@ function Guns.shoot(player, aim)
 		return
 	end
 	if typeof(aim) ~= "Vector3" or aim ~= aim or (aim - root.Position).Magnitude > 2000 then
+		return
+	end
+	if gun.Mounted then
+		Defences.fire(player, aim)
 		return
 	end
 	local times = loadedAt[player] or {}
@@ -69467,6 +70819,2119 @@ return Rise
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d400060dab</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX13DDB4F3FDED4C7DB83C0C7A6DA9577C">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The old ring of the keep. When the light of the Beacon grows, its walls, towers and gates move out
+-- to the new edge, and more walls rise between them. (What players built moves in Structures.luau.)
+-- The server puts everything in its new place at once, and Base.client.luau lets it slide there.
+
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Models = require(script.Parent.Models)
+local Resources = require(script.Parent.Resources)
+local Structures = require(script.Parent.Structures)
+
+local Ring = {}
+
+local HOME = 46 -- the ring as it was built
+local FITS = 50 -- it reaches as far as this light, so it starts to move after that
+local GROUND = 1.8
+local FIRST, NEXT, GATE_ROOM = 16.5, 21, 20 -- along the ring: from a tower to the first wall, to the next one, free beside a gate
+local LAMPS = 12
+
+local keep
+local homes = {} -- part -> where it stood first
+local walls = {} -- { Part, Quarter, Side, Slot, Rel, Extra }
+local radius = HOME
+
+local function onRing(angle, out)
+	local x, z = math.cos(angle) * out, math.sin(angle) * out
+	return Vector3.new(x, Items.groundAt(x, z).Y - GROUND, z)
+end
+
+local function facing(angle, out)
+	local at = onRing(angle, out)
+	return CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
+end
+
+local solid = OverlapParams.new()
+solid.FilterType = Enum.RaycastFilterType.Include
+solid.RespectCanCollide = true
+
+-- Is something in the way that does not give way? size: of what comes
+local function stuck(cframe, size)
+	local list = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Built") }
+	for _, place in workspace.World:GetChildren() do
+		if place ~= keep then
+			table.insert(list, place)
+		end
+	end
+	solid.FilterDescendantsInstances = list
+	for _, part in workspace:GetPartBoundsInBox(cframe * CFrame.new(0, 4, 0), Vector3.new(size.X, 5, size.Z), solid) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		while model and not model:GetAttribute("Piece") and model.Parent and model.Parent:IsA("Model") do
+			model = model.Parent
+		end
+		local id = model and model:GetAttribute("Piece")
+		if not (id and Structures.onRing(id)) then -- pieces on the edge move away themselves
+			return true
+		end
+	end
+	return false
+end
+
+-- Moves a part and tells the clients where it came from
+local function put(part, cframe, number)
+	local from = part.CFrame
+	part.CFrame = cframe
+	part:SetAttribute("Slide", from.Position - cframe.Position)
+	part:SetAttribute("SlideNo", number)
+end
+
+local function place(number)
+	-- Gates keep their width and stay on the paths
+	local out = radius - HOME
+	for part, home in homes do
+		local x, z = home.X, home.Z
+		if string.match(part.Name, "^Gate") or string.match(part.Name, "^Torch") then
+			local way = math.abs(x) > math.abs(z) and Vector3.new(math.sign(x), 0, 0) or Vector3.new(0, 0, math.sign(z))
+			local at = home.Position + way * out
+			local lift = Items.groundAt(at.X, at.Z).Y - GROUND
+			put(part, home + way * out + Vector3.new(0, lift, 0), number)
+		end
+	end
+	-- Towers stand between the gates. One may step aside a little for an old house
+	for _, corner in { 1, 3, 5, 7 } do
+		local first = corner * math.pi / 4
+		local parts = {}
+		for part, home in homes do
+			local isTower = string.match(part.Name, "Tower") or part.Name == "Banner"
+			if isTower and math.abs(math.atan2(math.sin(math.atan2(home.Z, home.X) - first), math.cos(math.atan2(home.Z, home.X) - first))) < 0.5 then
+				table.insert(parts, part)
+			end
+		end
+		local angle, free = first, false
+		for _, turn in { 0, 5, -5, 10, -10, 15, -15 } do
+			angle = first + math.rad(turn)
+			free = radius == HOME or not stuck(facing(angle, radius + 0.7), Vector3.new(14, 0, 14))
+			if free then
+				break
+			end
+		end
+		local before = CFrame.lookAt(Vector3.new(math.cos(first), 0, math.sin(first)) * (HOME + 0.67), Vector3.zero)
+		local after = free and facing(angle, radius + 0.67) or before + Vector3.new(0, -80, 0)
+		for _, part in parts do
+			put(part, after * before:ToObjectSpace(homes[part]), number)
+		end
+		if free and radius > HOME then
+			Resources.clear(after, Vector3.new(15, 0, 15))
+		end
+	end
+	-- Walls: as many as fit between a tower and a gate, with gaps between them
+	local arc = radius * math.pi / 4
+	for _, wall in walls do
+		local along = FIRST + NEXT * (wall.Slot - 1)
+		local angle = wall.Quarter * math.pi / 2 + math.pi / 4 + wall.Side * along / radius
+		local at = facing(angle, radius)
+		local fits = wall.Slot == 1 or along < arc - GATE_ROOM
+		if fits and radius > HOME then
+			fits = not stuck(at, Vector3.new(13, 0, 4))
+		end
+		if fits then
+			local from = wall.Part.Position.Y < -40 and facing(angle, radius * 0.8) * wall.Rel or wall.Part.CFrame
+			wall.Part.CFrame = from
+			put(wall.Part, at * wall.Rel, number)
+			if radius > HOME then
+				Resources.clear(at, Vector3.new(16, 0, 5))
+			end
+		else
+			wall.Part.CFrame = at * wall.Rel + Vector3.new(0, -80, 0)
+			wall.Part:SetAttribute("SlideNo", nil)
+		end
+	end
+end
+
+-- Lamps on the edge of the light ------------------------------------------------------
+
+local lamps = {}
+
+local function lampAt(i, out)
+	local angle = (i - 0.5) / LAMPS * math.pi * 2
+	local at = Items.groundAt(math.cos(angle) * out, math.sin(angle) * out)
+	return CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
+end
+
+local function placeLamps(number)
+	for i, lamp in lamps do
+		local from = lamp:GetPivot().Position
+		local at = lampAt(i, State.get("SafeRadius") - 2)
+		lamp:PivotTo(at)
+		lamp:SetAttribute("Slide", from - at.Position)
+		lamp:SetAttribute("SlideNo", number)
+	end
+end
+
+function Ring.light()
+	if #lamps > 0 then
+		return
+	end
+	local wood = Color3.fromRGB(92, 64, 42)
+	for i = 1, LAMPS do
+		local lamp = Instance.new("Model")
+		lamp.Name = "Lamp"
+		local function post(size, cframe)
+			local part = Instance.new("Part")
+			part.Size, part.CFrame = size, cframe
+			part.Color, part.Material = wood, Enum.Material.Wood
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Parent = lamp
+		end
+		post(Vector3.new(0.4, 7, 0.4), CFrame.new(0, 3.5, 0))
+		post(Vector3.new(0.3, 0.3, 1.8), CFrame.new(0, 6.7, -0.7))
+		local size = Models.size("Lantern")
+		Models.place(lamp, "Lantern", CFrame.new(0, 6.5 - size.Y, -1.4), 1).CastShadow = false
+		local glow = Models.collider(lamp, "Glow", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 6.5 - size.Y / 2, -1.4))
+		glow.CanCollide, glow.CanQuery = false, false
+		glow.Transparency, glow.Color, glow.Material = 0, Color3.fromRGB(255, 196, 110), Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 190, 110), 22, 1.4, false
+		light.Parent = glow
+		lamp.WorldPivot = CFrame.identity
+		lamp:PivotTo(lampAt(i, State.get("SafeRadius") - 2))
+		lamp.Parent = keep
+		table.insert(lamps, lamp)
+	end
+end
+
+-- Growing -----------------------------------------------------------------------------
+
+-- number: counts how often the ring has moved
+function Ring.grow(new, number)
+	local before = radius
+	radius = HOME * math.max(new / FITS, 1)
+	if radius > before then
+		place(number)
+	end
+	placeLamps(number)
+end
+
+function Ring.setup()
+	keep = workspace.World.Keep
+	local originals = {}
+	for _, part in keep:GetChildren() do
+		if part:IsA("BasePart") then
+			homes[part] = part.CFrame
+			if part.Name == "Wall" or part.Name == "LowWall" then
+				table.insert(originals, part)
+			end
+		end
+	end
+	for _, part in originals do
+		local home = homes[part]
+		homes[part] = nil
+		local angle = math.atan2(home.Z, home.X)
+		local quarter = math.floor(angle / (math.pi / 2))
+		local side = angle - quarter * math.pi / 2 > math.pi / 4 and 1 or -1
+		local rel = CFrame.lookAt(home.Position * Vector3.new(1, 0, 1), Vector3.zero):ToObjectSpace(home)
+		table.insert(walls, { Part = part, Quarter = quarter, Side = side, Slot = 1, Rel = rel, Home = home })
+	end
+	-- The walls that only rise when the ring is wide enough wait under the ground
+	local first = #walls
+	for slot = 2, 3 do
+		for i = 1, first do
+			local like, spot = walls[(i * 3 + slot) % first + 1], walls[i]
+			local part = like.Part:Clone()
+			part.CFrame = like.Home + Vector3.new(0, -80, 0)
+			part.Parent = keep
+			table.insert(walls, { Part = part, Quarter = spot.Quarter, Side = spot.Side, Slot = slot, Rel = like.Rel })
+		end
+	end
+end
+
+function Ring.reset()
+	radius = HOME
+	for part, home in homes do
+		part.CFrame = home
+		part:SetAttribute("SlideNo", nil)
+	end
+	for _, wall in walls do
+		wall.Part.CFrame = wall.Home or wall.Part.CFrame.Rotation + Vector3.new(0, -80, 0)
+		wall.Part:SetAttribute("SlideNo", nil)
+	end
+	for _, lamp in lamps do
+		lamp:Destroy()
+	end
+	table.clear(lamps)
+end
+
+return Ring
+]]></ProtectedString>
+					<string name="ScriptGuid">{9818898F-FFCB-45F9-AAE5-04E61CAF88E9}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Ring</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba5c</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX1F8D5979AF494DC3A85D4C8B00F6CAAD">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The house: from outside a piece like the others, inside a room of its own high above the land.
+-- Nothing out there finds the people inside, but raiders break its door down.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Models = require(script.Parent.Models)
+local Beacon = require(script.Parent.Beacon)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Structures = require(script.Parent.Structures)
+local Defences = require(script.Parent.Defences)
+local HomeKits = require(script.Parent.HomeKits)
+
+local Home = {}
+Home.restless = false -- a raid comes this night
+
+-- Right above the Beacon, so that everything that asks "how far from the fire?" stays right
+local ROOM = CFrame.new(0, 700, 0)
+local FADE = 0.45 -- the screens are dark after this many seconds
+local NUMERALS = { "I", "II", "III", "IV" }
+
+local setup, step = Structures.kinds.setup, Structures.kinds.step
+
+local folder = Instance.new("Folder")
+folder.Name = "Indoors"
+folder.Parent = workspace
+
+local house -- the piece outside
+local room -- { Level, Model, Spots, Shelf }
+local sleepers = {} -- player -> { Bed }
+local beds = {} -- { CFrame, Prompt, Player }
+
+local function everyoneInside()
+	local list = {}
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local root = State.rootOf(player)
+		if root and root.Position.Y > State.INDOORS then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+-- Going in and out --------------------------------------------------------------------
+
+local function put(player, cframe, inside)
+	local character = player.Character
+	if character then
+		character:PivotTo(cframe * CFrame.new(math.random() * 2 - 1, 0, math.random() - 0.5))
+		player:SetAttribute("Inside", inside)
+	end
+end
+
+local function outside()
+	if house and house.Model.Parent then
+		local _, depth = Building.size("Home")
+		local at = house.CFrame * CFrame.new(0, 3.2, -depth / 2 - 2.6)
+		return at
+	end
+	return CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3.2, 0))
+end
+
+-- The screen goes dark, the body moves, the screen comes back (Base.client.luau)
+local function pass(player, inside)
+	if player:GetAttribute("Passing") then
+		return
+	end
+	player:SetAttribute("Passing", true)
+	State.fx("creak", State.rootOf(player).Position)
+	task.delay(FADE, function()
+		if player.Parent and State.isAlive(player) and (not inside or room) then
+			local root = State.rootOf(player)
+			root.Anchored = false
+			put(player, inside and ROOM * room.Spots.Entry or outside(), inside)
+		end
+		task.wait(0.3)
+		player:SetAttribute("Passing", false)
+	end)
+end
+
+-- Sleeping ----------------------------------------------------------------------------
+
+local function wake(player)
+	local sleep = sleepers[player]
+	sleepers[player] = nil
+	if not sleep then
+		return
+	end
+	sleep.Bed.Player = nil
+	if sleep.Bed.Prompt.Parent then
+		sleep.Bed.Prompt.ActionText = "Sleep"
+	end
+	if not player.Parent then
+		return
+	end
+	player:SetAttribute("Sleeping", false)
+	local root = State.rootOf(player)
+	if root and State.isAlive(player) and root.Position.Y > State.INDOORS then
+		root.Anchored = false
+		player.Character:PivotTo(ROOM * CFrame.new(sleep.Bed.CFrame.X, 3.2, sleep.Bed.CFrame.Z) * sleep.Bed.CFrame.Rotation * CFrame.new(0, 0, -5))
+	end
+	PlayerSystem.updateHeld(player)
+end
+
+local function lieDown(player, bed)
+	if bed.Player == player then
+		wake(player)
+		return
+	elseif bed.Player then
+		State.notify("This bed is taken", "info", player)
+		return
+	elseif sleepers[player] then
+		return
+	end
+	bed.Player = player
+	bed.Prompt.ActionText = "Get up"
+	sleepers[player] = { Bed = bed }
+	local root = State.rootOf(player)
+	root.Anchored = true
+	-- On the back, with the head on the pillow
+	local flat = CFrame.new(bed.CFrame.X, bed.Top + 0.95, bed.CFrame.Z) * bed.CFrame.Rotation
+	player.Character:PivotTo(ROOM * flat * CFrame.Angles(math.pi / 2, 0, 0))
+	player:SetAttribute("LanternOn", false)
+	player:SetAttribute("Sleeping", true)
+	PlayerSystem.updateHeld(player)
+	if State.isNight() then
+		State.notify(Home.restless and "You cannot fall asleep. Something moves out there" or "When everyone sleeps, the night passes", "info", player)
+	end
+end
+
+-- Has everyone slept long enough, with nobody lying hurt outside? Asked again and again during the night
+local asleepSince = nil
+function Home.allAsleep()
+	local players = State.alivePlayers()
+	local all = #players > 0
+	for _, player in players do
+		all = all and sleepers[player] ~= nil
+	end
+	for _, player in game:GetService("Players"):GetPlayers() do
+		all = all and player:GetAttribute("Status") ~= "Downed"
+	end
+	asleepSince = all and (asleepSince or os.clock()) or nil
+	if not all or os.clock() - asleepSince < Config.Sleep.Seconds then
+		return false
+	end
+	asleepSince = nil
+	for _, player in players do
+		player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger") - Config.Sleep.Hunger, 5))
+	end
+	State.notify("Everyone slept. The night is over", "good")
+	return true
+end
+
+-- The room ----------------------------------------------------------------------------
+
+local function prompt(spot, action, object, hold, callback)
+	local holder = Instance.new("Attachment")
+	holder.Parent = room.Model.Floor
+	holder.WorldCFrame = ROOM * spot
+	local instance = Instance.new("ProximityPrompt")
+	instance.ActionText = action
+	instance.ObjectText = object
+	instance.HoldDuration = hold
+	instance.MaxActivationDistance = 8
+	instance.RequiresLineOfSight = false
+	instance.Triggered:Connect(function(player)
+		if State.isAlive(player) and State.isRunning() then
+			callback(player, instance)
+		end
+	end)
+	instance.Parent = holder
+	game:GetService("CollectionService"):AddTag(instance, "BuiltPrompt")
+	return instance
+end
+
+-- One warm dish from the bag for everyone in the room
+local function shareMeal(player)
+	for _, id in { "Stew", "CookedMeat", "Bread" } do
+		if Items.take(player, id, 1) > 0 then
+			local meal = Config.HomeMeal[id]
+			local guests = everyoneInside()
+			for _, guest in guests do
+				if State.isAlive(guest) then
+					guest:SetAttribute("Hunger", math.min(guest:GetAttribute("Hunger") + meal.Hunger, Config.Player.MaxHunger))
+					PlayerSystem.heal(guest, meal.Health)
+					State.notify(#guests > 1 and player.DisplayName .. " shares " .. Config.Items[id].Name .. " with everyone" or "You eat at the table", "good", guest)
+				end
+			end
+			State.fx("eat", (ROOM * room.Spots.Table).Position)
+			return
+		end
+	end
+	State.notify("Bring stew, cooked meat or bread. It feeds everyone inside", "info", player)
+end
+
+local function labelShelf()
+	if room and room.Shelf then
+		local left = State.get("HomeBandages")
+		room.Shelf.ObjectText = "Healer's shelf: " .. left
+		Structures.setIdle(room.Shelf, left == 0)
+	end
+end
+
+local function takeBandage(player)
+	if State.get("HomeBandages") <= 0 then
+		return
+	elseif Items.give(player, "Bandage", 1) == 0 then
+		State.notify("Your bag is full", "info", player)
+		return
+	end
+	State.set("HomeBandages", State.get("HomeBandages") - 1)
+	State.fx("pickup", State.rootOf(player).Position)
+	labelShelf()
+end
+
+-- A calmer light than outside, and small flames on candles
+local function flame(parent, name, cframe, range, brightness)
+	local part = Models.flame(parent, name, cframe, range * 1.15, brightness * (room.Level >= 4 and 0.85 or 0.5))
+	part.PointLight.Color = Color3.fromRGB(255, 196, 132)
+	if name ~= "HearthFlame" then
+		part.Size = Vector3.new(0.28, 0.4, 0.28)
+		part.Fire:Destroy()
+	end
+	return part
+end
+
+local function buildRoom(level)
+	if room and room.Level == level then
+		return
+	end
+	local inside = everyoneInside()
+	for player in sleepers do
+		wake(player)
+	end
+	if room then
+		room.Model:Destroy()
+	end
+	table.clear(beds)
+	room = { Level = level }
+	local model, spots = HomeKits.build(level, { mesh = Models.place, flame = flame })
+	model.WorldPivot = CFrame.identity
+	room.Model, room.Spots = model, spots
+	model:PivotTo(ROOM)
+	model.Parent = folder
+	-- Outside the walls it is the sky, so nothing may shine through
+	prompt(spots.Door * CFrame.new(0, 0, -0.5), "Go out", Config.Home[level].Name, 0, function(player)
+		pass(player, false)
+	end)
+	prompt(spots.Fire, "Roast meat", "Hearth", 0.3, function(player)
+		if Beacon.roast(player, (ROOM * spots.Fire).Position) == 0 then
+			State.notify("Bring raw meat to roast it", "info", player)
+		end
+	end)
+	prompt(spots.Table, "Share a meal", "Table", 0.4, shareMeal)
+	for _, spot in spots.Beds do
+		local bed = { CFrame = spot, Top = 1.9 }
+		bed.Prompt = prompt(CFrame.new(spot.X, 2.6, spot.Z), "Sleep", "Bed", 0.4, function(player)
+			lieDown(player, bed)
+		end)
+		table.insert(beds, bed)
+	end
+	if spots.Bench then
+		prompt(spots.Bench, "Craft", "Craft Table", 0, function() end).Name = "CraftPrompt" -- the menu opens on the client
+	end
+	if spots.Shelf then
+		room.Shelf = prompt(spots.Shelf, "Take a bandage", "Healer's shelf", 0.2, takeBandage)
+		labelShelf()
+	end
+	for _, player in inside do
+		if State.isAlive(player) then
+			put(player, ROOM * spots.Entry, true)
+		end
+	end
+end
+
+-- The house outside -------------------------------------------------------------------
+
+local function label(piece)
+	local health, full = piece.Model:GetAttribute("Health"), piece.Model:GetAttribute("Full")
+	local broken = health <= 0
+	local info = Config.Home[piece.Level]
+	piece.Enter.ObjectText = info.Name .. " " .. NUMERALS[piece.Level]
+	piece.Enter.ActionText = broken and "The door is broken" or "Go in"
+	local following = Config.Home[piece.Level + 1]
+	if health < full * 0.98 then
+		piece.Work.ActionText = "Repair: " .. Defences.costText(Config.HomeRepair)
+		piece.Work.ObjectText = math.ceil(health / full * 100) .. "% whole"
+		Structures.setIdle(piece.Work, false)
+	elseif following then
+		piece.Work.ActionText = "Upgrade: " .. Defences.costText(following.Cost)
+		piece.Work.ObjectText = following.Name .. ": " .. following.Gives
+		Structures.setIdle(piece.Work, false)
+	else
+		Structures.setIdle(piece.Work, true)
+	end
+	piece.Shown = health
+end
+
+function setup.Home(piece)
+	house = piece
+	piece.Broken = false
+	State.set("HomeLevel", math.max(State.get("HomeLevel"), piece.Level))
+	State.set("HomeStands", true)
+	buildRoom(piece.Level)
+	piece.Busy = function()
+		return #everyoneInside() > 0 and "Someone is inside" or nil
+	end
+	piece.Enter = Structures.addPrompt(piece, "Go in", "", 0, function(player)
+		if piece.Model:GetAttribute("Health") <= 0 then
+			State.notify("The door is broken. Repair it first", "danger", player)
+		elseif (player:GetAttribute("Carrying") or 0) > 0 then
+			State.notify("Bring the child to the fire first", "info", player)
+		else
+			pass(player, true)
+		end
+	end)
+	piece.Work = Structures.addPrompt(piece, "", "", 0.8, function(player)
+		local health, full = piece.Model:GetAttribute("Health"), piece.Model:GetAttribute("Full")
+		if health < full * 0.98 then
+			if State.pay(player, Config.HomeRepair) then
+				piece.Model:SetAttribute("Health", full)
+				piece.Broken = false
+				State.fx("place", piece.At + Vector3.new(0, 4, 0))
+				label(piece)
+			end
+			return
+		end
+		local following = Config.Home[piece.Level + 1]
+		if following and State.pay(player, following.Cost) then
+			State.set("HomeLevel", piece.Level + 1)
+			Structures.remodel(piece, "Home", piece.CFrame, nil, piece.Level + 1)
+			State.fx("forge", piece.At + Vector3.new(0, 6, 0))
+			State.notify("The house is now a " .. following.Name .. ": " .. following.Gives, "good")
+			player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		end
+	end)
+	piece.Work.KeyboardKeyCode = Enum.KeyCode.T
+	piece.Work.GamepadKeyCode = Enum.KeyCode.ButtonY
+	piece.Work.UIOffset = Vector2.new(0, 76)
+	-- Both hang at the door
+	local _, depth = Building.size("Home")
+	for _, instance in { piece.Enter, piece.Work } do
+		instance.Parent.WorldCFrame = piece.CFrame * CFrame.new(0, 4, -depth / 2 + 0.4)
+	end
+	label(piece)
+end
+
+function step.Home(piece)
+	local health = piece.Model:GetAttribute("Health")
+	if health ~= piece.Shown then
+		label(piece)
+	end
+	if health <= 0 and not piece.Broken then
+		piece.Broken = true
+		State.notify("The door of the house is broken down!", "danger")
+		for _, player in everyoneInside() do
+			wake(player)
+			if State.isAlive(player) then
+				pass(player, false)
+			end
+		end
+	end
+end
+
+-- Run ---------------------------------------------------------------------------------
+
+function Home.step()
+	local stands = house ~= nil and house.Model.Parent ~= nil
+	if State.get("HomeStands") ~= stands then
+		State.set("HomeStands", stands)
+	end
+	for player, sleep in sleepers do
+		local root = State.rootOf(player)
+		if not State.isAlive(player) or root.Position.Y < State.INDOORS then
+			wake(player)
+		elseif player:GetAttribute("Health") < Config.Player.MaxHealth then
+			PlayerSystem.heal(player, Config.Sleep.Heal * 0.2)
+		end
+	end
+	-- Whoever is inside without a house, or fell out of the room, comes back to the land
+	for _, player in everyoneInside() do
+		if not stands and State.isAlive(player) then
+			pass(player, false)
+		end
+	end
+end
+
+function Home.dawn()
+	for player in sleepers do
+		wake(player)
+	end
+	if State.get("HomeLevel") >= 3 and State.get("HomeStands") then
+		State.set("HomeBandages", math.min(State.get("HomeBandages") + Config.HomeBandages.Dawn, Config.HomeBandages.Most))
+		labelShelf()
+	end
+end
+
+function Home.forget(player)
+	wake(player)
+end
+
+function Home.reset()
+	for player in sleepers do
+		wake(player)
+	end
+	house = nil
+	if room then
+		room.Model:Destroy()
+		room = nil
+	end
+	table.clear(beds)
+end
+
+return Home
+]]></ProtectedString>
+					<string name="ScriptGuid">{C961AA75-92D5-4CDD-B4DC-E2C0029AB9DB}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Home</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba5e</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBXFC3B2CDDAFE54692A5FE34CC95E32307">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The inside of the house, for every level: plain parts and a few ready meshes. Made by Antigravity.
+
+local HomeKits = {}
+
+export type Spots = {
+	Door: CFrame,
+	Entry: CFrame,
+	Fire: CFrame,
+	Table: CFrame,
+	Beds: { CFrame },
+	Bench: CFrame?,
+	Shelf: CFrame?,
+	Vault: CFrame?,
+	Size: Vector3,
+}
+
+-- Shared palette and materials
+local COL_TIMBER = Color3.fromRGB(92, 64, 42)
+local COL_DARK_TIMBER = Color3.fromRGB(62, 44, 32)
+local COL_PLASTER = Color3.fromRGB(196, 178, 146)
+local COL_STONE = Color3.fromRGB(120, 114, 106)
+local COL_CLOTH_RED = Color3.fromRGB(140, 48, 44)
+local COL_BRASS = Color3.fromRGB(196, 150, 74)
+local COL_LINEN = Color3.fromRGB(222, 202, 156)
+
+local COL_IRON = Color3.fromRGB(58, 60, 64)
+local COL_PANE = Color3.fromRGB(255, 224, 130)
+local COL_GREEN_GLASS = Color3.fromRGB(72, 138, 86)
+local COL_WHITE_GLASS = Color3.fromRGB(232, 232, 226)
+local COL_BREAD = Color3.fromRGB(178, 126, 72)
+
+local MAT_PLANKS = Enum.Material.WoodPlanks
+local MAT_WOOD = Enum.Material.Wood
+local MAT_PLASTER = Enum.Material.Plaster
+local MAT_COBBLE = Enum.Material.Cobblestone
+local MAT_SLATE = Enum.Material.Slate
+local MAT_FABRIC = Enum.Material.Fabric
+local MAT_METAL = Enum.Material.Metal
+local MAT_NEON = Enum.Material.Neon
+
+local DIR_POS_Z = Vector3.new(0, 0, 1)
+local DIR_NEG_Z = Vector3.new(0, 0, -1)
+local DIR_POS_X = Vector3.new(1, 0, 0)
+local DIR_NEG_X = Vector3.new(-1, 0, 0)
+
+local function faceDir(pos: Vector3, dir: Vector3): CFrame
+	return CFrame.lookAt(pos, pos + dir)
+end
+
+local function makePart(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	isSmall: boolean?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cf
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanTouch = false
+	if isSmall then
+		part.CanCollide = false
+		part.CastShadow = false
+	else
+		part.CanCollide = true
+		part.CastShadow = true
+	end
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+-- Creates an upright cylinder (round axis rotated to world Y)
+local function makeFlatCylinder(
+	parent: Instance,
+	name: string,
+	height: number,
+	diameter: number,
+	pos: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	isSmall: boolean?
+): Part
+	local cf = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi * 0.5)
+	local part = makePart(parent, name, Vector3.new(height, diameter, diameter), cf, color, material, isSmall)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+-- Creates a disc facing along Z (for shields and banner emblems)
+local function makeWallDisc(
+	parent: Instance,
+	name: string,
+	thickness: number,
+	diameter: number,
+	pos: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	isSmall: boolean?
+): Part
+	local cf = CFrame.new(pos) * CFrame.Angles(0, math.pi * 0.5, 0)
+	local part = makePart(parent, name, Vector3.new(thickness, diameter, diameter), cf, color, material, isSmall)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+local function placeMesh(
+	helpers,
+	parent: Instance,
+	name: string,
+	bottom: CFrame,
+	scale: number | Vector3
+): BasePart
+	local part = helpers.mesh(parent, name, bottom, scale, true)
+	part.Anchored = true
+	part.CanTouch = false
+	part.CanCollide = true
+	return part
+end
+
+-- Builds a side wall along Z with optional window openings
+local function buildWindowedSideWall(
+	parent: Instance,
+	xWallCenter: number,
+	D: number,
+	H: number,
+	wallT: number,
+	wallColor: Color3,
+	wallMat: Enum.Material,
+	windows: { { z: number, w: number, sillY: number, h: number } }
+)
+	local curZ = -D * 0.5
+	local zEnd = D * 0.5
+	local paneOffset = if xWallCenter < 0 then 0.08 else -0.08
+
+	for i = 1, #windows do
+		local win = windows[i]
+		local wStart = win.z - win.w * 0.5
+		local wEnd = win.z + win.w * 0.5
+
+		if wStart > curZ then
+			local segLen = wStart - curZ
+			makePart(
+				parent,
+				"SideWall",
+				Vector3.new(wallT, H, segLen),
+				CFrame.new(xWallCenter, H * 0.5, curZ + segLen * 0.5),
+				wallColor,
+				wallMat
+			)
+		end
+
+		-- Sill wall below window and header wall above window
+		makePart(
+			parent,
+			"WallSill",
+			Vector3.new(wallT, win.sillY, win.w),
+			CFrame.new(xWallCenter, win.sillY * 0.5, win.z),
+			wallColor,
+			wallMat
+		)
+		local topH = H - (win.sillY + win.h)
+		makePart(
+			parent,
+			"WallHeader",
+			Vector3.new(wallT, topH, win.w),
+			CFrame.new(xWallCenter, win.sillY + win.h + topH * 0.5, win.z),
+			wallColor,
+			wallMat
+		)
+
+		-- Window pane and timber frame
+		local winMidY = win.sillY + win.h * 0.5
+		makePart(
+			parent,
+			"Pane",
+			Vector3.new(0.2, win.h, win.w),
+			CFrame.new(xWallCenter, winMidY, win.z),
+			COL_PANE,
+			MAT_NEON
+		)
+		local frameT = 0.25
+		local frameW = wallT + 0.16
+		makePart(
+			parent,
+			"WindowFrame",
+			Vector3.new(frameW, frameT, win.w + frameT * 2),
+			CFrame.new(xWallCenter, win.sillY, win.z),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		makePart(
+			parent,
+			"WindowFrame",
+			Vector3.new(frameW, frameT, win.w + frameT * 2),
+			CFrame.new(xWallCenter, win.sillY + win.h, win.z),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		makePart(
+			parent,
+			"WindowFrame",
+			Vector3.new(frameW, win.h, frameT),
+			CFrame.new(xWallCenter, winMidY, wStart),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		makePart(
+			parent,
+			"WindowFrame",
+			Vector3.new(frameW, win.h, frameT),
+			CFrame.new(xWallCenter, winMidY, wEnd),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		-- Thin cross bars inside frame
+		makePart(
+			parent,
+			"WindowMullion",
+			Vector3.new(0.14, win.h, 0.14),
+			CFrame.new(xWallCenter + paneOffset, winMidY, win.z),
+			COL_DARK_TIMBER,
+			MAT_WOOD,
+			true
+		)
+		makePart(
+			parent,
+			"WindowMullion",
+			Vector3.new(0.14, 0.14, win.w),
+			CFrame.new(xWallCenter + paneOffset, winMidY, win.z),
+			COL_DARK_TIMBER,
+			MAT_WOOD,
+			true
+		)
+
+		curZ = wEnd
+	end
+
+	if zEnd > curZ then
+		local tailLen = zEnd - curZ
+		makePart(
+			parent,
+			"SideWall",
+			Vector3.new(wallT, H, tailLen),
+			CFrame.new(xWallCenter, H * 0.5, curZ + tailLen * 0.5),
+			wallColor,
+			wallMat
+		)
+	end
+end
+
+-- Builds the sealed room shell: floor, ceiling, walls, door, windows, and beams
+local function buildShell(
+	parent: Instance,
+	level: number,
+	W: number,
+	D: number,
+	H: number,
+	leftWindows: { { z: number, w: number, sillY: number, h: number } },
+	rightWindows: { { z: number, w: number, sillY: number, h: number } }
+)
+	local wallT = 1.0
+	local floorT = 1.5
+	local outerW = W + wallT * 2
+	local outerD = D + wallT * 2
+
+	local floorColor = if level == 4 then COL_STONE else COL_TIMBER
+	local floorMat = if level == 4 then MAT_COBBLE else MAT_PLANKS
+	local wallColor = if level == 4 then COL_STONE else COL_PLASTER
+	local wallMat = if level == 4 then MAT_COBBLE else MAT_PLASTER
+
+	-- Floor top sits at y = 0; ceiling bottom sits at y = H
+	makePart(parent, "Floor", Vector3.new(outerW, floorT, outerD), CFrame.new(0, -floorT * 0.5, 0), floorColor, floorMat)
+	makePart(
+		parent,
+		"Ceiling",
+		Vector3.new(outerW, floorT, outerD),
+		CFrame.new(0, H + floorT * 0.5, 0),
+		COL_DARK_TIMBER,
+		MAT_PLANKS
+	)
+
+	-- Back wall (+Z)
+	makePart(
+		parent,
+		"BackWall",
+		Vector3.new(outerW, H, wallT),
+		CFrame.new(0, H * 0.5, D * 0.5 + wallT * 0.5),
+		wallColor,
+		wallMat
+	)
+
+	-- Front wall (-Z) split around centered door opening
+	local doorW = 4.6
+	local doorH = 7.6
+	local zFront = -D * 0.5 - wallT * 0.5
+	local sideSpan = (outerW - doorW) * 0.5
+
+	makePart(
+		parent,
+		"FrontWallLeft",
+		Vector3.new(sideSpan, H, wallT),
+		CFrame.new(-doorW * 0.5 - sideSpan * 0.5, H * 0.5, zFront),
+		wallColor,
+		wallMat
+	)
+	makePart(
+		parent,
+		"FrontWallRight",
+		Vector3.new(sideSpan, H, wallT),
+		CFrame.new(doorW * 0.5 + sideSpan * 0.5, H * 0.5, zFront),
+		wallColor,
+		wallMat
+	)
+	makePart(
+		parent,
+		"FrontWallHeader",
+		Vector3.new(doorW, H - doorH, wallT),
+		CFrame.new(0, doorH + (H - doorH) * 0.5, zFront),
+		wallColor,
+		wallMat
+	)
+
+	-- Door frame and closed DoorLeaf with planks and iron bands
+	makePart(
+		parent,
+		"DoorJambLeft",
+		Vector3.new(0.35, doorH, wallT + 0.16),
+		CFrame.new(-doorW * 0.5 + 0.15, doorH * 0.5, zFront),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	makePart(
+		parent,
+		"DoorJambRight",
+		Vector3.new(0.35, doorH, wallT + 0.16),
+		CFrame.new(doorW * 0.5 - 0.15, doorH * 0.5, zFront),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	makePart(
+		parent,
+		"DoorLintel",
+		Vector3.new(doorW + 0.4, 0.4, wallT + 0.2),
+		CFrame.new(0, doorH + 0.15, zFront),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+
+	makePart(
+		parent,
+		"DoorLeaf",
+		Vector3.new(doorW, doorH, 0.4),
+		CFrame.new(0, doorH * 0.5, zFront),
+		COL_TIMBER,
+		MAT_PLANKS
+	)
+	local innerFaceZ = zFront + 0.23
+	for i = -1, 1 do
+		makePart(
+			parent,
+			"DoorPlankSeam",
+			Vector3.new(0.12, doorH - 0.3, 0.08),
+			CFrame.new(i * 1.1, doorH * 0.5, innerFaceZ),
+			COL_DARK_TIMBER,
+			MAT_WOOD,
+			true
+		)
+	end
+	makePart(
+		parent,
+		"DoorIronBand",
+		Vector3.new(doorW - 0.5, 0.28, 0.12),
+		CFrame.new(0, 2.0, innerFaceZ + 0.02),
+		COL_IRON,
+		MAT_METAL,
+		true
+	)
+	makePart(
+		parent,
+		"DoorIronBand",
+		Vector3.new(doorW - 0.5, 0.28, 0.12),
+		CFrame.new(0, 5.6, innerFaceZ + 0.02),
+		COL_IRON,
+		MAT_METAL,
+		true
+	)
+	makePart(
+		parent,
+		"DoorHandle",
+		Vector3.new(0.24, 0.5, 0.24),
+		CFrame.new(1.5, 3.6, innerFaceZ + 0.1),
+		COL_BRASS,
+		MAT_METAL,
+		true
+	)
+
+	-- Left and right walls
+	buildWindowedSideWall(parent, -W * 0.5 - wallT * 0.5, D, H, wallT, wallColor, wallMat, leftWindows)
+	buildWindowedSideWall(parent, W * 0.5 + wallT * 0.5, D, H, wallT, wallColor, wallMat, rightWindows)
+
+	-- Timber corner posts for levels 1 to 3
+	if level <= 3 then
+		local corners = {
+			Vector3.new(-W * 0.5 + 0.25, H * 0.5, -D * 0.5 + 0.25),
+			Vector3.new(W * 0.5 - 0.25, H * 0.5, -D * 0.5 + 0.25),
+			Vector3.new(-W * 0.5 + 0.25, H * 0.5, D * 0.5 - 0.25),
+			Vector3.new(W * 0.5 - 0.25, H * 0.5, D * 0.5 - 0.25),
+		}
+		for i = 1, #corners do
+			makePart(parent, "TimberPost", Vector3.new(0.6, H, 0.6), CFrame.new(corners[i]), COL_DARK_TIMBER, MAT_WOOD)
+		end
+	end
+
+	-- Visible ceiling beams for levels 3 and 4
+	if level >= 3 then
+		local beamCount = 4
+		for i = 1, beamCount do
+			local z = -D * 0.5 + (D / (beamCount + 1)) * i
+			makePart(
+				parent,
+				"CeilingBeam",
+				Vector3.new(W, 0.85, 0.7),
+				CFrame.new(0, H - 0.42, z),
+				COL_DARK_TIMBER,
+				MAT_WOOD
+			)
+		end
+	end
+end
+
+-- Stone fireplace against the +Z wall
+local function buildFireplace(parent: Instance, helpers, zWall: number, H: number, width: number, depth: number)
+	local frontZ = zWall - depth
+	local hearthD = depth + 1.2
+	local cheekW = width * 0.22
+	local openW = width - cheekW * 2
+	local openH = 3.8
+
+	-- Raised stone hearth
+	makePart(
+		parent,
+		"Hearth",
+		Vector3.new(width + 1.0, 0.35, hearthD),
+		CFrame.new(0, 0.175, zWall - hearthD * 0.5),
+		COL_STONE,
+		MAT_SLATE
+	)
+	-- Firebox back and side cheeks
+	makePart(
+		parent,
+		"FireboxBack",
+		Vector3.new(width, openH, 0.7),
+		CFrame.new(0, openH * 0.5, zWall - 0.35),
+		COL_STONE,
+		MAT_COBBLE
+	)
+	makePart(
+		parent,
+		"FireCheekLeft",
+		Vector3.new(cheekW, openH, depth),
+		CFrame.new(-width * 0.5 + cheekW * 0.5, openH * 0.5, zWall - depth * 0.5),
+		COL_STONE,
+		MAT_COBBLE
+	)
+	makePart(
+		parent,
+		"FireCheekRight",
+		Vector3.new(cheekW, openH, depth),
+		CFrame.new(width * 0.5 - cheekW * 0.5, openH * 0.5, zWall - depth * 0.5),
+		COL_STONE,
+		MAT_COBBLE
+	)
+	-- Mantle shelf and chimney breast up to ceiling
+	makePart(
+		parent,
+		"Mantle",
+		Vector3.new(width + 0.8, 0.45, depth + 0.4),
+		CFrame.new(0, openH + 0.225, zWall - depth * 0.5 - 0.1),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	local breastW = openW + cheekW * 1.1
+	local breastH = H - (openH + 0.45)
+	makePart(
+		parent,
+		"ChimneyBreast",
+		Vector3.new(breastW, breastH, depth * 0.8),
+		CFrame.new(0, openH + 0.45 + breastH * 0.5, zWall - depth * 0.4),
+		COL_STONE,
+		MAT_COBBLE
+	)
+
+	-- Firewood logs and ember flame
+	local fireZ = frontZ + depth * 0.52
+	makePart(
+		parent,
+		"FireLog",
+		Vector3.new(openW * 0.65, 0.45, 0.45),
+		CFrame.new(0, 0.55, fireZ) * CFrame.Angles(0, 0.15, 0),
+		COL_DARK_TIMBER,
+		MAT_WOOD,
+		true
+	)
+	makePart(
+		parent,
+		"FireLog",
+		Vector3.new(openW * 0.6, 0.42, 0.42),
+		CFrame.new(0.15, 0.82, fireZ + 0.1) * CFrame.Angles(0, -0.25, 0.12),
+		COL_DARK_TIMBER,
+		MAT_WOOD,
+		true
+	)
+	helpers.flame(parent, "HearthFlame", CFrame.new(0, 1.25, fireZ), 20, 1.6)
+end
+
+local function buildRug(parent: Instance, name: string, center: Vector3, width: number, depth: number, mainCol: Color3, trimCol: Color3)
+	makePart(parent, name, Vector3.new(width, 0.05, depth), CFrame.new(center.X, 0.025, center.Z), mainCol, MAT_FABRIC, true)
+	makePart(
+		parent,
+		name .. "Border",
+		Vector3.new(width - 0.5, 0.06, 0.35),
+		CFrame.new(center.X, 0.03, center.Z - depth * 0.5 + 0.35),
+		trimCol,
+		MAT_FABRIC,
+		true
+	)
+	makePart(
+		parent,
+		name .. "Border",
+		Vector3.new(width - 0.5, 0.06, 0.35),
+		CFrame.new(center.X, 0.03, center.Z + depth * 0.5 - 0.35),
+		trimCol,
+		MAT_FABRIC,
+		true
+	)
+end
+
+local function buildStool(parent: Instance, pos: Vector3)
+	local seatH = 1.65
+	makeFlatCylinder(parent, "StoolSeat", 0.25, 1.6, Vector3.new(pos.X, seatH, pos.Z), COL_TIMBER, MAT_WOOD)
+	local legH = seatH - 0.12
+	local off = 0.42
+	local offsets = {
+		Vector3.new(-off, legH * 0.5, -off),
+		Vector3.new(off, legH * 0.5, -off),
+		Vector3.new(-off, legH * 0.5, off),
+		Vector3.new(off, legH * 0.5, off),
+	}
+	for i = 1, 4 do
+		makePart(parent, "StoolLeg", Vector3.new(0.2, legH, 0.2), CFrame.new(pos + offsets[i]), COL_DARK_TIMBER, MAT_WOOD)
+	end
+end
+
+local function buildTable(parent: Instance, centerX: number, centerZ: number, width: number, depth: number): number
+	local height = 2.7
+	local topT = 0.26
+	makePart(
+		parent,
+		"TableTop",
+		Vector3.new(width, topT, depth),
+		CFrame.new(centerX, height - topT * 0.5, centerZ),
+		COL_TIMBER,
+		MAT_PLANKS
+	)
+	local legH = height - topT
+	local lx = width * 0.5 - 0.35
+	local lz = depth * 0.5 - 0.35
+	local corners = {
+		Vector3.new(centerX - lx, legH * 0.5, centerZ - lz),
+		Vector3.new(centerX + lx, legH * 0.5, centerZ - lz),
+		Vector3.new(centerX - lx, legH * 0.5, centerZ + lz),
+		Vector3.new(centerX + lx, legH * 0.5, centerZ + lz),
+	}
+	for i = 1, 4 do
+		makePart(parent, "TableLeg", Vector3.new(0.32, legH, 0.32), CFrame.new(corners[i]), COL_DARK_TIMBER, MAT_WOOD)
+	end
+	return height
+end
+
+local function addCandle(parent: Instance, helpers, pos: Vector3, addFlame: boolean)
+	makeFlatCylinder(parent, "CandleHolder", 0.14, 0.5, Vector3.new(pos.X, pos.Y + 0.07, pos.Z), COL_BRASS, MAT_METAL, true)
+	makeFlatCylinder(parent, "CandleWax", 0.55, 0.22, Vector3.new(pos.X, pos.Y + 0.41, pos.Z), COL_LINEN, MAT_SLATE, true)
+	if addFlame then
+		helpers.flame(parent, "CandleFlame", CFrame.new(pos.X, pos.Y + 0.78, pos.Z), 11, 1.0)
+	end
+end
+
+local function addBreadAndMugs(parent: Instance, topY: number, mugPositions: { Vector3 }, breadPos: Vector3)
+	makePart(
+		parent,
+		"BreadLoaf",
+		Vector3.new(0.95, 0.38, 0.55),
+		CFrame.new(breadPos.X, topY + 0.19, breadPos.Z) * CFrame.Angles(0, 0.25, 0),
+		COL_BREAD,
+		MAT_PLASTER,
+		true
+	)
+	for i = 1, #mugPositions do
+		local p = mugPositions[i]
+		makeFlatCylinder(parent, "Mug", 0.5, 0.4, Vector3.new(p.X, topY + 0.25, p.Z), COL_TIMBER, MAT_WOOD, true)
+	end
+end
+
+local function buildHangingLantern(parent: Instance, helpers, x: number, z: number, ceilingY: number, dropY: number)
+	local rodLen = ceilingY - dropY
+	makePart(
+		parent,
+		"LanternChain",
+		Vector3.new(0.14, rodLen, 0.14),
+		CFrame.new(x, dropY + rodLen * 0.5, z),
+		COL_IRON,
+		MAT_METAL,
+		true
+	)
+	makeFlatCylinder(parent, "LanternCap", 0.25, 1.2, Vector3.new(x, dropY, z), COL_BRASS, MAT_METAL, true)
+	makePart(
+		parent,
+		"LanternCage",
+		Vector3.new(0.85, 0.9, 0.85),
+		CFrame.new(x, dropY - 0.58, z),
+		COL_IRON,
+		MAT_METAL,
+		true
+	)
+	makeFlatCylinder(parent, "LanternBase", 0.18, 1.0, Vector3.new(x, dropY - 1.12, z), COL_BRASS, MAT_METAL, true)
+	helpers.flame(parent, "LanternFlame", CFrame.new(x, dropY - 0.58, z), 18, 1.3)
+end
+
+-- Wall shelves along +Z wall with ceramic pots
+local function buildShelvesWithPots(parent: Instance, centerX: number, zWall: number)
+	local shelfW = 4.0
+	local shelfD = 1.1
+	local shelfZ = zWall - shelfD * 0.5
+	local heights = { 4.4, 6.2 }
+
+	for s = 1, #heights do
+		local y = heights[s]
+		makePart(parent, "ShelfBoard", Vector3.new(shelfW, 0.2, shelfD), CFrame.new(centerX, y, shelfZ), COL_TIMBER, MAT_WOOD)
+		makePart(
+			parent,
+			"ShelfBracket",
+			Vector3.new(0.2, 0.55, shelfD - 0.15),
+			CFrame.new(centerX - 1.4, y - 0.35, shelfZ + 0.05),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		makePart(
+			parent,
+			"ShelfBracket",
+			Vector3.new(0.2, 0.55, shelfD - 0.15),
+			CFrame.new(centerX + 1.4, y - 0.35, shelfZ + 0.05),
+			COL_DARK_TIMBER,
+			MAT_WOOD
+		)
+		makeFlatCylinder(parent, "Pot", 0.75, 0.65, Vector3.new(centerX - 1.0, y + 0.47, shelfZ), COL_CLOTH_RED, MAT_SLATE, true)
+		makeFlatCylinder(parent, "Pot", 0.9, 0.55, Vector3.new(centerX + 0.85, y + 0.55, shelfZ), COL_LINEN, MAT_SLATE, true)
+	end
+end
+
+-- Privacy screen placed along X between two beds
+local function buildPrivacyScreen(parent: Instance, xCenter: number, zPos: number)
+	local screenW = 5.4
+	local screenH = 5.6
+	makePart(
+		parent,
+		"ScreenPost",
+		Vector3.new(0.24, screenH, 0.24),
+		CFrame.new(xCenter - screenW * 0.5, screenH * 0.5, zPos),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	makePart(
+		parent,
+		"ScreenPost",
+		Vector3.new(0.24, screenH, 0.24),
+		CFrame.new(xCenter + screenW * 0.5, screenH * 0.5, zPos),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	makePart(
+		parent,
+		"ScreenRail",
+		Vector3.new(screenW, 0.22, 0.22),
+		CFrame.new(xCenter, screenH - 0.2, zPos),
+		COL_DARK_TIMBER,
+		MAT_WOOD
+	)
+	makePart(
+		parent,
+		"ScreenCurtain",
+		Vector3.new(screenW - 0.3, screenH - 0.8, 0.12),
+		CFrame.new(xCenter, screenH * 0.5 + 0.1, zPos),
+		COL_LINEN,
+		MAT_FABRIC
+	)
+end
+
+-- Healer's apothecary shelf against the -Z wall (facing +Z)
+local function buildHealerShelf(parent: Instance, helpers, centerX: number, zWall: number, addCandleFlame: boolean)
+	local w = 4.0
+	local d = 1.4
+	local h = 6.2
+	local cz = zWall + d * 0.5
+
+	makePart(parent, "HealerSide", Vector3.new(0.25, h, d), CFrame.new(centerX - w * 0.5 + 0.12, h * 0.5, cz), COL_DARK_TIMBER, MAT_WOOD)
+	makePart(parent, "HealerSide", Vector3.new(0.25, h, d), CFrame.new(centerX + w * 0.5 - 0.12, h * 0.5, cz), COL_DARK_TIMBER, MAT_WOOD)
+	makePart(parent, "HealerBack", Vector3.new(w, h, 0.18), CFrame.new(centerX, h * 0.5, zWall + 0.09), COL_TIMBER, MAT_PLANKS)
+
+	local shelfYs = { 1.8, 3.6, 5.4 }
+	for s = 1, #shelfYs do
+		makePart(parent, "HealerPlank", Vector3.new(w - 0.25, 0.22, d), CFrame.new(centerX, shelfYs[s], cz), COL_TIMBER, MAT_WOOD)
+	end
+
+	-- Small green and white medicine bottles
+	local bottleOffsets = { -1.3, -0.75, -0.2, 0.4, 0.95, 1.4 }
+	for i = 1, #bottleOffsets do
+		local isGreen = (i % 2 == 1)
+		local col = if isGreen then COL_GREEN_GLASS else COL_WHITE_GLASS
+		local yBase = if i <= 3 then 1.91 else 3.71
+		local bH = if isGreen then 0.65 else 0.52
+		makeFlatCylinder(parent, "HealerBottle", bH, 0.34, Vector3.new(centerX + bottleOffsets[i], yBase + bH * 0.5, cz + 0.1), col, MAT_SLATE, true)
+	end
+
+	if addCandleFlame then
+		addCandle(parent, helpers, Vector3.new(centerX + 1.1, 1.91, cz + 0.15), true)
+	end
+end
+
+-- Crossed swords behind a round shield mounted on the +Z chimney breast
+local function buildWallTrophy(parent: Instance, x: number, y: number, zSurface: number)
+	local swordZ = zSurface - 0.12
+	local shieldZ = zSurface - 0.32
+	for _, angle in { math.rad(38), math.rad(-38) } do
+		local cf = CFrame.new(x, y, swordZ) * CFrame.Angles(0, 0, angle)
+		makePart(parent, "TrophyBlade", Vector3.new(0.24, 4.4, 0.08), cf, COL_IRON, MAT_METAL, true)
+		makePart(parent, "TrophyGuard", Vector3.new(0.9, 0.16, 0.14), cf * CFrame.new(0, -1.25, 0), COL_BRASS, MAT_METAL, true)
+	end
+	makeWallDisc(parent, "TrophyShield", 0.22, 2.5, Vector3.new(x, y, shieldZ), COL_DARK_TIMBER, MAT_WOOD, true)
+	makeWallDisc(parent, "TrophyShieldBoss", 0.26, 0.75, Vector3.new(x, y, shieldZ - 0.06), COL_BRASS, MAT_METAL, true)
+end
+
+local function buildPillar(parent: Instance, x: number, z: number, H: number)
+	makePart(parent, "PillarBase", Vector3.new(1.8, 0.8, 1.8), CFrame.new(x, 0.4, z), COL_STONE, MAT_COBBLE)
+	makeFlatCylinder(parent, "PillarShaft", H - 1.6, 1.35, Vector3.new(x, H * 0.5, z), COL_STONE, MAT_SLATE)
+	makePart(parent, "PillarCap", Vector3.new(1.8, 0.8, 1.8), CFrame.new(x, H - 0.4, z), COL_STONE, MAT_COBBLE)
+end
+
+-- Red wall banner with yellow sun emblem
+local function buildBanner(parent: Instance, x: number, y: number, zWallInner: number, faceDirZ: number)
+	local zBanner = zWallInner + faceDirZ * 0.12
+	local zSun = zBanner + faceDirZ * 0.06
+	makePart(parent, "BannerRod", Vector3.new(2.8, 0.16, 0.16), CFrame.new(x, y + 2.35, zBanner), COL_BRASS, MAT_METAL, true)
+	makePart(parent, "BannerCloth", Vector3.new(2.3, 4.5, 0.08), CFrame.new(x, y, zBanner), COL_CLOTH_RED, MAT_FABRIC, true)
+
+	-- Yellow sun made of a center disc and two crossed squares
+	makePart(parent, "SunRays", Vector3.new(1.05, 1.05, 0.06), CFrame.new(x, y + 0.3, zSun), COL_PANE, MAT_FABRIC, true)
+	makePart(
+		parent,
+		"SunRays",
+		Vector3.new(1.05, 1.05, 0.06),
+		CFrame.new(x, y + 0.3, zSun) * CFrame.Angles(0, 0, math.rad(45)),
+		COL_PANE,
+		MAT_FABRIC,
+		true
+	)
+	makeWallDisc(parent, "SunCore", 0.08, 0.82, Vector3.new(x, y + 0.3, zSun + faceDirZ * 0.02), COL_BRASS, MAT_METAL, true)
+end
+
+local function buildWheelChandelier(parent: Instance, helpers, x: number, y: number, z: number, ceilingY: number)
+	local rodLen = ceilingY - y
+	makePart(
+		parent,
+		"ChandelierChain",
+		Vector3.new(0.2, rodLen, 0.2),
+		CFrame.new(x, y + rodLen * 0.5, z),
+		COL_IRON,
+		MAT_METAL,
+		true
+	)
+	makeFlatCylinder(parent, "ChandelierWheel", 0.32, 5.6, Vector3.new(x, y, z), COL_DARK_TIMBER, MAT_WOOD, true)
+	makeFlatCylinder(parent, "ChandelierHub", 0.55, 1.0, Vector3.new(x, y, z), COL_BRASS, MAT_METAL, true)
+	makePart(parent, "ChandelierSpoke", Vector3.new(5.4, 0.2, 0.24), CFrame.new(x, y, z), COL_IRON, MAT_METAL, true)
+	makePart(parent, "ChandelierSpoke", Vector3.new(0.24, 0.2, 5.4), CFrame.new(x, y, z), COL_IRON, MAT_METAL, true)
+
+	local ringR = 2.45
+	local spots = {
+		Vector3.new(x + ringR, y + 0.16, z),
+		Vector3.new(x - ringR, y + 0.16, z),
+		Vector3.new(x, y + 0.16, z + ringR),
+		Vector3.new(x, y + 0.16, z - ringR),
+	}
+	for i = 1, 4 do
+		-- Use 3 flames on the chandelier so total flames stay within 4
+		addCandle(parent, helpers, spots[i], i <= 3)
+	end
+end
+
+-- Strongbox corner behind an iron grille with crates and gold bars (level 4)
+local function buildVault(parent: Instance, helpers, W: number, D: number)
+	local xWall = W * 0.5
+	local zWall = D * 0.5
+	local xFence = 14.0
+	local zFence = 8.0
+	local grilleH = 7.2
+
+	-- Top and bottom horizontal iron rails
+	makePart(parent, "GrilleRail", Vector3.new(xWall - xFence, 0.25, 0.25), CFrame.new((xWall + xFence) * 0.5, 0.2, zFence), COL_IRON, MAT_METAL)
+	makePart(parent, "GrilleRail", Vector3.new(xWall - xFence, 0.25, 0.25), CFrame.new((xWall + xFence) * 0.5, grilleH, zFence), COL_IRON, MAT_METAL)
+	makePart(parent, "GrilleRail", Vector3.new(0.25, 0.25, zWall - zFence), CFrame.new(xFence, grilleH, (zWall + zFence) * 0.5), COL_IRON, MAT_METAL)
+	makePart(parent, "GrilleRail", Vector3.new(0.25, 0.25, zWall - zFence - 2.6), CFrame.new(xFence, 0.2, zFence + (zWall - zFence - 2.6) * 0.5), COL_IRON, MAT_METAL)
+
+	-- Vertical iron bars along Z fence and X fence (leaving an arched gate opening on X)
+	for i = 0, 6 do
+		makePart(parent, "GrilleBar", Vector3.new(0.18, grilleH, 0.18), CFrame.new(xFence + i * 1.1, grilleH * 0.5, zFence), COL_IRON, MAT_METAL)
+	end
+	for i = 1, 4 do
+		makePart(parent, "GrilleBar", Vector3.new(0.18, grilleH, 0.18), CFrame.new(xFence, grilleH * 0.5, zFence + i * 1.1), COL_IRON, MAT_METAL)
+	end
+
+	-- Strongbox chest
+	local sbX = 18.6
+	local sbZ = 13.0
+	makePart(parent, "StrongboxBody", Vector3.new(3.2, 2.0, 2.2), CFrame.new(sbX, 1.0, sbZ), COL_DARK_TIMBER, MAT_WOOD)
+	makePart(parent, "StrongboxLid", Vector3.new(3.3, 0.5, 2.3), CFrame.new(sbX, 2.25, sbZ), COL_TIMBER, MAT_WOOD)
+	makePart(parent, "StrongboxBand", Vector3.new(0.25, 2.55, 2.36), CFrame.new(sbX - 1.0, 1.28, sbZ), COL_BRASS, MAT_METAL)
+	makePart(parent, "StrongboxBand", Vector3.new(0.25, 2.55, 2.36), CFrame.new(sbX + 1.0, 1.28, sbZ), COL_BRASS, MAT_METAL)
+	makePart(parent, "StrongboxLock", Vector3.new(0.45, 0.55, 0.15), CFrame.new(sbX, 1.8, sbZ - 1.15), COL_BRASS, MAT_METAL, true)
+
+	-- Crates and stacked gold bars resting on the first crate
+	local crate1 = placeMesh(helpers, parent, "Crate", faceDir(Vector3.new(16.2, 0, 10.2), DIR_NEG_X), 1)
+	placeMesh(helpers, parent, "Crate", faceDir(Vector3.new(19.2, 0, 9.8), DIR_NEG_Z), 0.9)
+
+	local topY = crate1.Position.Y + crate1.Size.Y * 0.5
+	local cx = crate1.Position.X
+	local cz = crate1.Position.Z
+	local barSize = Vector3.new(0.95, 0.34, 0.48)
+	local barPositions = {
+		Vector3.new(cx - 0.52, topY + 0.17, cz - 0.28),
+		Vector3.new(cx + 0.52, topY + 0.17, cz - 0.28),
+		Vector3.new(cx - 0.52, topY + 0.17, cz + 0.28),
+		Vector3.new(cx + 0.52, topY + 0.17, cz + 0.28),
+		Vector3.new(cx, topY + 0.51, cz - 0.22),
+		Vector3.new(cx, topY + 0.51, cz + 0.26),
+	}
+	for i = 1, #barPositions do
+		makePart(parent, "GoldBar", barSize, CFrame.new(barPositions[i]), COL_BRASS, MAT_METAL, true)
+	end
+end
+
+-- Returns a Model (not parented) and a table of spots, all relative to the middle of the floor, whose top is at y = 0.
+-- The door is in the middle of the front wall, which is at -Z. Everything faces into the room.
+function HomeKits.build(level: number, helpers): (Model, Spots)
+	local lvl = math.clamp(math.floor(level or 1), 1, 4)
+	local model = Instance.new("Model")
+	model.Name = "HomeLevel" .. tostring(lvl)
+
+	local specs = {
+		{ W = 24, D = 18, H = 13 },
+		{ W = 30, D = 22, H = 14 },
+		{ W = 36, D = 26, H = 16 },
+		{ W = 42, D = 30, H = 18 },
+	}
+	local spec = specs[lvl]
+	local W, D, H = spec.W, spec.D, spec.H
+
+	local doorSpot = faceDir(Vector3.new(0, 4, -D * 0.5), DIR_POS_Z)
+	local entrySpot = faceDir(Vector3.new(0, 3, -D * 0.5 + 5), DIR_POS_Z)
+	local beds: { CFrame } = {}
+	local fireSpot: CFrame
+	local tableSpot: CFrame
+	local benchSpot: CFrame? = nil
+	local shelfSpot: CFrame? = nil
+	local vaultSpot: CFrame? = nil
+
+	if lvl == 1 then
+		buildShell(model, lvl, W, D, H, { { z = -1.0, w = 4.0, sillY = 4.5, h = 3.5 } }, {})
+		buildFireplace(model, helpers, D * 0.5, H, 5.0, 2.4)
+		fireSpot = faceDir(Vector3.new(0, 3, 4.5), DIR_POS_Z)
+
+		buildRug(model, "WovenRug", Vector3.new(0, 0, 4.2), 6.0, 4.0, COL_CLOTH_RED, COL_LINEN)
+
+		placeMesh(helpers, model, "Bed", faceDir(Vector3.new(-8.5, 0, 5.6), DIR_NEG_Z), 1)
+		table.insert(beds, faceDir(Vector3.new(-8.5, 3, 5.6), DIR_NEG_Z))
+
+		local tableTopY = buildTable(model, 7.5, 2.5, 4.5, 3.2)
+		tableSpot = faceDir(Vector3.new(7.5, tableTopY, 2.5), DIR_NEG_X)
+		buildStool(model, Vector3.new(7.5, 0, -0.3))
+		buildStool(model, Vector3.new(7.5, 0, 5.3))
+		addCandle(model, helpers, Vector3.new(8.2, tableTopY, 2.5), true)
+		addBreadAndMugs(model, tableTopY, { Vector3.new(6.8, 0, 1.8), Vector3.new(7.2, 0, 3.2) }, Vector3.new(6.4, 0, 2.6))
+
+		placeMesh(helpers, model, "Barrel", faceDir(Vector3.new(10.0, 0, -7.0), DIR_NEG_Z), 1)
+	elseif lvl == 2 then
+		buildShell(
+			model,
+			lvl,
+			W,
+			D,
+			H,
+			{ { z = -3.5, w = 4.2, sillY = 4.5, h = 3.8 } },
+			{ { z = -3.5, w = 4.2, sillY = 4.5, h = 3.8 } }
+		)
+		buildFireplace(model, helpers, D * 0.5, H, 7.0, 2.8)
+		fireSpot = faceDir(Vector3.new(0, 3, 6.0), DIR_POS_Z)
+
+		buildRug(model, "HearthRug", Vector3.new(0, 0, 5.7), 6.0, 3.8, COL_CLOTH_RED, COL_LINEN)
+		buildRug(model, "TableRug", Vector3.new(6.2, 0, 2.8), 5.4, 4.4, COL_LINEN, COL_CLOTH_RED)
+
+		placeMesh(helpers, model, "Bed", faceDir(Vector3.new(-11.6, 0, 7.0), DIR_POS_X), 1)
+		table.insert(beds, faceDir(Vector3.new(-11.6, 3, 7.0), DIR_POS_X))
+		placeMesh(helpers, model, "Bed", faceDir(Vector3.new(-11.6, 0, 1.5), DIR_POS_X), 1)
+		table.insert(beds, faceDir(Vector3.new(-11.6, 3, 1.5), DIR_POS_X))
+
+		local benchMesh = placeMesh(helpers, model, "Workbench", faceDir(Vector3.new(13.4, 0, 4.5), DIR_NEG_X), 1)
+		benchSpot = faceDir(Vector3.new(13.4, 3, 4.5), DIR_NEG_X)
+		local benchTopY = benchMesh.Position.Y + benchMesh.Size.Y * 0.5
+		makeFlatCylinder(model, "BenchMug", 0.5, 0.4, Vector3.new(benchMesh.Position.X, benchTopY + 0.25, benchMesh.Position.Z - 1.2), COL_TIMBER, MAT_WOOD, true)
+
+		placeMesh(helpers, model, "Cupboard", faceDir(Vector3.new(7.0, 0, 10.0), DIR_NEG_Z), 1)
+		buildShelvesWithPots(model, 12.2, D * 0.5)
+
+		local tableTopY = buildTable(model, 6.2, 2.8, 5.0, 3.4)
+		tableSpot = faceDir(Vector3.new(6.2, tableTopY, 2.8), DIR_NEG_X)
+		buildStool(model, Vector3.new(6.2, 0, 0.1))
+		buildStool(model, Vector3.new(6.2, 0, 5.5))
+		addCandle(model, helpers, Vector3.new(6.8, tableTopY, 2.8), true)
+		addBreadAndMugs(model, tableTopY, { Vector3.new(5.5, 0, 2.2), Vector3.new(5.8, 0, 3.4) }, Vector3.new(5.2, 0, 2.8))
+
+		buildHangingLantern(model, helpers, 0, 1.0, H, 10.2)
+		placeMesh(helpers, model, "Barrel", faceDir(Vector3.new(-13.0, 0, -9.0), DIR_POS_Z), 1)
+		placeMesh(helpers, model, "Crate", faceDir(Vector3.new(13.0, 0, -9.0), DIR_NEG_Z), 1)
+	elseif lvl == 3 then
+		buildShell(
+			model,
+			lvl,
+			W,
+			D,
+			H,
+			{ { z = -7.5, w = 4.4, sillY = 4.5, h = 4.0 } },
+			{ { z = -5.0, w = 4.4, sillY = 4.5, h = 4.0 } }
+		)
+		buildFireplace(model, helpers, D * 0.5, H, 8.0, 3.2)
+		fireSpot = faceDir(Vector3.new(0, 3, 7.5), DIR_POS_Z)
+		buildWallTrophy(model, 0, 8.8, D * 0.5 - 2.56)
+
+		buildRug(model, "HearthRug", Vector3.new(0, 0, 7.6), 8.0, 3.8, COL_CLOTH_RED, COL_BRASS)
+		buildRug(model, "TableRug", Vector3.new(6.5, 0, 2.0), 7.5, 7.0, COL_LINEN, COL_CLOTH_RED)
+
+		local bedZs = { 9.0, 3.0, -3.0 }
+		for i = 1, 3 do
+			placeMesh(helpers, model, "Bed", faceDir(Vector3.new(-14.6, 0, bedZs[i]), DIR_POS_X), 1)
+			table.insert(beds, faceDir(Vector3.new(-14.6, 3, bedZs[i]), DIR_POS_X))
+		end
+		buildPrivacyScreen(model, -14.8, 6.0)
+		buildPrivacyScreen(model, -14.8, 0.0)
+
+		buildHealerShelf(model, helpers, -15.5, -D * 0.5, true)
+		shelfSpot = faceDir(Vector3.new(-15.5, 3, -D * 0.5 + 1.0), DIR_POS_Z)
+
+		placeMesh(helpers, model, "Workbench", faceDir(Vector3.new(16.4, 0, 3.5), DIR_NEG_X), 1)
+		benchSpot = faceDir(Vector3.new(16.4, 3, 3.5), DIR_NEG_X)
+		placeMesh(helpers, model, "Cupboard", faceDir(Vector3.new(10.5, 0, 12.0), DIR_NEG_Z), 1)
+
+		local tableTopY = buildTable(model, 6.5, 2.0, 6.5, 3.6)
+		tableSpot = faceDir(Vector3.new(6.5, tableTopY, 2.0), DIR_NEG_X)
+		buildStool(model, Vector3.new(4.8, 0, -0.8))
+		buildStool(model, Vector3.new(8.2, 0, -0.8))
+		buildStool(model, Vector3.new(4.8, 0, 4.8))
+		buildStool(model, Vector3.new(8.2, 0, 4.8))
+		addCandle(model, helpers, Vector3.new(6.5, tableTopY, 2.0), true)
+		addBreadAndMugs(
+			model,
+			tableTopY,
+			{ Vector3.new(4.8, 0, 1.2), Vector3.new(8.0, 0, 1.2), Vector3.new(4.8, 0, 2.8), Vector3.new(8.0, 0, 2.8) },
+			Vector3.new(5.6, 0, 2.0)
+		)
+
+		buildHangingLantern(model, helpers, 0, 1.0, H, 11.6)
+		placeMesh(helpers, model, "Barrel", faceDir(Vector3.new(16.0, 0, -10.5), DIR_NEG_Z), 1)
+		placeMesh(helpers, model, "Crate", faceDir(Vector3.new(13.0, 0, -11.2), DIR_NEG_Z), 1)
+	else
+		buildShell(
+			model,
+			lvl,
+			W,
+			D,
+			H,
+			{ { z = -7.5, w = 4.6, sillY = 5.0, h = 4.4 } },
+			{ { z = -7.5, w = 4.6, sillY = 5.0, h = 4.4 } }
+		)
+		buildFireplace(model, helpers, D * 0.5, H, 9.0, 3.4)
+		fireSpot = faceDir(Vector3.new(0, 3, 9.5), DIR_POS_Z)
+
+		-- Long red carpet down the hall
+		buildRug(model, "LongCarpet", Vector3.new(0, 0, 3.4), 5.6, 14.4, COL_CLOTH_RED, COL_BRASS)
+
+		-- Four symmetric stone pillars
+		buildPillar(model, -8.2, -7.0, H)
+		buildPillar(model, 8.2, -7.0, H)
+		buildPillar(model, -8.2, 7.5, H)
+		buildPillar(model, 8.2, 7.5, H)
+
+		-- 5 beds along the left wall
+		local bedZs = { -10.5, -5.25, 0.0, 5.25, 10.5 }
+		for i = 1, 5 do
+			placeMesh(helpers, model, "Bed", faceDir(Vector3.new(-17.6, 0, bedZs[i]), DIR_POS_X), 1)
+			table.insert(beds, faceDir(Vector3.new(-17.6, 3, bedZs[i]), DIR_POS_X))
+		end
+
+		-- Long feast table with 6 stools and plates
+		local tableTopY = buildTable(model, 0, 1.5, 4.4, 10.0)
+		tableSpot = faceDir(Vector3.new(0, tableTopY, 1.5), DIR_NEG_Z)
+		local stoolZs = { -1.5, 1.5, 4.5 }
+		for i = 1, 3 do
+			local sz = stoolZs[i]
+			buildStool(model, Vector3.new(-3.2, 0, sz))
+			buildStool(model, Vector3.new(3.2, 0, sz))
+			makeFlatCylinder(model, "Plate", 0.1, 1.1, Vector3.new(-1.35, tableTopY + 0.05, sz), COL_LINEN, MAT_SLATE, true)
+			makeFlatCylinder(model, "Plate", 0.1, 1.1, Vector3.new(1.35, tableTopY + 0.05, sz), COL_LINEN, MAT_SLATE, true)
+			makeFlatCylinder(model, "Mug", 0.48, 0.38, Vector3.new(-0.9, tableTopY + 0.24, sz + 0.55), COL_BRASS, MAT_METAL, true)
+			makeFlatCylinder(model, "Mug", 0.48, 0.38, Vector3.new(0.9, tableTopY + 0.24, sz - 0.55), COL_BRASS, MAT_METAL, true)
+		end
+		addBreadAndMugs(model, tableTopY, {}, Vector3.new(0, 0, 0.2))
+		addBreadAndMugs(model, tableTopY, {}, Vector3.new(0, 0, 3.2))
+
+		-- Wheel chandelier over the feast table
+		buildWheelChandelier(model, helpers, 0, 13.5, 1.5, H)
+
+		-- Red banners with yellow sun on front and back walls
+		buildBanner(model, -7.2, 10.0, D * 0.5, -1)
+		buildBanner(model, 7.2, 10.0, D * 0.5, -1)
+		buildBanner(model, -7.2, 10.0, -D * 0.5, 1)
+		buildBanner(model, 7.2, 10.0, -D * 0.5, 1)
+
+		-- Strongbox corner behind iron grille
+		buildVault(model, helpers, W, D)
+		vaultSpot = faceDir(Vector3.new(17.5, 3, 11.5), DIR_NEG_X)
+
+		-- Workbench, cupboard, and healer's shelf
+		placeMesh(helpers, model, "Workbench", faceDir(Vector3.new(19.4, 0, 1.0), DIR_NEG_X), 1)
+		benchSpot = faceDir(Vector3.new(19.4, 3, 1.0), DIR_NEG_X)
+		placeMesh(helpers, model, "Cupboard", faceDir(Vector3.new(19.9, 0, -5.8), DIR_NEG_X), 1)
+
+		buildHealerShelf(model, helpers, 15.5, -D * 0.5, false)
+		shelfSpot = faceDir(Vector3.new(15.5, 3, -D * 0.5 + 1.0), DIR_POS_Z)
+		placeMesh(helpers, model, "Barrel", faceDir(Vector3.new(11.5, 0, -13.4), DIR_POS_Z), 1)
+	end
+
+	local spots: Spots = {
+		Door = doorSpot,
+		Entry = entrySpot,
+		Fire = fireSpot,
+		Table = tableSpot,
+		Beds = beds,
+		Bench = benchSpot,
+		Shelf = shelfSpot,
+		Vault = vaultSpot,
+		Size = Vector3.new(W, H, D),
+	}
+
+	return model, spots
+end
+
+return HomeKits
+]]></ProtectedString>
+					<string name="ScriptGuid">{35BB5794-7EAC-4F4F-9EE4-F88E02C68742}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">HomeKits</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba60</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX20FF47181E2F488C944E48164C198C58">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- Things that fight for the keep: archer towers, ballistas and burning trenches.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Models = require(script.Parent.Models)
+local Enemies = require(script.Parent.Enemies)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Structures = require(script.Parent.Structures)
+local King = require(script.Parent.King)
+
+local Defences = {}
+
+local NUMERALS = { "I", "II", "III" }
+local setup, step = Structures.kinds.setup, Structures.kinds.step
+local riders = {} -- player -> { Piece, Equipped, Gun }
+
+local function costText(cost)
+	local list = {}
+	for _, id in Config.StockItems do
+		if cost[id] then
+			table.insert(list, cost[id] .. " " .. Config.Items[id].Name)
+		end
+	end
+	return table.concat(list, ", ")
+end
+Defences.costText = costText
+
+-- The second prompt on a piece that has levels
+local function offerUpgrade(piece, levels, name)
+	local following = levels[piece.Level + 1]
+	if not following then
+		return
+	end
+	local prompt = Structures.addPrompt(piece, "Upgrade: " .. costText(following.Cost), name .. " " .. NUMERALS[piece.Level], 0.8, function(player)
+		if piece.Busy and piece.Busy() then
+			State.notify(piece.Busy(), "info", player)
+		elseif State.pay(player, following.Cost) then
+			Structures.remodel(piece, piece.Id, piece.CFrame, nil, piece.Level + 1)
+			State.fx("forge", piece.At + Vector3.new(0, 5, 0))
+			State.notify(player.DisplayName .. " upgraded: " .. name .. " " .. NUMERALS[piece.Level], "good")
+			player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		end
+	end)
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	prompt.UIOffset = Vector2.new(0, 76)
+end
+
+local function showShot(piece, at)
+	piece.Model:SetAttribute("Aim", at) -- the clients turn it
+	piece.Model:SetAttribute("Shots", (piece.Model:GetAttribute("Shots") or 0) + 1)
+end
+
+-- Archer tower ----------------------------------------------------------------------
+
+function setup.ArcherTower(piece)
+	piece.Level = piece.Level or 1
+	piece.Next = 0
+	offerUpgrade(piece, Config.ArcherTower, "Archer Tower")
+end
+
+function step.ArcherTower(piece, now)
+	if now < piece.Next then
+		return
+	end
+	local stats = Config.ArcherTower[piece.Level]
+	local sight = stats.Range * (State.get("Built_RingLamps") > 0 and Config.LampSight or 1)
+	local target = Enemies.threat(piece.At, sight)
+	if not target then
+		piece.Next = now + 0.4
+		return
+	end
+	piece.Next = now + stats.Every
+	showShot(piece, target.PrimaryPart.Position)
+	for i = 1, stats.Eyes do
+		task.delay(0.25 + (i - 1) * 0.3, function()
+			local body = target.Parent and target.PrimaryPart
+			if not body or not piece.Model.Parent then
+				return
+			end
+			local from = piece.CFrame * Vector3.new(0, 12 + piece.Level * 1.5, 0)
+			State.fx("bowshot", from)
+			State.fx("bolt", from, body.Position)
+			task.wait((body.Position - from).Magnitude / 260)
+			Enemies.damage(target, stats.Damage)
+		end)
+	end
+end
+
+-- Ballista --------------------------------------------------------------------------
+
+local function muzzle(piece, aim)
+	local middle = piece.CFrame * Vector3.new(0, 3.6, 0)
+	local way = aim - middle
+	way = way.Magnitude > 1 and way.Unit or piece.CFrame.LookVector
+	return middle + way * 3.5, way
+end
+
+-- A heavy bolt goes through several enemies
+local function loose(piece, aim, damage, player)
+	local from, way = muzzle(piece, aim)
+	local stats = Config.Ballista[piece.Level]
+	local gun = Config.Guns.Ballista
+	showShot(piece, aim)
+	State.fx("ballista", from)
+	local reach = math.min((aim - from).Magnitude + 30, gun.Range)
+	State.fx("lance", from, from + way * reach)
+	for _, item in Enemies.onLine(from, way, reach, stats.Pierce) do
+		task.delay(item.Along / 200, Enemies.damage, item.Model, damage, player, gun.Push)
+	end
+	Structures.shot(from, way, reach)
+	if player then
+		King.shot(from, way, reach)
+	end
+end
+
+-- Lets go of the ballista. The body stands where it stood
+local function dismount(player)
+	local ride = riders[player]
+	riders[player] = nil
+	if not ride then
+		return
+	end
+	local piece = ride.Piece
+	piece.Rider = nil
+	if piece.Prompt and piece.Prompt.Parent then
+		piece.Prompt.ActionText = "Man it"
+	end
+	if not player.Parent then
+		return
+	end
+	player:SetAttribute("Mount", false)
+	player:SetAttribute("Gun", ride.Gun)
+	player:SetAttribute("Equipped", ride.Equipped)
+	player:SetAttribute("ReloadEnds", 0)
+	local root = State.rootOf(player)
+	if root and player:GetAttribute("Status") == "Alive" then
+		root.Anchored = false
+		State.updateSpeed(player)
+		PlayerSystem.updateHeld(player)
+	end
+end
+
+-- Behind the ballista, looking along `way`. Without it: away from the fire
+local function seat(piece, player, way)
+	local root = State.rootOf(player)
+	way = (way or piece.At) * Vector3.new(1, 0, 1)
+	way = way.Magnitude > 0.1 and way.Unit or piece.CFrame.LookVector
+	local spot = piece.At - way * 4.6
+	local at = Vector3.new(spot.X, Items.groundAt(spot.X, spot.Z).Y + 3, spot.Z)
+	player.Character:PivotTo(CFrame.lookAt(at, at + way))
+	root.Anchored = true
+end
+
+local function mount(piece, player)
+	if (player:GetAttribute("Carrying") or 0) > 0 then
+		State.notify("Bring the child home first", "info", player)
+		return
+	end
+	riders[player] = { Piece = piece, Equipped = player:GetAttribute("Equipped"), Gun = player:GetAttribute("Gun") }
+	piece.Rider = player
+	piece.Prompt.ActionText = "Crank it (loads faster)"
+	player:SetAttribute("LanternOn", false)
+	player:SetAttribute("Sprinting", false)
+	player:SetAttribute("Mount", true)
+	player:SetAttribute("Gun", "Ballista")
+	player:SetAttribute("Equipped", "Gun")
+	seat(piece, player)
+	PlayerSystem.updateHeld(player)
+	State.fx("creak", piece.At)
+	State.notify("Aim and shoot. Jump to step away", "info", player)
+end
+
+function setup.Ballista(piece)
+	piece.Level = piece.Level or 1
+	piece.Next = 0
+	piece.Loaded = 0
+	piece.Busy = function()
+		return piece.Rider and "Someone stands at it" or nil
+	end
+	piece.Prompt = Structures.addPrompt(piece, "Man it", "Ballista", 0.25, function(player)
+		if piece.Rider == player then
+			dismount(player)
+		elseif piece.Rider then
+			-- A friend cranks: less time until the next bolt
+			local now = os.clock()
+			if piece.Loaded > now and now >= (piece.Cranked or 0) then
+				piece.Cranked = now + 0.3
+				piece.Loaded -= Config.BallistaCrank
+				piece.Rider:SetAttribute("ReloadEnds", piece.Rider:GetAttribute("ReloadEnds") - Config.BallistaCrank)
+				State.fx("click", piece.CFrame * Vector3.new(0, 3, 3))
+			end
+		elseif not riders[player] then
+			mount(piece, player)
+		end
+	end)
+	piece.Prompt.Name = "BallistaPrompt"
+	offerUpgrade(piece, Config.Ballista, "Ballista")
+end
+
+function step.Ballista(piece, now)
+	if piece.Rider or now < piece.Next then
+		return
+	end
+	local target = Enemies.threat(piece.At, Config.BallistaSight)
+	if not target then
+		piece.Next = now + 0.4
+		return
+	end
+	local stats = Config.Ballista[piece.Level]
+	piece.Next = now + stats.Every
+	loose(piece, target.PrimaryPart.Position, stats.Auto)
+end
+
+-- The one who stands at it shoots (Guns.shoot has checked the aim)
+function Defences.fire(player, aim)
+	local ride = riders[player]
+	local piece = ride and ride.Piece
+	local now = os.clock()
+	if not piece or not piece.Model.Parent or now < piece.Loaded - 0.08 then
+		return
+	end
+	local stats = Config.Ballista[piece.Level]
+	piece.Loaded = now + stats.Reload
+	player:SetAttribute("ReloadFor", stats.Reload)
+	player:SetAttribute("ReloadEnds", workspace:GetServerTimeNow() + stats.Reload)
+	seat(piece, player, aim - piece.At)
+	loose(piece, aim, stats.Damage, player)
+end
+
+-- Ember trench ----------------------------------------------------------------------
+
+local function ignite(piece)
+	if piece.Burning then
+		return
+	end
+	piece.Burning = os.clock() + Config.EmberTrench.Seconds
+	piece.NextBurn = 0
+	piece.Flames = {}
+	Structures.setIdle(piece.Prompt, true)
+	for i = -1, 1 do
+		local flame = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(i * 2.6, 0.6, 0), 14, i == 0 and 1.8 or 0)
+		flame.Fire.Size = 6
+		table.insert(piece.Flames, flame)
+	end
+	State.fx("feed", piece.At + Vector3.new(0, 1, 0))
+	-- The fire runs on to the next trench
+	task.delay(0.35, function()
+		for _, other in Structures.pieces do
+			if other.Id == "EmberTrench" and other.Model.Parent and State.flatDistance(other.At, piece.At) < Config.EmberTrench.Chain then
+				ignite(other)
+			end
+		end
+	end)
+end
+
+function setup.EmberTrench(piece)
+	piece.Busy = function()
+		return piece.Burning and "It is burning" or nil
+	end
+	piece.Prompt = Structures.addPrompt(piece, "Light it (1 coal)", "Ember Trench", 0.3, function(player)
+		if piece.Burning then
+			return
+		end
+		if Items.take(player, "Coal", 1) == 0 and not State.pay(player, { Coal = 1 }) then
+			return
+		end
+		ignite(piece)
+	end)
+end
+
+function step.EmberTrench(piece, now)
+	if not piece.Burning then
+		return
+	elseif now >= piece.Burning then
+		piece.Burning = nil
+		for _, flame in piece.Flames do
+			flame:Destroy()
+		end
+		Structures.setIdle(piece.Prompt, false)
+		return
+	end
+	Enemies.scareNear(piece.At, Config.EmberTrench.Scare, 1.5)
+	if now >= piece.NextBurn then
+		piece.NextBurn = now + Config.EmberTrench.Every
+		Enemies.prick(piece.At, Config.EmberTrench)
+	end
+end
+
+-- Run -------------------------------------------------------------------------------
+
+function Defences.step()
+	for player, ride in riders do
+		local root = State.rootOf(player)
+		if not State.isAlive(player) or not ride.Piece.Model.Parent then
+			dismount(player)
+		elseif State.flatDistance(root.Position, ride.Piece.At) > 9 then
+			seat(ride.Piece, player) -- the light has moved it
+		end
+	end
+end
+
+function Defences.forget(player)
+	dismount(player)
+end
+
+function Defences.reset()
+	for player in riders do
+		dismount(player)
+	end
+end
+
+return Defences
+]]></ProtectedString>
+					<string name="ScriptGuid">{5607A3A3-CB70-42E2-ADFF-1BA740BC9010}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Defences</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba62</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -69505,6 +72970,8 @@ local Houses = require(modules.Houses)
 local Wilds = require(modules.Wilds)
 local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
+local Ring = require(modules.Ring)
+local Home = require(modules.Home)
 
 local STEP = 0.2
 local ready = {}
@@ -69751,6 +73218,7 @@ local function night()
 	if not raid then
 		guard("Enemies", Enemies.sendThieves)
 	end
+	Home.restless = raid -- nobody can sleep through a raid
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
@@ -69760,6 +73228,9 @@ local function night()
 				State.notify(Config.Children[1].Name .. " sounds the horn. Raiders are coming!", "danger")
 				guard("Children", Children.hornCall)
 			end
+		end
+		if not raid and Home.allAsleep() then
+			return true -- everyone sleeps, so the night is over
 		end
 		if raid and not raided and left <= raidAt then
 			raided = true
@@ -69800,6 +73271,7 @@ local function dawn()
 	guard("Enemies", Enemies.fillGuards)
 	guard("Structures", Structures.dawn)
 	guard("Children", Children.dawn)
+	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
 end
 
@@ -69853,6 +73325,22 @@ end
 
 Beacon.setup()
 Camp.setup()
+Ring.setup()
+
+-- When the light grows, everything on its edge moves out with it
+local reach = State.get("SafeRadius")
+State.run:GetAttributeChangedSignal("SafeRadius"):Connect(function()
+	local old, new = reach, State.get("SafeRadius")
+	reach = new
+	if new <= old or not State.isRunning() then
+		return
+	end
+	local number = (State.get("RingMoved") or 0) + 1
+	guard("Ring", Ring.grow, new, number)
+	guard("Structures", Structures.grow, old, new, number)
+	State.set("RingMoved", number)
+	State.fx("ringMove", Vector3.new(0, 6, 0))
+end)
 
 local function readyCount()
 	local count = 0

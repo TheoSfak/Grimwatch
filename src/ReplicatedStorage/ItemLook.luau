@@ -356,6 +356,26 @@ function BLOCKS.Map()
 	}
 end
 
+-- A heavy bolt, for the button while someone stands at the ballista
+function BLOCKS.Ballista()
+	return {
+		post(3, 0.24, at(), WOOD, M.Wood),
+		part(Block, Vector3.new(0.6, 0.6, 0.3), at(0, 1.6, 0) * tilt(0, 0, 45), IRON, M.Metal),
+		part(Block, Vector3.new(0.9, 0.5, 0.1), at(0, -1.2, 0), Color3.fromRGB(176, 52, 40)),
+	}
+end
+
+function BLOCKS.RingLamps()
+	local list = {
+		post(3.2, 0.26, at(-0.5, 0, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(1.4, 0.2, 0.2), at(0.1, 1.5, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.62, 0.8, 0.62), at(0.65, 0.8, 0), Color3.fromRGB(255, 196, 110), M.Neon),
+		part(Block, Vector3.new(0.8, 0.16, 0.8), at(0.65, 1.26, 0), DARK_IRON, M.Metal),
+		part(Block, Vector3.new(0.8, 0.16, 0.8), at(0.65, 0.34, 0), DARK_IRON, M.Metal),
+	}
+	return list
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()

@@ -154,11 +154,13 @@ Config.Recipes = {
 	{ Id = "Cloak", Level = 2, Kind = "Gear", Name = "Fur Cloak", Info = "The cold bites half as fast", Cost = { Pelt = 5 } },
 	{ Id = "Crossbow", Level = 2, Kind = "Gear", Name = "Crossbow", Info = "Quiet, and it reaches far. Needs bolts", Cost = { Log = 8, Iron = 6 } },
 	{ Id = "Bolt", Level = 2, Kind = "Kit", Gives = 6, Name = "6 Bolts", Info = "For the crossbow", Cost = { Log = 1, Iron = 1 } },
+	{ Id = "Home", Level = 2, Kind = "Place", Max = 1, Name = "House", Info = "Walk in, sleep, and make it bigger at its door", Cost = { Log = 30, Pelt = 3 } },
+	{ Id = "RingLamps", Level = 2, Kind = "Build", Max = 1, Name = "Ring of Lamps", Info = "Lamps on the edge of the light. Archers see farther", Cost = { Log = 8, Iron = 3, Coal = 4 } },
 	{ Id = "FarmPlot", Level = 2, Kind = "Place", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
-	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 40, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
+	{ Id = "Palisade", Level = 2, Kind = "Place", Max = 60, Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
 	{ Id = "Trap", Level = 2, Kind = "Place", Max = 16, Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
 	{ Id = "BedWood", Level = 2, Kind = "Place", Max = 1, Name = "Wooden Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 15, Pelt = 4 } },
-	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Pick up what you built and move it", Cost = { Log = 5, Iron = 5 } },
+	{ Id = "Hammer", Level = 2, Kind = "Gear", Name = "Builder's Hammer", Info = "Move, repair and upgrade what you built", Cost = { Log = 5, Iron = 5 } },
 	{ Id = "Gate", Level = 2, Kind = "Place", Max = 8, Name = "Gate", Info = "A wall that you can open", Cost = { Log = 10, Iron = 2 } },
 	{ Id = "Spikes", Level = 2, Kind = "Place", Max = 16, Name = "Spikes", Info = "Wounds enemies until it breaks", Cost = { Log = 8 } },
 	{ Id = "Shield", Level = 2, Kind = "Gear", Name = "Round Shield", Info = "Blows from the front hurt 30% less", Cost = { Log = 6, Iron = 4, Pelt = 1 } },
@@ -175,7 +177,9 @@ Config.Recipes = {
 	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "22 slots in your bag", Cost = { Pelt = 7, Iron = 9 } },
 	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
 	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
-	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 40, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
+	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 60, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
+	{ Id = "ArcherTower", Level = 3, Kind = "Place", Max = 4, Name = "Archer Tower", Info = "An archer shoots at what attacks. Can be upgraded", Cost = { Log = 20, Iron = 8, Pelt = 2 } },
+	{ Id = "EmberTrench", Level = 3, Kind = "Place", Max = 10, Name = "Ember Trench", Info = "Light it with coal. Burns and scares what crosses it", Cost = { Log = 3, Iron = 3, Coal = 2 } },
 	{ Id = "Brazier", Level = 3, Kind = "Place", Max = 6, Name = "Fire Basket", Info = "A safe light that never burns out", Cost = { Log = 6, Iron = 6, Coal = 4 } },
 	{ Id = "Kiln", Level = 3, Kind = "Place", Max = 2, Name = "Charcoal Kiln", Info = "Turns 2 logs into 1 coal", Cost = { Log = 12, Iron = 12 } },
 	{ Id = "PowderKeg", Level = 3, Kind = "Place", Max = 6, Name = "Powder Keg", Info = "Light it or shoot it, and stay away", Cost = { Log = 4, Coal = 2, Powder = 2 } },
@@ -187,6 +191,9 @@ Config.Recipes = {
 	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
 	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
+	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, Iron = 16, Pelt = 2 } },
+	{ Id = "Rampart", Level = 4, Kind = "Place", Max = 60, Name = "Rampart", Info = "Twice as strong as a stone wall", Cost = { Log = 8, Iron = 10 } },
+	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, Iron = 14 } },
 	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
@@ -208,7 +215,54 @@ Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
-Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, StrawMan = 150 }
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240 }
+-- With the hammer: what a wall turns into, and what mending costs. Paid from the stockpile
+Config.Improve = {
+	Palisade = { To = "StrongWall", Cost = { Log = 5, Iron = 4 } },
+	StrongWall = { To = "Rampart", Cost = { Log = 4, Iron = 8 } },
+	Gate = { To = "IronGate", Cost = { Log = 4, Iron = 12 } },
+}
+Config.Repair = {
+	Palisade = { Log = 2 },
+	Gate = { Log = 3 },
+	StrongWall = { Log = 2, Iron = 1 },
+	Rampart = { Log = 2, Iron = 2 },
+	IronGate = { Iron = 3 },
+	StrawMan = { Log = 1 },
+	ArcherTower = { Log = 5 },
+	Ballista = { Log = 4, Iron = 2 },
+}
+-- When the light grows, what stands near its edge moves out with it, and is mended by this share
+Config.RingMend = 0.25
+
+-- Every = seconds between two arrows, Eyes = how many archers. Cost = to reach that level
+Config.ArcherTower = {
+	{ Damage = 11, Every = 2, Range = 48, Eyes = 1 },
+	{ Damage = 16, Every = 1.7, Range = 56, Eyes = 1, Cost = { Log = 15, Iron = 10 } },
+	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, Iron = 22, Sigil = 1 } },
+}
+Config.LampSight = 1.2 -- how much farther archers see with the Ring of Lamps
+-- Alone it shoots slowly. Auto = damage of those shots. Manned: Reload and Damage. Crank = seconds a friend saves
+Config.Ballista = {
+	{ Damage = 95, Reload = 2.8, Auto = 45, Every = 6, Pierce = 3 },
+	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, Iron = 18 } },
+	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, Iron = 26, Powder = 4, Sigil = 2 } },
+}
+Config.BallistaSight = 70
+Config.BallistaCrank = 0.9
+Config.EmberTrench = { Seconds = 30, Damage = 10, Every = 0.8, Reach = 5, Scare = 11, Chain = 11 }
+
+-- The house. Cost = to reach that level. Beds = how many can sleep in it
+Config.Home = {
+	{ Name = "Timber Hut", Health = 600, Beds = 1, Gives = "a bed, a hearth and a table" },
+	{ Name = "Cottage", Health = 1000, Beds = 2, Gives = "2 beds and a craft table inside", Cost = { Log = 25, Iron = 8 } },
+	{ Name = "Oak Hall", Health = 1600, Beds = 3, Gives = "3 beds and 2 bandages every dawn", Cost = { Log = 40, Iron = 20, Pelt = 5 } },
+	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, Iron = 35, Sigil = 3 } },
+}
+Config.HomeRepair = { Log = 8 }
+Config.HomeMeal = { Stew = { Hunger = 60, Health = 25 }, CookedMeat = { Hunger = 32, Health = 8 }, Bread = { Hunger = 22, Health = 0 } } -- for everyone inside
+Config.Sleep = { Heal = 3.5, Seconds = 5, Hunger = 12 } -- health per second, how long all must sleep, hunger for a night slept through
+Config.HomeBandages = { Dawn = 2, Most = 4 }
 Config.StrawMan = { Reach = 32 } -- enemies this near go for it first
 Config.AlarmBell = { Reach = 28, Rest = 20 }
 Config.SmokePot = { Radius = 13, Seconds = 12 }
@@ -235,6 +289,8 @@ Config.Guns = {
 	Blunderbuss = { Name = "Blunderbuss", Damage = 27, Pellets = 5, Reload = 3.4, Range = 38, Ammo = "Shot", Noise = 65, Spread = 8, Push = 42, Powder = true, Stagger = true },
 	Musket = { Name = "Long Musket", Damage = 165, Reload = 3.9, Range = 170, Ammo = "Shot", Noise = 55, Push = 30, Powder = true, Stagger = true },
 }
+-- Only while you stand at it
+Config.Guns.Ballista = { Name = "Ballista", Damage = 95, Reload = 2.8, Range = 140, Ammo = "Lance", Noise = 10, Push = 55, Mounted = true }
 Config.GunOrder = { "Crossbow", "Handgonne", "Blunderbuss", "Musket" }
 Config.AmmoNames = { Bolt = "bolts", Shot = "shot" }
 

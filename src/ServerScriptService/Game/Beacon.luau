@@ -115,6 +115,17 @@ function Beacon.addFuel(amount)
 	updateLook()
 end
 
+-- Over any fire
+function Beacon.roast(player, at)
+	local raw = Items.take(player, "RawMeat", math.huge)
+	if raw > 0 then
+		Items.give(player, "CookedMeat", raw)
+		State.notify("Roasted " .. raw .. " meat", "good", player)
+		State.fx("cook", at)
+	end
+	return raw
+end
+
 local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
@@ -124,12 +135,7 @@ local function feed(player)
 		total += Items.take(player, id, math.huge) * value
 	end
 	-- Meat roasts over the same fire
-	local raw = Items.take(player, "RawMeat", math.huge)
-	if raw > 0 then
-		Items.give(player, "CookedMeat", raw)
-		State.notify("Roasted " .. raw .. " meat", "good", player)
-		State.fx("cook", flame.Position)
-	end
+	local raw = Beacon.roast(player, flame.Position)
 	if total == 0 then
 		if raw == 0 then
 			State.notify("Bring logs or coal to feed the Beacon", "info", player)
@@ -160,6 +166,14 @@ end
 -- A placed light that keeps the King away for as long as its model stands
 function Beacon.addLight(model, position, radius)
 	table.insert(lights, { Model = model, Position = position, Radius = radius })
+end
+
+function Beacon.moveLight(model, position)
+	for _, light in lights do
+		if light.Model == model then
+			light.Position = position
+		end
+	end
 end
 
 local function prompt(part, action, object, hold, callback)

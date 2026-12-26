@@ -332,12 +332,36 @@ function Resources.hit(model, damage)
 	end
 end
 
+-- What moves outwards with the light needs room: trees and rocks in its way give up what they hold
+local wayParams = OverlapParams.new()
+wayParams.FilterType = Enum.RaycastFilterType.Include
+function Resources.clear(cframe, size)
+	wayParams.FilterDescendantsInstances = { folder }
+	local found = {}
+	for _, part in workspace:GetPartBoundsInBox(cframe * CFrame.new(0, 5, 0), Vector3.new(size.X, 12, size.Z), wayParams) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		if model and (model:GetAttribute("Hits") or 0) > 0 then
+			found[model] = true
+		end
+	end
+	for model in found do
+		Resources.hit(model, math.huge)
+	end
+end
+
+-- Nothing grows into a wall
+local function taken(ground)
+	local world = workspace:FindFirstChild("World")
+	wayParams.FilterDescendantsInstances = { workspace:FindFirstChild("Built"), world and world:FindFirstChild("Keep") }
+	return #workspace:GetPartBoundsInRadius(ground + Vector3.new(0, 3, 0), 4, wayParams) > 0
+end
+
 -- Every dawn part of what was cut grows back
 function Resources.regrow()
 	ripen()
 	for i = #felled, 1, -1 do
 		local entry = felled[i]
-		if rng:NextNumber() < 0.4 then
+		if rng:NextNumber() < 0.4 and not taken(entry.Ground) then
 			table.remove(felled, i)
 			local model = entry.Kind == "Tree" and spawnTree(entry.Ground) or spawnRock(entry.Kind, entry.Ground)
 			model.Parent = folder

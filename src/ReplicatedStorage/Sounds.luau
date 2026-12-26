@@ -145,6 +145,9 @@ return {
 	slam = { Clips = { THUMP }, Loud = 0.4, Speed = 0.5, Length = 1.4, Reach = 130 },
 
 	-- Things people build
+	-- Walls that grind over the ground to their new place
+	ringMove = { Clips = { ROCK_SCRAPE }, Loud = 0.24, Speed = 0.45, Length = 2.6, Everywhere = true, Again = 1.5, Also = "slam" },
+	ballista = { Clips = { clip(9114001369, 0.03, 0.196) }, Loud = 0.34, Speed = 0.6, Length = 1.4, Reach = 190, Also = "place" },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },

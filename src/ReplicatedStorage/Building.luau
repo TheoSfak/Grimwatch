@@ -55,10 +55,13 @@ end
 -- Enemies climb rough shapes and jump, so an invisible smooth and higher block does the blocking
 local WALL_HEIGHT = 13
 
+local WALL_WIDTH = 10.4
+
+-- width: the light pushes walls outwards, and then they get a little wider or narrower
 local function wall(name, x, y, z, sink)
-	return function(model)
-		mesh(model, name, Vector3.new(x, y, z), CFrame.new(0, -sink, 0), false)
-		local size = Vector3.new(10.4, WALL_HEIGHT, math.min(z, 2.4))
+	return function(model, width)
+		mesh(model, name, Vector3.new(x * width / WALL_WIDTH, y, z), CFrame.new(0, -sink, 0), false)
+		local size = Vector3.new(width, WALL_HEIGHT, math.min(z, 2.4))
 		block(model, "Block", size, CFrame.new(0, WALL_HEIGHT / 2, 0), WOOD, Enum.Material.Wood, true).Transparency = 1
 	end
 end
@@ -167,8 +170,270 @@ local function banner(model)
 	tube(model, "Stand", 0.4, 2, CFrame.new(0, 0.2, 0), STONE, M.Slate, true)
 end
 
+-- Stone with battlements, the last step of a wall
+local MASONRY = Color3.fromRGB(122, 118, 114)
+local function rampart(model, width)
+	local share = width / WALL_WIDTH
+	block(model, "Block", Vector3.new(width, WALL_HEIGHT, 2.4), CFrame.new(0, WALL_HEIGHT / 2, 0), MASONRY, M.Cobblestone, true).Transparency = 1
+	block(model, "Body", Vector3.new(width, 10, 2.6), CFrame.new(0, 4.6, 0), MASONRY, M.Cobblestone, false)
+	block(model, "Foot", Vector3.new(width, 1.6, 3.4), CFrame.new(0, 0.4, 0), STONE, M.Slate, false)
+	block(model, "Ledge", Vector3.new(width, 0.5, 3.2), CFrame.new(0, 9.7, 0), STONE, M.Slate, false)
+	for i = -1, 1 do
+		block(model, "Merlon", Vector3.new(1.9 * share, 1.9, 1), CFrame.new(i * 3.45 * share, 10.9, -1), MASONRY, M.Cobblestone, false)
+	end
+	for _, side in { -1, 1 } do
+		block(model, "Buttress", Vector3.new(1.2, 7.6, 0.9), CFrame.new(side * 3.2 * share, 3.6, -1.6) * CFrame.Angles(math.rad(5), 0, 0), STONE, M.Cobblestone, false)
+	end
+	block(model, "Band", Vector3.new(width, 0.35, 2.8), CFrame.new(0, 7.2, 0), IRON, M.Metal, false)
+end
+
+local function ironGate(model)
+	for _, side in { -1, 1 } do
+		block(model, "Post", Vector3.new(1.3, 11.4, 2.4), CFrame.new(4.55 * side, 5.3, 0), MASONRY, M.Cobblestone, true)
+		block(model, "Cap", Vector3.new(1.7, 0.6, 2.8), CFrame.new(4.55 * side, 11.2, 0), STONE, M.Slate, false)
+		local leaf = block(model, side < 0 and "Left" or "Right", Vector3.new(3.9, 8.3, 0.6), CFrame.new(1.95 * side, 4.15, 0), Color3.fromRGB(74, 74, 82), M.DiamondPlate, true)
+		leaf.CastShadow = true
+	end
+	local above = Vector3.new(WALL_WIDTH, WALL_HEIGHT - 9, 1.6)
+	block(model, "Block", above, CFrame.new(0, 9 + above.Y / 2, 0), WOOD, M.Wood, true).Transparency = 1
+	block(model, "Beam", Vector3.new(10.4, 1.3, 2.2), CFrame.new(0, 9.1, 0), MASONRY, M.Cobblestone, true)
+	for i = -1, 1 do
+		block(model, "Merlon", Vector3.new(1.7, 1.3, 1), CFrame.new(i * 2.7, 10.4, -0.5), MASONRY, M.Cobblestone, false)
+	end
+end
+
+-- A part of a piece that turns on its own (Base.client.luau). It turns around `at`
+local function top(model, at)
+	local turning = Instance.new("Model")
+	turning.Name = "Top"
+	turning.WorldPivot = at
+	turning.Parent = model
+	return turning
+end
+
+-- A hooded archer with a bow, standing on `at` and looking to -Z
+local function archer(model, at)
+	local body = top(model, at)
+	local cloth, skin = Color3.fromRGB(62, 92, 62), Color3.fromRGB(222, 184, 146)
+	for _, side in { -1, 1 } do
+		block(body, "Leg", Vector3.new(0.55, 1.5, 0.6), at * CFrame.new(0.35 * side, 0.75, 0), Color3.fromRGB(74, 56, 42), M.Fabric, false)
+	end
+	block(body, "Coat", Vector3.new(1.5, 1.7, 0.9), at * CFrame.new(0, 2.3, 0), cloth, M.Fabric, false)
+	block(body, "Belt", Vector3.new(1.56, 0.25, 0.96), at * CFrame.new(0, 1.7, 0), Color3.fromRGB(60, 40, 28), M.Leather, false)
+	block(body, "Head", Vector3.new(0.95, 0.95, 0.95), at * CFrame.new(0, 3.6, 0), skin, M.SmoothPlastic, false).Shape = Enum.PartType.Ball
+	block(body, "Hood", Vector3.new(1.15, 1.1, 0.9), at * CFrame.new(0, 3.72, 0.18), cloth:Lerp(Color3.new(), 0.25), M.Fabric, false)
+	for _, side in { -1, 1 } do
+		block(body, "Eye", Vector3.new(0.1, 0.14, 0.06), at * CFrame.new(0.18 * side, 3.62, -0.47), Color3.fromRGB(26, 22, 22), M.SmoothPlastic, false)
+	end
+	-- The left arm holds the bow, the right one the string
+	block(body, "Arm", Vector3.new(0.4, 0.4, 1.5), at * CFrame.new(-0.8, 2.7, -0.8), cloth, M.Fabric, false)
+	block(body, "Arm", Vector3.new(0.4, 0.4, 1), at * CFrame.new(0.75, 2.7, -0.3) * CFrame.Angles(0, 0.5, 0), cloth, M.Fabric, false)
+	for _, side in { -1, 1 } do
+		block(body, "Bow", Vector3.new(0.14, 1.35, 0.2), at * CFrame.new(-0.75, 2.7 + side * 0.62, -1.55 + 0.17) * CFrame.Angles(math.rad(16) * side, 0, 0), WOOD, M.Wood, false)
+	end
+	block(body, "Arrow", Vector3.new(0.07, 0.07, 1.8), at * CFrame.new(-0.62, 2.7, -0.95), Color3.fromRGB(206, 184, 140), M.Wood, false)
+	block(body, "Quiver", Vector3.new(0.45, 1.3, 0.35), at * CFrame.new(0.3, 2.5, 0.6) * CFrame.Angles(0, 0, 0.3), Color3.fromRGB(96, 62, 40), M.Leather, false)
+end
+
+local function archerTower(model, _, level)
+	local high = 9 + level * 1.5
+	local stone = level >= 3
+	local legs, legColor = stone and M.Cobblestone or M.Wood, stone and MASONRY or WOOD
+	block(model, "Core", Vector3.new(4.6, high, 4.6), CFrame.new(0, high / 2, 0), legColor, legs, true).Transparency = stone and 0 or 1
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			block(model, "Leg", Vector3.new(0.7, high + (level >= 2 and 5.4 or 1.8), 0.7), CFrame.new(2.4 * x, (high + (level >= 2 and 5.4 or 1.8)) / 2, 2.4 * z), WOOD, M.Wood, false)
+		end
+	end
+	if not stone then
+		for _, side in { 0, 1, 2, 3 } do
+			local face = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, high / 2, -2.45)
+			local slant = math.atan2(high - 1, 4.8)
+			block(model, "Brace", Vector3.new(math.sqrt((high - 1) ^ 2 + 23), 0.35, 0.3), face * CFrame.Angles(0, 0, side % 2 == 0 and slant or -slant), WOOD, M.Wood, false)
+		end
+		-- A ladder up the back
+		for i = 1, math.floor(high / 1.4) do
+			block(model, "Rung", Vector3.new(1.6, 0.2, 0.2), CFrame.new(0, i * 1.4 - 0.6, 2.75), WOOD, M.Wood, false)
+		end
+	end
+	block(model, "Floor", Vector3.new(6.2, 0.5, 6.2), CFrame.new(0, high, 0), WOOD, M.WoodPlanks, true)
+	for side = 0, 3 do
+		local rail = CFrame.Angles(0, side * math.pi / 2, 0)
+		block(model, "Rail", Vector3.new(6.2, stone and 1.5 or 0.35, 0.35), rail * CFrame.new(0, high + (stone and 1 or 1.7), -2.9), stone and MASONRY or WOOD, stone and M.Cobblestone or M.Wood, false)
+	end
+	if level >= 2 then
+		local peak = high + 5.4
+		for side = 0, 3 do
+			local slope = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, peak + 0.9, -1.8) * CFrame.Angles(math.rad(-28), 0, 0)
+			block(model, "Roof", Vector3.new(level >= 3 and 7 or 6.8, 0.3, 4), slope, level >= 3 and Color3.fromRGB(74, 82, 98) or STRAW, level >= 3 and M.Slate or M.Fabric, false)
+		end
+	end
+	local stand = CFrame.new(0, high + 0.25, 0)
+	if level >= 3 then
+		archer(model, stand * CFrame.new(-1.3, 0, 0))
+		archer(model, stand * CFrame.new(1.3, 0, 0))
+		block(model, "Pennant", Vector3.new(0.1, 1.4, 2.2), CFrame.new(0, high + 8.6, 1.1), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		block(model, "Pole", Vector3.new(0.2, 3.4, 0.2), CFrame.new(0, high + 7.6, 0), WOOD, M.Wood, false)
+	else
+		archer(model, stand)
+	end
+end
+
+local function ballista(model, _, level)
+	tube(model, "Base", 0.7, 5, CFrame.new(0, 0.35, 0), level >= 2 and MASONRY or WOOD, level >= 2 and M.Cobblestone or M.WoodPlanks, true)
+	tube(model, "Hub", 1.9, 1.5, CFrame.new(0, 1.6, 0), WOOD, M.Wood, true)
+	for i = 0, 3 do
+		block(model, "Strut", Vector3.new(0.4, 2.4, 0.4), CFrame.Angles(0, math.pi / 4 + i * math.pi / 2, 0) * CFrame.new(0, 1.4, -1.2) * CFrame.Angles(math.rad(38), 0, 0), WOOD, M.Wood, false)
+	end
+	local at = CFrame.new(0, 3, 0)
+	local body = top(model, at)
+	local metal = level >= 3 and BRASS or IRON
+	block(body, "Rail", Vector3.new(0.9, 0.6, 6.4), at * CFrame.new(0, 0.2, 0.3), WOOD, M.Wood, false)
+	block(body, "Plate", Vector3.new(1.1, 0.3, 2), at * CFrame.new(0, 0.5, -1.9), metal, M.Metal, false)
+	for _, side in { -1, 1 } do
+		block(body, "Box", Vector3.new(0.9, 1.9, 0.9), at * CFrame.new(0.95 * side, 0.6, -2), metal, M.Metal, false)
+		block(body, "Limb", Vector3.new(3, 0.35, 0.4), at * CFrame.new(2.5 * side, 0.6, -1.6) * CFrame.Angles(0, math.rad(-24) * side, 0), WOOD, M.Wood, false)
+		block(body, "Tip", Vector3.new(0.4, 0.6, 0.5), at * CFrame.new(3.8 * side, 0.6, -1.05), metal, M.Metal, false)
+		local from, to = Vector3.new(3.8 * side, 0.6, -1), Vector3.new(0, 0.6, 1.5)
+		block(body, "String", Vector3.new(0.09, 0.09, (to - from).Magnitude), at * CFrame.lookAt((from + to) / 2, to), Color3.fromRGB(226, 214, 180), M.Fabric, false)
+		tube(body, "Handle", 0.3, 1.5, at * CFrame.new(0.75 * side, 0.2, 2.7) * CFrame.Angles(0, 0, math.pi / 2), metal, M.Metal, false)
+	end
+	block(body, "Bolt", Vector3.new(0.26, 0.26, 5), at * CFrame.new(0, 0.65, -0.9), Color3.fromRGB(150, 110, 70), M.Wood, false)
+	block(body, "BoltHead", Vector3.new(0.5, 0.5, 0.7), at * CFrame.new(0, 0.65, -3.5) * CFrame.Angles(0, 0, math.pi / 4), level >= 3 and EMBER or IRON, level >= 3 and M.Neon or M.Metal, false)
+end
+
+local function emberTrench(model)
+	block(model, "Pit", Vector3.new(8, 0.5, 2.6), CFrame.new(0, 0.12, 0), Color3.fromRGB(44, 38, 36), M.Slate, false)
+	for _, side in { -1, 1 } do
+		block(model, "Edge", Vector3.new(8.4, 0.6, 0.4), CFrame.new(0, 0.25, 1.4 * side), STONE, M.Cobblestone, false)
+		block(model, "End", Vector3.new(0.4, 0.6, 2.8), CFrame.new(4.1 * side, 0.25, 0), STONE, M.Cobblestone, false)
+	end
+	for i = -3, 3 do
+		block(model, "Coal", Vector3.new(0.8, 0.5, 0.8), CFrame.new(i * 1.1, 0.4, (i % 2 - 0.5) * 0.9) * CFrame.Angles(i, i * 2, 0), Color3.fromRGB(52, 48, 50), M.Slate, false)
+		block(model, "Bar", Vector3.new(0.14, 0.14, 2.8), CFrame.new(i * 1.1 + 0.4, 0.72, 0), IRON, M.Metal, false)
+	end
+end
+
+-- The house from outside. Every level stands on the same ground, so an upgrade always fits
+local HOUSE_WIDTH, HOUSE_DEPTH = 14, 12
+local HOUSES = {
+	{ High = 7.5, Rise = 5, Wall = Color3.fromRGB(112, 80, 52), WallM = M.WoodPlanks, Roof = Color3.fromRGB(168, 136, 76), RoofM = M.Fabric },
+	{ High = 8.5, Rise = 6, Wall = Color3.fromRGB(196, 178, 146), WallM = M.Plaster, Roof = Color3.fromRGB(150, 118, 66), RoofM = M.Fabric },
+	{ High = 13.5, Rise = 6.5, Wall = Color3.fromRGB(196, 178, 146), WallM = M.Plaster, Roof = Color3.fromRGB(74, 82, 98), RoofM = M.Slate },
+	{ High = 15, Rise = 7.5, Wall = Color3.fromRGB(128, 122, 116), WallM = M.Cobblestone, Roof = Color3.fromRGB(110, 48, 44), RoofM = M.Slate },
+}
+
+local function pane(model, cframe)
+	block(model, "Pane", Vector3.new(1.9, 2.1, 0.16), cframe, Color3.fromRGB(255, 206, 112), M.Neon, false)
+	block(model, "Frame", Vector3.new(2.4, 0.25, 0.3), cframe * CFrame.new(0, 1.15, 0), WOOD, M.Wood, false)
+	block(model, "Frame", Vector3.new(2.6, 0.3, 0.6), cframe * CFrame.new(0, -1.2, 0), WOOD, M.Wood, false)
+	block(model, "Frame", Vector3.new(0.16, 2.2, 0.24), cframe, WOOD, M.Wood, false)
+end
+
+local function home(model, _, level)
+	local look = HOUSES[level]
+	local dark = Color3.fromRGB(62, 44, 32)
+	local wide, deep, high = HOUSE_WIDTH - 2, HOUSE_DEPTH - 2, look.High
+	local front = -deep / 2
+	block(model, "Foot", Vector3.new(wide + 0.8, 1.6, deep + 0.8), CFrame.new(0, 0.2, 0), STONE, M.Cobblestone, true)
+	block(model, "Walls", Vector3.new(wide, high - 0.6, deep), CFrame.new(0, high / 2 + 0.3, 0), look.Wall, look.WallM, true)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			block(model, "Corner", Vector3.new(0.7, high, 0.7), CFrame.new(x * wide / 2, high / 2, z * deep / 2), level == 4 and STONE or dark, level == 4 and M.Slate or M.Wood, false)
+		end
+	end
+	-- The upper floor
+	if level >= 3 then
+		block(model, "Stone", Vector3.new(wide + 0.3, 6.6, deep + 0.3), CFrame.new(0, 3.6, 0), MASONRY, M.Cobblestone, true)
+		block(model, "Beam", Vector3.new(wide + 0.9, 0.6, deep + 0.9), CFrame.new(0, 7.1, 0), dark, M.Wood, false)
+		for _, x in { -3.4, 3.4 } do
+			pane(model, CFrame.new(x, 10.3, front - 0.05))
+			pane(model, CFrame.new(x, 10.3, -front + 0.05))
+		end
+	elseif level == 2 then
+		block(model, "Beam", Vector3.new(wide + 0.3, 0.45, deep + 0.3), CFrame.new(0, 6.6, 0), dark, M.Wood, false)
+	end
+	-- Roof with its two gables
+	local over, thick = 1.2, 0.5
+	local angle = math.atan2(look.Rise, wide / 2)
+	local slope = math.sqrt(look.Rise ^ 2 + (wide / 2) ^ 2) + over
+	for _, side in { -1, 1 } do
+		local tilt = CFrame.new(0, high + look.Rise, 0) * CFrame.Angles(0, 0, -side * angle)
+		block(model, "Roof", Vector3.new(slope, thick, deep + 2), tilt * CFrame.new(side * slope / 2, thick / 2, 0), look.Roof, look.RoofM, true)
+		for _, z in { -1, 1 } do
+			local gable = Instance.new("WedgePart")
+			gable.Name = "Gable"
+			gable.Size = Vector3.new(0.6, look.Rise, wide / 2)
+			gable.CFrame = CFrame.new(side * wide / 4, high + look.Rise / 2, z * (deep / 2 - 0.3)) * CFrame.Angles(0, -side * math.pi / 2, 0)
+			gable.Color, gable.Material = look.Wall, look.WallM
+			gable.Anchored, gable.CanCollide, gable.CanQuery, gable.CanTouch = true, false, false, false
+			gable.Parent = model
+		end
+	end
+	block(model, "Ridge", Vector3.new(0.7, 0.6, deep + 2.2), CFrame.new(0, high + look.Rise + 0.45, 0), dark, M.Wood, false)
+	-- Door, step and lamp
+	block(model, "Door", Vector3.new(3.2, 6, 0.4), CFrame.new(0, 3.9, front - 0.15), Color3.fromRGB(104, 66, 40), M.WoodPlanks, false)
+	block(model, "DoorBeam", Vector3.new(4.4, 0.6, 0.8), CFrame.new(0, 7.1, front - 0.2), dark, M.Wood, false)
+	for _, side in { -1, 1 } do
+		block(model, "DoorPost", Vector3.new(0.5, 6.4, 0.7), CFrame.new(1.85 * side, 4, front - 0.2), dark, M.Wood, false)
+	end
+	for _, y in { 2.4, 5.4 } do
+		block(model, "Band", Vector3.new(3, 0.3, 0.5), CFrame.new(0, y, front - 0.17), IRON, M.Metal, false)
+	end
+	block(model, "Knob", Vector3.new(0.35, 0.35, 0.35), CFrame.new(1.1, 3.8, front - 0.45), BRASS, M.Metal, false).Shape = Enum.PartType.Ball
+	block(model, "Step", Vector3.new(4.6, 0.7, 1.4), CFrame.new(0, 0.35, front - 1.1), STONE, M.Slate, true)
+	local lamp = block(model, "Lamp", Vector3.new(0.6, 0.8, 0.6), CFrame.new(2.7, 6, front - 0.7), Color3.fromRGB(255, 196, 110), M.Neon, false)
+	local shine = Instance.new("PointLight")
+	shine.Color, shine.Range, shine.Brightness = Color3.fromRGB(255, 190, 110), 16, 1.2
+	shine.Parent = lamp
+	for _, x in { -4, 4 } do
+		pane(model, CFrame.new(x, 4.4, front - (level >= 3 and 0.2 or 0.05)))
+	end
+	pane(model, CFrame.new(wide / 2 + (level >= 3 and 0.2 or 0.05), 4.4, 0) * CFrame.Angles(0, math.pi / 2, 0))
+	-- A chimney that smokes
+	local tall = high + look.Rise + 1.5
+	block(model, "Chimney", Vector3.new(2, tall, 2), CFrame.new(-wide / 2 - 0.2, tall / 2, 1.5), MASONRY, M.Cobblestone, false)
+	local mouth = block(model, "ChimneyTop", Vector3.new(2.4, 0.5, 2.4), CFrame.new(-wide / 2 - 0.2, tall, 1.5), STONE, M.Slate, false)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(190, 186, 182))
+	smoke.Size = NumberSequence.new(1, 4)
+	smoke.Transparency = NumberSequence.new(0.6, 1)
+	smoke.Lifetime = NumberRange.new(3, 5)
+	smoke.Speed = NumberRange.new(2, 3.5)
+	smoke.Rate = 5
+	smoke.Parent = mouth
+	if level >= 2 then
+		for _, x in { -4, 4 } do -- flower boxes
+			block(model, "Box", Vector3.new(2.4, 0.6, 0.7), CFrame.new(x, 2.8, front - 0.6), WOOD, M.Wood, false)
+			for i = -1, 1 do
+				block(model, "Flower", Vector3.new(0.5, 0.5, 0.5), CFrame.new(x + i * 0.7, 3.3, front - 0.6), i == 0 and Color3.fromRGB(226, 190, 80) or Color3.fromRGB(196, 74, 78), M.Grass, false).Shape = Enum.PartType.Ball
+			end
+		end
+	end
+	if level == 4 then
+		-- A round corner tower and two banners
+		tube(model, "Tower", 21, 4.4, CFrame.new(wide / 2 - 0.4, 10.5, -front - 0.4), MASONRY, M.Cobblestone, true)
+		tube(model, "TowerRing", 0.8, 5.2, CFrame.new(wide / 2 - 0.4, 20.6, -front - 0.4), STONE, M.Slate, false)
+		for i = 0, 5 do
+			block(model, "Merlon", Vector3.new(1.3, 1.5, 0.7), CFrame.new(wide / 2 - 0.4, 21.6, -front - 0.4) * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.new(0, 0, -2.2), MASONRY, M.Cobblestone, false)
+		end
+		for _, side in { -1, 1 } do
+			block(model, "Cloth", Vector3.new(1.5, 5, 0.12), CFrame.new(1.3 * side * 0 + side * 5.4, 10.6, front - 0.5), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		end
+		block(model, "Pennant", Vector3.new(0.1, 1.6, 2.6), CFrame.new(wide / 2 - 0.4, 25.4, -front + 0.9), Color3.fromRGB(158, 34, 40), M.Fabric, false)
+		block(model, "Pole", Vector3.new(0.25, 6, 0.25), CFrame.new(wide / 2 - 0.4, 23.6, -front - 0.4), WOOD, M.Wood, false)
+	end
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
+	Home = { Width = HOUSE_WIDTH, Depth = HOUSE_DEPTH + 1.6, Make = home },
+	ArcherTower = { Width = 6.2, Depth = 6.2, Make = archerTower },
+	Ballista = { Width = 5.4, Depth = 5.4, Make = ballista },
+	EmberTrench = { Width = 8.4, Depth = 3.2, Make = emberTrench },
+	Rampart = { Width = 10.4, Depth = 3.2, Wall = true, Make = rampart },
+	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
 	TorchStake = { Width = 1, Depth = 1, Make = torchStake },
 	Snare = { Width = 3.2, Depth = 3.2, Make = single("Snare", 3.3, 2.4, 3.3, false) },
 	Palisade = { Width = 10.4, Depth = 2.2, Wall = true, Make = wall("Palisade", 10.44, 8.36, 2.4, 0.4) },
@@ -195,12 +460,14 @@ local PIECES = {
 	Mine = { Width = 7, Depth = 7, Make = single("Mine", 7, 8.5, 6.9, true) },
 }
 
--- A new model standing on its bottom centre, facing -Z
-function Building.make(id)
+-- A new model standing on its bottom centre, facing -Z. width: only for walls. level: for what can be upgraded
+function Building.make(id, width, level)
 	local model = Instance.new("Model")
 	model.Name = id
 	model:SetAttribute("Piece", id)
-	PIECES[id].Make(model)
+	model:SetAttribute("Width", width)
+	model:SetAttribute("Level", level)
+	PIECES[id].Make(model, width or PIECES[id].Width, level or 1)
 	model.WorldPivot = CFrame.identity
 	return model
 end
@@ -209,8 +476,17 @@ function Building.isPiece(id)
 	return PIECES[id] ~= nil
 end
 
+function Building.isWall(id)
+	return PIECES[id].Wall == true
+end
+
 function Building.size(id)
 	return PIECES[id].Width, PIECES[id].Depth
+end
+
+-- Walls that the light has moved are not all equally wide
+local function widthOf(model, piece)
+	return model:GetAttribute("Width") or piece.Width
 end
 
 -- Room ------------------------------------------------------------------------------
@@ -224,17 +500,21 @@ local function onGround(position)
 	return Vector3.new(position.X, hit and hit.Position.Y or 0, position.Z)
 end
 
+function Building.groundY(position)
+	return onGround(position).Y
+end
+
 local function flat(vector)
 	return Vector2.new(vector.X, vector.Z)
 end
 
 -- Do two rectangles on the ground overlap? Walls count shorter, so that their ends may touch
-local function overlaps(a, pieceA, b, pieceB)
-	local function halves(piece)
-		return (piece.Width - (piece.Wall and 3 or 0.2)) / 2, (piece.Depth - 0.2) / 2
+local function overlaps(a, pieceA, b, pieceB, wideB)
+	local function halves(piece, wide)
+		return ((wide or piece.Width) - (piece.Wall and 3 or 0.2)) / 2, (piece.Depth - 0.2) / 2
 	end
 	local widthA, depthA = halves(pieceA)
-	local widthB, depthB = halves(pieceB)
+	local widthB, depthB = halves(pieceB, wideB)
 	local rightA, backA = flat(a.RightVector), flat(a.ZVector)
 	local rightB, backB = flat(b.RightVector), flat(b.ZVector)
 	local between = flat(b.Position - a.Position)
@@ -257,7 +537,7 @@ local function snapToWalls(built, piece, position, facing)
 		if otherPiece and otherPiece.Wall then
 			local at = other:GetPivot()
 			for _, side in { -1, 1 } do
-				local joint = at.Position + at.RightVector * (side * otherPiece.Width / 2)
+				local joint = at.Position + at.RightVector * (side * widthOf(other, otherPiece) / 2)
 				for _, mine in { -1, 1 } do
 					local centre = joint + facing.RightVector * (mine * piece.Width / 2)
 					local distance = (flat(centre) - flat(position)).Magnitude
@@ -275,16 +555,36 @@ local roomParams = OverlapParams.new()
 roomParams.FilterType = Enum.RaycastFilterType.Include
 roomParams.RespectCanCollide = true
 
-local function blocked(cframe, piece)
-	local obstacles = {}
-	for _, name in { "World", "Resources", "Children" } do
-		table.insert(obstacles, workspace:FindFirstChild(name))
+local function blocked(cframe, piece, wide, obstacles)
+	if not obstacles then
+		obstacles = {}
+		for _, name in { "World", "Resources", "Children", "Houses" } do
+			table.insert(obstacles, workspace:FindFirstChild(name))
+		end
 	end
 	roomParams.FilterDescendantsInstances = obstacles
 	-- Only the middle of a wall needs room, so it can close a gap between stones
-	local width = piece.Width * (piece.Wall and 0.45 or 0.9)
+	local width = (wide or piece.Width) * (piece.Wall and 0.45 or 0.9)
 	local size = Vector3.new(width, 4.5, piece.Depth * 0.9)
 	return #workspace:GetPartBoundsInBox(cframe * CFrame.new(0, 3.2, 0), size, roomParams) > 0
+end
+
+-- For pieces that the light moves. Trees do not count: they fall. Walls may run through the ruins of
+-- the keep, because those move on with the next level and would leave a gap
+function Building.stuck(id, cframe, width)
+	local obstacles = { workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses") }
+	for _, place in workspace.World:GetChildren() do
+		if place.Name ~= "Keep" or not PIECES[id].Wall then
+			table.insert(obstacles, place)
+		end
+	end
+	return blocked(cframe, PIECES[id], width, obstacles)
+end
+
+-- Does it touch this other piece?
+function Building.touches(id, cframe, other)
+	local otherPiece = PIECES[other:GetAttribute("Piece")]
+	return overlaps(cframe, PIECES[id], other:GetPivot(), otherPiece, widthOf(other, otherPiece))
 end
 
 -- Where a piece would stand, if that is allowed, and why not
@@ -307,7 +607,7 @@ function Building.find(id, position, turn)
 	if built then
 		for _, other in built:GetChildren() do
 			local otherPiece = PIECES[other:GetAttribute("Piece")]
-			if otherPiece and overlaps(cframe, piece, other:GetPivot(), otherPiece) then
+			if otherPiece and overlaps(cframe, piece, other:GetPivot(), otherPiece, widthOf(other, otherPiece)) then
 				return cframe, false, "Something stands here"
 			end
 		end

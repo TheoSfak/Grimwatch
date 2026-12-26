@@ -33,6 +33,8 @@ local Houses = require(modules.Houses)
 local Wilds = require(modules.Wilds)
 local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
+local Ring = require(modules.Ring)
+local Home = require(modules.Home)
 
 local STEP = 0.2
 local ready = {}
@@ -279,6 +281,7 @@ local function night()
 	if not raid then
 		guard("Enemies", Enemies.sendThieves)
 	end
+	Home.restless = raid -- nobody can sleep through a raid
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
@@ -288,6 +291,9 @@ local function night()
 				State.notify(Config.Children[1].Name .. " sounds the horn. Raiders are coming!", "danger")
 				guard("Children", Children.hornCall)
 			end
+		end
+		if not raid and Home.allAsleep() then
+			return true -- everyone sleeps, so the night is over
 		end
 		if raid and not raided and left <= raidAt then
 			raided = true
@@ -328,6 +334,7 @@ local function dawn()
 	guard("Enemies", Enemies.fillGuards)
 	guard("Structures", Structures.dawn)
 	guard("Children", Children.dawn)
+	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
 end
 
@@ -381,6 +388,22 @@ end
 
 Beacon.setup()
 Camp.setup()
+Ring.setup()
+
+-- When the light grows, everything on its edge moves out with it
+local reach = State.get("SafeRadius")
+State.run:GetAttributeChangedSignal("SafeRadius"):Connect(function()
+	local old, new = reach, State.get("SafeRadius")
+	reach = new
+	if new <= old or not State.isRunning() then
+		return
+	end
+	local number = (State.get("RingMoved") or 0) + 1
+	guard("Ring", Ring.grow, new, number)
+	guard("Structures", Structures.grow, old, new, number)
+	State.set("RingMoved", number)
+	State.fx("ringMove", Vector3.new(0, 6, 0))
+end)
 
 local function readyCount()
 	local count = 0
