@@ -40,8 +40,8 @@ Survive 100 nights together
    **Set the server size to 5** on the Creator Dashboard: the game, **Places**, the place, **Access**. Roblox does not take it from the file: it sets 50. (Done.)
 2. Join it yourself once from the Roblox app, on a phone if you can. Only you can see it now.
 3. **File > Publish** again, then **Continue**. Roblox asks two questions about content for 16+ and for 18+. Answer them yourself.
-   What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No blood, alcohol, gambling, romance or
-   bad language. Nothing is for sale.
+   What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No gore, alcohol, gambling, romance or
+   bad language. A hit throws off small red bits, which Roblox counts as a little unrealistic blood. All answers: `docs/06-content-answers.md`. Nothing is for sale.
 4. Press **Publish**. Roblox may ask for an age check first.
 5. On the Creator Dashboard, open the game: **Configurations > Places > Thumbnails** for the other pictures.
 
