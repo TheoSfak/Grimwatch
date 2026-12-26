@@ -111,7 +111,7 @@ local function freeze(player, frozen)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.WalkSpeed = frozen and 0 or 16
+		humanoid.WalkSpeed = frozen and 0 or Config.WalkSpeed
 		humanoid.JumpHeight = frozen and 0 or 7.2
 		humanoid.PlatformStand = frozen
 	end
@@ -241,6 +241,7 @@ function PlayerSystem.prepare(player)
 		Kit_Palisade = 0,
 		Kit_TorchStake = 0,
 		Kit_Trap = 0,
+		Carrying = 0,
 		Hunted = false,
 		Status = "Dead",
 	}

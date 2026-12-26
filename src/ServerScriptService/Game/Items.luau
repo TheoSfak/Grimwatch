@@ -30,9 +30,13 @@ floorParams.FilterType = Enum.RaycastFilterType.Include
 floorParams.RespectCanCollide = true
 
 local function floorUnder(x, y, z)
-	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built") }
+	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built"), workspace:FindFirstChild("Children") }
 	local hit = workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, -60, 0), floorParams)
 	return hit and hit.Position or Items.groundAt(x, z)
+end
+
+function Items.floorAt(position)
+	return floorUnder(position.X, position.Y, position.Z)
 end
 
 function Items.count(player, id)

@@ -19,6 +19,7 @@ local Enemies = require(modules.Enemies)
 local King = require(modules.King)
 local Camp = require(modules.Camp)
 local Crafting = require(modules.Crafting)
+local Children = require(modules.Children)
 
 local STEP = 0.2
 local ready = {}
@@ -151,6 +152,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)
 		guard("Crafting", Crafting.step)
+		guard("Children", Children.step)
 		if everyoneLost() then
 			return false
 		end
@@ -175,7 +177,7 @@ local function day()
 	end)
 end
 
--- Beds, the squire and the bell make more than one night pass, so a raid comes when any
+-- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
 -- of the nights that pass is a raid night. raid: 1 for the first, 2 for the second...
 local function startRaid(raid)
 	local earlier = raid - 1
@@ -203,10 +205,10 @@ local function night()
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
 			warned = true
-			if State.get("Squire") == "Safe" then
+			if State.isHome(1) then
 				State.set("RaidWarning", true)
-				State.notify("The squire sounds the horn. Raiders are coming!", "danger")
-				guard("Enemies", Enemies.hornCall)
+				State.notify(Config.Children[1].Name .. " sounds the horn. Raiders are coming!", "danger")
+				guard("Children", Children.hornCall)
 			end
 		end
 		if raid and not raided and left <= raidAt then
@@ -231,6 +233,7 @@ local function dawn()
 	guard("Enemies", Enemies.fillWolves)
 	guard("Enemies", Enemies.fillGuards)
 	guard("Crafting", Crafting.harvest)
+	guard("Children", Children.dawn)
 end
 
 local function startRun()
@@ -239,6 +242,7 @@ local function startRun()
 	Camp.reset()
 	Beacon.reset()
 	King.leave()
+	Children.reset() -- first the caves, then the trees around them
 	Resources.reset()
 	Enemies.reset()
 	-- Spawning waits, and players can join or leave meanwhile, so look again until all are in

@@ -41,6 +41,11 @@ local function nearLandmark(x, z, margin)
 			return true
 		end
 	end
+	for _, spot in WorldBuilder.Caves do
+		if Vector2.new(x - spot.X, z - spot.Z).Magnitude < 28 then
+			return true
+		end
+	end
 	return false
 end
 

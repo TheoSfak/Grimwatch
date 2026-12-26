@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 local runState = ReplicatedStorage:WaitForChild("RunState")
@@ -30,13 +32,19 @@ local LARGE_PX_PER_STUD = LARGE_MAP_RADIUS_PX / LARGE_MAX_RADIUS_STUDS
 
 local UPDATE_INTERVAL = 1 / 15
 
+local CHILD_STATUS_TEXT: { [string]: string } = {
+	Lost = "locked",
+	Key = "key found",
+	Free = "waiting",
+}
+
 local LANDMARKS = {
-	{ name = "Watchtower", x = -92, z = -62, isShrine = false },
-	{ name = "Broken Cart", x = 72, z = 86, isShrine = false },
-	{ name = "Old Shrine", x = 130, z = -130, isShrine = true },
-	{ name = "Graveyard", x = -150, z = 140, isShrine = false },
-	{ name = "Fallen Fort", x = 30, z = -285, isShrine = false },
-	{ name = "Raider Camp", x = 275, z = 60, isShrine = false },
+	{ name = "Watchtower", x = -92, z = -62 },
+	{ name = "Broken Cart", x = 72, z = 86 },
+	{ name = "Old Shrine", x = 130, z = -130 },
+	{ name = "Graveyard", x = -150, z = 140 },
+	{ name = "Fallen Fort", x = 30, z = -285 },
+	{ name = "Raider Camp", x = 275, z = 60 },
 }
 
 for _, landmark in LANDMARKS do
@@ -107,6 +115,21 @@ local function createDot(parent: Instance, name: string, sizePx: number, color: 
 	makeStroke(dot, GLOOM_COLOR, 1)
 	dot.Parent = parent
 	return dot
+end
+
+local function createChildDot(parent: Instance, name: string, sizePx: number, color: Color3, zIndex: number): (Frame, UIStroke)
+	local dot = Instance.new("Frame")
+	dot.Name = name
+	dot.Size = UDim2.fromOffset(sizePx, sizePx)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundColor3 = color
+	dot.BorderSizePixel = 0
+	dot.ZIndex = zIndex
+	dot.Visible = false
+	makeRoundCorner(dot)
+	local stroke = makeStroke(dot, Color3.new(1, 1, 1), 1.5)
+	dot.Parent = parent
+	return dot, stroke
 end
 
 local function createLabel(parent: Instance, text: string, font: Enum.Font, textSize: number, color: Color3, zIndex: number): TextLabel
@@ -283,25 +306,15 @@ closeButton.Parent = largeMapFrame
 
 -- Static landmark marker pools (created once)
 type LandmarkMarker = {
-	data: { name: string, x: number, z: number, isShrine: boolean, distFromOrigin: number },
+	data: { name: string, x: number, z: number, distFromOrigin: number },
 	smallDot: Frame,
-	smallQuestion: TextLabel?,
 	largeDot: Frame,
 	largeName: TextLabel,
-	largeQuestion: TextLabel?,
 }
 
 local landmarkMarkers: { LandmarkMarker } = {}
 for _, landmark in LANDMARKS do
 	local smallDot = createDot(smallCanvas, "Landmark_" .. landmark.name, 6, TEXT_COLOR, 3)
-	local smallQuestion: TextLabel? = nil
-	if landmark.isShrine then
-		local q = createLabel(smallDot, "?", Enum.Font.Fondamento, 14, EMBER_COLOR, 4)
-		q.AnchorPoint = Vector2.new(0.5, 1)
-		q.Position = UDim2.new(0.5, 0, 0, -1)
-		q.Visible = false
-		smallQuestion = q
-	end
 
 	local largeDot = createDot(largeCanvas, "Landmark_" .. landmark.name, 8, TEXT_COLOR, 3)
 	local px = landmark.x * LARGE_PX_PER_STUD
@@ -312,22 +325,48 @@ for _, landmark in LANDMARKS do
 	largeName.AnchorPoint = Vector2.new(0.5, 0)
 	largeName.Position = UDim2.new(0.5, 0, 1, 2)
 
-	local largeQuestion: TextLabel? = nil
-	if landmark.isShrine then
-		local q = createLabel(largeDot, "?", Enum.Font.Fondamento, 16, EMBER_COLOR, 5)
-		q.AnchorPoint = Vector2.new(0.5, 1)
-		q.Position = UDim2.new(0.5, 0, 0, -1)
-		q.Visible = false
-		largeQuestion = q
-	end
-
 	table.insert(landmarkMarkers, {
 		data = landmark,
 		smallDot = smallDot,
-		smallQuestion = smallQuestion,
 		largeDot = largeDot,
 		largeName = largeName,
-		largeQuestion = largeQuestion,
+	})
+end
+
+-- Child marker pool (created once, below teammates and own arrow)
+type ChildMarker = {
+	statusAttr: string,
+	xAttr: string,
+	zAttr: string,
+	smallDot: Frame,
+	smallStroke: UIStroke,
+	largeDot: Frame,
+	largeName: TextLabel,
+	largeStatus: TextLabel,
+}
+
+local childMarkers: { ChildMarker } = {}
+for index, childInfo in Config.Children do
+	local smallDot, smallStroke = createChildDot(smallCanvas, "Child_" .. index, 8, childInfo.Color, 4)
+	local largeDot = createChildDot(largeCanvas, "Child_" .. index, 9, childInfo.Color, 4)
+
+	local largeName = createLabel(largeDot, childInfo.Name, Enum.Font.GothamMedium, 11, TEXT_COLOR, 4)
+	largeName.AnchorPoint = Vector2.new(0.5, 0)
+	largeName.Position = UDim2.new(0.5, 0, 1, 2)
+
+	local largeStatus = createLabel(largeDot, "", Enum.Font.GothamMedium, 10, TEXT_COLOR, 4)
+	largeStatus.AnchorPoint = Vector2.new(0.5, 0)
+	largeStatus.Position = UDim2.new(0.5, 0, 1, 14)
+
+	table.insert(childMarkers, {
+		statusAttr = "Child" .. index,
+		xAttr = "Child" .. index .. "X",
+		zAttr = "Child" .. index .. "Z",
+		smallDot = smallDot,
+		smallStroke = smallStroke,
+		largeDot = largeDot,
+		largeName = largeName,
+		largeStatus = largeStatus,
 	})
 end
 
@@ -518,7 +557,6 @@ local function updateMap()
 	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
 	local beaconFuel = getNumberAttribute(runState, "BeaconFuel", 0)
 	local lightOn = beaconFuel > 0 and safeRadius > 0
-	local squireLost = (runState:GetAttribute("Squire") == "Lost")
 
 	local localRoot = getCharacterRoot(localPlayer)
 	if localRoot then
@@ -577,20 +615,62 @@ local function updateMap()
 			if inSmallRange then
 				entry.smallDot.Position = UDim2.new(0.5, dx * SMALL_PX_PER_STUD, 0.5, dz * SMALL_PX_PER_STUD)
 			end
-			if entry.smallQuestion then
-				entry.smallQuestion.Visible = inSmallRange and squireLost
-			end
 		else
 			entry.smallDot.Visible = false
-			if entry.smallQuestion then
-				entry.smallQuestion.Visible = false
-			end
 		end
 
 		if largeOpen then
 			entry.largeDot.Visible = insideWorld
-			if entry.largeQuestion then
-				entry.largeQuestion.Visible = insideWorld and squireLost
+		end
+	end
+
+	-- Lost children (small + large when open)
+	for _, marker in childMarkers do
+		local status = runState:GetAttribute(marker.statusAttr)
+		local statusText = if typeof(status) == "string" then CHILD_STATUS_TEXT[status] else nil
+		local isCarried = (status == "Carried")
+		local cx = runState:GetAttribute(marker.xAttr)
+		local cz = runState:GetAttribute(marker.zAttr)
+
+		if (statusText ~= nil or isCarried) and typeof(cx) == "number" and typeof(cz) == "number" then
+			local dx = cx - lastCenterX
+			local dz = cz - lastCenterZ
+			local dist = math.sqrt(dx * dx + dz * dz)
+			local outOfRange = dist > SMALL_RANGE_STUDS and dist > 0
+
+			if outOfRange then
+				local scale = SMALL_EDGE_CLAMP_PX / dist
+				marker.smallDot.Position = UDim2.new(0.5, dx * scale, 0.5, dz * scale)
+				marker.smallDot.Size = UDim2.fromOffset(5, 5)
+				marker.smallDot.BackgroundTransparency = 0.5
+				marker.smallStroke.Transparency = 0.5
+			else
+				marker.smallDot.Position = UDim2.new(0.5, dx * SMALL_PX_PER_STUD, 0.5, dz * SMALL_PX_PER_STUD)
+				local dotSize = if isCarried then 5 else 8
+				marker.smallDot.Size = UDim2.fromOffset(dotSize, dotSize)
+				marker.smallDot.BackgroundTransparency = 0
+				marker.smallStroke.Transparency = 0
+			end
+			marker.smallDot.Visible = true
+
+			if largeOpen then
+				marker.largeDot.Position = UDim2.new(0.5, cx * LARGE_PX_PER_STUD, 0.5, cz * LARGE_PX_PER_STUD)
+				if isCarried then
+					marker.largeDot.Size = UDim2.fromOffset(5, 5)
+					marker.largeName.Visible = false
+					marker.largeStatus.Visible = false
+				else
+					marker.largeDot.Size = UDim2.fromOffset(9, 9)
+					marker.largeName.Visible = true
+					marker.largeStatus.Text = statusText :: string
+					marker.largeStatus.Visible = true
+				end
+				marker.largeDot.Visible = true
+			end
+		else
+			marker.smallDot.Visible = false
+			if largeOpen then
+				marker.largeDot.Visible = false
 			end
 		end
 	end

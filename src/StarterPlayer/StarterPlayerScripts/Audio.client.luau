@@ -181,7 +181,7 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf" }
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf" }
 local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl" }
 local voices = {}
 

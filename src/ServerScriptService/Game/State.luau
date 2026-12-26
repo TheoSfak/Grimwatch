@@ -50,12 +50,14 @@ function State.resetRun()
 		BellVotes = 0,
 		BellNeeded = 1,
 		RaidWarning = false,
-		Squire = "Lost",
 		VowOffer = 0,
 		VowEndsAt = 0,
 		TableLevel = 1,
 		NightsPerDawn = 1,
 	}
+	for index in Config.Children do
+		defaults["Child" .. index] = "Hidden"
+	end
 	for _, recipe in Config.Recipes do
 		if recipe.Kind == "Build" then
 			defaults["Built_" .. recipe.Id] = 0
@@ -75,6 +77,11 @@ end
 
 function State.set(name, value)
 	run:SetAttribute(name, value)
+end
+
+-- Is this child safe at the keep?
+function State.isHome(index)
+	return run:GetAttribute("Child" .. index) == "Safe"
 end
 
 function State.isNight()

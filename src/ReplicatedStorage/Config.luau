@@ -141,9 +141,26 @@ Config.VowSeconds = 20
 
 Config.Enemies = {
 	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6, Cooldown = 1.2, Sight = 45 },
+	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.5, Cooldown = 1.2, Sight = 45 },
+	Bear = { Health = 210, Speed = 13, Damage = 20, Range = 9, Cooldown = 2.2, Sight = 42 },
 	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 7, Cooldown = 1.5, Sight = 400 },
 	King = { Speed = 17, Damage = 45, Range = 8, Cooldown = 2.2, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
+
+-- Four lost children, each locked in a cave that is somewhere else in every run.
+-- Level = Beacon level that opens the land around the cave. Keepers wear a collar in the
+-- child's colour, and the last one to fall drops the key. Each child safe at the keep makes
+-- 1 more night pass at dawn and helps in their own way.
+Config.Children = {
+	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 150, 176 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
+	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 3, Gift = "tends the fire, so it burns slower" },
+	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
+	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 4, Gift = "stores 2 iron and 2 coal every dawn" },
+}
+Config.WalkSpeed = 16
+Config.CarrySpeed = 14 -- with a child on the back
+Config.KeepersPerFriend = 1 -- extra keepers in every cave per extra player
+
 Config.WolfCount = { 4, 6, 8, 10, 12, 14 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
 Config.WolfHealthGrowth = 0.01 -- per night

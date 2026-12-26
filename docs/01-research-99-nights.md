@@ -41,6 +41,8 @@ Examples: Map 3 wood, Bunny Trap 5 wood, Old Bed 20 wood, Log Wall 12 wood, Farm
 
 ## Children
 - Four, scattered or in caves. Keys come from killing wolves or bears.
+- Each appears at a higher campfire level (about 2, 4, 5 and 6), in a cave whose place changes every run.
+- Guards wear a collar in the colour of the key: wolves, alpha wolves, 2 bears, 6 bears. The child is then taken back to camp.
 
 ## Meta and money
 - Diamonds from chests, badges, quests, strongholds and milestone days (50, 99).

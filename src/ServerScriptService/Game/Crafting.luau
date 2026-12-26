@@ -47,14 +47,14 @@ local BED_LOOKS = {
 }
 local PLOT_SPOTS = { 38, 52, 66, 118 }
 
--- Nights that pass at dawn: one, plus one for every bed and one for the squire
+-- Nights that pass at dawn: one, plus one for every bed and every child at home
 local function countNights()
 	local nights = 1
 	for _, id in Config.Beds do
 		nights += State.get("Built_" .. id) or 0
 	end
-	if State.get("Squire") == "Safe" then
-		nights += 1
+	for index in Config.Children do
+		nights += State.isHome(index) and 1 or 0
 	end
 	State.set("NightsPerDawn", nights)
 end

@@ -1,4 +1,4 @@
--- Wolves, Oathbroken raiders and the lost squire.
+-- Wolves, Oathbroken raiders and the keepers of the lost children.
 
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -20,7 +20,6 @@ folder.Parent = workspace
 Enemies.folder = folder
 
 local active = {} -- model -> enemy
-local squire = nil
 local campCleared = {} -- landmark name -> night its guards were found dead
 local rng = Random.new()
 
@@ -80,6 +79,8 @@ local function steer(unit, goal)
 	end
 end
 
+Enemies.steer = steer
+
 local function healthBar(model, root)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "HealthBar"
@@ -103,9 +104,18 @@ local function healthBar(model, root)
 	return gui, fill
 end
 
+local makers = {
+	Wolf = Rigs.wolf,
+	AlphaWolf = function(speed)
+		return Rigs.wolf(speed, "AlphaWolf", 1.4)
+	end,
+	Bear = Rigs.bear,
+	Oathbroken = Rigs.oathbroken,
+}
+
 function Enemies.spawn(kind, position, toughness)
 	local stats = Config.Enemies[kind]
-	local model, humanoid = (kind == "Wolf" and Rigs.wolf or Rigs.oathbroken)(stats.Speed)
+	local model, humanoid = makers[kind](stats.Speed)
 	local root = model.PrimaryPart
 	model:SetAttribute("Kind", "Enemy")
 	model:PivotTo(CFrame.new(position + Vector3.new(0, 4, 0)))
@@ -133,7 +143,7 @@ end
 function Enemies.count(kind)
 	local total = 0
 	for _, enemy in active do
-		if enemy.Kind == kind then
+		if enemy.Kind == kind and not enemy.Keeper then
 			total += 1
 		end
 	end
@@ -145,6 +155,9 @@ local function remove(enemy)
 	enemy.Model:Destroy()
 end
 
+-- Meat and pelts from each animal
+local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
+
 function Enemies.damage(model, amount, attacker)
 	local enemy = active[model]
 	if not enemy then
@@ -155,7 +168,7 @@ function Enemies.damage(model, amount, attacker)
 	enemy.AngryUntil = os.clock() + 8
 	enemy.Bar.Enabled = true
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
-	State.fx(enemy.Kind == "Wolf" and "hit" or "hitMetal", enemy.Root.Position)
+	State.fx(enemy.Kind == "Oathbroken" and "hitMetal" or "hit", enemy.Root.Position)
 	-- Small knockback. A trap has no attacker
 	local root = attacker and State.rootOf(attacker)
 	if root then
@@ -167,10 +180,11 @@ function Enemies.damage(model, amount, attacker)
 	end
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
-		State.fx(enemy.Kind == "Wolf" and "wolfDown" or "raiderDown", at)
-		if enemy.Kind == "Wolf" then
-			Items.drop("RawMeat", at, 1)
-			Items.drop("Pelt", at, 1)
+		State.fx(enemy.Kind == "Oathbroken" and "raiderDown" or "wolfDown", at)
+		local loot = LOOT[enemy.Kind]
+		if loot then
+			Items.drop("RawMeat", at, loot[1])
+			Items.drop("Pelt", at, loot[2])
 		else
 			Items.drop("Iron", at, 2)
 			Items.drop("Coal", at, 1)
@@ -297,11 +311,17 @@ local function stepRaider(enemy)
 	end
 end
 
--- Guards hold their camp and never march on the keep
+-- Guards and keepers hold their place and never march on the keep
 local function stepGuard(enemy)
 	local at = enemy.Root.Position
 	local target, distance = nearestPlayer(at, 42, false)
-	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) < 60 then
+	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) >= 60 then
+		target = nil
+	end
+	if enemy.Keeper then
+		enemy.Model:SetAttribute("Hunting", target ~= nil)
+	end
+	if target then
 		if distance <= enemy.Stats.Range then
 			strike(enemy, target)
 		end
@@ -368,6 +388,26 @@ function Enemies.fillGuards()
 	end
 end
 
+-- The keepers of a lost child wait in front of the cave
+function Enemies.spawnKeepers(index, info, centre)
+	local amount = info.Keepers + Config.KeepersPerFriend * math.max(#Players:GetPlayers() - 1, 0)
+	for i = 1, amount do
+		local angle = i / amount * math.pi * 2
+		local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + math.sin(angle) * 9)
+		local enemy = Enemies.spawn(info.Keeper, at, 1 + Config.WolfHealthGrowth * State.get("Night"))
+		enemy.Keeper = index
+		Rigs.collar(enemy.Model, info.Keeper, info.Color)
+	end
+end
+
+function Enemies.keepersLeft(index)
+	local total = 0
+	for _, enemy in active do
+		total += enemy.Keeper == index and 1 or 0
+	end
+	return total
+end
+
 -- A trap closes on the first enemy that steps in it
 function Enemies.spring(position, trap)
 	for model, enemy in active do
@@ -390,91 +430,10 @@ function Enemies.endRaid()
 	end
 end
 
--- The squire ------------------------------------------------------------
-
-local function spawnSquire()
-	local spot = workspace.World.Shrine.SquireSpot.Position
-	local model, humanoid = Rigs.squire(17)
-	local root = model.PrimaryPart
-	model:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 0)))
-	model.Parent = folder
-	root:SetNetworkOwner(nil)
-	squire = { Model = model, Root = root, Humanoid = humanoid }
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Free"
-	prompt.ObjectText = "Lost squire"
-	prompt.HoldDuration = 2.5
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
-	prompt.Triggered:Connect(function(player)
-		if State.get("Squire") == "Lost" and State.isAlive(player) then
-			State.set("Squire", "Following")
-			squire.Leader = player
-			prompt:Destroy()
-			State.notify("The squire follows " .. player.DisplayName .. ". Bring him home!", "good")
-		end
-	end)
-	prompt.Parent = root
-
-	local shrine = WorldBuilder.Landmarks.Shrine
-	for _, offset in { Vector3.new(12, 0, 14), Vector3.new(-12, 0, 14) } do
-		Enemies.spawn("Wolf", Items.groundAt(shrine.X + offset.X, shrine.Z + offset.Z))
-	end
-end
-
-local function stepSquire()
-	local status = State.get("Squire")
-	if not squire or status == "Lost" then
-		return
-	end
-	local at = squire.Root.Position
-	if status == "Following" then
-		if Beacon.isLit() and State.flatDistance(at, Vector3.zero) < State.get("SafeRadius") - 8 then
-			State.set("Squire", "Safe")
-			State.notify("The squire is safe. He will tend the fire and watch for raids", "good")
-			return
-		end
-		local leader = squire.Leader
-		if not (leader and leader.Parent and State.isAlive(leader)) then
-			-- Only someone close by can take over. A far one would pull him home for free
-			leader = nearestPlayer(at, 60, false)
-			if squire.Leader and not leader then
-				State.notify("The squire has lost his guide. He waits where he is", "danger")
-				squire.Humanoid:MoveTo(at)
-			elseif leader and leader ~= squire.Leader then
-				State.notify("The squire follows " .. leader.DisplayName, "good")
-			end
-			squire.Leader = leader
-		end
-		if leader then
-			local goal = State.rootOf(leader).Position
-			local distance = State.flatDistance(goal, at)
-			if distance > 90 or at.Y < -40 then
-				local spot = Items.groundAt(goal.X + 5, goal.Z + 5) + Vector3.new(0, 3, 0)
-				squire.Model:PivotTo(CFrame.new(spot))
-				squire.Humanoid:MoveTo(spot)
-			elseif distance > 7 then
-				steer(squire, goal)
-			end
-		end
-	else
-		steer(squire, Vector3.new(11, 0, 6))
-	end
-end
-
-function Enemies.hornCall()
-	if squire then
-		State.fx("horn", squire.Root.Position)
-	end
-end
-
 function Enemies.reset()
 	folder:ClearAllChildren()
 	table.clear(active)
 	table.clear(campCleared)
-	squire = nil
-	spawnSquire()
 	Enemies.fillWolves()
 	Enemies.fillGuards()
 end
@@ -487,15 +446,14 @@ function Enemies.step()
 			model:Destroy()
 		elseif os.clock() < (enemy.HeldUntil or 0) then
 			enemy.Humanoid:MoveTo(enemy.Root.Position)
+		elseif enemy.Camp or enemy.Keeper then
+			stepGuard(enemy)
 		elseif enemy.Kind == "Wolf" then
 			stepWolf(enemy)
-		elseif enemy.Camp then
-			stepGuard(enemy)
 		else
 			stepRaider(enemy)
 		end
 	end
-	stepSquire()
 end
 
 return Enemies

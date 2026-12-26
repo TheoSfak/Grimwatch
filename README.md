@@ -2,7 +2,7 @@
 
 ![The keep](docs/images/keep.jpg)
 
-A medieval co-op survival game for Roblox. Keep the Beacon burning, push back the Gloom, save the squire and survive 100 nights of the Hollow King.
+A medieval co-op survival game for Roblox. Keep the Beacon burning, push back the Gloom, bring four lost children home and survive 100 nights of the Hollow King.
 
 **Status:** playable MVP. See [docs/04-status.md](docs/04-status.md) for what is tested and what is missing.
 

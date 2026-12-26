@@ -364,6 +364,27 @@ local function updateRigs(dt)
 	end
 end
 
+-- Inside a cave the camera is often behind the rock, so the rock fades
+local function updateCaves()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local caves = workspace:FindFirstChild("Children")
+	if not root or not caves then
+		return
+	end
+	for _, model in caves:GetChildren() do
+		local rock = model.Name == "Cave" and model:FindFirstChild("Cave")
+		if rock then
+			local inside = (rock.Position - root.Position).Magnitude < 17
+			local at = rock.CFrame:PointToObjectSpace(camera.CFrame.Position)
+			-- Clear view from inside the room or through the mouth
+			local side = math.abs(at.X)
+			local clear = at.Y < 6 and at.Z < 7 and (side < 5.5 or (side < 8 and at.Z > -9))
+			local behind = inside and not clear
+			rock.LocalTransparencyModifier += ((behind and 0.75 or 0) - rock.LocalTransparencyModifier) * 0.2
+		end
+	end
+end
+
 -- Particles -----------------------------------------------------------------------
 
 local bursts = {
@@ -476,4 +497,5 @@ RunService.PreRender:Connect(function(dt)
 	shineBeacon()
 	updateScreen(dt)
 	updateRigs(dt)
+	updateCaves()
 end)

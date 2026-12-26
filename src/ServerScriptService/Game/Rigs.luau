@@ -101,15 +101,37 @@ local PERSON = {
 	["right arm"] = { "Arm", -1, 0.85 },
 }
 
-function Rigs.wolf(speed)
-	local model = newRig("Wolf", Vector3.new(2, 1.8, 3.6), true)
-	dress(model, "Wolf", 1.3, -2.25, {
+-- size: 1 for a common wolf
+function Rigs.wolf(speed, name, size)
+	size = size or 1
+	local model = newRig(name or "Wolf", Vector3.new(2, 1.8, 3.6) * size, true)
+	dress(model, "Wolf", 1.3 * size, -2.25 * size, {
 		["front left leg"] = { "Leg", 1, 0.9 },
 		["front right leg"] = { "Leg", -1, 0.9 },
 		["back left leg"] = { "Leg", -1, 0.8 },
 		["back right leg"] = { "Leg", 1, 0.8 },
 	})
-	return model, addHumanoid(model, 1.35, speed)
+	return model, addHumanoid(model, 1.35 * size, speed)
+end
+
+function Rigs.bear(speed)
+	local model = newRig("Bear", Vector3.new(3.4, 3, 6), true)
+	dress(model, "Bear", 1.15, -3.6, {
+		["front left leg"] = { "Leg", 0.8, 0.9 },
+		["front right leg"] = { "Leg", -0.8, 0.9 },
+		["back left leg"] = { "Leg", -0.8, 0.9 },
+		["back right leg"] = { "Leg", 0.8, 0.9 },
+	})
+	return model, addHumanoid(model, 2.1, speed)
+end
+
+-- Collar of a keeper, in the colour of the child it guards. Height, distance and width of the neck
+local NECKS = { Wolf = { 0.2, -1.15, 1.9 }, AlphaWolf = { 0.3, -1.62, 2.65 }, Bear = { 0.7, -1.9, 4.1 } }
+
+function Rigs.collar(model, kind, color)
+	local neck = NECKS[kind]
+	local collar = glow(model, "Collar", Vector3.new(0.4, neck[3], neck[3]), CFrame.new(0, neck[1], neck[2]) * CFrame.Angles(0, math.pi / 2, 0), color, 10)
+	collar.Shape = Enum.PartType.Cylinder
 end
 
 function Rigs.oathbroken(speed)
@@ -124,10 +146,18 @@ function Rigs.oathbroken(speed)
 	return model, addHumanoid(model, 2, speed)
 end
 
-function Rigs.squire(speed)
-	local model = newRig("Squire", Vector3.new(1.56, 1.56, 0.78), true)
-	dress(model, "Squire", 0.92, -2.34, PERSON)
-	return model, addHumanoid(model, 1.56, speed)
+-- Lost children. Without a speed they get no Humanoid and can be carried
+local CHILD_SCALE = { Wren = 0.95, Tobin = 0.92, Elsie = 1.22, Corin = 0.88 }
+
+function Rigs.child(name, speed)
+	local model, root = newRig(name, Vector3.new(1.4, 1.4, 0.8), speed ~= nil)
+	root.Massless = speed == nil
+	root.CanTouch = false
+	dress(model, name, CHILD_SCALE[name], -2.1, PERSON)
+	for _, part in model:GetChildren() do
+		part.CanQuery = false
+	end
+	return model, speed and addHumanoid(model, 1.4, speed)
 end
 
 -- The Hollow King floats, so he has no Humanoid. King.luau moves him.

@@ -410,10 +410,10 @@ toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
 toastLayout.Padding = UDim.new(0, 4)
 toastLayout.Parent = toastContainer
 
--- 2: Top right (Squire + Teammates)
+-- 2: Top right (teammates, under the panel of the lost children)
 local topRightPanel = makePanel(rootFrame, {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -10, 0, 8),
+	Position = UDim2.new(1, -10, 0, 74),
 	Size = UDim2.fromOffset(204, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	ZIndex = 2,
@@ -426,36 +426,13 @@ topRightLayout.SortOrder = Enum.SortOrder.LayoutOrder
 topRightLayout.Padding = UDim.new(0, 5)
 topRightLayout.Parent = topRightPanel
 
-local squireRow = Instance.new("Frame")
-squireRow.BackgroundTransparency = 1
-squireRow.Size = UDim2.new(1, 0, 0, 18)
-squireRow.LayoutOrder = 1
-squireRow.Parent = topRightPanel
-
-makeLabel(squireRow, {
-	Font = FONT_HEAD,
-	Text = "Squire",
-	TextSize = 14,
-	Size = UDim2.new(0.45, 0, 1, 0),
-})
-
-local squireStatusLabel = makeLabel(squireRow, {
-	Font = FONT_BODY,
-	Text = "Lost",
-	TextSize = 13,
-	TextColor = C_DANGER,
-	XAlign = Enum.TextXAlignment.Right,
-	Size = UDim2.new(0.55, 0, 1, 0),
-	Position = UDim2.fromScale(0.45, 0),
-})
-
 local teammatesContainer = Instance.new("Frame")
 teammatesContainer.BackgroundTransparency = 1
 teammatesContainer.Size = UDim2.new(1, 0, 0, 0)
 teammatesContainer.AutomaticSize = Enum.AutomaticSize.Y
 teammatesContainer.LayoutOrder = 2
-teammatesContainer.Visible = false
 teammatesContainer.Parent = topRightPanel
+topRightPanel.Visible = false
 
 local teammatesLayout = Instance.new("UIListLayout")
 teammatesLayout.FillDirection = Enum.FillDirection.Vertical
@@ -1089,25 +1066,13 @@ local function updateBell()
 	end
 end
 
-local function updateSquire()
-	local squire = getStringAttr(RunState, "Squire", "Lost")
-	squireStatusLabel.Text = squire
-	if squire == "Safe" then
-		squireStatusLabel.TextColor3 = C_GOOD
-	elseif squire == "Following" then
-		squireStatusLabel.TextColor3 = C_EMBER
-	else
-		squireStatusLabel.TextColor3 = C_DANGER
-	end
-end
-
 local function updateTeammatesVisibility()
 	local hasAny = false
 	for _ in pairs(teammateEntries) do
 		hasAny = true
 		break
 	end
-	teammatesContainer.Visible = hasAny
+	topRightPanel.Visible = hasAny
 end
 
 local function updateTeammateRow(otherPlayer)
@@ -1552,7 +1517,6 @@ for _, attrName in ipairs({ "BellOpen", "BellVotes", "BellNeeded" }) do
 	RunState:GetAttributeChangedSignal(attrName):Connect(updateBell)
 end
 
-RunState:GetAttributeChangedSignal("Squire"):Connect(updateSquire)
 
 for _, attrName in ipairs({ "VowOffer", "VowEndsAt" }) do
 	RunState:GetAttributeChangedSignal(attrName):Connect(updateVow)
@@ -1603,7 +1567,6 @@ updateScale()
 updateLayoutMode()
 updateTopBlock()
 updateBell()
-updateSquire()
 updateVitalsAndLoadout()
 updateSatchelContents()
 updateKits()

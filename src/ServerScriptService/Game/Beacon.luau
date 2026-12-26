@@ -243,8 +243,8 @@ function Beacon.step(dt)
 		rate = Config.Beacon.DrainNight * (1 + Config.Beacon.NightGrowth * State.get("Night"))
 	end
 	rate *= State.mods.Burn * teamBurn()
-	if State.get("Squire") == "Safe" then
-		rate *= 0.9 -- he tends the fire
+	if State.isHome(2) then
+		rate *= 0.85 -- Tobin tends the fire
 	end
 	if Beacon.isLit() then
 		setFuel(State.get("BeaconFuel") - rate * dt)

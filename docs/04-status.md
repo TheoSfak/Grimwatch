@@ -1,4 +1,4 @@
-# Status: v0.5.0 (2026-12-26)
+# Status: v0.6.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -22,12 +22,35 @@ Fixed in v0.3.1:
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
 
+## Four lost children (v0.6.0)
+They replace the squire. Each is locked in a cave that is somewhere else in every run.
+1. The Beacon reaches the child's level. The panel at the top right shows direction and distance.
+2. Keepers with a collar in the child's colour guard the cave. The last one drops the key, which the whole team has.
+3. Unlock the cage and carry the child on your back, a little slower than normal. You can still fight.
+   If you fall, the child waits there and anyone can take over.
+4. Inside the light the child is home, walks around the keep and helps.
+
+| Child | Beacon level | Keepers (alone) | At home |
+|---|---|---|---|
+| Wren | 2 | 3 wolves | sounds the horn before a raid |
+| Tobin | 4 | 3 alpha wolves | the fire burns 15% slower |
+| Elsie | 5 | 2 bears | 2 turnips every dawn |
+| Corin | 6 | 4 bears | 2 iron and 2 coal every dawn |
+
+Every extra player adds 1 keeper to each cave. Numbers are in `Config.Children`.
+Panel (`LostChildren.client.luau`) and map markers by Antigravity.
+
+Checked alone: locked cage, fight with wolves and bears, key, unlock, carry, death while carrying, home, new run with new caves.
+Checked with 3 simulated players: three rescues at once, a carrier knocked down and a friend taking over, all four home, gifts at dawn, large map.
+Fire levels were set by script, players were kept at full health, and in the team test the keepers were removed by script.
+So **how hard the keepers are is not measured**, above all the bears for one player. Touch and gamepad are not checked.
+
 ## Closer to 99 Nights (v0.5.0)
 **Fire.** 6 levels. Feeding it raises the level, and every level makes the light reach further at night: 32, 46, 62, 80, 100, 122 studs.
 The edge of the light is drawn on the ground, and beyond it the night is nearly black. The HUD shows "Light 32 → 46" and the fuel still needed.
 The same fire roasts raw meat.
 
-**Long run.** 100 nights. Raids on nights 15, 30, 45... Every bed and the rescued squire make one more night pass at each dawn, up to 6 per dawn.
+**Long run.** 100 nights. Raids on nights 15, 30, 45... Every bed and every rescued child makes one more night pass at each dawn, up to 9 per dawn.
 
 **Craft Table.** 5 levels, paid from the stockpile. Menu by Antigravity (`CraftTable.client.luau`).
 | Level | Upgrade cost | Unlocks |
@@ -44,11 +67,11 @@ Oath Sigils drop from raiders and from the guards who now hold the Fallen Fort a
 Checked alone: every recipe and level lock, feeding, roasting, stew, turnips at dawn, beds, trap, guards, raid when night 15 is passed, loss and clean restart.
 Checked with 3 simulated players: shared table, beds and map, own gear per player, Life Candle, raid size. No script errors.
 Days and nights were shortened and materials were given by script, so **the pace of a 100-night run is not measured yet**.
-Not checked: Beacon levels reached by real feeding above 2, the large map by eye, touch and gamepad.
+Not checked: Beacon levels reached by real feeding above 2, touch and gamepad.
 Guides describe raids in 99 Nights about every 4 nights. Ours come every 15 by choice: `Config.RaidEvery`.
 
 ## Balance (v0.4.0, before the changes above)
-The numbers below are for the old 7-night run. The bot in `tools/balance` does not know the Craft Table yet.
+The numbers below are for the old 7-night run. The bot in `tools/balance` does not know the Craft Table or the children yet.
 
 Measured with a bot that plays like an average, careful person (`tools/balance`), at real length and without protection.
 

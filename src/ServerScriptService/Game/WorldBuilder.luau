@@ -25,6 +25,9 @@ WorldBuilder.Landmarks = {
 	Camp = Vector3.new(275, 0, 60),
 }
 
+-- Where the children are locked up in this run. Children.luau fills it
+WorldBuilder.Caves = {}
+
 local function block(parent, name, size, cframe, color, material, extra)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -274,7 +277,6 @@ local function buildLandmarks(root, rng)
 	end
 	block(shrine, "Altar", Vector3.new(6, 2.4, 2.4), CFrame.new(marks.Shrine + Vector3.new(0, 1.9, -9)), STONE, Enum.Material.Cobblestone)
 	block(shrine, "AltarTop", Vector3.new(7.4, 0.7, 3.4), CFrame.new(marks.Shrine + Vector3.new(0, 3.3, -9)), STONE_DARK, Enum.Material.Slate)
-	block(shrine, "SquireSpot", Vector3.new(1, 1, 1), CFrame.new(marks.Shrine + Vector3.new(0, 1, -5)), STONE, Enum.Material.Slate, { Transparency = 1, CanCollide = false, CanQuery = false })
 	torch(shrine, CFrame.new(marks.Shrine + Vector3.new(5, 2.2, -9)))
 	torch(shrine, CFrame.new(marks.Shrine + Vector3.new(-5, 2.2, -9)))
 	chestSpot(shrine, marks.Shrine + Vector3.new(9, 0.7, 6))
