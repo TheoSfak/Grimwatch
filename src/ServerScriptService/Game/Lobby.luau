@@ -1,4 +1,4 @@
--- The lobby: six wagons, and each of them is a room. The first to climb on is the host and picks
+-- The lobby: ten wagons, and each of them is a room. The first to climb on is the host and picks
 -- how many ride, 1 to 5. When the seats are taken, the time is up, or the host says so, the wagon
 -- rolls away and its riders wake up in a keep of their own.
 
@@ -92,6 +92,11 @@ local function climbOff(player, stay)
 	for seat, rider in room.Taken do
 		if rider == player then
 			room.Taken[seat] = nil
+			-- Sit = false alone does not always let go
+			local weld = seat:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
 		end
 	end
 	if player.Parent then

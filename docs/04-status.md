@@ -1,13 +1,13 @@
-# Status: v0.11.0 (2026-12-26)
+# Status: v0.11.1 (2026-12-26)
 
-v0.11.0 (the lobby) is **not published yet**: the public game is v0.10.0.
+v0.11.1 (the lobby) is **not published yet**: the public game is v0.10.0.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
 
 ## The lobby (v0.11.0)
 Players no longer land in a run with strangers. Everyone arrives in a camp on the road to Grimwatch, with a great fire, an inn, a market and the keep on its hill.
-Six wagons stand around the fire, and each wagon is a room.
+Ten wagons with five seats each stand around the fire, and each wagon is a room.
 
 1. Walk into the ring behind a wagon. The first one on is the host and has 40 s to choose how many play: 1 to 5, and "Friends only" if they like.
 2. Others climb on until the seats are taken. A Roblox party of the host counts as friends.
@@ -26,7 +26,7 @@ Alone: walking into a ring, falling and coming back, 60 frames per second, and a
 
 **Not checked:** the journey itself, there and back. Studio cannot do it from a local file, so it needs the published game. Also phone and gamepad on this screen, more than four players, and a friend getting on a friends-only wagon.
 
-**Before it is published:** the server size on the Creator Dashboard must go from 5 to 30, or a lobby holds only five people. Rooms stay at 5 at most.
+**Before it is published:** the server size on the Creator Dashboard must go from 5 to 50 (the owner's choice), or a lobby holds only five people. Publish first, then raise it. Rooms stay at 5 at most.
 
 ## Real survival (v0.10.0)
 The owner found the game boring, too easy at the start, and could not see items, open the bag or eat. Ideas came from Antigravity too, and it wrote the houses and the bag.

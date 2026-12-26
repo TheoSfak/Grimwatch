@@ -1,4 +1,4 @@
--- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, six wagons
+-- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, ten wagons
 -- around it with their backs to the fire, an inn, a market, and the keep on its hill far away.
 -- Only lobby servers have it. It takes the place of the world that a run is played in.
 
@@ -9,7 +9,9 @@ local Models = require(script.Parent.Models)
 local LobbyBuilder = {}
 
 local GROUND = 1.8 -- terrain smooths its top edge, so this is where people walk
-local WAGONS = 6
+local WAGONS = 10 -- five seats each, so a full lobby of 50 can ride
+local APART = 20 -- degrees between two wagons
+local FIRST = -APART * (WAGONS - 1) / 2
 local RING = 42 -- from the fire to the middle of a wagon
 local FLOOR = 2.7 -- height of a wagon's floor
 
@@ -27,6 +29,10 @@ local CLOTHS = {
 	Color3.fromRGB(58, 110, 66),
 	Color3.fromRGB(112, 62, 126),
 	Color3.fromRGB(190, 94, 40),
+	Color3.fromRGB(52, 128, 130),
+	Color3.fromRGB(176, 88, 118),
+	Color3.fromRGB(120, 128, 60),
+	Color3.fromRGB(92, 96, 112),
 }
 
 local function block(parent, name, size, cframe, color, material, extra)
@@ -93,13 +99,13 @@ local function buildGround(rng)
 	terrain:FillCylinder(CFrame.new(0, -4, 0), 8, 37, Enum.Material.Ground)
 	terrain:FillCylinder(CFrame.new(0, -4, 0), 8, 13, Enum.Material.Cobblestone)
 	for number = 1, WAGONS do
-		local road = spot(-75 + (number - 1) * 30, 62)
+		local road = spot(FIRST + (number - 1) * APART, 62)
 		terrain:FillBlock(road * CFrame.new(0, -GROUND - 4, 0), Vector3.new(11, 8, 72), Enum.Material.Ground)
 	end
 	terrain:FillBlock(CFrame.new(0, -4, 42), Vector3.new(16, 8, 30), Enum.Material.Ground)
 	terrain:FillCylinder(CFrame.new(0, -4, 50), 8, 15, Enum.Material.Ground)
-	terrain:FillCylinder(spot(112, 45) * CFrame.new(0, -GROUND - 4, 0), 8, 12, Enum.Material.Ground)
-	terrain:FillCylinder(spot(-114, 41) * CFrame.new(0, -GROUND - 4, 0), 8, 13, Enum.Material.Ground)
+	terrain:FillCylinder(spot(118, 45) * CFrame.new(0, -GROUND - 4, 0), 8, 12, Enum.Material.Ground)
+	terrain:FillCylinder(spot(-122, 41) * CFrame.new(0, -GROUND - 4, 0), 8, 13, Enum.Material.Ground)
 	-- Hills close the view on every side
 	for step = 0, 23 do
 		local angle = step * 15 + rng:NextNumber(-4, 4)
@@ -171,21 +177,21 @@ end
 local function buildLights(parent)
 	local tops = {}
 	-- No pole at 180 degrees: that is where people walk in, and it would hide the fire
-	for index = -5, 5 do
-		local at = spot(index * 30, 29)
+	for index = -4, 4 do
+		local at = spot(index * 40, 29)
 		local top = at.Position + Vector3.new(0, 12, 0)
 		block(parent, "LightPole", Vector3.new(0.5, 12.6, 0.5), at * CFrame.new(0, 6, 0), WOOD_DARK)
 		lantern(parent, CFrame.new(top - Vector3.new(0, 2, 0)) * at.Rotation * CFrame.new(0, 0, -0.9), index % 2 == 0 and 20 or nil)
 		tops[index] = top
 	end
-	for index = -5, 4 do
+	for index = -4, 3 do
 		local from, to = tops[index], tops[index + 1]
 		local last = from
-		for step = 1, 6 do
-			local along = step / 6
+		for step = 1, 8 do
+			local along = step / 8
 			local point = from:Lerp(to, along) - Vector3.new(0, 2.2 * 4 * along * (1 - along), 0)
 			beam(parent, "Rope", last, point, 0.1, ROPE, SMOOTH)
-			if step < 6 then
+			if step < 8 then
 				local bulb = block(parent, "Bulb", Vector3.new(0.45, 0.55, 0.45), CFrame.new(point - Vector3.new(0, 0.35, 0)), GLOW, Enum.Material.Neon, AIR)
 				bulb.Shape = Enum.PartType.Ball
 				bulb.CastShadow = false
@@ -200,7 +206,7 @@ local function buildWagon(parent, number)
 	model.Name = "Wagon" .. number
 	local cloth = CLOTHS[number]
 	-- The back is towards the fire, so the front (-Z) looks away from it
-	local base = spot(-75 + (number - 1) * 30, RING) * CFrame.Angles(0, math.pi, 0)
+	local base = spot(FIRST + (number - 1) * APART, RING) * CFrame.Angles(0, math.pi, 0)
 
 	local body = Instance.new("Model")
 	body.Name = "Body"
@@ -301,7 +307,7 @@ local function buildWagon(parent, number)
 end
 
 local function buildInn(parent)
-	local inn = spot(112, 62)
+	local inn = spot(118, 62)
 	Models.place(parent, "Inn", inn * CFrame.new(0, -0.3, 0), 1.1)
 	Models.collider(parent, "InnBody", Vector3.new(33, 30, 18), inn * CFrame.new(0, 15, 0))
 	for _, x in { -8.5, 8.5 } do
@@ -323,7 +329,7 @@ local function buildInn(parent)
 end
 
 local function buildMarket(parent)
-	for index, angle in { -106, -124 } do
+	for index, angle in { -113, -131 } do
 		local at = spot(angle, 50)
 		Models.place(parent, "Stall", at, 1.15)
 		Models.collider(parent, "StallBody", Vector3.new(10, 5, 5), at * CFrame.new(0, 2.5, 0))
@@ -331,16 +337,14 @@ local function buildMarket(parent)
 		block(parent, "LampPost", Vector3.new(0.4, 5, 0.4), at * CFrame.new(index == 1 and -6 or 6, 2.2, -1), WOOD_DARK)
 	end
 	for _, info in {
-		{ "Tent", -141, 58, 1.35 },
-		{ "Tent", -157, 66, 1.2 },
-		{ "Hay", -115, 58, 1.2 },
-		{ "Hay", -97, 52, 1 },
-		{ "Crate", -134, 48, 1 },
-		{ "Barrel", -131, 47, 1 },
-		{ "Hay", 88, 50, 1.2 },
-		{ "Crate", 86, 54, 1 },
-		{ "Tent", 146, 62, 1.35 },
-		{ "Barrel", 138, 54, 1 },
+		{ "Tent", -147, 58, 1.35 },
+		{ "Tent", -161, 66, 1.2 },
+		{ "Hay", -120, 60, 1.2 },
+		{ "Crate", -141, 48, 1 },
+		{ "Barrel", -138, 47, 1 },
+		{ "Hay", 137, 60, 1.2 },
+		{ "Tent", 152, 62, 1.35 },
+		{ "Barrel", 143, 54, 1 },
 	} do
 		Models.place(parent, info[1], spot(info[2], info[3]), info[4], true)
 	end

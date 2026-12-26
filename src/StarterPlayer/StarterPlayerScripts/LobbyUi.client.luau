@@ -852,7 +852,7 @@ local function createBillboard(wagon: Model)
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "WagonBillboard_" .. wagon.Name
-	gui.Size = UDim2.new(8, 60, 3.62, 27) -- smaller far away, so that six of them fit side by side
+	gui.Size = UDim2.new(8.5, 34, 3.85, 15) -- smaller far away, so that ten of them fit side by side
 	gui.MaxDistance = 130
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
