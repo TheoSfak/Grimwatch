@@ -1,4 +1,4 @@
-# Status: v0.3.1 (2026-12-26)
+# Status: v0.4.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -22,6 +22,27 @@ Fixed in v0.3.1:
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
 
+## Balance (v0.4.0)
+Measured with a bot that plays like an average, careful person (`tools/balance`), at real length and without protection.
+
+| | Before | Now |
+|---|---|---|
+| Solo: Beacon level 3 | day 3 | day 5 |
+| Solo: largest satchel | day 2 | day 5 |
+| Raids | nights 3 and 6 | nights 2, 4, 6 and always the last night |
+| Raiders, solo | 3, 4 | 2, 2, 3, 3 |
+| Raiders, team of 3 | 5, 6 | 6, 8, 10, 12, from two gates |
+| Night fire | same every night | 12% more each night, 35% more per extra player |
+
+Full runs: solo lost on night 6 with the old numbers and won with the final ones (198 health lost in the last raid).
+A team of 3 won a full run with nearly the final numbers (the last two raids were 9 and 10 raiders then).
+Last two raids repeated with geared bots: solo held 11 of 11, team of 3 held 10 of 12.
+Each full run is a single sample, and bots do not panic, scatter or get lost. Real players will tell more.
+Not measured: teams of 2, 4 or more, the King as a threat (the bots stay in the light at night), palisades, torches and the bell.
+
+To repeat: `node tools/balance/make-test-place.mjs <output.rbxlx>` writes a separate test place with the bot and a log in
+`ServerStorage.BalanceLog`. Add `raids DaySeconds=8 NightSeconds=65 RestartDelay=3` to repeat only the last raids.
+
 ## Visuals (v0.2.0)
 Generated 3D models for the keep, landmarks, trees, rocks, creatures, tools and most items.
 Templates live in `ReplicatedStorage.Models` inside the place, `src/ServerScriptService/Game/Models.luau` copies them.
@@ -41,9 +62,10 @@ and going quiet when the Beacon is out, wolves, raiders, King hunting and stagge
 - Real players over the internet (lag), more than 3 players
 - Phone and gamepad
 - Sound by ear (levels are measured, nobody has judged how it sounds yet)
-- Balance of a full run at real length (7 nights, about 28 minutes)
+- Balance with real players (measured with bots only)
 
 ## Known gaps
+- Nights without a raid are quiet: 90 seconds with little to do in the keep
 - No music except the hunt theme, no footsteps of our own for players, no menu sounds
 - The pelt, ore veins, torches, gate posts and bell frame are still simple parts
 - Tree undersides show pale patches

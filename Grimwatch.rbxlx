@@ -31437,9 +31437,9 @@ local function updateForge()
 		if id == "Sword" then
 			visible = not hasSword
 		elseif id == "Satchel2" then
-			visible = satchelCap < 15
+			visible = satchelCap < Config.SatchelTiers[2]
 		elseif id == "Satchel3" then
-			visible = satchelCap >= 15 and satchelCap < 30
+			visible = satchelCap >= Config.SatchelTiers[2] and satchelCap < Config.SatchelTiers[3]
 		end
 		entry.Row.Visible = visible
 
@@ -32981,21 +32981,26 @@ Config.Beacon = {
 	MaxFuel = 100,
 	DrainDay = 0.15,
 	DrainNight = 0.55,
+	NightGrowth = 0.12, -- every night burns this much more than the first
+	-- Each extra player makes the fire burn this much faster and count this much less for levels
+	TeamBurn = 0.35,
+	TeamBurnMax = 2.2,
+	RaiderDamage = 3, -- fuel lost per raider strike
 	-- Fed = total fuel ever fed that is needed to reach the level
 	Levels = {
 		{ Fed = 0, SafeRadius = 42, WorldRadius = 140 },
-		{ Fed = 150, SafeRadius = 50, WorldRadius = 230 },
-		{ Fed = 450, SafeRadius = 58, WorldRadius = 330 },
+		{ Fed = 200, SafeRadius = 50, WorldRadius = 230 },
+		{ Fed = 650, SafeRadius = 58, WorldRadius = 330 },
 	},
 	GloomDamage = 6, -- per second outside WorldRadius
 }
 
-Config.Fuel = { Log = 12, Coal = 35 }
+Config.Fuel = { Log = 12, Coal = 30 }
 
 Config.Player = {
 	MaxHealth = 100,
 	MaxHunger = 100,
-	HungerDrain = 0.28,
+	HungerDrain = 0.3,
 	StarveDamage = 2,
 	RegenPerSecond = 1, -- only while hunger is above RegenHunger
 	RegenHunger = 50,
@@ -33007,7 +33012,7 @@ Config.Player = {
 	LanternStaggerCost = 20,
 }
 
-Config.SatchelTiers = { 5, 15, 30 }
+Config.SatchelTiers = { 6, 12, 20 }
 
 -- Items that use satchel space
 Config.Items = {
@@ -33029,8 +33034,8 @@ Config.Food = {
 -- Costs are paid from the shared stockpile at the Forge
 Config.Recipes = {
 	{ Id = "Sword", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
-	{ Id = "Satchel2", Name = "Large Satchel", Info = "Carry 15 items", Cost = { Pelt = 2, Iron = 2 } },
-	{ Id = "Satchel3", Name = "Grand Satchel", Info = "Carry 30 items", Cost = { Pelt = 5, Iron = 6 } },
+	{ Id = "Satchel2", Name = "Large Satchel", Info = "Carry 12 items", Cost = { Pelt = 3, Iron = 4 } },
+	{ Id = "Satchel3", Name = "Grand Satchel", Info = "Carry 20 items", Cost = { Pelt = 7, Iron = 9 } },
 	{ Id = "Bandage", Name = "Bandage", Info = "Heals 50 health", Cost = { Pelt = 1 } },
 	{ Id = "Palisade", Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
 	{ Id = "TorchStake", Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
@@ -33060,12 +33065,17 @@ Config.VowSeconds = 20
 
 Config.Enemies = {
 	Wolf = { Health = 45, Speed = 15, Damage = 9, Range = 6, Cooldown = 1.2, Sight = 45 },
-	Oathbroken = { Health = 70, Speed = 12, Damage = 14, Range = 7, Cooldown = 1.5, Sight = 400 },
+	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 7, Cooldown = 1.5, Sight = 400 },
 	King = { Speed = 17, Damage = 45, Range = 8, Cooldown = 2.2, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 Config.WolfCount = { 4, 7, 10 } -- by Beacon level
-Config.RaidEvery = 3 -- raids on nights 3, 6, 9...
-Config.RaidBase = 2
+Config.WolvesPerFriend = 2 -- more mouths need more meat
+Config.RaidEvery = 2 -- raids on nights 2, 4, 6... and always on the last night
+Config.RaidPerPlayer = 2
+Config.RaidGrowth = 0.3 -- every raid is this much bigger than the first
+Config.RaidTeamGrowth = 0.3 -- and brings this many more per extra player
+Config.RaidHealthGrowth = 0.1 -- and its raiders are this much tougher
+Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
 
 return Config
@@ -42551,6 +42561,12 @@ function Beacon.vote(player, choice)
 	vowVotes[player] = choice
 end
 
+-- More hands bring more wood, so a bigger team has a hungrier fire
+local function teamBurn()
+	local settings = Config.Beacon
+	return math.min(1 + settings.TeamBurn * math.max(#Players:GetPlayers() - 1, 0), settings.TeamBurnMax)
+end
+
 local function updateLevel()
 	local fed = State.get("BeaconFed")
 	local level = State.get("BeaconLevel")
@@ -42579,7 +42595,7 @@ local function feed(player)
 		State.notify("Bring logs or coal to feed the Beacon", "info", player)
 		return
 	end
-	State.set("BeaconFed", State.get("BeaconFed") + total)
+	State.set("BeaconFed", State.get("BeaconFed") + total / teamBurn())
 	setFuel(State.get("BeaconFuel") + total)
 	State.fx("feed", flame.Position)
 	updateLevel()
@@ -42646,8 +42662,11 @@ function Beacon.reset()
 end
 
 function Beacon.step(dt)
-	local rate = State.isNight() and Config.Beacon.DrainNight or Config.Beacon.DrainDay
-	rate *= State.mods.Burn
+	local rate = Config.Beacon.DrainDay
+	if State.isNight() then
+		rate = Config.Beacon.DrainNight * (1 + Config.Beacon.NightGrowth * State.get("Night"))
+	end
+	rate *= State.mods.Burn * teamBurn()
 	if State.get("Squire") == "Safe" then
 		rate *= 0.9 -- he tends the fire
 	end
@@ -42937,6 +42956,7 @@ return Camp
 					<ProtectedString name="Source"><![CDATA[-- Wolves, Oathbroken raiders and the lost squire.
 
 local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -43037,7 +43057,7 @@ local function healthBar(model, root)
 	return gui, fill
 end
 
-function Enemies.spawn(kind, position, home)
+function Enemies.spawn(kind, position, toughness)
 	local stats = Config.Enemies[kind]
 	local model, humanoid = (kind == "Wolf" and Rigs.wolf or Rigs.oathbroken)(stats.Speed)
 	local root = model.PrimaryPart
@@ -43052,8 +43072,9 @@ function Enemies.spawn(kind, position, home)
 		Model = model,
 		Root = root,
 		Humanoid = humanoid,
-		Health = stats.Health,
-		Home = home or position,
+		Health = stats.Health * (toughness or 1),
+		MaxHealth = stats.Health * (toughness or 1),
+		Home = position,
 		NextAttack = 0,
 		NextWander = 0,
 		Bar = gui,
@@ -43087,7 +43108,7 @@ function Enemies.damage(model, amount, attacker)
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
 	enemy.Bar.Enabled = true
-	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.Stats.Health, 0, 1), 1)
+	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(enemy.Kind == "Wolf" and "hit" or "hitMetal", enemy.Root.Position)
 	-- Small knockback
 	local root = State.rootOf(attacker)
@@ -43202,7 +43223,7 @@ local function stepRaider(enemy)
 		if os.clock() >= enemy.NextAttack then
 			enemy.NextAttack = os.clock() + 2
 			enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-			Beacon.damage(5)
+			Beacon.damage(Config.Beacon.RaiderDamage)
 		end
 	else
 		steer(enemy, Vector3.zero)
@@ -43228,6 +43249,7 @@ end
 
 function Enemies.fillWolves()
 	local wanted = Config.WolfCount[State.get("BeaconLevel")] or 4
+	wanted += Config.WolvesPerFriend * math.max(#Players:GetPlayers() - 1, 0)
 	for _ = 1, wanted - Enemies.count("Wolf") do
 		-- Keep them away from players when they appear
 		for _ = 1, 12 do
@@ -43240,12 +43262,15 @@ function Enemies.fillWolves()
 	end
 end
 
-function Enemies.spawnRaid(amount)
-	local gate = rng:NextInteger(0, 3) * math.pi / 2
+function Enemies.spawnRaid(amount, toughness)
+	local gate = rng:NextInteger(0, 3)
+	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
-		local spread = (i - (amount + 1) / 2) * 7
-		local at = CFrame.Angles(0, gate, 0) * Vector3.new(spread, 0, 112)
-		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z))
+		local side = i % sides -- a big raid comes from two opposite gates
+		local row = math.ceil(i / sides)
+		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
+		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, 112)
+		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z), toughness)
 	end
 end
 
@@ -45405,6 +45430,14 @@ local function day()
 	end)
 end
 
+local function startRaid(number)
+	local earlier = math.max(number / Config.RaidEvery - 1, 0)
+	local players = #State.alivePlayers()
+	local amount = players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
+		+ (players - 1) * Config.RaidTeamGrowth * earlier
+	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier)
+end
+
 local function night()
 	setBell(false)
 	local number = State.get("Night") + 1
@@ -45413,7 +45446,7 @@ local function night()
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
 	guard("Enemies", Enemies.fillWolves)
 
-	local raid = number % Config.RaidEvery == 0
+	local raid = number % Config.RaidEvery == 0 or number >= Config.TargetNight
 	local raidAt = Config.NightSeconds - 25
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
@@ -45429,7 +45462,7 @@ local function night()
 			raided = true
 			State.set("RaidWarning", false)
 			State.notify("The Oathbroken attack the keep!", "danger")
-			guard("Enemies", Enemies.spawnRaid, Config.RaidBase + #State.alivePlayers() + math.floor(number / 6))
+			guard("Enemies", startRaid, number)
 		end
 		return false
 	end)

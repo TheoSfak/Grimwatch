@@ -119,6 +119,12 @@ function Beacon.vote(player, choice)
 	vowVotes[player] = choice
 end
 
+-- More hands bring more wood, so a bigger team has a hungrier fire
+local function teamBurn()
+	local settings = Config.Beacon
+	return math.min(1 + settings.TeamBurn * math.max(#Players:GetPlayers() - 1, 0), settings.TeamBurnMax)
+end
+
 local function updateLevel()
 	local fed = State.get("BeaconFed")
 	local level = State.get("BeaconLevel")
@@ -147,7 +153,7 @@ local function feed(player)
 		State.notify("Bring logs or coal to feed the Beacon", "info", player)
 		return
 	end
-	State.set("BeaconFed", State.get("BeaconFed") + total)
+	State.set("BeaconFed", State.get("BeaconFed") + total / teamBurn())
 	setFuel(State.get("BeaconFuel") + total)
 	State.fx("feed", flame.Position)
 	updateLevel()
@@ -214,8 +220,11 @@ function Beacon.reset()
 end
 
 function Beacon.step(dt)
-	local rate = State.isNight() and Config.Beacon.DrainNight or Config.Beacon.DrainDay
-	rate *= State.mods.Burn
+	local rate = Config.Beacon.DrainDay
+	if State.isNight() then
+		rate = Config.Beacon.DrainNight * (1 + Config.Beacon.NightGrowth * State.get("Night"))
+	end
+	rate *= State.mods.Burn * teamBurn()
 	if State.get("Squire") == "Safe" then
 		rate *= 0.9 -- he tends the fire
 	end

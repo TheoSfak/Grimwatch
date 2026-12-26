@@ -1470,9 +1470,9 @@ local function updateForge()
 		if id == "Sword" then
 			visible = not hasSword
 		elseif id == "Satchel2" then
-			visible = satchelCap < 15
+			visible = satchelCap < Config.SatchelTiers[2]
 		elseif id == "Satchel3" then
-			visible = satchelCap >= 15 and satchelCap < 30
+			visible = satchelCap >= Config.SatchelTiers[2] and satchelCap < Config.SatchelTiers[3]
 		end
 		entry.Row.Visible = visible
 

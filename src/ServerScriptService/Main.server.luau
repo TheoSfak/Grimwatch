@@ -173,6 +173,14 @@ local function day()
 	end)
 end
 
+local function startRaid(number)
+	local earlier = math.max(number / Config.RaidEvery - 1, 0)
+	local players = #State.alivePlayers()
+	local amount = players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
+		+ (players - 1) * Config.RaidTeamGrowth * earlier
+	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier)
+end
+
 local function night()
 	setBell(false)
 	local number = State.get("Night") + 1
@@ -181,7 +189,7 @@ local function night()
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
 	guard("Enemies", Enemies.fillWolves)
 
-	local raid = number % Config.RaidEvery == 0
+	local raid = number % Config.RaidEvery == 0 or number >= Config.TargetNight
 	local raidAt = Config.NightSeconds - 25
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
@@ -197,7 +205,7 @@ local function night()
 			raided = true
 			State.set("RaidWarning", false)
 			State.notify("The Oathbroken attack the keep!", "danger")
-			guard("Enemies", Enemies.spawnRaid, Config.RaidBase + #State.alivePlayers() + math.floor(number / 6))
+			guard("Enemies", startRaid, number)
 		end
 		return false
 	end)

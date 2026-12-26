@@ -1,6 +1,7 @@
 -- Wolves, Oathbroken raiders and the lost squire.
 
 local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
@@ -101,7 +102,7 @@ local function healthBar(model, root)
 	return gui, fill
 end
 
-function Enemies.spawn(kind, position, home)
+function Enemies.spawn(kind, position, toughness)
 	local stats = Config.Enemies[kind]
 	local model, humanoid = (kind == "Wolf" and Rigs.wolf or Rigs.oathbroken)(stats.Speed)
 	local root = model.PrimaryPart
@@ -116,8 +117,9 @@ function Enemies.spawn(kind, position, home)
 		Model = model,
 		Root = root,
 		Humanoid = humanoid,
-		Health = stats.Health,
-		Home = home or position,
+		Health = stats.Health * (toughness or 1),
+		MaxHealth = stats.Health * (toughness or 1),
+		Home = position,
 		NextAttack = 0,
 		NextWander = 0,
 		Bar = gui,
@@ -151,7 +153,7 @@ function Enemies.damage(model, amount, attacker)
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
 	enemy.Bar.Enabled = true
-	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.Stats.Health, 0, 1), 1)
+	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(enemy.Kind == "Wolf" and "hit" or "hitMetal", enemy.Root.Position)
 	-- Small knockback
 	local root = State.rootOf(attacker)
@@ -266,7 +268,7 @@ local function stepRaider(enemy)
 		if os.clock() >= enemy.NextAttack then
 			enemy.NextAttack = os.clock() + 2
 			enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
-			Beacon.damage(5)
+			Beacon.damage(Config.Beacon.RaiderDamage)
 		end
 	else
 		steer(enemy, Vector3.zero)
@@ -292,6 +294,7 @@ end
 
 function Enemies.fillWolves()
 	local wanted = Config.WolfCount[State.get("BeaconLevel")] or 4
+	wanted += Config.WolvesPerFriend * math.max(#Players:GetPlayers() - 1, 0)
 	for _ = 1, wanted - Enemies.count("Wolf") do
 		-- Keep them away from players when they appear
 		for _ = 1, 12 do
@@ -304,12 +307,15 @@ function Enemies.fillWolves()
 	end
 end
 
-function Enemies.spawnRaid(amount)
-	local gate = rng:NextInteger(0, 3) * math.pi / 2
+function Enemies.spawnRaid(amount, toughness)
+	local gate = rng:NextInteger(0, 3)
+	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
-		local spread = (i - (amount + 1) / 2) * 7
-		local at = CFrame.Angles(0, gate, 0) * Vector3.new(spread, 0, 112)
-		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z))
+		local side = i % sides -- a big raid comes from two opposite gates
+		local row = math.ceil(i / sides)
+		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
+		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, 112)
+		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z), toughness)
 	end
 end
 
