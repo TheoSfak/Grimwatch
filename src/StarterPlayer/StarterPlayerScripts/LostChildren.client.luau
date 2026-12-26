@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -205,12 +206,16 @@ uiScale.Parent = root
 local function updateScale()
 	local size = screenGui.AbsoluteSize
 	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- the same as the HUD
+	end
 	uiScale.Scale = s
 	root.Size = UDim2.fromScale(1 / s, 1 / s)
 end
 
 updateScale()
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateScale)
 
 -- Top-right HUD panel (204 x 60 before scaling, right 10 px, top 8 px)
 local hudPanel = Instance.new("Frame")

@@ -705,7 +705,7 @@ local touchAuxRow = Instance.new("Frame")
 touchAuxRow.BackgroundTransparency = 1
 touchAuxRow.AnchorPoint = Vector2.new(1, 1)
 touchAuxRow.Position = UDim2.new(1, -10, 1, -140)
-touchAuxRow.Size = UDim2.fromOffset(186, 44)
+touchAuxRow.Size = UDim2.fromOffset(214, 54)
 touchAuxRow.Parent = touchCluster
 
 local touchAuxLayout = Instance.new("UIListLayout")
@@ -717,22 +717,22 @@ touchAuxLayout.Parent = touchAuxRow
 
 local lanternTouchBtn = makeButton(touchAuxRow, {
 	Text = "Lantern",
-	TextSize = 11,
-	Size = UDim2.fromOffset(58, 44),
+	TextSize = 13,
+	Size = UDim2.fromOffset(66, 54),
 	LayoutOrder = 1,
 })
 
 local eatTouchBtn = makeButton(touchAuxRow, {
 	Text = "Eat",
-	TextSize = 12,
-	Size = UDim2.fromOffset(56, 44),
+	TextSize = 14,
+	Size = UDim2.fromOffset(62, 54),
 	LayoutOrder = 2,
 })
 
 local bandageTouchBtn = makeButton(touchAuxRow, {
 	Text = "Bandage\n0",
-	TextSize = 11,
-	Size = UDim2.fromOffset(60, 44),
+	TextSize = 13,
+	Size = UDim2.fromOffset(74, 54),
 	LayoutOrder = 3,
 })
 
@@ -1256,29 +1256,43 @@ local function updateStatusOverlay()
 	end
 end
 
-local function updateLayoutMode()
-	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	touchCluster.Visible = isTouch
-	keyHintsPanel.Visible = not isTouch
-end
-
 local function updateScale()
 	local size = screenGui.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
 		return
 	end
 	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- fingers need bigger buttons
+	end
 	currentScale = s
 	uiScale.Scale = s
 	rootFrame.Size = UDim2.fromScale(1 / s, 1 / s)
 
-	local jumpReserve = math.ceil(132 / s)
-	swingTouchBtn.Position = UDim2.new(1, -(jumpReserve + 8), 1, -12)
-	touchAuxRow.Position = UDim2.new(1, -10, 1, -(jumpReserve + 8))
+	-- Roblox's jump button is larger on a tablet
+	local tablet = math.min(size.X, size.Y) > 500
+	local jumpLeft = math.ceil((tablet and 176 or 132) / s)
+	local jumpTop = math.ceil((tablet and 216 or 132) / s)
+	swingTouchBtn.Position = UDim2.new(1, -(jumpLeft + 8), 1, -12)
+	touchAuxRow.Position = UDim2.new(1, -10, 1, -(jumpTop + 8))
 end
 
+local function updateLayoutMode()
+	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	touchCluster.Visible = isTouch
+	keyHintsPanel.Visible = not isTouch
+	updateScale()
+	-- On a phone the build buttons take the place of the bottom bar
+	local building = isTouch and localPlayer:GetAttribute("Building") == true
+	bottomCenterStack.Visible = not (building and screenGui.AbsoluteSize.Y < 500)
+	swingTouchBtn.Visible = not building
+end
+localPlayer:GetAttributeChangedSignal("Building"):Connect(updateLayoutMode)
+
 local function pushToast(text, kind)
-	while #activeToasts >= 4 do
+	-- A phone has room for two messages above the character
+	local most = screenGui.AbsoluteSize.Y < 500 and 2 or 4
+	while #activeToasts >= most do
 		local oldest = table.remove(activeToasts, 1)
 		if oldest and oldest.Panel and oldest.Panel.Parent then
 			oldest.Panel:Destroy()
@@ -1363,10 +1377,6 @@ end)
 satchelBtn.Activated:Connect(function()
 	satchelPopup.Visible = not satchelPopup.Visible
 	satchelStroke.Color = satchelPopup.Visible and C_EMBER or C_BORDER
-end)
-
-swingTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Swing")
 end)
 
 lanternTouchBtn.Activated:Connect(function()

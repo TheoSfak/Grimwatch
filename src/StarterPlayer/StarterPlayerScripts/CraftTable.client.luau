@@ -268,7 +268,15 @@ local function updateScale()
 	local fitY = (viewportSize.Y - 24) / PANEL_HEIGHT
 	local fitScale = math.min(fitX, fitY)
 	local desired = math.clamp(viewportSize.Y / 680, 0.9, 1.4)
-	uiScale.Scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
+	local scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
+	local width = PANEL_WIDTH
+	if viewportSize.Y < 500 then
+		-- A phone: readable text in a wider, lower panel. The list scrolls
+		scale = 0.95
+		width = math.min(560, (viewportSize.X - 24) / scale)
+	end
+	uiScale.Scale = scale
+	panel.Size = UDim2.fromOffset(width, math.min(PANEL_HEIGHT, (screenGui.AbsoluteSize.Y - 12) / scale))
 end
 
 local function bindCamera()
@@ -284,6 +292,7 @@ local function bindCamera()
 end
 
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 bindCamera()
 
 -- State

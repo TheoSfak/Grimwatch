@@ -29036,8 +29036,8 @@ gP+A/4D/gP+AXg==]]></BinaryString>
 		<Properties>
 			<bool name="BanningEnabled">true</bool>
 			<bool name="CharacterAutoLoads">false</bool>
-			<int name="MaxPlayersInternal">12</int>
-			<int name="PreferredPlayersInternal">1</int>
+			<int name="MaxPlayersInternal">5</int>
+			<int name="PreferredPlayersInternal">5</int>
 			<float name="RespawnTime">5</float>
 			<bool name="UseStrafingAnimations">false</bool>
 			<BinaryString name="AttributesSerialize"></BinaryString>
@@ -30638,7 +30638,7 @@ local touchAuxRow = Instance.new("Frame")
 touchAuxRow.BackgroundTransparency = 1
 touchAuxRow.AnchorPoint = Vector2.new(1, 1)
 touchAuxRow.Position = UDim2.new(1, -10, 1, -140)
-touchAuxRow.Size = UDim2.fromOffset(186, 44)
+touchAuxRow.Size = UDim2.fromOffset(214, 54)
 touchAuxRow.Parent = touchCluster
 
 local touchAuxLayout = Instance.new("UIListLayout")
@@ -30650,22 +30650,22 @@ touchAuxLayout.Parent = touchAuxRow
 
 local lanternTouchBtn = makeButton(touchAuxRow, {
 	Text = "Lantern",
-	TextSize = 11,
-	Size = UDim2.fromOffset(58, 44),
+	TextSize = 13,
+	Size = UDim2.fromOffset(66, 54),
 	LayoutOrder = 1,
 })
 
 local eatTouchBtn = makeButton(touchAuxRow, {
 	Text = "Eat",
-	TextSize = 12,
-	Size = UDim2.fromOffset(56, 44),
+	TextSize = 14,
+	Size = UDim2.fromOffset(62, 54),
 	LayoutOrder = 2,
 })
 
 local bandageTouchBtn = makeButton(touchAuxRow, {
 	Text = "Bandage\n0",
-	TextSize = 11,
-	Size = UDim2.fromOffset(60, 44),
+	TextSize = 13,
+	Size = UDim2.fromOffset(74, 54),
 	LayoutOrder = 3,
 })
 
@@ -31189,29 +31189,43 @@ local function updateStatusOverlay()
 	end
 end
 
-local function updateLayoutMode()
-	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	touchCluster.Visible = isTouch
-	keyHintsPanel.Visible = not isTouch
-end
-
 local function updateScale()
 	local size = screenGui.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
 		return
 	end
 	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- fingers need bigger buttons
+	end
 	currentScale = s
 	uiScale.Scale = s
 	rootFrame.Size = UDim2.fromScale(1 / s, 1 / s)
 
-	local jumpReserve = math.ceil(132 / s)
-	swingTouchBtn.Position = UDim2.new(1, -(jumpReserve + 8), 1, -12)
-	touchAuxRow.Position = UDim2.new(1, -10, 1, -(jumpReserve + 8))
+	-- Roblox's jump button is larger on a tablet
+	local tablet = math.min(size.X, size.Y) > 500
+	local jumpLeft = math.ceil((tablet and 176 or 132) / s)
+	local jumpTop = math.ceil((tablet and 216 or 132) / s)
+	swingTouchBtn.Position = UDim2.new(1, -(jumpLeft + 8), 1, -12)
+	touchAuxRow.Position = UDim2.new(1, -10, 1, -(jumpTop + 8))
 end
 
+local function updateLayoutMode()
+	local isTouch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	touchCluster.Visible = isTouch
+	keyHintsPanel.Visible = not isTouch
+	updateScale()
+	-- On a phone the build buttons take the place of the bottom bar
+	local building = isTouch and localPlayer:GetAttribute("Building") == true
+	bottomCenterStack.Visible = not (building and screenGui.AbsoluteSize.Y < 500)
+	swingTouchBtn.Visible = not building
+end
+localPlayer:GetAttributeChangedSignal("Building"):Connect(updateLayoutMode)
+
 local function pushToast(text, kind)
-	while #activeToasts >= 4 do
+	-- A phone has room for two messages above the character
+	local most = screenGui.AbsoluteSize.Y < 500 and 2 or 4
+	while #activeToasts >= most do
 		local oldest = table.remove(activeToasts, 1)
 		if oldest and oldest.Panel and oldest.Panel.Parent then
 			oldest.Panel:Destroy()
@@ -31296,10 +31310,6 @@ end)
 satchelBtn.Activated:Connect(function()
 	satchelPopup.Visible = not satchelPopup.Visible
 	satchelStroke.Color = satchelPopup.Visible and C_EMBER or C_BORDER
-end)
-
-swingTouchBtn.Activated:Connect(function()
-	ActionRemote:FireServer("Swing")
 end)
 
 lanternTouchBtn.Activated:Connect(function()
@@ -31631,12 +31641,32 @@ task.spawn(function()
 	end
 end)
 
--- The HUD's touch Swing button fires the remote itself, so only add the animation
+-- The HUD's touch Swing button: a tap swings once, a finger that stays on it keeps swinging
 task.spawn(function()
 	local function watch(object)
-		if object:IsA("TextButton") and object.Text == "Swing" then
-			object.Activated:Connect(playSwing)
+		if not object:IsA("TextButton") or object.Text ~= "Swing" then
+			return
 		end
+		local finger = nil
+		object.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if finger or (kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1) then
+				return
+			end
+			finger = input
+			while finger == input and input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel do
+				swing()
+				task.wait(0.05)
+			end
+			if finger == input then
+				finger = nil
+			end
+		end)
+		object.InputEnded:Connect(function(input)
+			if input == finger then
+				finger = nil
+			end
+		end)
 	end
 	playerGui.DescendantAdded:Connect(watch)
 	for _, object in playerGui:GetDescendants() do
@@ -32235,7 +32265,15 @@ local function updateScale()
 	local fitY = (viewportSize.Y - 24) / PANEL_HEIGHT
 	local fitScale = math.min(fitX, fitY)
 	local desired = math.clamp(viewportSize.Y / 680, 0.9, 1.4)
-	uiScale.Scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
+	local scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
+	local width = PANEL_WIDTH
+	if viewportSize.Y < 500 then
+		-- A phone: readable text in a wider, lower panel. The list scrolls
+		scale = 0.95
+		width = math.min(560, (viewportSize.X - 24) / scale)
+	end
+	uiScale.Scale = scale
+	panel.Size = UDim2.fromOffset(width, math.min(PANEL_HEIGHT, (screenGui.AbsoluteSize.Y - 12) / scale))
 end
 
 local function bindCamera()
@@ -32251,6 +32289,7 @@ local function bindCamera()
 end
 
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 bindCamera()
 
 -- State
@@ -32898,6 +32937,7 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "MapGui"
 screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 3
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- else the land hides behind the large map
 screenGui.Enabled = false
 screenGui.Parent = playerGui
 
@@ -33251,6 +33291,15 @@ local function updateScale()
 	local scale = math.clamp(math.min(viewport.X / 880, viewport.Y / 520), 0.5, 1)
 	smallUIScale.Scale = scale
 	largeUIScale.Scale = scale
+	largeMapFrame.Position = UDim2.fromScale(0.5, 0.5)
+	if viewport.Y < 500 then
+		-- A phone: as large as the screen allows, also behind the Roblox top bar, and a close button for a finger
+		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
+		smallUIScale.Scale = 0.75
+		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
+	end
+	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
+	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
 
 local viewportConn: RBXScriptConnection? = nil
@@ -33267,6 +33316,7 @@ local function hookCamera()
 end
 
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 hookCamera()
 
 -- State & update loop
@@ -33574,6 +33624,7 @@ end)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -33776,12 +33827,16 @@ uiScale.Parent = root
 local function updateScale()
 	local size = screenGui.AbsoluteSize
 	local s = math.clamp(math.min(size.X / 880, size.Y / 480), 0.65, 1.35)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		s = math.clamp(math.min(size.X / 790, size.Y / 390), 0.75, 1.35) -- the same as the HUD
+	end
 	uiScale.Scale = s
 	root.Size = UDim2.fromScale(1 / s, 1 / s)
 end
 
 updateScale()
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateScale)
 
 -- Top-right HUD panel (204 x 60 before scaling, right 10 px, top 8 px)
 local hudPanel = Instance.new("Frame")
@@ -35464,13 +35519,14 @@ local touchLayout = Instance.new("UIListLayout")
 touchLayout.FillDirection = Enum.FillDirection.Horizontal
 touchLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 touchLayout.Padding = UDim.new(0, 8)
+touchLayout.SortOrder = Enum.SortOrder.LayoutOrder
 touchLayout.Parent = touchRow
 
 local function makeTouchButton(label: string, order: number, strokeColor: Color3): (TextButton, UIStroke)
 	local btn = Instance.new("TextButton")
 	btn.Name = label
 	btn.LayoutOrder = order
-	btn.Size = UDim2.fromOffset(96, 48)
+	btn.Size = UDim2.fromOffset(82, 50)
 	btn.BackgroundColor3 = COLOR_CARD
 	btn.BackgroundTransparency = 0.1
 	btn.Font = FONT_BODY
@@ -35483,7 +35539,12 @@ end
 
 local turnBtn = makeTouchButton("Turn", 1, COLOR_BORDER)
 local placeBtn, placeStroke = makeTouchButton("Place", 2, COLOR_EMBER)
-local stopBtn = makeTouchButton("Stop", 3, COLOR_BORDER)
+local nextBtn = makeTouchButton("Next", 3, COLOR_BORDER)
+local stopBtn = makeTouchButton("Stop", 4, COLOR_BORDER)
+local buildBtn = makeTouchButton("Build", 5, COLOR_EMBER)
+buildBtn.AnchorPoint = Vector2.new(1, 1)
+buildBtn.Visible = false
+buildBtn.Parent = gui -- on its own, left of the HUD's bottom bar
 
 local chipsFrame = Instance.new("Frame")
 chipsFrame.Name = "Chips"
@@ -35510,10 +35571,24 @@ takeDownBox.LineThickness = 0.06
 takeDownBox.Parent = ghostFolder
 
 local viewportConn: RBXScriptConnection? = nil
+local function isPhone(): boolean
+	return gui.AbsoluteSize.Y < 500 and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	local height = camera and camera.ViewportSize.Y or 720
 	uiScale.Scale = math.clamp(height / 720, 0.75, 1.15)
+	local phone = isPhone()
+	root.Size = UDim2.fromOffset(phone and 360 or 620, 0)
+	chipsFrame.Size = UDim2.fromOffset(phone and 360 or 620, 0)
+	if phone then
+		uiScale.Scale = 0.9
+	end
+	local area = gui.AbsoluteSize
+	local hud = math.clamp(math.min(area.X / 790, area.Y / 390), 0.75, 1.35) -- the HUD's scale with touch
+	buildBtn.Position = UDim2.new(0.5, -math.ceil(158 * hud + 8), 1, -math.ceil(8 * hud))
+	buildBtn.Size = UDim2.fromOffset(math.ceil(84 * hud), math.ceil(78 * hud))
 end
 
 local function bindCameraScale()
@@ -35529,6 +35604,7 @@ local function bindCameraScale()
 end
 
 bindCameraScale()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCameraScale)
 
 local function refreshStatusUi()
@@ -35536,7 +35612,13 @@ local function refreshStatusUi()
 	local isTouch = device == Enum.PreferredInput.Touch
 	local owned = getOwnedIds()
 
-	touchRow.Visible = activeId ~= nil and isTouch
+	-- With touch the pieces wait behind one Build button, so they never cover the character
+	touchRow.Visible = isTouch and activeId ~= nil
+	-- On a phone the HUD's bottom bar makes room while building
+	root.Position = UDim2.new(0.5, 0, 1, not isPhone() and -134 or activeId and -8 or -96)
+	chipsFrame.Visible = not isTouch and #owned > 0
+	nextBtn.Visible = #owned > 1
+	buildBtn.Visible = isTouch and activeId == nil and #owned > 0 and canBuild()
 	placeBtn.TextColor3 = lastOk and COLOR_TEXT or COLOR_DIM
 	placeStroke.Color = lastOk and COLOR_EMBER or COLOR_BORDER
 
@@ -35546,7 +35628,10 @@ local function refreshStatusUi()
 			statusLabel.TextColor3 = COLOR_BAD
 			statusLabel.Visible = true
 		elseif isTouch then
-			statusLabel.Visible = false
+			local recipe = recipeById[activeId]
+			statusLabel.Text = (recipe and recipe.Name or activeId) .. " x" .. getKitCount(activeId)
+			statusLabel.TextColor3 = COLOR_TEXT
+			statusLabel.Visible = true
 		elseif device == Enum.PreferredInput.Gamepad then
 			statusLabel.Text = "R2 place   L2 turn   R1 next   B stop"
 			statusLabel.TextColor3 = COLOR_TEXT
@@ -35598,7 +35683,6 @@ local function refreshChips()
 	table.clear(chipButtons)
 
 	local owned = getOwnedIds()
-	chipsFrame.Visible = #owned > 0
 	for index, id in owned do
 		local recipe = recipeById[id]
 		local count = getKitCount(id)
@@ -35987,6 +36071,8 @@ buildingContext.Parent = ReplicatedStorage
 turnBtn.Activated:Connect(turnPiece)
 placeBtn.Activated:Connect(placePiece)
 stopBtn.Activated:Connect(stopBuilding)
+nextBtn.Activated:Connect(cycleOrStart)
+buildBtn.Activated:Connect(cycleOrStart)
 takeDownBtn.Activated:Connect(function()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		performTakeDown()
@@ -36027,7 +36113,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, triggeringPlayer
 	end
 end)
 
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshStatusUi)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	updateScale()
+	refreshStatusUi()
+end)
 
 refreshUi()
 

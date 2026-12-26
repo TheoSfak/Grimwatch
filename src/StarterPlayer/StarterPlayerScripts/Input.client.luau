@@ -155,12 +155,32 @@ task.spawn(function()
 	end
 end)
 
--- The HUD's touch Swing button fires the remote itself, so only add the animation
+-- The HUD's touch Swing button: a tap swings once, a finger that stays on it keeps swinging
 task.spawn(function()
 	local function watch(object)
-		if object:IsA("TextButton") and object.Text == "Swing" then
-			object.Activated:Connect(playSwing)
+		if not object:IsA("TextButton") or object.Text ~= "Swing" then
+			return
 		end
+		local finger = nil
+		object.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if finger or (kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1) then
+				return
+			end
+			finger = input
+			while finger == input and input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel do
+				swing()
+				task.wait(0.05)
+			end
+			if finger == input then
+				finger = nil
+			end
+		end)
+		object.InputEnded:Connect(function(input)
+			if input == finger then
+				finger = nil
+			end
+		end)
 	end
 	playerGui.DescendantAdded:Connect(watch)
 	for _, object in playerGui:GetDescendants() do

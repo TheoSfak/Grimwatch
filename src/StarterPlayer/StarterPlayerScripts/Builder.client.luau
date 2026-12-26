@@ -232,13 +232,14 @@ local touchLayout = Instance.new("UIListLayout")
 touchLayout.FillDirection = Enum.FillDirection.Horizontal
 touchLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 touchLayout.Padding = UDim.new(0, 8)
+touchLayout.SortOrder = Enum.SortOrder.LayoutOrder
 touchLayout.Parent = touchRow
 
 local function makeTouchButton(label: string, order: number, strokeColor: Color3): (TextButton, UIStroke)
 	local btn = Instance.new("TextButton")
 	btn.Name = label
 	btn.LayoutOrder = order
-	btn.Size = UDim2.fromOffset(96, 48)
+	btn.Size = UDim2.fromOffset(82, 50)
 	btn.BackgroundColor3 = COLOR_CARD
 	btn.BackgroundTransparency = 0.1
 	btn.Font = FONT_BODY
@@ -251,7 +252,12 @@ end
 
 local turnBtn = makeTouchButton("Turn", 1, COLOR_BORDER)
 local placeBtn, placeStroke = makeTouchButton("Place", 2, COLOR_EMBER)
-local stopBtn = makeTouchButton("Stop", 3, COLOR_BORDER)
+local nextBtn = makeTouchButton("Next", 3, COLOR_BORDER)
+local stopBtn = makeTouchButton("Stop", 4, COLOR_BORDER)
+local buildBtn = makeTouchButton("Build", 5, COLOR_EMBER)
+buildBtn.AnchorPoint = Vector2.new(1, 1)
+buildBtn.Visible = false
+buildBtn.Parent = gui -- on its own, left of the HUD's bottom bar
 
 local chipsFrame = Instance.new("Frame")
 chipsFrame.Name = "Chips"
@@ -278,10 +284,24 @@ takeDownBox.LineThickness = 0.06
 takeDownBox.Parent = ghostFolder
 
 local viewportConn: RBXScriptConnection? = nil
+local function isPhone(): boolean
+	return gui.AbsoluteSize.Y < 500 and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	local height = camera and camera.ViewportSize.Y or 720
 	uiScale.Scale = math.clamp(height / 720, 0.75, 1.15)
+	local phone = isPhone()
+	root.Size = UDim2.fromOffset(phone and 360 or 620, 0)
+	chipsFrame.Size = UDim2.fromOffset(phone and 360 or 620, 0)
+	if phone then
+		uiScale.Scale = 0.9
+	end
+	local area = gui.AbsoluteSize
+	local hud = math.clamp(math.min(area.X / 790, area.Y / 390), 0.75, 1.35) -- the HUD's scale with touch
+	buildBtn.Position = UDim2.new(0.5, -math.ceil(158 * hud + 8), 1, -math.ceil(8 * hud))
+	buildBtn.Size = UDim2.fromOffset(math.ceil(84 * hud), math.ceil(78 * hud))
 end
 
 local function bindCameraScale()
@@ -297,6 +317,7 @@ local function bindCameraScale()
 end
 
 bindCameraScale()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCameraScale)
 
 local function refreshStatusUi()
@@ -304,7 +325,13 @@ local function refreshStatusUi()
 	local isTouch = device == Enum.PreferredInput.Touch
 	local owned = getOwnedIds()
 
-	touchRow.Visible = activeId ~= nil and isTouch
+	-- With touch the pieces wait behind one Build button, so they never cover the character
+	touchRow.Visible = isTouch and activeId ~= nil
+	-- On a phone the HUD's bottom bar makes room while building
+	root.Position = UDim2.new(0.5, 0, 1, not isPhone() and -134 or activeId and -8 or -96)
+	chipsFrame.Visible = not isTouch and #owned > 0
+	nextBtn.Visible = #owned > 1
+	buildBtn.Visible = isTouch and activeId == nil and #owned > 0 and canBuild()
 	placeBtn.TextColor3 = lastOk and COLOR_TEXT or COLOR_DIM
 	placeStroke.Color = lastOk and COLOR_EMBER or COLOR_BORDER
 
@@ -314,7 +341,10 @@ local function refreshStatusUi()
 			statusLabel.TextColor3 = COLOR_BAD
 			statusLabel.Visible = true
 		elseif isTouch then
-			statusLabel.Visible = false
+			local recipe = recipeById[activeId]
+			statusLabel.Text = (recipe and recipe.Name or activeId) .. " x" .. getKitCount(activeId)
+			statusLabel.TextColor3 = COLOR_TEXT
+			statusLabel.Visible = true
 		elseif device == Enum.PreferredInput.Gamepad then
 			statusLabel.Text = "R2 place   L2 turn   R1 next   B stop"
 			statusLabel.TextColor3 = COLOR_TEXT
@@ -366,7 +396,6 @@ local function refreshChips()
 	table.clear(chipButtons)
 
 	local owned = getOwnedIds()
-	chipsFrame.Visible = #owned > 0
 	for index, id in owned do
 		local recipe = recipeById[id]
 		local count = getKitCount(id)
@@ -755,6 +784,8 @@ buildingContext.Parent = ReplicatedStorage
 turnBtn.Activated:Connect(turnPiece)
 placeBtn.Activated:Connect(placePiece)
 stopBtn.Activated:Connect(stopBuilding)
+nextBtn.Activated:Connect(cycleOrStart)
+buildBtn.Activated:Connect(cycleOrStart)
 takeDownBtn.Activated:Connect(function()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		performTakeDown()
@@ -795,7 +826,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, triggeringPlayer
 	end
 end)
 
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshStatusUi)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	updateScale()
+	refreshStatusUi()
+end)
 
 refreshUi()
 

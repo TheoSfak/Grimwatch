@@ -153,6 +153,7 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "MapGui"
 screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 3
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- else the land hides behind the large map
 screenGui.Enabled = false
 screenGui.Parent = playerGui
 
@@ -506,6 +507,15 @@ local function updateScale()
 	local scale = math.clamp(math.min(viewport.X / 880, viewport.Y / 520), 0.5, 1)
 	smallUIScale.Scale = scale
 	largeUIScale.Scale = scale
+	largeMapFrame.Position = UDim2.fromScale(0.5, 0.5)
+	if viewport.Y < 500 then
+		-- A phone: as large as the screen allows, also behind the Roblox top bar, and a close button for a finger
+		largeMapFrame.Position = UDim2.new(0.5, 0, 0.5, 5 - (viewport.Y - screenGui.AbsoluteSize.Y) / 2)
+		smallUIScale.Scale = 0.75
+		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
+	end
+	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
+	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
 
 local viewportConn: RBXScriptConnection? = nil
@@ -522,6 +532,7 @@ local function hookCamera()
 end
 
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 hookCamera()
 
 -- State & update loop

@@ -1,4 +1,4 @@
-# Status: v0.9.0 (2026-12-26)
+# Status: v0.9.1 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -21,6 +21,17 @@ Fixed in v0.3.1:
 - Loot on the ground hid the Revive and Feed prompts. Order is now: fallen friend, then a station you can use, then loot
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
+
+## Phone and tablet (v0.9.1)
+Checked in Studio's device simulator with simulated taps: small phones (Galaxy A16, iPhone 7) and an iPad. **Not on a real phone.**
+- Buttons and text are larger with touch, and Swing keeps swinging while a finger stays on it.
+- Building has one Build button. While building, Turn, Place, Next and Stop take the place of the bottom bar.
+- The craft table and the large map fit the screen, and the map has a close button for a finger.
+- On a tablet the jump button no longer covers Swing and Bandage.
+- Fixed on every device: the large map did not show the open land.
+- A server holds 5 players (was 12), the number the game is balanced for.
+
+How to publish: `docs/05-publish.md`.
 
 ## Balance of a full run (v0.9.0)
 Played by a bot in the real game (`tools/balance/Bot.client.luau`), and by a simulator that uses the bot's speeds.
@@ -113,7 +124,7 @@ Checked alone: crafting and placing all 19 pieces, mouse and keys, the reasons f
 larder, kiln, travelling, running, dawn harvest, spikes and a trap in a raid, a raid against closed gates, raiders breaking in
 to a walled-in player, and that the server refuses wrong orders.
 Checked with 2 simulated players: shared limits, seeing and moving a friend's pieces.
-Not checked: touch, gamepad.
+Not checked: gamepad.
 
 ## A fire that never goes out, and better fighting (v0.7.0)
 **Fire.** It needs no feeding to stay alive. Feeding only fills the bar to the next level, and that never goes down.
