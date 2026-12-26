@@ -5,6 +5,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 

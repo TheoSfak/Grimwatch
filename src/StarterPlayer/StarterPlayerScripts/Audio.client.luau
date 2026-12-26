@@ -166,7 +166,7 @@ for _, object in workspace:GetDescendants() do
 end
 
 local function updateLoops(dt)
-	local night = run:GetAttribute("Phase") == "Night"
+	local night = run:GetAttribute("Phase") == "Night" or run:GetAttribute("Phase") == "Lobby"
 	local goals = {
 		DayLoop = night and 0 or 1,
 		NightLoop = night and 1 or 0.25,

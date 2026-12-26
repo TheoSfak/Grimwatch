@@ -1,8 +1,32 @@
-# Status: v0.10.0 (2026-12-26)
+# Status: v0.11.0 (2026-12-26)
 
-v0.10.0 is **not published yet**: the public game is still v0.9.2.
+v0.11.0 (the lobby) is **not published yet**: the public game is v0.10.0.
 
-Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
+Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
+`StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The lobby (v0.11.0)
+Players no longer land in a run with strangers. Everyone arrives in a camp on the road to Grimwatch, with a great fire, an inn, a market and the keep on its hill.
+Six wagons stand around the fire, and each wagon is a room.
+
+1. Walk into the ring behind a wagon. The first one on is the host and has 40 s to choose how many play: 1 to 5, and "Friends only" if they like.
+2. Others climb on until the seats are taken. A Roblox party of the host counts as friends.
+3. The wagon leaves 5 s after it is full, after 60 s (180 s for friends only), or when the host presses "Go now". Alone it leaves after 3 s.
+4. The riders go together to a reserved server of the same place. Nobody else can enter it. The first run there waits up to 25 s for riders who load slowly.
+5. After a run: stay for the next one, or "Back to the wagons".
+
+If the host gets off, the next rider leads. If Roblox cannot move the riders, they are let off and told so.
+
+**How it works.** One place, two kinds of server. `Mode` decides which one this is: a reserved server is a match, everything else is a lobby.
+`Lobby` has the rules, `LobbyBuilder` the camp (it takes the place of the map, only in lobby servers), `Travel` moves players, `LobbyUi` (by Antigravity) is the screen, `LobbyView` moves the wagons.
+Numbers are in `Config.Lobby`.
+
+**Checked in Studio** with four simulated players: choosing, wrong sizes refused, a wagon that is full, still choosing or for friends only refuses others, getting off, a new host, only the host can leave or change the size, rolling away, and being let off when the journey fails.
+Alone: walking into a ring, falling and coming back, 60 frames per second, and a run in match mode from start to end with the new button.
+
+**Not checked:** the journey itself, there and back. Studio cannot do it from a local file, so it needs the published game. Also phone and gamepad on this screen, more than four players, and a friend getting on a friends-only wagon.
+
+**Before it is published:** the server size on the Creator Dashboard must go from 5 to 30, or a lobby holds only five people. Rooms stay at 5 at most.
 
 ## Real survival (v0.10.0)
 The owner found the game boring, too easy at the start, and could not see items, open the bag or eat. Ideas came from Antigravity too, and it wrote the houses and the bag.

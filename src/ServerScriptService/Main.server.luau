@@ -1,4 +1,5 @@
--- Runs the game: waits for players, then day, night, dawn until the run is won or lost.
+-- In a lobby server this only starts the lobby. In a server that a wagon was sent to, it runs the
+-- game: waits for the riders, then day, night, dawn until the run is won or lost.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +8,12 @@ Players.CharacterAutoLoads = false
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
+
+if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
+	require(modules.Lobby).run()
+	return
+end
+
 local WorldBuilder = require(modules.WorldBuilder)
 WorldBuilder.ensure()
 
@@ -23,6 +30,7 @@ local Children = require(modules.Children)
 local Houses = require(modules.Houses)
 local Wilds = require(modules.Wilds)
 local Structures = require(modules.Structures)
+local Travel = require(modules.Travel)
 
 local STEP = 0.2
 local ready = {}
@@ -77,6 +85,27 @@ Players.PlayerRemoving:Connect(function(player)
 	ready[player] = nil
 	bellVotes[player] = nil
 	Camp.forget(player)
+	Travel.forget(player)
+end)
+
+-- Back to the lobby, from the screen at the end of a run
+local going = {}
+Travel.setup(function(player)
+	going[player] = nil
+	State.notify("The road back is blocked. Try again", "danger", player)
+end)
+State.remotes.Action.OnServerEvent:Connect(function(player, name)
+	if name ~= "ToLobby" or going[player] or State.get("Phase") ~= "Ended" then
+		return
+	end
+	going[player] = true
+	if not Travel.toLobby(player) then
+		going[player] = nil
+		State.notify("The road back is blocked. Try again", "danger", player)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	going[player] = nil
 end)
 
 -- Bell -------------------------------------------------------------------
@@ -302,9 +331,36 @@ end
 Beacon.setup()
 Camp.setup()
 
+local function readyCount()
+	local count = 0
+	for _ in ready do
+		count += 1
+	end
+	return count
+end
+
+-- The riders of one wagon do not all arrive in the same second, so the first run waits for them
+local function waitForRiders()
+	local patience = os.clock() + Config.Lobby.ArriveSeconds
+	while os.clock() < patience do
+		local first = next(ready)
+		local ticket = first and first:GetJoinData().TeleportData
+		local riders = type(ticket) == "table" and tonumber(ticket.Riders) or 1
+		if readyCount() >= riders then
+			return
+		end
+		task.wait(0.25)
+	end
+end
+
+local firstRun = true
 while true do
 	while not next(ready) do
 		task.wait(0.5)
+	end
+	if firstRun then
+		firstRun = false
+		waitForRiders()
 	end
 	startRun()
 	local won = false

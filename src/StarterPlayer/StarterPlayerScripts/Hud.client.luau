@@ -4,6 +4,10 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
@@ -924,7 +928,7 @@ endScreen.Parent = rootFrame
 local endCard, endCardStroke = makePanel(endScreen, {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(380, 160),
+	Size = UDim2.fromOffset(380, 222),
 	StrokeColor = C_EMBER,
 	StrokeThickness = 1.5,
 })
@@ -959,6 +963,29 @@ local endCountdownLbl = makeLabel(endCard, {
 	Position = UDim2.fromOffset(0, 90),
 	Size = UDim2.new(1, 0, 0, 22),
 })
+
+local endLobbyBtn = Instance.new("TextButton")
+endLobbyBtn.Name = "ToLobby"
+endLobbyBtn.Position = UDim2.fromOffset(0, 126)
+endLobbyBtn.Size = UDim2.new(1, 0, 0, 52)
+endLobbyBtn.BackgroundColor3 = C_PANEL_ALT
+endLobbyBtn.Font = FONT_BODY
+endLobbyBtn.Text = "Back to the wagons"
+endLobbyBtn.TextSize = 16
+endLobbyBtn.TextColor3 = C_TEXT
+endLobbyBtn.ZIndex = 52
+addCorner(endLobbyBtn, 8)
+addStroke(endLobbyBtn, C_EMBER, 1)
+endLobbyBtn.Parent = endCard
+endLobbyBtn.Activated:Connect(function()
+	endLobbyBtn.Active = false
+	endLobbyBtn.Text = "On the way..."
+	Remotes:WaitForChild("Action"):FireServer("ToLobby")
+	task.delay(12, function()
+		endLobbyBtn.Active = true
+		endLobbyBtn.Text = "Back to the wagons"
+	end)
+end)
 
 -- State tracking
 local lastVowOffer = 0
@@ -1440,7 +1467,7 @@ RunEndedRemote.OnClientEvent:Connect(function(won, nights, restartAt)
 	endNightsLbl.Text = string.format("Nights survived: %d", nights or 0)
 	endRestartAt = restartAt or 0
 	local rem = endRestartAt > 0 and math.max(0, math.ceil(endRestartAt - workspace:GetServerTimeNow())) or 0
-	endCountdownLbl.Text = string.format("Next run in %ds", rem)
+	endCountdownLbl.Text = string.format("Stay for the next run: %ds", rem)
 	endScreen.Visible = true
 end)
 
@@ -1553,7 +1580,7 @@ task.spawn(function()
 
 		if endScreen.Visible then
 			local endRem = endRestartAt > 0 and math.max(0, math.ceil(endRestartAt - now)) or 0
-			endCountdownLbl.Text = string.format("Next run in %ds", endRem)
+			endCountdownLbl.Text = string.format("Stay for the next run: %ds", endRem)
 		end
 
 		task.wait(0.2)

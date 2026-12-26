@@ -100,7 +100,7 @@ task.spawn(function()
 	local nextTip = began + 4
 	while true do
 		local now = os.clock()
-		local alive = player:GetAttribute("Status") == "Alive" and player.Character ~= nil
+		local alive = (player:GetAttribute("Status") == "Alive" or ReplicatedStorage:GetAttribute("Mode") == "Lobby") and player.Character ~= nil
 		local waitsForDawn = player:GetAttribute("Status") == "Dead" and run:GetAttribute("Phase") == "Night" and now - began > 5
 		if not readyAt and (alive or waitsForDawn) and now - began > 2.6 then
 			readyAt = now
@@ -126,6 +126,11 @@ task.spawn(function()
 	lift.Completed:Wait()
 	gui:Destroy()
 end)
+
+-- The rest belongs to a run
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
 
 -- Big words at dusk and dawn ---------------------------------------------------------------
 

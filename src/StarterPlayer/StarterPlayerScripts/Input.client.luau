@@ -6,6 +6,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
 local player = Players.LocalPlayer

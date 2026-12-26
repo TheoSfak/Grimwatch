@@ -7,6 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
 

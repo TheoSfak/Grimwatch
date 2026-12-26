@@ -9,6 +9,17 @@ Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
 Config.RestartDelay = 15
 
+-- The lobby. Seconds until a wagon leaves in each case
+Config.Lobby = {
+	ChooseSeconds = 40, -- the host has this long to pick a size
+	WaitSeconds = 60, -- waiting for others
+	FriendsSeconds = 180, -- waiting for friends only
+	FullSeconds = 5,
+	AloneSeconds = 3,
+	RollSeconds = 3.4, -- rolling before Roblox moves the riders
+	ArriveSeconds = 25, -- how long the keep waits for riders who load slowly
+}
+
 Config.Beacon = {
 	-- The fire never goes out. Feeding it only makes it grow.
 	-- Each extra player makes every log and coal count this much less, because more hands bring more
