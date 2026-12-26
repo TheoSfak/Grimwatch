@@ -1,0 +1,729 @@
+-- The map: a small round one and a large one (M). Shown once the Map is built. Made by Antigravity.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local runState = ReplicatedStorage:WaitForChild("RunState")
+
+local LAND_COLOR = Color3.fromRGB(104, 92, 66)
+local GLOOM_COLOR = Color3.fromRGB(16, 14, 18)
+local EMBER_COLOR = Color3.fromRGB(240, 142, 52)
+local BORDER_COLOR = Color3.fromRGB(92, 74, 50)
+local TEXT_COLOR = Color3.fromRGB(232, 220, 196)
+local DANGER_COLOR = Color3.fromRGB(200, 52, 44)
+local OWN_MARKER_COLOR = Color3.fromRGB(232, 220, 196)
+
+local SMALL_MAP_SIZE = 132
+local SMALL_MAP_RADIUS_PX = SMALL_MAP_SIZE * 0.5
+local SMALL_RANGE_STUDS = 110
+local SMALL_PX_PER_STUD = SMALL_MAP_RADIUS_PX / SMALL_RANGE_STUDS
+local SMALL_EDGE_CLAMP_PX = SMALL_MAP_RADIUS_PX - 6
+
+local LARGE_MAP_SIZE = 420
+local LARGE_MAP_RADIUS_PX = LARGE_MAP_SIZE * 0.5
+local LARGE_MAX_RADIUS_STUDS = 380
+local LARGE_PX_PER_STUD = LARGE_MAP_RADIUS_PX / LARGE_MAX_RADIUS_STUDS
+
+local UPDATE_INTERVAL = 1 / 15
+
+local LANDMARKS = {
+	{ name = "Watchtower", x = -92, z = -62, isShrine = false },
+	{ name = "Broken Cart", x = 72, z = 86, isShrine = false },
+	{ name = "Old Shrine", x = 130, z = -130, isShrine = true },
+	{ name = "Graveyard", x = -150, z = 140, isShrine = false },
+	{ name = "Fallen Fort", x = 30, z = -285, isShrine = false },
+	{ name = "Raider Camp", x = 275, z = 60, isShrine = false },
+}
+
+for _, landmark in LANDMARKS do
+	landmark.distFromOrigin = math.sqrt(landmark.x * landmark.x + landmark.z * landmark.z)
+end
+
+local function makeRoundCorner(parent: Instance)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = parent
+	return corner
+end
+
+local function makeStroke(parent: Instance, color: Color3, thickness: number, transparency: number?)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Transparency = transparency or 0
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+local function createArrowMarker(parent: Instance, zIndex: number): Frame
+	local container = Instance.new("Frame")
+	container.Name = "PlayerArrow"
+	container.Size = UDim2.fromOffset(16, 16)
+	container.AnchorPoint = Vector2.new(0.5, 0.5)
+	container.Position = UDim2.fromScale(0.5, 0.5)
+	container.BackgroundTransparency = 1
+	container.ZIndex = zIndex
+	container.Parent = parent
+
+	local function addBar(x: number, y: number, w: number, h: number, rot: number, color: Color3, barZ: number)
+		local bar = Instance.new("Frame")
+		bar.Size = UDim2.fromOffset(w, h)
+		bar.Position = UDim2.fromOffset(x, y)
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Rotation = rot
+		bar.BackgroundColor3 = color
+		bar.BorderSizePixel = 0
+		bar.ZIndex = barZ
+		makeRoundCorner(bar)
+		bar.Parent = container
+	end
+
+	-- Dark outline bars behind the marker for contrast against the light circle
+	addBar(5, 8, 5, 12, 30, GLOOM_COLOR, zIndex)
+	addBar(11, 8, 5, 12, -30, GLOOM_COLOR, zIndex)
+	addBar(8, 8, 5, 11, 0, GLOOM_COLOR, zIndex)
+
+	addBar(5, 8, 3, 10, 30, OWN_MARKER_COLOR, zIndex + 1)
+	addBar(11, 8, 3, 10, -30, OWN_MARKER_COLOR, zIndex + 1)
+	addBar(8, 8, 3, 9, 0, OWN_MARKER_COLOR, zIndex + 1)
+
+	return container
+end
+
+local function createDot(parent: Instance, name: string, sizePx: number, color: Color3, zIndex: number): Frame
+	local dot = Instance.new("Frame")
+	dot.Name = name
+	dot.Size = UDim2.fromOffset(sizePx, sizePx)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundColor3 = color
+	dot.BorderSizePixel = 0
+	dot.ZIndex = zIndex
+	makeRoundCorner(dot)
+	makeStroke(dot, GLOOM_COLOR, 1)
+	dot.Parent = parent
+	return dot
+end
+
+local function createLabel(parent: Instance, text: string, font: Enum.Font, textSize: number, color: Color3, zIndex: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.Size = UDim2.fromOffset(0, 0)
+	label.Font = font
+	label.TextSize = textSize
+	label.TextColor3 = color
+	label.TextStrokeColor3 = GLOOM_COLOR
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.ZIndex = zIndex
+	label.Parent = parent
+	return label
+end
+
+-- ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MapGui"
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 3
+screenGui.Enabled = false
+screenGui.Parent = playerGui
+
+-- Small Map
+local smallMapFrame = Instance.new("Frame")
+smallMapFrame.Name = "SmallMap"
+smallMapFrame.Size = UDim2.fromOffset(SMALL_MAP_SIZE, SMALL_MAP_SIZE)
+smallMapFrame.Position = UDim2.new(0, 14, 0.45, 0)
+smallMapFrame.AnchorPoint = Vector2.new(0, 0.5)
+smallMapFrame.BackgroundColor3 = GLOOM_COLOR
+smallMapFrame.BorderSizePixel = 0
+makeRoundCorner(smallMapFrame).CornerRadius = UDim.new(0, 6)
+makeStroke(smallMapFrame, BORDER_COLOR, 2)
+smallMapFrame.Parent = screenGui
+
+local smallUIScale = Instance.new("UIScale")
+smallUIScale.Parent = smallMapFrame
+
+-- A plain frame: it clips on every device, a CanvasGroup did not
+local smallCanvas = Instance.new("Frame")
+smallCanvas.ClipsDescendants = true
+smallCanvas.Name = "MapCanvas"
+smallCanvas.Size = UDim2.fromScale(1, 1)
+smallCanvas.BackgroundColor3 = GLOOM_COLOR
+smallCanvas.BorderSizePixel = 0
+makeRoundCorner(smallCanvas).CornerRadius = UDim.new(0, 6)
+smallCanvas.Parent = smallMapFrame
+
+local smallLandCircle = Instance.new("Frame")
+smallLandCircle.Name = "OpenLand"
+smallLandCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+smallLandCircle.BackgroundColor3 = LAND_COLOR
+smallLandCircle.BorderSizePixel = 0
+smallLandCircle.ZIndex = 1
+makeRoundCorner(smallLandCircle)
+makeStroke(smallLandCircle, BORDER_COLOR, 1.5)
+smallLandCircle.Parent = smallCanvas
+
+local smallLightCircle = Instance.new("Frame")
+smallLightCircle.Name = "LightCircle"
+smallLightCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+smallLightCircle.BackgroundColor3 = EMBER_COLOR
+smallLightCircle.BackgroundTransparency = 0.75
+smallLightCircle.BorderSizePixel = 0
+smallLightCircle.ZIndex = 2
+makeRoundCorner(smallLightCircle)
+makeStroke(smallLightCircle, EMBER_COLOR, 1)
+smallLightCircle.Parent = smallCanvas
+
+local smallBeaconDot = createDot(smallCanvas, "Beacon", 9, EMBER_COLOR, 4)
+local smallPlayerArrow = createArrowMarker(smallCanvas, 6)
+
+local smallTapButton = Instance.new("TextButton")
+smallTapButton.Name = "OpenLargeMapButton"
+smallTapButton.Size = UDim2.fromScale(1, 1)
+smallTapButton.BackgroundTransparency = 1
+smallTapButton.Text = ""
+smallTapButton.AutoButtonColor = false
+smallTapButton.ZIndex = 10
+smallTapButton.Parent = smallMapFrame
+
+-- Large Map
+local largeMapFrame = Instance.new("Frame")
+largeMapFrame.Name = "LargeMap"
+largeMapFrame.Size = UDim2.fromOffset(LARGE_MAP_SIZE, LARGE_MAP_SIZE)
+largeMapFrame.Position = UDim2.fromScale(0.5, 0.5)
+largeMapFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+largeMapFrame.BackgroundTransparency = 1
+largeMapFrame.Visible = false
+largeMapFrame.Parent = screenGui
+
+local largeUIScale = Instance.new("UIScale")
+largeUIScale.Parent = largeMapFrame
+
+local largeBorderFrame = Instance.new("Frame")
+largeBorderFrame.Name = "MapRing"
+largeBorderFrame.Size = UDim2.fromScale(1, 1)
+largeBorderFrame.BackgroundColor3 = GLOOM_COLOR
+largeBorderFrame.BorderSizePixel = 0
+largeBorderFrame.ZIndex = 1
+makeRoundCorner(largeBorderFrame)
+makeStroke(largeBorderFrame, BORDER_COLOR, 3)
+largeBorderFrame.Parent = largeMapFrame
+
+local largeCanvas = Instance.new("CanvasGroup")
+largeCanvas.Name = "MapCanvas"
+largeCanvas.Size = UDim2.fromScale(1, 1)
+largeCanvas.BackgroundColor3 = GLOOM_COLOR
+largeCanvas.BorderSizePixel = 0
+largeCanvas.ZIndex = 2
+makeRoundCorner(largeCanvas)
+largeCanvas.Parent = largeMapFrame
+
+local largeLandCircle = Instance.new("Frame")
+largeLandCircle.Name = "OpenLand"
+largeLandCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+largeLandCircle.Position = UDim2.fromScale(0.5, 0.5)
+largeLandCircle.BackgroundColor3 = LAND_COLOR
+largeLandCircle.BorderSizePixel = 0
+largeLandCircle.ZIndex = 1
+makeRoundCorner(largeLandCircle)
+makeStroke(largeLandCircle, BORDER_COLOR, 1.5)
+largeLandCircle.Parent = largeCanvas
+
+local largeLightCircle = Instance.new("Frame")
+largeLightCircle.Name = "LightCircle"
+largeLightCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+largeLightCircle.Position = UDim2.fromScale(0.5, 0.5)
+largeLightCircle.BackgroundColor3 = EMBER_COLOR
+largeLightCircle.BackgroundTransparency = 0.75
+largeLightCircle.BorderSizePixel = 0
+largeLightCircle.ZIndex = 2
+makeRoundCorner(largeLightCircle)
+makeStroke(largeLightCircle, EMBER_COLOR, 1)
+largeLightCircle.Parent = largeCanvas
+
+local largeBeaconDot = createDot(largeCanvas, "Beacon", 10, EMBER_COLOR, 4)
+largeBeaconDot.Position = UDim2.fromScale(0.5, 0.5)
+
+local largeTitleBanner = Instance.new("Frame")
+largeTitleBanner.Name = "TitleBanner"
+largeTitleBanner.Size = UDim2.fromOffset(92, 26)
+largeTitleBanner.Position = UDim2.new(0.5, 0, 0, 2)
+largeTitleBanner.AnchorPoint = Vector2.new(0.5, 0.5)
+largeTitleBanner.BackgroundColor3 = GLOOM_COLOR
+largeTitleBanner.BorderSizePixel = 0
+largeTitleBanner.ZIndex = 8
+makeRoundCorner(largeTitleBanner)
+makeStroke(largeTitleBanner, BORDER_COLOR, 2)
+largeTitleBanner.Parent = largeMapFrame
+
+local largeTitleLabel = createLabel(largeTitleBanner, "MAP", Enum.Font.Fondamento, 18, TEXT_COLOR, 9)
+largeTitleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+largeTitleLabel.Position = UDim2.fromScale(0.5, 0.5)
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Size = UDim2.fromOffset(32, 32)
+closeButton.Position = UDim2.new(1, -12, 0, 12)
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.BackgroundColor3 = GLOOM_COLOR
+closeButton.BorderSizePixel = 0
+closeButton.Font = Enum.Font.Fondamento
+closeButton.TextSize = 18
+closeButton.TextColor3 = TEXT_COLOR
+closeButton.Text = "X"
+closeButton.ZIndex = 10
+makeRoundCorner(closeButton)
+makeStroke(closeButton, BORDER_COLOR, 2)
+closeButton.Parent = largeMapFrame
+
+-- Static landmark marker pools (created once)
+type LandmarkMarker = {
+	data: { name: string, x: number, z: number, isShrine: boolean, distFromOrigin: number },
+	smallDot: Frame,
+	smallQuestion: TextLabel?,
+	largeDot: Frame,
+	largeName: TextLabel,
+	largeQuestion: TextLabel?,
+}
+
+local landmarkMarkers: { LandmarkMarker } = {}
+for _, landmark in LANDMARKS do
+	local smallDot = createDot(smallCanvas, "Landmark_" .. landmark.name, 6, TEXT_COLOR, 3)
+	local smallQuestion: TextLabel? = nil
+	if landmark.isShrine then
+		local q = createLabel(smallDot, "?", Enum.Font.Fondamento, 14, EMBER_COLOR, 4)
+		q.AnchorPoint = Vector2.new(0.5, 1)
+		q.Position = UDim2.new(0.5, 0, 0, -1)
+		q.Visible = false
+		smallQuestion = q
+	end
+
+	local largeDot = createDot(largeCanvas, "Landmark_" .. landmark.name, 8, TEXT_COLOR, 3)
+	local px = landmark.x * LARGE_PX_PER_STUD
+	local pz = landmark.z * LARGE_PX_PER_STUD
+	largeDot.Position = UDim2.new(0.5, px, 0.5, pz)
+
+	local largeName = createLabel(largeDot, landmark.name, Enum.Font.GothamMedium, 11, TEXT_COLOR, 4)
+	largeName.AnchorPoint = Vector2.new(0.5, 0)
+	largeName.Position = UDim2.new(0.5, 0, 1, 2)
+
+	local largeQuestion: TextLabel? = nil
+	if landmark.isShrine then
+		local q = createLabel(largeDot, "?", Enum.Font.Fondamento, 16, EMBER_COLOR, 5)
+		q.AnchorPoint = Vector2.new(0.5, 1)
+		q.Position = UDim2.new(0.5, 0, 0, -1)
+		q.Visible = false
+		largeQuestion = q
+	end
+
+	table.insert(landmarkMarkers, {
+		data = landmark,
+		smallDot = smallDot,
+		smallQuestion = smallQuestion,
+		largeDot = largeDot,
+		largeName = largeName,
+		largeQuestion = largeQuestion,
+	})
+end
+
+-- Player marker pool (created on PlayerAdded, removed on PlayerRemoving)
+type PlayerMarker = {
+	smallDot: Frame?,
+	smallLabel: TextLabel?,
+	largeDot: Frame?,
+	largeArrow: Frame?,
+	largeLabel: TextLabel,
+}
+
+local playerMarkers: { [Player]: PlayerMarker } = {}
+
+local function addPlayerMarker(player: Player)
+	if playerMarkers[player] then
+		return
+	end
+
+	local isSelf = (player == localPlayer)
+	local smallDot: Frame? = nil
+	local smallLabel: TextLabel? = nil
+	if not isSelf then
+		local sDot = createDot(smallCanvas, "Player_" .. player.Name, 8, TEXT_COLOR, 5)
+		local sLabel = createLabel(sDot, player.Name, Enum.Font.GothamMedium, 10, TEXT_COLOR, 6)
+		sDot.Visible = false
+		smallDot = sDot
+		smallLabel = sLabel
+	end
+
+	local largeDot: Frame? = nil
+	local largeArrow: Frame? = nil
+	local largeLabel: TextLabel
+	if isSelf then
+		local arrow = createArrowMarker(largeCanvas, 6)
+		arrow.Visible = false
+		largeArrow = arrow
+		largeLabel = createLabel(arrow, "", Enum.Font.GothamMedium, 11, OWN_MARKER_COLOR, 7)
+	else
+		local lDot = createDot(largeCanvas, "Player_" .. player.Name, 8, TEXT_COLOR, 5)
+		lDot.Visible = false
+		largeDot = lDot
+		largeLabel = createLabel(lDot, player.Name, Enum.Font.GothamMedium, 11, TEXT_COLOR, 6)
+	end
+	largeLabel.AnchorPoint = Vector2.new(0.5, 1)
+	largeLabel.Position = UDim2.new(0.5, 0, 0, -2)
+
+	playerMarkers[player] = {
+		smallDot = smallDot,
+		smallLabel = smallLabel,
+		largeDot = largeDot,
+		largeArrow = largeArrow,
+		largeLabel = largeLabel,
+	}
+end
+
+local function removePlayerMarker(player: Player)
+	local marker = playerMarkers[player]
+	if not marker then
+		return
+	end
+	if marker.smallDot then
+		marker.smallDot:Destroy()
+	end
+	if marker.largeDot then
+		marker.largeDot:Destroy()
+	end
+	if marker.largeArrow then
+		marker.largeArrow:Destroy()
+	end
+	playerMarkers[player] = nil
+end
+
+for _, player in Players:GetPlayers() do
+	addPlayerMarker(player)
+end
+Players.PlayerAdded:Connect(addPlayerMarker)
+Players.PlayerRemoving:Connect(removePlayerMarker)
+
+-- InputContext (M key) under the script
+local inputContext = Instance.new("InputContext")
+inputContext.Name = "MapInputContext"
+inputContext.Enabled = false
+inputContext.Parent = script
+
+local toggleAction = Instance.new("InputAction")
+toggleAction.Name = "ToggleMap"
+toggleAction.Type = Enum.InputActionType.Bool
+toggleAction.Parent = inputContext
+
+local toggleBinding = Instance.new("InputBinding")
+toggleBinding.Name = "ToggleMapKey"
+toggleBinding.KeyCode = Enum.KeyCode.M
+toggleBinding.Parent = toggleAction
+
+-- Helpers
+local function getNumberAttribute(instance: Instance, name: string, fallback: number): number
+	local value = instance:GetAttribute(name)
+	if typeof(value) == "number" then
+		return value
+	end
+	return fallback
+end
+
+local function getCharacterRoot(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	if character.PrimaryPart then
+		return character.PrimaryPart
+	end
+	return nil
+end
+
+local function getLookAngleDegrees(root: BasePart, previousAngle: number): number
+	local look = root.CFrame.LookVector
+	if look.X * look.X + look.Z * look.Z > 1e-6 then
+		return math.deg(math.atan2(look.X, -look.Z))
+	end
+	return previousAngle
+end
+
+local function updateScale()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local viewport = camera.ViewportSize
+	if viewport.X <= 0 or viewport.Y <= 0 then
+		return
+	end
+	local scale = math.clamp(math.min(viewport.X / 880, viewport.Y / 520), 0.5, 1)
+	smallUIScale.Scale = scale
+	largeUIScale.Scale = scale
+end
+
+local viewportConn: RBXScriptConnection? = nil
+local function hookCamera()
+	if viewportConn then
+		viewportConn:Disconnect()
+		viewportConn = nil
+	end
+	local camera = Workspace.CurrentCamera
+	if camera then
+		viewportConn = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+	updateScale()
+end
+
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCamera)
+hookCamera()
+
+-- State & update loop
+local isBuilt = false
+local largeOpen = false
+local lastCenterX = 0
+local lastCenterZ = 0
+local lastPlayerAngle = 0
+local elapsed = 0
+
+local function positionSmallTeammateLabel(label: TextLabel, px: number, py: number)
+	local anchorX = 0.5
+	if px > 28 then
+		anchorX = 1
+	elseif px < -28 then
+		anchorX = 0
+	end
+	if py < -34 then
+		label.AnchorPoint = Vector2.new(anchorX, 0)
+		label.Position = UDim2.new(0.5, 0, 1, 2)
+	else
+		label.AnchorPoint = Vector2.new(anchorX, 1)
+		label.Position = UDim2.new(0.5, 0, 0, -2)
+	end
+end
+
+local function updateMap()
+	if not isBuilt then
+		return
+	end
+
+	local worldRadius = math.max(0, getNumberAttribute(runState, "WorldRadius", 0))
+	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
+	local beaconFuel = getNumberAttribute(runState, "BeaconFuel", 0)
+	local lightOn = beaconFuel > 0 and safeRadius > 0
+	local squireLost = (runState:GetAttribute("Squire") == "Lost")
+
+	local localRoot = getCharacterRoot(localPlayer)
+	if localRoot then
+		local pos = localRoot.Position
+		lastCenterX = pos.X
+		lastCenterZ = pos.Z
+		lastPlayerAngle = getLookAngleDegrees(localRoot, lastPlayerAngle)
+		smallPlayerArrow.Visible = true
+		smallPlayerArrow.Rotation = lastPlayerAngle
+	else
+		smallPlayerArrow.Visible = false
+	end
+
+	-- Small map: Beacon, open land, light circle (origin = 0, 0)
+	local beaconOffsetX = -lastCenterX
+	local beaconOffsetZ = -lastCenterZ
+	local beaconPxX = beaconOffsetX * SMALL_PX_PER_STUD
+	local beaconPxZ = beaconOffsetZ * SMALL_PX_PER_STUD
+
+	if worldRadius > 0 then
+		local landDiameter = 2 * worldRadius * SMALL_PX_PER_STUD
+		smallLandCircle.Size = UDim2.fromOffset(landDiameter, landDiameter)
+		smallLandCircle.Position = UDim2.new(0.5, beaconPxX, 0.5, beaconPxZ)
+		smallLandCircle.Visible = true
+	else
+		smallLandCircle.Visible = false
+	end
+
+	if lightOn then
+		local lightDiameter = 2 * safeRadius * SMALL_PX_PER_STUD
+		smallLightCircle.Size = UDim2.fromOffset(lightDiameter, lightDiameter)
+		smallLightCircle.Position = UDim2.new(0.5, beaconPxX, 0.5, beaconPxZ)
+		smallLightCircle.Visible = true
+	else
+		smallLightCircle.Visible = false
+	end
+
+	local beaconDist = math.sqrt(beaconOffsetX * beaconOffsetX + beaconOffsetZ * beaconOffsetZ)
+	if beaconDist > SMALL_RANGE_STUDS and beaconDist > 0 then
+		local scale = SMALL_EDGE_CLAMP_PX / beaconDist
+		smallBeaconDot.Position = UDim2.new(0.5, beaconOffsetX * scale, 0.5, beaconOffsetZ * scale)
+	else
+		smallBeaconDot.Position = UDim2.new(0.5, beaconPxX, 0.5, beaconPxZ)
+	end
+
+	-- Landmarks (small + large when open)
+	for _, entry in landmarkMarkers do
+		local lm = entry.data
+		local insideWorld = lm.distFromOrigin < worldRadius
+		if insideWorld then
+			local dx = lm.x - lastCenterX
+			local dz = lm.z - lastCenterZ
+			local dist = math.sqrt(dx * dx + dz * dz)
+			local inSmallRange = dist <= SMALL_RANGE_STUDS
+			entry.smallDot.Visible = inSmallRange
+			if inSmallRange then
+				entry.smallDot.Position = UDim2.new(0.5, dx * SMALL_PX_PER_STUD, 0.5, dz * SMALL_PX_PER_STUD)
+			end
+			if entry.smallQuestion then
+				entry.smallQuestion.Visible = inSmallRange and squireLost
+			end
+		else
+			entry.smallDot.Visible = false
+			if entry.smallQuestion then
+				entry.smallQuestion.Visible = false
+			end
+		end
+
+		if largeOpen then
+			entry.largeDot.Visible = insideWorld
+			if entry.largeQuestion then
+				entry.largeQuestion.Visible = insideWorld and squireLost
+			end
+		end
+	end
+
+	-- Players (small teammates + large all players when open)
+	for player, marker in playerMarkers do
+		local root = getCharacterRoot(player)
+		local status = player:GetAttribute("Status")
+		local isDowned = (status == "Downed")
+		local color = if isDowned then DANGER_COLOR else TEXT_COLOR
+
+		if marker.smallDot and marker.smallLabel then
+			local validSmallStatus = (status == "Alive" or status == "Downed")
+			if root and validSmallStatus then
+				local pos = root.Position
+				local dx = pos.X - lastCenterX
+				local dz = pos.Z - lastCenterZ
+				local dist = math.sqrt(dx * dx + dz * dz)
+				local px: number
+				local pz: number
+				if dist > SMALL_RANGE_STUDS and dist > 0 then
+					local scale = SMALL_EDGE_CLAMP_PX / dist
+					px = dx * scale
+					pz = dz * scale
+				else
+					px = dx * SMALL_PX_PER_STUD
+					pz = dz * SMALL_PX_PER_STUD
+				end
+				marker.smallDot.BackgroundColor3 = color
+				marker.smallDot.Position = UDim2.new(0.5, px, 0.5, pz)
+				positionSmallTeammateLabel(marker.smallLabel, px, pz)
+				marker.smallDot.Visible = true
+			else
+				marker.smallDot.Visible = false
+			end
+		end
+
+		if largeOpen then
+			if root then
+				local pos = root.Position
+				local lpx = pos.X * LARGE_PX_PER_STUD
+				local lpz = pos.Z * LARGE_PX_PER_STUD
+				if marker.largeArrow then
+					marker.largeArrow.Position = UDim2.new(0.5, lpx, 0.5, lpz)
+					marker.largeArrow.Rotation = getLookAngleDegrees(root, marker.largeArrow.Rotation)
+					marker.largeArrow.Visible = true
+				elseif marker.largeDot then
+					marker.largeDot.BackgroundColor3 = color
+					marker.largeDot.Position = UDim2.new(0.5, lpx, 0.5, lpz)
+					marker.largeDot.Visible = true
+				end
+			else
+				if marker.largeArrow then
+					marker.largeArrow.Visible = false
+				elseif marker.largeDot then
+					marker.largeDot.Visible = false
+				end
+			end
+		end
+	end
+
+	-- Large map circles
+	if largeOpen then
+		if worldRadius > 0 then
+			local largeLandDiameter = 2 * worldRadius * LARGE_PX_PER_STUD
+			largeLandCircle.Size = UDim2.fromOffset(largeLandDiameter, largeLandDiameter)
+			largeLandCircle.Visible = true
+		else
+			largeLandCircle.Visible = false
+		end
+
+		if lightOn then
+			local largeLightDiameter = 2 * safeRadius * LARGE_PX_PER_STUD
+			largeLightCircle.Size = UDim2.fromOffset(largeLightDiameter, largeLightDiameter)
+			largeLightCircle.Visible = true
+		else
+			largeLightCircle.Visible = false
+		end
+	end
+end
+
+local function setLargeMapOpen(open: boolean)
+	if not isBuilt then
+		open = false
+	end
+	largeOpen = open
+	largeMapFrame.Visible = open
+	if open then
+		elapsed = 0
+		updateMap()
+	end
+end
+
+local function refreshBuiltState()
+	local builtAttr = runState:GetAttribute("Built_Map")
+	local built = (typeof(builtAttr) == "number" and builtAttr >= 1)
+	isBuilt = built
+	screenGui.Enabled = built
+	inputContext.Enabled = built
+	if not built then
+		largeOpen = false
+		largeMapFrame.Visible = false
+	else
+		elapsed = 0
+		updateMap()
+	end
+end
+
+smallTapButton.Activated:Connect(function()
+	setLargeMapOpen(not largeOpen)
+end)
+
+closeButton.Activated:Connect(function()
+	setLargeMapOpen(false)
+end)
+
+toggleAction.Pressed:Connect(function()
+	if isBuilt then
+		setLargeMapOpen(not largeOpen)
+	end
+end)
+
+runState:GetAttributeChangedSignal("Built_Map"):Connect(refreshBuiltState)
+refreshBuiltState()
+
+RunService.Heartbeat:Connect(function(dt: number)
+	if not isBuilt then
+		return
+	end
+	elapsed += dt
+	if elapsed < UPDATE_INTERVAL then
+		return
+	end
+	elapsed = 0
+	updateMap()
+end)

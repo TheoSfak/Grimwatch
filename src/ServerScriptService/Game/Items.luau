@@ -30,7 +30,7 @@ floorParams.FilterType = Enum.RaycastFilterType.Include
 floorParams.RespectCanCollide = true
 
 local function floorUnder(x, y, z)
-	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World") }
+	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built") }
 	local hit = workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, -60, 0), floorParams)
 	return hit and hit.Position or Items.groundAt(x, z)
 end
@@ -81,7 +81,38 @@ end
 -- Item id to model scale. The pelt has no model and stays a flat piece of fur.
 local scales = { Log = 1.45, Coal = 1, Iron = 1, RawMeat = Vector3.new(2, 3.4, 1.7), CookedMeat = Vector3.new(2, 3.4, 1.7) }
 
+-- Things without a model: { shape, size, material }
+local plain = {
+	Turnip = { Enum.PartType.Ball, Vector3.new(1.1, 1.1, 1.1), Enum.Material.SmoothPlastic },
+	Sigil = { Enum.PartType.Cylinder, Vector3.new(0.25, 1.2, 1.2), Enum.Material.Neon },
+	Stew = { Enum.PartType.Cylinder, Vector3.new(0.7, 1.4, 1.4), Enum.Material.Wood },
+}
+
 local function shapeFor(id, bottom)
+	local look = plain[id]
+	if look then
+		local part = Instance.new("Part")
+		part.Name = id
+		part.Shape = look[1]
+		part.Size = look[2]
+		part.Material = look[3]
+		part.Color = Config.Items[id].Color
+		part.Anchored = true
+		part.CanCollide = false
+		local round = look[1] == Enum.PartType.Ball
+		part.CFrame = bottom * CFrame.new(0, (round and look[2].Y or look[2].X) / 2, 0) * CFrame.Angles(0, 0, round and 0 or math.pi / 2)
+		if id == "Turnip" then
+			local leaf = Instance.new("Part")
+			leaf.Size = Vector3.new(0.5, 0.8, 0.12)
+			leaf.Color = Color3.fromRGB(88, 140, 66)
+			leaf.Anchored = true
+			leaf.CanCollide = false
+			leaf.CanQuery = false
+			leaf.CFrame = part.CFrame * CFrame.new(0, 0.8, 0)
+			leaf.Parent = part
+		end
+		return part
+	end
 	if scales[id] then
 		local part = Models.place(nil, id, bottom, scales[id])
 		part.CanQuery = true

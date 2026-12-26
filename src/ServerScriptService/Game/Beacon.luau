@@ -39,11 +39,14 @@ local function updateLook()
 	model.Coals.Material = lit and Enum.Material.CrackedLava or Enum.Material.Slate
 	model.Coals.Color = lit and Color3.fromRGB(226, 92, 30) or Color3.fromRGB(40, 36, 36)
 	fire.Enabled = lit
-	fire.Size = 6 + 12 * ratio
+	-- Every level makes the fire visibly bigger
+	local level = State.get("BeaconLevel")
+	fire.Size = 5 + (7 + 2.5 * level) * ratio
+	fire.Heat = 12 + level * 2
 	glow.Enabled = lit
 	-- Softer by day, so it does not flood the courtyard
-	local strength = State.isNight() and 1 or 0.3
-	glow.Range = 34 + 26 * ratio
+	local strength = State.isNight() and 0.6 or 0.3
+	glow.Range = 30 + (18 + 7 * level) * ratio
 	glow.Brightness = (1.2 + 2.2 * ratio) * strength
 end
 
@@ -134,9 +137,11 @@ local function updateLevel()
 		State.set("BeaconLevel", level)
 		State.set("SafeRadius", levels[level].SafeRadius)
 		State.set("WorldRadius", levels[level].WorldRadius)
-		State.notify("The Beacon grows. The Gloom draws back!", "good")
+		State.notify("The Beacon grows. Its light reaches further!", "good")
 		State.fx("levelUp", flame.Position)
-		table.insert(pendingVows, level - 1)
+		if Config.Vows[level - 1] then
+			table.insert(pendingVows, level - 1)
+		end
 	end
 	State.set("BeaconNextFed", levels[level + 1] and levels[level + 1].Fed or 0)
 end
@@ -149,8 +154,17 @@ local function feed(player)
 	for id, value in Config.Fuel do
 		total += Items.take(player, id, math.huge) * value
 	end
+	-- Meat roasts over the same fire
+	local raw = (Beacon.isLit() or total > 0) and Items.take(player, "RawMeat", math.huge) or 0
+	if raw > 0 then
+		Items.give(player, "CookedMeat", raw)
+		State.notify("Roasted " .. raw .. " meat", "good", player)
+		State.fx("cook", flame.Position)
+	end
 	if total == 0 then
-		State.notify("Bring logs or coal to feed the Beacon", "info", player)
+		if raw == 0 then
+			State.notify("Bring logs or coal to feed the Beacon", "info", player)
+		end
 		return
 	end
 	State.set("BeaconFed", State.get("BeaconFed") + total / teamBurn())
@@ -163,13 +177,17 @@ local function cook(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
-	local raw = Items.take(player, "RawMeat", math.huge)
-	if raw == 0 then
-		State.notify("You have no raw meat", "info", player)
+	local pots = Items.count(player, "Turnip")
+	pots = math.min(pots, Items.count(player, "RawMeat") + Items.count(player, "CookedMeat"))
+	if pots == 0 then
+		State.notify("Stew needs one meat and one turnip", "info", player)
 		return
 	end
-	Items.give(player, "CookedMeat", raw)
-	State.notify("Cooked " .. raw .. " meat", "good", player)
+	Items.take(player, "Turnip", pots)
+	local raw = Items.take(player, "RawMeat", pots)
+	Items.take(player, "CookedMeat", pots - raw)
+	Items.give(player, "Stew", pots)
+	State.notify("Cooked " .. pots .. " stew", "good", player)
 	State.fx("cook", workspace.World.Cauldron.CookCore.Position)
 end
 
@@ -204,8 +222,8 @@ function Beacon.setup()
 	flame = model.Flame
 	glow = flame.Glow
 	fire = flame.Fire
-	prompt(model.Bowl, "Feed", "Beacon", 0.3, feed)
-	prompt(workspace.World.Cauldron.CookCore, "Cook meat", "Cauldron", 0.8, cook)
+	prompt(model.Bowl, "Feed / roast meat", "Beacon", 0.3, feed)
+	prompt(workspace.World.Cauldron.CookCore, "Cook stew", "Cook Pot", 0.8, cook)
 end
 
 function Beacon.reset()

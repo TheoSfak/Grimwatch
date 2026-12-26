@@ -1,5 +1,7 @@
 # Grimwatch: game plan and job split
 
+> The MVP plan. Since v0.5.0 the fire, raids and crafting follow `docs/04-status.md`.
+
 ## Pitch
 You and up to four friends hold a ruined keep. One Beacon keeps the dark out. Gather by day, defend by night, and never let the fire die: the Hollow King is waiting just outside the light.
 

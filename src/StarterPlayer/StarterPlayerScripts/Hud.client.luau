@@ -31,7 +31,7 @@ local C_TRACK = Color3.fromRGB(34, 30, 36)
 local FONT_HEAD = Enum.Font.Fondamento
 local FONT_BODY = Enum.Font.GothamMedium
 
-local ROMAN_LEVELS = { "I", "II", "III" }
+local ROMAN_LEVELS = { "I", "II", "III", "IV", "V", "VI" }
 
 local function getNumberAttr(instance, name, defaultValue)
 	local val = instance:GetAttribute(name)
@@ -329,10 +329,33 @@ local nextLevelTrack, nextLevelFill = makeBar(topBlock, {
 	Visible = false,
 })
 
+-- What feeding the fire is for: "Light 32 > 46" and how much fuel that still takes
+local lightRow = Instance.new("Frame")
+lightRow.BackgroundTransparency = 1
+lightRow.Size = UDim2.new(1, 0, 0, 14)
+lightRow.LayoutOrder = 5
+lightRow.Parent = topBlock
+local lightLabel = makeLabel(lightRow, {
+	Font = FONT_BODY,
+	Text = "",
+	TextSize = 11,
+	TextColor = C_TEXT_DIM,
+	Size = UDim2.fromScale(0.5, 1),
+})
+local feedLabel = makeLabel(lightRow, {
+	Font = FONT_BODY,
+	Text = "",
+	TextSize = 11,
+	TextColor = C_CYAN,
+	XAlign = Enum.TextXAlignment.Right,
+	Size = UDim2.fromScale(0.5, 1),
+	Position = UDim2.fromScale(0.5, 0),
+})
+
 local statusFlagsRow = Instance.new("Frame")
 statusFlagsRow.BackgroundTransparency = 1
 statusFlagsRow.Size = UDim2.new(1, 0, 0, 16)
-statusFlagsRow.LayoutOrder = 5
+statusFlagsRow.LayoutOrder = 6
 statusFlagsRow.Visible = false
 statusFlagsRow.Parent = topBlock
 
@@ -564,6 +587,15 @@ local torchBtn = makeButton(placeRow, {
 	Visible = false,
 })
 
+local trapBtn = makeButton(placeRow, {
+	Text = "Trap x0",
+	Size = UDim2.fromOffset(104, 32),
+	TextSize = 12,
+	StrokeColor = C_EMBER,
+	LayoutOrder = 3,
+	Visible = false,
+})
+
 -- Bottom centre main bar
 local bottomBar = makePanel(bottomCenterStack, {
 	Size = UDim2.new(1, 0, 0, 88),
@@ -781,6 +813,8 @@ local KEY_HINTS = {
 	"B Bandage",
 	"Z Palisade",
 	"X Torch",
+	"C Trap",
+	"M Map",
 }
 for i, hintText in ipairs(KEY_HINTS) do
 	makeLabel(keyHintsPanel, {
@@ -790,200 +824,6 @@ for i, hintText in ipairs(KEY_HINTS) do
 		TextColor = C_TEXT_DIM,
 		LayoutOrder = i,
 	})
-end
-
--- 6: Forge panel
-local forgePanel = makePanel(rootFrame, {
-	Transparency = 0.03,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(440, 324),
-	ZIndex = 20,
-	Visible = false,
-})
-addPadding(forgePanel, 10, 12, 10, 12)
-addGradient(forgePanel, Color3.fromRGB(26, 22, 28), Color3.fromRGB(16, 14, 18), 90)
-
-local forgeHeader = Instance.new("Frame")
-forgeHeader.BackgroundTransparency = 1
-forgeHeader.Size = UDim2.new(1, 0, 0, 28)
-forgeHeader.Parent = forgePanel
-
-makeLabel(forgeHeader, {
-	Font = FONT_HEAD,
-	Text = "The Forge",
-	TextSize = 20,
-	TextColor = C_EMBER,
-	Size = UDim2.new(1, -36, 1, 0),
-})
-
-local forgeCloseBtn = makeButton(forgeHeader, {
-	Text = "X",
-	TextSize = 14,
-	Size = UDim2.fromOffset(28, 28),
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.fromScale(1, 0),
-	StrokeColor = C_BORDER,
-})
-
-local forgeStockLabel = makeLabel(forgePanel, {
-	Font = FONT_BODY,
-	Text = "Stockpile: Log 0  Coal 0  Iron 0  Pelt 0",
-	TextSize = 12,
-	TextColor = C_TEXT_DIM,
-	Position = UDim2.fromOffset(0, 30),
-	Size = UDim2.new(1, 0, 0, 18),
-})
-
-local forgeScroll = Instance.new("ScrollingFrame")
-forgeScroll.BackgroundTransparency = 1
-forgeScroll.BorderSizePixel = 0
-forgeScroll.Position = UDim2.fromOffset(0, 52)
-forgeScroll.Size = UDim2.new(1, 0, 1, -52)
-forgeScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-forgeScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-forgeScroll.ScrollingDirection = Enum.ScrollingDirection.Y
-forgeScroll.ScrollBarThickness = 5
-forgeScroll.ScrollBarImageColor3 = C_BORDER
-forgeScroll.Parent = forgePanel
-
-local forgeScrollLayout = Instance.new("UIListLayout")
-forgeScrollLayout.FillDirection = Enum.FillDirection.Vertical
-forgeScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
-forgeScrollLayout.Padding = UDim.new(0, 6)
-forgeScrollLayout.Parent = forgeScroll
-addPadding(forgeScroll, 2, 6, 4, 2)
-
-local forgeRows = {}
-for idx, recipe in ipairs(Config.Recipes) do
-	local rowPanel = makePanel(forgeScroll, {
-		Color = C_PANEL_ALT,
-		Transparency = 0.08,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = idx,
-	})
-	addPadding(rowPanel, 7, 9, 7, 9)
-
-	local textCol = Instance.new("Frame")
-	textCol.BackgroundTransparency = 1
-	textCol.Size = UDim2.new(1, -82, 0, 0)
-	textCol.AutomaticSize = Enum.AutomaticSize.Y
-	textCol.Parent = rowPanel
-
-	local textColLayout = Instance.new("UIListLayout")
-	textColLayout.FillDirection = Enum.FillDirection.Vertical
-	textColLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	textColLayout.Padding = UDim.new(0, 2)
-	textColLayout.Parent = textCol
-
-	makeLabel(textCol, {
-		Font = FONT_HEAD,
-		Text = recipe.Name,
-		TextSize = 15,
-		Size = UDim2.new(1, 0, 0, 18),
-		LayoutOrder = 1,
-	})
-
-	makeLabel(textCol, {
-		Font = FONT_BODY,
-		Text = recipe.Info,
-		TextSize = 12,
-		TextColor = C_TEXT_DIM,
-		Wrapped = true,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.new(1, 0, 0, 16),
-		LayoutOrder = 2,
-	})
-
-	local costRow = Instance.new("Frame")
-	costRow.BackgroundTransparency = 1
-	costRow.Size = UDim2.new(1, 0, 0, 18)
-	costRow.LayoutOrder = 3
-	costRow.Parent = textCol
-
-	local costLayout = Instance.new("UIListLayout")
-	costLayout.FillDirection = Enum.FillDirection.Horizontal
-	costLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	costLayout.Padding = UDim.new(0, 10)
-	costLayout.Parent = costRow
-
-	local ingredientEntries = {}
-	local seenCost = {}
-	local orderIndex = 0
-
-	for _, stockId in ipairs(Config.StockItems) do
-		local need = recipe.Cost[stockId]
-		if need then
-			seenCost[stockId] = true
-			orderIndex += 1
-			local itemMeta = Config.Items[stockId]
-			local displayName = (itemMeta and itemMeta.Name) or stockId
-			local ingLabel = makeLabel(costRow, {
-				Font = FONT_BODY,
-				Text = string.format("%s 0/%d", displayName, need),
-				TextSize = 12,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, 18),
-				LayoutOrder = orderIndex,
-			})
-			table.insert(ingredientEntries, {
-				ItemId = stockId,
-				DisplayName = displayName,
-				Need = need,
-				Label = ingLabel,
-			})
-		end
-	end
-
-	for stockId, need in pairs(recipe.Cost) do
-		if not seenCost[stockId] then
-			orderIndex += 1
-			local itemMeta = Config.Items[stockId]
-			local displayName = (itemMeta and itemMeta.Name) or stockId
-			local ingLabel = makeLabel(costRow, {
-				Font = FONT_BODY,
-				Text = string.format("%s 0/%d", displayName, need),
-				TextSize = 12,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, 18),
-				LayoutOrder = orderIndex,
-			})
-			table.insert(ingredientEntries, {
-				ItemId = stockId,
-				DisplayName = displayName,
-				Need = need,
-				Label = ingLabel,
-			})
-		end
-	end
-
-	local craftBtn, craftStroke = makeButton(rowPanel, {
-		Text = "Craft",
-		Font = FONT_HEAD,
-		TextSize = 14,
-		Size = UDim2.fromOffset(72, 34),
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(1, 0.5),
-		StrokeColor = C_EMBER,
-	})
-
-	local recipeEntry = {
-		Recipe = recipe,
-		Row = rowPanel,
-		Ingredients = ingredientEntries,
-		CraftButton = craftBtn,
-		CraftStroke = craftStroke,
-		CanAfford = false,
-	}
-
-	craftBtn.Activated:Connect(function()
-		if recipeEntry.CanAfford then
-			ActionRemote:FireServer("Craft", recipe.Id)
-		end
-	end)
-
-	table.insert(forgeRows, recipeEntry)
 end
 
 -- 7: Vow panel
@@ -1207,6 +1047,10 @@ local function updateTopBlock()
 
 	local fed = getNumberAttr(RunState, "BeaconFed", 0)
 	local nextFed = getNumberAttr(RunState, "BeaconNextFed", 0)
+	local reach = getNumberAttr(RunState, "SafeRadius", 0)
+	local after = Config.Beacon.Levels[level + 1]
+	lightLabel.Text = after and string.format("Light %d → %d", reach, after.SafeRadius) or string.format("Light %d", reach)
+	feedLabel.Text = after and string.format("Level %s: %d / %d", ROMAN_LEVELS[level + 1], fed, nextFed) or "Highest level"
 	if nextFed <= 0 then
 		nextLevelTrack.Visible = false
 	else
@@ -1450,59 +1294,11 @@ local function updateKits()
 	torchBtn.Text = string.format("Torch x%d", torchCount)
 	torchBtn.Visible = torchCount > 0
 
-	placeRow.Visible = palisadeCount > 0 or torchCount > 0
-end
+	local trapCount = getNumberAttr(localPlayer, "Kit_Trap", 0)
+	trapBtn.Text = string.format("Trap x%d", trapCount)
+	trapBtn.Visible = trapCount > 0
 
-local function updateForge()
-	local stockLog = getNumberAttr(RunState, "Stock_Log", 0)
-	local stockCoal = getNumberAttr(RunState, "Stock_Coal", 0)
-	local stockIron = getNumberAttr(RunState, "Stock_Iron", 0)
-	local stockPelt = getNumberAttr(RunState, "Stock_Pelt", 0)
-	forgeStockLabel.Text = string.format("Stockpile: Log %d  Coal %d  Iron %d  Pelt %d", stockLog, stockCoal, stockIron, stockPelt)
-
-	local hasSword = getBoolAttr(localPlayer, "HasSword", false)
-	local defaultCap = (Config.SatchelTiers and Config.SatchelTiers[1]) or 5
-	local satchelCap = getNumberAttr(localPlayer, "SatchelCap", defaultCap)
-
-	for _, entry in ipairs(forgeRows) do
-		local id = entry.Recipe.Id
-		local visible = true
-		if id == "Sword" then
-			visible = not hasSword
-		elseif id == "Satchel2" then
-			visible = satchelCap < Config.SatchelTiers[2]
-		elseif id == "Satchel3" then
-			visible = satchelCap >= Config.SatchelTiers[2] and satchelCap < Config.SatchelTiers[3]
-		end
-		entry.Row.Visible = visible
-
-		local affordable = true
-		for _, ing in ipairs(entry.Ingredients) do
-			local have = getNumberAttr(RunState, "Stock_" .. ing.ItemId, 0)
-			ing.Label.Text = string.format("%s %d/%d", ing.DisplayName, have, ing.Need)
-			if have < ing.Need then
-				affordable = false
-				ing.Label.TextColor3 = C_DANGER_BRIGHT
-			else
-				ing.Label.TextColor3 = C_TEXT
-			end
-		end
-
-		entry.CanAfford = affordable
-		if affordable then
-			entry.CraftButton.Active = true
-			entry.CraftButton.AutoButtonColor = true
-			entry.CraftButton.BackgroundTransparency = 0.05
-			entry.CraftButton.TextColor3 = C_TEXT
-			entry.CraftStroke.Color = C_EMBER
-		else
-			entry.CraftButton.Active = false
-			entry.CraftButton.AutoButtonColor = false
-			entry.CraftButton.BackgroundTransparency = 0.55
-			entry.CraftButton.TextColor3 = C_TEXT_DIM
-			entry.CraftStroke.Color = C_BORDER
-		end
-	end
+	placeRow.Visible = palisadeCount > 0 or torchCount > 0 or trapCount > 0
 end
 
 local function updateVow()
@@ -1556,7 +1352,6 @@ local function updateStatusOverlay()
 		downSubLbl.Text = "Watching " .. friend
 		downSubLbl.Visible = friend ~= ""
 		downOverlay.Visible = true
-		forgePanel.Visible = false
 	else
 		downOverlay.Visible = false
 	end
@@ -1675,6 +1470,10 @@ palisadeBtn.Activated:Connect(function()
 	ActionRemote:FireServer("Place", "Palisade")
 end)
 
+trapBtn.Activated:Connect(function()
+	ActionRemote:FireServer("Place", "Trap")
+end)
+
 torchBtn.Activated:Connect(function()
 	ActionRemote:FireServer("Place", "TorchStake")
 end)
@@ -1695,10 +1494,6 @@ bandageTouchBtn.Activated:Connect(function()
 	ActionRemote:FireServer("Bandage")
 end)
 
-forgeCloseBtn.Activated:Connect(function()
-	forgePanel.Visible = false
-end)
-
 for i = 1, 2 do
 	vowChoiceCards[i].Button.Activated:Connect(function()
 		votedForVow = true
@@ -1708,15 +1503,6 @@ for i = 1, 2 do
 end
 
 -- Event connections
-local forgePart = nil
-ProximityPromptService.PromptTriggered:Connect(function(prompt, playerWhoTriggered)
-	if playerWhoTriggered == localPlayer and prompt and prompt.Name == "ForgePrompt" then
-		updateForge()
-		forgePanel.Visible = true
-		forgePart = prompt.Parent
-	end
-end)
-
 NotifyRemote.OnClientEvent:Connect(function(text, kind)
 	pushToast(text, kind)
 end)
@@ -1735,7 +1521,6 @@ RunEndedRemote.OnClientEvent:Connect(function(won, nights, restartAt)
 	endRestartAt = restartAt or 0
 	local rem = endRestartAt > 0 and math.max(0, math.ceil(endRestartAt - workspace:GetServerTimeNow())) or 0
 	endCountdownLbl.Text = string.format("Next run in %ds", rem)
-	forgePanel.Visible = false
 	endScreen.Visible = true
 end)
 
@@ -1773,10 +1558,6 @@ for _, attrName in ipairs({ "VowOffer", "VowEndsAt" }) do
 	RunState:GetAttributeChangedSignal(attrName):Connect(updateVow)
 end
 
-for _, stockId in ipairs(Config.StockItems) do
-	RunState:GetAttributeChangedSignal("Stock_" .. stockId):Connect(updateForge)
-end
-
 -- LocalPlayer attribute listeners
 local playerLoadoutAttrs = {
 	"Health",
@@ -1792,15 +1573,13 @@ for _, attrName in ipairs(playerLoadoutAttrs) do
 	localPlayer:GetAttributeChangedSignal(attrName):Connect(updateVitalsAndLoadout)
 end
 
-localPlayer:GetAttributeChangedSignal("HasSword"):Connect(updateForge)
-localPlayer:GetAttributeChangedSignal("SatchelCap"):Connect(updateForge)
 localPlayer:GetAttributeChangedSignal("Hunted"):Connect(updateTopBlock)
 
 for _, itemId in ipairs(Config.ItemOrder) do
 	localPlayer:GetAttributeChangedSignal("Inv_" .. itemId):Connect(updateSatchelContents)
 end
 
-for _, kitAttr in ipairs({ "Kit_Bandage", "Kit_Palisade", "Kit_TorchStake" }) do
+for _, kitAttr in ipairs({ "Kit_Bandage", "Kit_Palisade", "Kit_TorchStake", "Kit_Trap" }) do
 	localPlayer:GetAttributeChangedSignal(kitAttr):Connect(updateKits)
 end
 
@@ -1828,7 +1607,6 @@ updateSquire()
 updateVitalsAndLoadout()
 updateSatchelContents()
 updateKits()
-updateForge()
 updateVow()
 updateStatusOverlay()
 
@@ -1849,16 +1627,6 @@ task.spawn(function()
 			beaconPctLabel.TextColor3 = pulseColor
 			if not getBoolAttr(localPlayer, "Hunted", false) then
 				topBlockStroke.Color = pulseColor
-			end
-		end
-
-		-- Close the Forge when the player walks away or can no longer craft
-		if forgePanel.Visible then
-			local character = localPlayer.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local near = root and forgePart and (root.Position - forgePart.Position).Magnitude < 22
-			if not near or getStringAttr(localPlayer, "Status", "Alive") ~= "Alive" then
-				forgePanel.Visible = false
 			end
 		end
 

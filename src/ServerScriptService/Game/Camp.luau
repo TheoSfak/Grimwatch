@@ -10,16 +10,12 @@ local Resources = require(script.Parent.Resources)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
+local Crafting = require(script.Parent.Crafting)
 
 local Camp = {}
 
 local MAX_PALISADES = 40
-local FORGE_REACH = 24
 local nextSwing = {}
-local recipes = {}
-for _, recipe in Config.Recipes do
-	recipes[recipe.Id] = recipe
-end
 
 local actions = {}
 for name, callback in PlayerSystem.actions do
@@ -32,7 +28,7 @@ hitParams.FilterDescendantsInstances = { Resources.folder, Enemies.folder }
 
 function actions.Swing(player)
 	local now = os.clock()
-	local weapon = Config.Weapons[player:GetAttribute("Equipped")]
+	local weapon = PlayerSystem.weapon(player)
 	if not weapon or now < (nextSwing[player] or 0) then
 		return
 	end
@@ -71,44 +67,8 @@ function actions.Swing(player)
 	end
 end
 
-local function owned(player, id)
-	local cap = player:GetAttribute("SatchelCap")
-	return (id == "Sword" and player:GetAttribute("HasSword"))
-		or (id == "Satchel2" and cap >= Config.SatchelTiers[2])
-		or (id == "Satchel3" and (cap >= Config.SatchelTiers[3] or cap < Config.SatchelTiers[2]))
-end
-
-function actions.Craft(player, id)
-	local recipe = type(id) == "string" and recipes[id]
-	if not recipe or owned(player, id) then
-		return
-	end
-	local forge = workspace.World.Forge.ForgeCore.Position
-	if State.flatDistance(State.rootOf(player).Position, forge) > FORGE_REACH then
-		return
-	end
-	for item, amount in recipe.Cost do
-		if State.get("Stock_" .. item) < amount then
-			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
-			return
-		end
-	end
-	for item, amount in recipe.Cost do
-		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
-	end
-	if id == "Sword" then
-		player:SetAttribute("HasSword", true)
-		actions.Equip(player, "Sword")
-	elseif id == "Satchel2" then
-		player:SetAttribute("SatchelCap", Config.SatchelTiers[2])
-	elseif id == "Satchel3" then
-		player:SetAttribute("SatchelCap", Config.SatchelTiers[3])
-	else
-		player:SetAttribute("Kit_" .. id, (player:GetAttribute("Kit_" .. id) or 0) + 1)
-	end
-	State.notify("Forged: " .. recipe.Name, "good", player)
-	State.fx("forge", forge)
-end
+actions.Craft = Crafting.craft
+actions.UpgradeTable = Crafting.upgrade
 
 local function buildPalisade(cframe)
 	local model = Instance.new("Model")
@@ -120,7 +80,7 @@ local function buildPalisade(cframe)
 end
 
 function actions.Place(player, id)
-	if id ~= "Palisade" and id ~= "TorchStake" then
+	if id ~= "Palisade" and id ~= "TorchStake" and id ~= "Trap" then
 		return
 	end
 	local count = player:GetAttribute("Kit_" .. id) or 0
@@ -151,6 +111,8 @@ function actions.Place(player, id)
 			return
 		end
 		buildPalisade(CFrame.lookAt(ground, ground + look))
+	elseif id == "Trap" then
+		Crafting.addTrap(CFrame.lookAt(ground, ground + look))
 	else
 		Beacon.addTorch(ground)
 	end
@@ -192,14 +154,7 @@ function Camp.setup()
 	store.Triggered:Connect(deposit)
 	store.Parent = workspace.World.Stockpile.StockCore
 
-	-- The HUD opens the Forge panel when this fires on the client
-	local forge = Instance.new("ProximityPrompt")
-	forge.Name = "ForgePrompt"
-	forge.ActionText = "Craft"
-	forge.ObjectText = "Forge"
-	forge.RequiresLineOfSight = false
-	forge.MaxActivationDistance = 11
-	forge.Parent = workspace.World.Forge.ForgeCore
+	Crafting.setup()
 
 	State.remotes.Action.OnServerEvent:Connect(function(player, name, argument)
 		local callback = type(name) == "string" and actions[name]
@@ -219,6 +174,7 @@ function Camp.reset()
 			child:Destroy()
 		end
 	end
+	Crafting.reset()
 end
 
 return Camp

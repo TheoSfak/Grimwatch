@@ -12,6 +12,8 @@ Collected 2026-12-25 from third-party guides, not from playing the game or its o
 - 6 levels. Each level expands the explorable map and improves what can be found.
 - Fuel: logs, coal, fuel cans, oil barrels, biofuel. Logs become almost worthless at high levels, which pushes players to better fuel.
 
+- Fuel needed grows steeply: about 6 logs for level 2, 11 for level 3, 75 for level 4. Bigger parties need more.
+
 ## Crafting bench (5 levels)
 | Upgrade | Cost |
 |---|---|
@@ -34,7 +36,7 @@ Examples: Map 3 wood, Bunny Trap 5 wood, Old Bed 20 wood, Log Wall 12 wood, Farm
 ## Enemies
 - **Deer:** can't be killed. Passive on night one, stunned by the flashlight, kept out by the lit fire.
 - **Wolves / bears:** roam and drop pelts to trade.
-- **Cultists:** raid every few days, get stronger, guard strongholds.
+- **Cultists:** first raid around day 4, then about every 4 days, stronger each time. They also guard strongholds.
 - **Owl, Ram, Bat:** further night monsters / blessings. Scaling roughly every 10 nights.
 
 ## Children

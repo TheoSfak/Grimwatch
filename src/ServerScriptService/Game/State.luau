@@ -53,7 +53,14 @@ function State.resetRun()
 		Squire = "Lost",
 		VowOffer = 0,
 		VowEndsAt = 0,
+		TableLevel = 1,
+		NightsPerDawn = 1,
 	}
+	for _, recipe in Config.Recipes do
+		if recipe.Kind == "Build" then
+			defaults["Built_" .. recipe.Id] = 0
+		end
+	end
 	for name, value in defaults do
 		run:SetAttribute(name, value)
 	end

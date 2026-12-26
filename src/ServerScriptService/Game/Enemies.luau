@@ -21,6 +21,7 @@ Enemies.folder = folder
 
 local active = {} -- model -> enemy
 local squire = nil
+local campCleared = {} -- landmark name -> night its guards were found dead
 local rng = Random.new()
 
 local sightParams = RaycastParams.new()
@@ -155,8 +156,8 @@ function Enemies.damage(model, amount, attacker)
 	enemy.Bar.Enabled = true
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(enemy.Kind == "Wolf" and "hit" or "hitMetal", enemy.Root.Position)
-	-- Small knockback
-	local root = State.rootOf(attacker)
+	-- Small knockback. A trap has no attacker
+	local root = attacker and State.rootOf(attacker)
 	if root then
 		local push = enemy.Root.Position - root.Position
 		push = Vector3.new(push.X, 0, push.Z)
@@ -173,6 +174,9 @@ function Enemies.damage(model, amount, attacker)
 		else
 			Items.drop("Iron", at, 2)
 			Items.drop("Coal", at, 1)
+			if enemy.Camp or rng:NextNumber() < 0.5 then
+				Items.drop("Sigil", at, 1)
+			end
 		end
 		remove(enemy)
 	end
@@ -225,6 +229,12 @@ local function stepWolf(enemy)
 	-- Fire scares wolves away
 	if Beacon.isSafe(at) then
 		enemy.Humanoid.WalkSpeed = enemy.Stats.Speed
+		-- The light has grown over their den, so they move further out
+		if State.flatDistance(enemy.Home, Vector3.zero) < State.get("SafeRadius") + 8 then
+			local out = Vector3.new(enemy.Home.X, 0, enemy.Home.Z)
+			out = (out.Magnitude > 1 and out.Unit or Vector3.xAxis) * (State.get("SafeRadius") + 28)
+			enemy.Home = Items.groundAt(out.X, out.Z)
+		end
 		steer(enemy, enemy.Home)
 		return
 	end
@@ -287,6 +297,20 @@ local function stepRaider(enemy)
 	end
 end
 
+-- Guards hold their camp and never march on the keep
+local function stepGuard(enemy)
+	local at = enemy.Root.Position
+	local target, distance = nearestPlayer(at, 42, false)
+	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) < 60 then
+		if distance <= enemy.Stats.Range then
+			strike(enemy, target)
+		end
+		steer(enemy, State.rootOf(target).Position)
+	elseif State.flatDistance(at, enemy.Home) > 4 then
+		steer(enemy, enemy.Home)
+	end
+end
+
 local function randomEdge(radius)
 	local angle = rng:NextNumber(0, math.pi * 2)
 	return Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
@@ -298,9 +322,9 @@ function Enemies.fillWolves()
 	for _ = 1, wanted - Enemies.count("Wolf") do
 		-- Keep them away from players when they appear
 		for _ = 1, 12 do
-			local spot = randomEdge(rng:NextNumber(85, State.get("WorldRadius") - 12))
+			local spot = randomEdge(rng:NextNumber(math.max(85, State.get("SafeRadius") + 22), State.get("WorldRadius") - 12))
 			if not nearestPlayer(spot, 60, false) then
-				Enemies.spawn("Wolf", spot)
+				Enemies.spawn("Wolf", spot, 1 + Config.WolfHealthGrowth * State.get("Night"))
 				break
 			end
 		end
@@ -314,14 +338,52 @@ function Enemies.spawnRaid(amount, toughness)
 		local side = i % sides -- a big raid comes from two opposite gates
 		local row = math.ceil(i / sides)
 		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
-		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, 112)
+		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, math.max(112, State.get("SafeRadius") + 12))
 		Enemies.spawn("Oathbroken", Items.groundAt(at.X, at.Z), toughness)
 	end
 end
 
+-- The two far camps are held by Oathbroken. Dead guards are replaced after some nights
+function Enemies.fillGuards()
+	local night = State.get("Night")
+	for _, name in { "Fort", "Camp" } do
+		local centre = WorldBuilder.Landmarks[name]
+		local alive = 0
+		for _, enemy in active do
+			alive += enemy.Camp == name and 1 or 0
+		end
+		if alive > 0 then
+			campCleared[name] = nil
+		elseif not campCleared[name] and night > 0 then
+			campCleared[name] = night
+		elseif night == 0 or (night >= campCleared[name] + Config.GuardsReturn and not nearestPlayer(centre, 90, false)) then
+			campCleared[name] = nil
+			local amount = Config.GuardsPerCamp + math.max(#Players:GetPlayers() - 1, 0)
+			for i = 1, amount do
+				local angle = i / amount * math.pi * 2 + 0.6
+				local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + 6 + math.sin(angle) * 9)
+				Enemies.spawn("Oathbroken", at, 1 + Config.WolfHealthGrowth * night).Camp = name
+			end
+		end
+	end
+end
+
+-- A trap closes on the first enemy that steps in it
+function Enemies.spring(position, trap)
+	for model, enemy in active do
+		if State.flatDistance(enemy.Root.Position, position) < trap.Reach then
+			enemy.HeldUntil = os.clock() + trap.HoldSeconds
+			State.fx("hitMetal", position)
+			Enemies.damage(model, trap.Damage)
+			return true
+		end
+	end
+	return false
+end
+
 function Enemies.endRaid()
 	for _, enemy in active do
-		if enemy.Kind == "Oathbroken" then
+		if enemy.Kind == "Oathbroken" and not enemy.Camp then
 			State.fx("raiderDown", enemy.Root.Position)
 			remove(enemy)
 		end
@@ -410,9 +472,11 @@ end
 function Enemies.reset()
 	folder:ClearAllChildren()
 	table.clear(active)
+	table.clear(campCleared)
 	squire = nil
 	spawnSquire()
 	Enemies.fillWolves()
+	Enemies.fillGuards()
 end
 
 function Enemies.step()
@@ -421,8 +485,12 @@ function Enemies.step()
 		if not enemy.Root.Parent or enemy.Root.Position.Y < -40 then
 			active[model] = nil
 			model:Destroy()
+		elseif os.clock() < (enemy.HeldUntil or 0) then
+			enemy.Humanoid:MoveTo(enemy.Root.Position)
 		elseif enemy.Kind == "Wolf" then
 			stepWolf(enemy)
+		elseif enemy.Camp then
+			stepGuard(enemy)
 		else
 			stepRaider(enemy)
 		end

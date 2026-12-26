@@ -3,7 +3,7 @@
 
 local Config = {}
 
-Config.TargetNight = 7 -- MVP goal. The full game raises this to 100.
+Config.TargetNight = 100
 Config.DaySeconds = 150
 Config.NightSeconds = 90
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
@@ -14,16 +14,20 @@ Config.Beacon = {
 	MaxFuel = 100,
 	DrainDay = 0.15,
 	DrainNight = 0.55,
-	NightGrowth = 0.12, -- every night burns this much more than the first
+	NightGrowth = 0.01, -- every night burns this much more than the first
 	-- Each extra player makes the fire burn this much faster and count this much less for levels
 	TeamBurn = 0.35,
 	TeamBurnMax = 2.2,
 	RaiderDamage = 3, -- fuel lost per raider strike
-	-- Fed = total fuel ever fed that is needed to reach the level
+	-- Fed = total fuel ever fed that is needed to reach the level.
+	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
-		{ Fed = 0, SafeRadius = 42, WorldRadius = 140 },
-		{ Fed = 200, SafeRadius = 50, WorldRadius = 230 },
-		{ Fed = 650, SafeRadius = 58, WorldRadius = 330 },
+		{ Fed = 0, SafeRadius = 32, WorldRadius = 140 },
+		{ Fed = 80, SafeRadius = 46, WorldRadius = 195 },
+		{ Fed = 330, SafeRadius = 62, WorldRadius = 240 },
+		{ Fed = 1000, SafeRadius = 80, WorldRadius = 300 },
+		{ Fed = 2400, SafeRadius = 100, WorldRadius = 335 },
+		{ Fed = 5000, SafeRadius = 122, WorldRadius = 370 },
 	},
 	GloomDamage = 6, -- per second outside WorldRadius
 }
@@ -55,24 +59,61 @@ Config.Items = {
 	Pelt = { Name = "Pelt", Color = Color3.fromRGB(120, 104, 92) },
 	RawMeat = { Name = "Raw Meat", Color = Color3.fromRGB(196, 74, 74) },
 	CookedMeat = { Name = "Cooked Meat", Color = Color3.fromRGB(150, 84, 44) },
+	Sigil = { Name = "Oath Sigil", Color = Color3.fromRGB(196, 60, 60) }, -- dropped by the Oathbroken
+	Turnip = { Name = "Turnip", Color = Color3.fromRGB(196, 150, 190) },
+	Stew = { Name = "Stew", Color = Color3.fromRGB(190, 120, 60) },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "RawMeat", "CookedMeat" }
-Config.StockItems = { "Log", "Coal", "Iron", "Pelt" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "Sigil", "RawMeat", "CookedMeat", "Turnip", "Stew" }
+Config.StockItems = { "Log", "Coal", "Iron", "Pelt", "Sigil" }
 
 Config.Food = {
 	RawMeat = { Hunger = 15, Health = -10 },
 	CookedMeat = { Hunger = 45, Health = 5 },
+	Turnip = { Hunger = 20, Health = 0 },
+	Stew = { Hunger = 100, Health = 40 }, -- one meat and one turnip in the Cook Pot
 }
+Config.EatOrder = { "Stew", "CookedMeat", "Turnip", "RawMeat" }
 
--- Costs are paid from the shared stockpile at the Forge
-Config.Recipes = {
-	{ Id = "Sword", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
-	{ Id = "Satchel2", Name = "Large Satchel", Info = "Carry 12 items", Cost = { Pelt = 3, Iron = 4 } },
-	{ Id = "Satchel3", Name = "Grand Satchel", Info = "Carry 20 items", Cost = { Pelt = 7, Iron = 9 } },
-	{ Id = "Bandage", Name = "Bandage", Info = "Heals 50 health", Cost = { Pelt = 1 } },
-	{ Id = "Palisade", Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
-	{ Id = "TorchStake", Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
+-- The Craft Table. Costs are paid from the shared stockpile.
+-- What it costs to raise the table to level 2, 3, 4 and 5
+Config.TableUpgrades = {
+	[2] = { Log = 6, Iron = 2 },
+	[3] = { Log = 15, Iron = 8 },
+	[4] = { Log = 30, Iron = 18, Sigil = 2 },
+	[5] = { Log = 50, Iron = 40, Sigil = 5 },
 }
+-- Kind: "Kit" = used up, make as many as you like. "Gear" = one per player, After = needs that gear first.
+-- "Build" = stands in the keep for everyone, up to Max.
+Config.Recipes = {
+	{ Id = "Map", Level = 1, Kind = "Build", Max = 1, Name = "Map", Info = "Shows the land and your friends", Cost = { Log = 3 } },
+	{ Id = "TorchStake", Level = 1, Kind = "Kit", Name = "Torch Stake", Info = "A small safe light in the dark", Cost = { Log = 2, Coal = 1 } },
+	{ Id = "Bandage", Level = 1, Kind = "Kit", Name = "Bandage", Info = "Heals 50 health", Cost = { Pelt = 1 } },
+	{ Id = "BedStraw", Level = 1, Kind = "Build", Max = 1, Name = "Straw Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 20 } },
+
+	{ Id = "Sword", Level = 2, Kind = "Gear", Name = "Iron Sword", Info = "Double damage against enemies", Cost = { Log = 4, Iron = 3 } },
+	{ Id = "Satchel2", Level = 2, Kind = "Gear", Name = "Large Satchel", Info = "Carry 12 items", Cost = { Pelt = 3, Iron = 4 } },
+	{ Id = "FarmPlot", Level = 2, Kind = "Build", Max = 4, Name = "Farm Plot", Info = "Grows 2 turnips every dawn", Cost = { Log = 10 } },
+	{ Id = "Palisade", Level = 2, Kind = "Kit", Name = "Palisade", Info = "A wall that blocks raiders", Cost = { Log = 6 } },
+	{ Id = "Trap", Level = 2, Kind = "Kit", Name = "Iron Jaws", Info = "Holds and wounds what steps in it", Cost = { Iron = 3 } },
+	{ Id = "BedWood", Level = 2, Kind = "Build", Max = 1, Name = "Wooden Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 15, Pelt = 4 } },
+
+	{ Id = "CookPot", Level = 3, Kind = "Build", Max = 1, Name = "Cook Pot", Info = "Cook stew from meat and turnips", Cost = { Log = 15, Iron = 10 } },
+	{ Id = "Axe2", Level = 3, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 8 } },
+	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "Carry 20 items", Cost = { Pelt = 7, Iron = 9 } },
+	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
+	{ Id = "BedGood", Level = 3, Kind = "Build", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
+
+	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
+	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 10, Coal = 8 } },
+	{ Id = "BedRoyal", Level = 4, Kind = "Build", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
+
+	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
+	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings the fallen back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
+}
+Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
+Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
+Config.TurnipsPerPlot = 2
+Config.Trap = { Damage = 60, HoldSeconds = 4, Reach = 5 }
 Config.BandageHeal = 50
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.PalisadeHealth = 120
@@ -80,6 +121,8 @@ Config.PalisadeHealth = 120
 Config.Weapons = {
 	Axe = { Enemy = 12, Tree = 1, Range = 9, Cooldown = 0.55 },
 	Sword = { Enemy = 25, Tree = 0, Range = 10, Cooldown = 0.5 },
+	Axe2 = { Enemy = 18, Tree = 2, Range = 9, Cooldown = 0.55 },
+	Sword2 = { Enemy = 42, Tree = 0, Range = 10.5, Cooldown = 0.5 },
 }
 Config.TreeHits = 4
 Config.LogsPerTree = 2
@@ -101,13 +144,16 @@ Config.Enemies = {
 	Oathbroken = { Health = 70, Speed = 12, Damage = 12, Range = 7, Cooldown = 1.5, Sight = 400 },
 	King = { Speed = 17, Damage = 45, Range = 8, Cooldown = 2.2, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
-Config.WolfCount = { 4, 7, 10 } -- by Beacon level
+Config.WolfCount = { 4, 6, 8, 10, 12, 14 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
-Config.RaidEvery = 2 -- raids on nights 2, 4, 6... and always on the last night
-Config.RaidPerPlayer = 2
+Config.WolfHealthGrowth = 0.01 -- per night
+Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
+Config.GuardsReturn = 5 -- killed guards are back after this many nights
+Config.RaidEvery = 15 -- a raid on nights 15, 30, 45...
+Config.RaidPerPlayer = 3
 Config.RaidGrowth = 0.3 -- every raid is this much bigger than the first
 Config.RaidTeamGrowth = 0.3 -- and brings this many more per extra player
-Config.RaidHealthGrowth = 0.1 -- and its raiders are this much tougher
+Config.RaidHealthGrowth = 0.2 -- and its raiders are this much tougher
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
 

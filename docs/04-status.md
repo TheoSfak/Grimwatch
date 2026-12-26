@@ -1,4 +1,4 @@
-# Status: v0.4.0 (2026-12-26)
+# Status: v0.5.0 (2026-12-26)
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 
@@ -22,7 +22,34 @@ Fixed in v0.3.1:
 - Fallen and late players looked into the Beacon's logs. They now watch a living friend until dawn
 - Ringing the bell on the last day showed 8 / 7 nights
 
-## Balance (v0.4.0)
+## Closer to 99 Nights (v0.5.0)
+**Fire.** 6 levels. Feeding it raises the level, and every level makes the light reach further at night: 32, 46, 62, 80, 100, 122 studs.
+The edge of the light is drawn on the ground, and beyond it the night is nearly black. The HUD shows "Light 32 → 46" and the fuel still needed.
+The same fire roasts raw meat.
+
+**Long run.** 100 nights. Raids on nights 15, 30, 45... Every bed and the rescued squire make one more night pass at each dawn, up to 6 per dawn.
+
+**Craft Table.** 5 levels, paid from the stockpile. Menu by Antigravity (`CraftTable.client.luau`).
+| Level | Upgrade cost | Unlocks |
+|---|---|---|
+| 1 | - | Map, Torch Stake, Bandage, Straw Bed |
+| 2 | 6 logs, 2 iron | Iron Sword, Large Satchel, Farm Plot, Palisade, Iron Jaws (trap), Wooden Bed |
+| 3 | 15 logs, 8 iron | Cook Pot (stew from meat and turnips), Steel Axe, Grand Satchel, Leather Armour, Good Bed |
+| 4 | 30 logs, 18 iron, 2 sigils | Knight's Blade, Great Lantern, Royal Bed |
+| 5 | 50 logs, 40 iron, 5 sigils | Plate Armour, Life Candle (brings the fallen back) |
+
+Oath Sigils drop from raiders and from the guards who now hold the Fallen Fort and the Raider Camp. Both open at Beacon level 4.
+**Map** by Antigravity (`Map.client.luau`): small map and a large one on M, once built.
+
+Checked alone: every recipe and level lock, feeding, roasting, stew, turnips at dawn, beds, trap, guards, raid when night 15 is passed, loss and clean restart.
+Checked with 3 simulated players: shared table, beds and map, own gear per player, Life Candle, raid size. No script errors.
+Days and nights were shortened and materials were given by script, so **the pace of a 100-night run is not measured yet**.
+Not checked: Beacon levels reached by real feeding above 2, the large map by eye, touch and gamepad.
+Guides describe raids in 99 Nights about every 4 nights. Ours come every 15 by choice: `Config.RaidEvery`.
+
+## Balance (v0.4.0, before the changes above)
+The numbers below are for the old 7-night run. The bot in `tools/balance` does not know the Craft Table yet.
+
 Measured with a bot that plays like an average, careful person (`tools/balance`), at real length and without protection.
 
 | | Before | Now |

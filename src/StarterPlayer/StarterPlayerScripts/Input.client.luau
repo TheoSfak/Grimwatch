@@ -90,6 +90,7 @@ bind("Eat", { K.Q, K.DPadUp }, send("Eat"))
 bind("Bandage", { K.B, K.DPadDown }, send("Bandage"))
 bind("Palisade", { K.Z, K.ButtonR1 }, send("Place", "Palisade"))
 bind("Torch", { K.X, K.ButtonL2 }, send("Place", "TorchStake"))
+bind("Trap", { K.C, K.ButtonR3 }, send("Place", "Trap"))
 
 context.Parent = ReplicatedStorage
 
@@ -98,10 +99,10 @@ context.Parent = ReplicatedStorage
 local world = workspace:WaitForChild("World")
 local loot = workspace:WaitForChild("GroundItems")
 local STATIONS = {
-	{ Place = "Beacon", Part = "Bowl", Uses = { "Log", "Coal" } },
-	{ Place = "Cauldron", Part = "CookCore", Uses = { "RawMeat" } },
+	{ Place = "Beacon", Part = "Bowl", Uses = { "Log", "Coal", "RawMeat" } },
+	{ Place = "Cauldron", Part = "CookCore", Uses = { "Turnip" } },
 	{ Place = "Stockpile", Part = "StockCore", Uses = Config.StockItems },
-	{ Place = "Forge", Part = "ForgeCore", Uses = {} },
+	{ Place = "CraftTable", Part = "TableCore", Uses = {} },
 }
 
 local function enable(prompt, on)

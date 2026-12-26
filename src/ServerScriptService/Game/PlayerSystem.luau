@@ -64,11 +64,11 @@ local function updateHeld(player)
 	local turned = CFrame.Angles(0, math.pi / 2, 0) -- the edge points forward
 	if player:GetAttribute("Equipped") == "Sword" then
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Blade", Model = "Sword", Scale = 1.15, Offset = CFrame.new(0, 1.8, 0) * turned * CFrame.Angles(math.pi, 0, 0) },
+			{ Name = "Blade", Model = "Sword", Scale = player:GetAttribute("Own_Sword2") and 1.4 or 1.15, Offset = CFrame.new(0, 1.8, 0) * turned * CFrame.Angles(math.pi, 0, 0) },
 		})
 	else
 		attach(character, "HeldWeapon", "RightHand", {
-			{ Name = "Head", Model = "Axe", Scale = 1.15, Offset = CFrame.new(0, 0.9, 0) * turned },
+			{ Name = "Head", Model = "Axe", Scale = player:GetAttribute("Own_Axe2") and 1.4 or 1.15, Offset = CFrame.new(0, 0.9, 0) * turned },
 		})
 	end
 	local on = player:GetAttribute("LanternOn")
@@ -206,6 +206,11 @@ function PlayerSystem.damage(player, amount, position)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
+	if position then -- a blow. Armour does not help against hunger or the Gloom
+		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
+			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
+			or 1
+	end
 	local health = player:GetAttribute("Health") - amount * State.mods.DamageTaken
 	player:SetAttribute("Health", math.max(health, 0))
 	if position then
@@ -235,12 +240,37 @@ function PlayerSystem.prepare(player)
 		Kit_Bandage = 1,
 		Kit_Palisade = 0,
 		Kit_TorchStake = 0,
+		Kit_Trap = 0,
 		Hunted = false,
 		Status = "Dead",
 	}
+	for _, recipe in Config.Recipes do
+		if recipe.Kind == "Gear" then
+			defaults["Own_" .. recipe.Id] = false
+		end
+	end
 	for name, value in defaults do
 		player:SetAttribute(name, value)
 	end
+end
+
+function PlayerSystem.giveGear(player, id)
+	player:SetAttribute("Own_" .. id, true)
+	if id == "Sword" then
+		player:SetAttribute("HasSword", true)
+		player:SetAttribute("Equipped", "Sword")
+	elseif id == "Satchel2" then
+		player:SetAttribute("SatchelCap", Config.SatchelTiers[2])
+	elseif id == "Satchel3" then
+		player:SetAttribute("SatchelCap", Config.SatchelTiers[3])
+	end
+	updateHeld(player)
+end
+
+-- The better axe and sword replace the first ones in the same slot
+function PlayerSystem.weapon(player)
+	local id = player:GetAttribute("Equipped")
+	return Config.Weapons[player:GetAttribute("Own_" .. id .. "2") and id .. "2" or id]
 end
 
 local spawning = {}
@@ -301,7 +331,7 @@ function actions.Lantern(player)
 end
 
 function actions.Eat(player)
-	for _, id in { "CookedMeat", "RawMeat" } do
+	for _, id in Config.EatOrder do
 		if Items.count(player, id) > 0 then
 			if player:GetAttribute("Hunger") > 97 then
 				State.notify("You are not hungry", "info", player)
@@ -315,7 +345,7 @@ function actions.Eat(player)
 			return
 		end
 	end
-	State.notify("You have no food. Hunt wolves and cook the meat", "info", player)
+	State.notify("You have no food. Hunt wolves and roast the meat", "info", player)
 end
 
 function actions.Bandage(player)
@@ -354,7 +384,8 @@ function PlayerSystem.step(dt)
 
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
-				charge -= P.LanternDrain * State.mods.LanternDrain * dt
+				local share = player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				charge -= P.LanternDrain * State.mods.LanternDrain * share * dt
 				if charge <= 0 then
 					player:SetAttribute("LanternOn", false)
 					updateHeld(player)

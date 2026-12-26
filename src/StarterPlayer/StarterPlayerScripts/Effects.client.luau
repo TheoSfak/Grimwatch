@@ -37,11 +37,11 @@ local DAY = {
 	Fog = Color3.fromRGB(196, 190, 176),
 }
 local NIGHT = {
-	Ambient = Color3.fromRGB(44, 50, 74),
-	Outdoor = Color3.fromRGB(64, 76, 112),
-	Brightness = 1.1,
+	Ambient = Color3.fromRGB(28, 33, 50),
+	Outdoor = Color3.fromRGB(38, 46, 70),
+	Brightness = 0.6,
 	Density = 0.36,
-	Fog = Color3.fromRGB(30, 40, 64),
+	Fog = Color3.fromRGB(16, 22, 38),
 }
 
 local nightAmount = 0
@@ -134,6 +134,113 @@ run:GetAttributeChangedSignal("WorldRadius"):Connect(function()
 		Value = run:GetAttribute("WorldRadius"),
 	}):Play()
 end)
+
+-- The light of the Beacon: how far it reaches is how far you are safe -------------------
+
+local EMBER = Color3.fromRGB(255, 150, 66)
+local RING_PIECES = 60
+local FILL_LIGHTS = 9 -- one in the middle, the rest in a ring
+local lightFolder = Instance.new("Folder")
+lightFolder.Name = "BeaconLight"
+lightFolder.Parent = workspace
+local lightRadius = Instance.new("NumberValue")
+local ringPoints, ringBeams, fills = {}, {}, {}
+local lightParams = RaycastParams.new()
+lightParams.FilterType = Enum.RaycastFilterType.Include
+lightParams.FilterDescendantsInstances = { workspace.Terrain }
+
+local anchor = Instance.new("Part")
+anchor.Name = "Ring"
+anchor.Size = Vector3.one
+anchor.Transparency = 1
+anchor.Anchored = true
+anchor.CanCollide = false
+anchor.CanQuery = false
+anchor.CanTouch = false
+anchor.CFrame = CFrame.identity
+anchor.Parent = lightFolder
+for i = 1, RING_PIECES do
+	local point = Instance.new("Attachment")
+	point.Parent = anchor
+	ringPoints[i] = point
+end
+for i = 1, RING_PIECES do
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = ringPoints[i]
+	beam.Attachment1 = ringPoints[i % RING_PIECES + 1]
+	beam.Color = ColorSequence.new(EMBER)
+	beam.LightEmission = 0.8
+	beam.LightInfluence = 0
+	beam.Width0 = 0.9
+	beam.Width1 = 0.9
+	beam.Segments = 1
+	beam.FaceCamera = true
+	beam.Enabled = false
+	beam.Parent = anchor
+	ringBeams[i] = beam
+end
+for i = 1, FILL_LIGHTS do
+	local part = anchor:Clone()
+	part:ClearAllChildren()
+	part.Name = "Fill"
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 184, 122)
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = part
+	part.Parent = lightFolder
+	fills[i] = { Part = part, Light = light }
+end
+
+local function groundAt(x, z)
+	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), lightParams)
+	return hit and hit.Position.Y or 1.8
+end
+
+local function placeLight()
+	local radius = lightRadius.Value
+	for i, point in ringPoints do
+		local angle = i / RING_PIECES * math.pi * 2
+		local x, z = math.cos(angle) * radius, math.sin(angle) * radius
+		point.Position = Vector3.new(x, groundAt(x, z) + 0.5, z)
+	end
+	for i, fill in fills do
+		local middle = i == 1
+		local angle = i / (FILL_LIGHTS - 1) * math.pi * 2
+		local out = middle and 0 or radius * 0.62
+		fill.Part.Position = Vector3.new(math.cos(angle) * out, 16, math.sin(angle) * out)
+		fill.Light.Range = math.min(middle and radius * 1.1 or radius * 0.62, 120)
+	end
+end
+lightRadius.Changed:Connect(placeLight)
+lightRadius.Value = run:GetAttribute("SafeRadius") or 32
+placeLight()
+run:GetAttributeChangedSignal("SafeRadius"):Connect(function()
+	TweenService:Create(lightRadius, TweenInfo.new(3, Enum.EasingStyle.Quad), {
+		Value = run:GetAttribute("SafeRadius"),
+	}):Play()
+end)
+
+local shownLight = -1
+local function shineBeacon()
+	local fuel = run:GetAttribute("BeaconFuel") or 0
+	-- A low fire is dimmer, but it protects as far as before
+	local strength = fuel > 0 and nightAmount * (0.45 + 0.55 * math.min(fuel / 60, 1)) or 0
+	strength *= 1 + math.sin(os.clock() * 7) * 0.03
+	if math.abs(strength - shownLight) < 0.004 then
+		return
+	end
+	shownLight = strength
+	local on = strength > 0.05
+	for _, beam in ringBeams do
+		beam.Enabled = on
+		beam.Transparency = NumberSequence.new(1 - 0.6 * math.min(strength, 1))
+	end
+	for i, fill in fills do
+		fill.Light.Enabled = on
+		fill.Light.Brightness = strength * (i == 1 and 0.45 or 0.55)
+	end
+end
 
 -- Screen edges ----------------------------------------------------------------
 
@@ -366,6 +473,7 @@ RunService.PreRender:Connect(function(dt)
 	updateWatch()
 	updateLight(dt)
 	shadeGloom()
+	shineBeacon()
 	updateScreen(dt)
 	updateRigs(dt)
 end)

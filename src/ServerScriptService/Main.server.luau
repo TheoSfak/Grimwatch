@@ -18,6 +18,7 @@ local PlayerSystem = require(modules.PlayerSystem)
 local Enemies = require(modules.Enemies)
 local King = require(modules.King)
 local Camp = require(modules.Camp)
+local Crafting = require(modules.Crafting)
 
 local STEP = 0.2
 local ready = {}
@@ -77,7 +78,7 @@ end)
 -- Bell -------------------------------------------------------------------
 
 local bellPrompt = Instance.new("ProximityPrompt")
-bellPrompt.ActionText = "Ring: night falls now, counts as 2"
+bellPrompt.ActionText = "Ring: night falls now, 1 more night"
 bellPrompt.ObjectText = "Keep Bell"
 bellPrompt.HoldDuration = 1
 bellPrompt.RequiresLineOfSight = false
@@ -149,6 +150,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Players", PlayerSystem.step, dt)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)
+		guard("Crafting", Crafting.step)
 		if everyoneLost() then
 			return false
 		end
@@ -173,23 +175,29 @@ local function day()
 	end)
 end
 
-local function startRaid(number)
-	local earlier = math.max(number / Config.RaidEvery - 1, 0)
+-- Beds, the squire and the bell make more than one night pass, so a raid comes when any
+-- of the nights that pass is a raid night. raid: 1 for the first, 2 for the second...
+local function startRaid(raid)
+	local earlier = raid - 1
 	local players = #State.alivePlayers()
 	local amount = players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
 		+ (players - 1) * Config.RaidTeamGrowth * earlier
 	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier)
 end
 
+local passing = 1 -- nights that this night counts for
+
 local function night()
 	setBell(false)
 	local number = State.get("Night") + 1
+	passing = State.get("NightsPerDawn") + (bellRung and 1 or 0)
 	State.notify("Night " .. number .. " falls", "danger")
 	State.fx("nightfall", Vector3.zero)
 	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
 	guard("Enemies", Enemies.fillWolves)
 
-	local raid = number % Config.RaidEvery == 0 or number >= Config.TargetNight
+	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
+	local raid = raidNumber > math.floor((number - 1) / Config.RaidEvery)
 	local raidAt = Config.NightSeconds - 25
 	local warned, raided = false, false
 	local survived = runPhase("Night", Config.NightSeconds, function(left)
@@ -205,7 +213,7 @@ local function night()
 			raided = true
 			State.set("RaidWarning", false)
 			State.notify("The Oathbroken attack the keep!", "danger")
-			guard("Enemies", startRaid, number)
+			guard("Enemies", startRaid, raidNumber)
 		end
 		return false
 	end)
@@ -216,12 +224,13 @@ end
 
 local function dawn()
 	guard("Enemies", Enemies.endRaid)
-	-- A bell night counts as 2, but never past the goal
-	State.set("Night", math.min(State.get("Night") + (bellRung and 2 or 1), Config.TargetNight))
-	State.notify("Dawn. The keep still stands", "good")
+	State.set("Night", math.min(State.get("Night") + passing, Config.TargetNight))
+	State.notify(passing > 1 and "Dawn. " .. passing .. " nights have passed" or "Dawn. The keep still stands", "good")
 	State.fx("dawn", Vector3.zero)
 	guard("Resources", Resources.regrow)
 	guard("Enemies", Enemies.fillWolves)
+	guard("Enemies", Enemies.fillGuards)
+	guard("Crafting", Crafting.harvest)
 end
 
 local function startRun()
