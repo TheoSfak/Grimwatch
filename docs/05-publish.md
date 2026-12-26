@@ -1,6 +1,6 @@
 # Publish Grimwatch on Roblox
 
-**Public since 2026-12-26** for age-checked players of 16 and over, version 0.9.1, 5 players per server.
+**Public since 2026-12-26** for age-checked players of 16 and over, version 0.9.2, 5 players per server.
 Still to do: pictures 2 to 4 (needs a sign-in on the Creator Dashboard), and the steps for all ages.
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
@@ -51,5 +51,8 @@ Survive 100 nights together
 | First | Age-checked players of 16 and over, and your trusted friends | An account at least 2 days old, an age check, the two questions |
 | Later | Everybody, children too | ID check (18 and over), 2-step login, the whole questionnaire, a paid Roblox Plus or Premium for 2 months **or** 1,000 Robux (refundable), and 100 plays by very active players of 16 and over within 60 days |
 
+The Creator Dashboard only opens for the account that owns the game, the same one as in Studio.
+
 ## After a new version
-Open the new `Grimwatch.rbxlx`, **File > Publish As**, pick Grimwatch and overwrite the same place. Then restart the servers from the Creator Dashboard.
+Open the new `Grimwatch.rbxlx`, **File > Publish As**, pick Grimwatch and overwrite the same place. Then restart the servers from the Creator Dashboard. New servers use the new version by
+themselves, a running one keeps the old version until it empties. Click the File menu once and wait for it: it opens late.

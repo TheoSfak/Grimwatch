@@ -1,6 +1,6 @@
 # Status: v0.9.2 (2026-12-26)
 
-v0.9.2: hits throw off pale dust instead of red bits. Not published yet, the public game is v0.9.1.
+v0.9.2: hits throw off pale dust instead of red bits. Published on Roblox the same evening.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play.
 

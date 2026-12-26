@@ -19,7 +19,7 @@ Where: Creator Dashboard > Grimwatch > **Publish settings > Content ratings > Ge
 | How do players know? | Direct violence **and** references | Fights, and messages such as "The Oathbroken attack the keep!" |
 
 ## Blood and gore
-**Publish v0.9.2 before sending these two answers.** In v0.9.1 a hit throws off small red bits, and the guide counts "red particle effects" as blood.
+v0.9.2 is public since 2026-12-26. In v0.9.1 a hit threw off small red bits, and the guide counts "red particle effects" as blood.
 
 | Question | Answer | Why |
 |---|---|---|
