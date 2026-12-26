@@ -10,6 +10,8 @@ Roblox's guide: https://create.roblox.com/docs/production/promotion/content-rati
 **v0.10.0 was published on 2026-12-26 with the same answers.** The form was not sent again: Roblox's guide was checked, and the setting, the style, the reactions and the camera did not change, and there is still no blood. That version adds old guns (crossbow, handgonne, blunderbuss, musket) that players use against wolves, bears and raiders, traps that hurt players, and a scene in which a player kneels and lies down.
 There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no violence.
 
+**Sent again on 2026-12-27 for v0.13.0**, with the owner's yes, because "Rise again" is sold for Robux. One answer changed: digital purchases. The preview kept **Mild** and the same ages, and adds "In-Game Purchases". The regional ratings were pending again right after.
+
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
 |---|---|---|
@@ -30,7 +32,8 @@ Gory images without violence: no. Blood without violence: no.
 Scary elements: yes, often (dark nights, the King, eerie sounds). Horrifying elements: no (judgement call: no jump scares or terror, but the King's hunt is tense).
 
 ## The rest
-- No: sexual content, gambling, offensive language, drugs or alcohol or tobacco, crude humour, digital purchases.
+- No: sexual content, gambling, offensive language, drugs or alcohol or tobacco, crude humour.
+- Digital purchases: yes, digital goods (since 2026-12-27). No random items, no trading between players, no cash rewards, no NFTs.
 - Players can talk to each other: yes. Block, report, chat moderation, limit to friends: yes to all, built into Roblox.
 - No: real location, Nazi symbols, Korean national identity, terrorism, realistic crimes.
 - Roblox's own questions, all no: social hangout, free-form creation, sensitive issue, content from other games, AI interaction, media sharing, media feeds.

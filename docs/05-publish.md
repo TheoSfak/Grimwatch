@@ -1,6 +1,6 @@
 # Publish Grimwatch on Roblox
 
-**Public since 2026-12-26** for age-checked players of 16 and over, version 0.12.0 with the calm screen, 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
+**Public since 2026-12-26** for age-checked players of 16 and over, version 0.13.0 with the paid "Rise again", 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
 Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
@@ -41,7 +41,7 @@ Survive 100 nights together
 2. Join it yourself once from the Roblox app, on a phone if you can. Only you can see it now.
 3. **File > Publish** again, then **Continue**. Roblox asks two questions about content for 16+ and for 18+. Answer them yourself.
    What the game has: cartoon fights with axes and swords against wolves, bears and armoured raiders. No gore, alcohol, gambling, romance or
-   bad language. No blood from v0.9.2 on. All answers: `docs/06-content-answers.md`. Nothing is for sale.
+   bad language. No blood from v0.9.2 on. All answers: `docs/06-content-answers.md`. One thing is for sale: "Rise again", 49 Robux (`docs/04-status.md`).
 4. Press **Publish**. Roblox may ask for an age check first.
    When there are new models, Studio asks to **Grant Permissions and Publish**. That permission is permanent, so the owner says yes to it each time.
 5. On the Creator Dashboard, open the game: **Configurations > Places > Thumbnails > Experience Detail Page** for the other pictures. (Done.)
