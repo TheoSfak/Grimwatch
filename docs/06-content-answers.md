@@ -1,6 +1,6 @@
 # Answers for the Content Ratings Questionnaire
 
-For the game as it is in v0.9.1, checked in the code on 2026-12-26 against Roblox's guide:
+For v0.9.2, checked in the code on 2026-12-26 against Roblox's guide:
 https://create.roblox.com/docs/production/promotion/content-ratings
 The form's own wording can differ. Read every page before pressing Continue. Wrong answers can get the game limited, and an update that
 changes an answer means filling in the form again.
@@ -19,14 +19,12 @@ Where: Creator Dashboard > Grimwatch > **Publish settings > Content ratings > Ge
 | How do players know? | Direct violence **and** references | Fights, and messages such as "The Oathbroken attack the keep!" |
 
 ## Blood and gore
+**Publish v0.9.2 before sending these two answers.** In v0.9.1 a hit throws off small red bits, and the guide counts "red particle effects" as blood.
+
 | Question | Answer | Why |
 |---|---|---|
-| Is there blood? | **Yes**, from violence only | Small red bits fly off a hit animal or player. The guide counts "red particle effects" as blood |
-| How do they bleed? | Unrealistic | No wounds, stains or pools |
-| How much? | A little | 8 to 10 small bits, gone within a second |
+| Is there blood? | No | Since v0.9.2 a hit throws off pale dust. The short red flash of a hit body and the red screen edge show pain, not a liquid |
 | Gore? | No | No wounds, bones or body parts |
-
-If the bits get another colour (`hit` and `hurt` in `Effects.client.luau`) and that version is published, the answer becomes No.
 
 ## Fear
 | Question | Answer | Why |
