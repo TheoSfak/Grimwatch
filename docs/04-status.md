@@ -1,9 +1,15 @@
-# Status: v0.21.2 (2026-12-27)
+# Status: v0.22.0 (2026-12-27)
 
-v0.21.2 is **public since 2026-12-27** (a global message every 5 s). v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.22.0 is **public since 2026-12-27** (private servers). v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Private servers (v0.22.0)
+
+Free, switched on in the Creator Hub (Audience > Advanced settings) on 2026-12-27. A player's private server opens as a lobby of their own. The wagon carries its id along, so "back to the lobby" leads there again. If it is closed or the player may not enter any more, they go to a public lobby.
+
+Checked in Studio with a stand-in for the teleport service. **Not checked yet:** the real way back, which needs two people in a live private server.
 
 ## Two fixes (v0.21.1)
 
