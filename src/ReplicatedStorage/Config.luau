@@ -591,10 +591,10 @@ Config.RaidWarning = 15
 -- What is worth remembering for good. Each one gives a badge on Roblox and a charm on the lantern, only
 -- for looks. Badge: the id from the Creator Dashboard. 0: there is no badge yet
 Config.Deeds = {
-	{ Id = "FirstNight", Name = "First Night", Info = "Survive your first night", Charm = "a glowing ember", Color = Color3.fromRGB(255, 150, 60), Badge = 0 },
-	{ Id = "BrightFire", Name = "Bright Fire", Info = "Grow the fire to level III", Charm = "a golden flame", Color = Color3.fromRGB(255, 208, 72), Badge = 0 },
-	{ Id = "NotAlone", Name = "Not Alone", Info = "Bring a lost child home", Charm = "a red ribbon", Color = Color3.fromRGB(214, 62, 54), Badge = 0 },
-	{ Id = "TheWallHeld", Name = "The Wall Held", Info = "Survive a raid", Charm = "an iron shield", Color = Color3.fromRGB(176, 186, 202), Badge = 0 },
+	{ Id = "FirstNight", Name = "First Night", Info = "Survive your first night", Charm = "a glowing ember", Color = Color3.fromRGB(255, 150, 60), Badge = 3560888392285605 },
+	{ Id = "BrightFire", Name = "Bright Fire", Info = "Grow the fire to level III", Charm = "a golden flame", Color = Color3.fromRGB(255, 208, 72), Badge = 92980931861955 },
+	{ Id = "NotAlone", Name = "Not Alone", Info = "Bring a lost child home", Charm = "a red ribbon", Color = Color3.fromRGB(214, 62, 54), Badge = 1992258093950939 },
+	{ Id = "TheWallHeld", Name = "The Wall Held", Info = "Survive a raid", Charm = "an iron shield", Color = Color3.fromRGB(176, 186, 202), Badge = 4419944034965174 },
 }
 
 -- The first goals of a newcomer (Guide.luau), and what the card at the end of a run says

@@ -1,6 +1,6 @@
-# Status: v0.24.0 (2026-12-27)
+# Status: v0.24.1 (2026-12-27)
 
-v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.24.1 is **public**: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
@@ -23,7 +23,7 @@ Packages B and C of the [new player audit](08-new-player-audit.md).
 Antigravity wrote the craft table ([task](tasks/ag-21-craft-pages.md)), the book ([task](tasks/ag-22-book.md)) and the names ([task](tasks/ag-23-names.md)), and reviewed the profile, language, names and most of the book.
 
 **Checked in Studio:** two players at once, one in Greek and one in English, with a raid survived and three deeds earned by both. All 24 tips fit in both languages on a small phone. The craft table on PC, iPhone 7, iPad and with gamepad buttons. Smithy, bag, end card and lobby in Greek.
-**Not checked:** a real phone. Saving the book, deeds and language between visits, because Studio writes nothing. The badges do not exist yet: they are made in the Creator Hub and their numbers go into `Config.Deeds`. Other languages need Roblox's automatic translation, a switch in the Creator Hub.
+**Not checked:** a real phone. Saving the book, deeds and language between visits, because Studio writes nothing. That a badge really reaches a player: Studio gives none. The four badges exist since v0.24.1, with Roblox's default picture, and their numbers stand in `Config.Deeds`. Other languages need Roblox's automatic translation, a switch in the Creator Hub.
 
 ## The first night (v0.23.0)
 

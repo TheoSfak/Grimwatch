@@ -2,7 +2,7 @@
 
 27 December 2026, version 0.22.0. No game change was made. This report is for deciding what goes into the next update.
 
-**Afterwards:** package A was chosen and built, see [v0.23.0](04-status.md). Packages B and C followed in v0.24.0. The badges and automatic translation still need a yes, since both happen in the Creator Hub.
+**Afterwards:** package A was chosen and built, see [v0.23.0](04-status.md). Packages B and C followed in v0.24.0. The four badges came with v0.24.1. Automatic translation still needs a yes, since it is switched on in the Creator Hub.
 
 ## The answer in short
 
