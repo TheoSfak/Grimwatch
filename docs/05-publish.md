@@ -1,40 +1,50 @@
 # Publish Grimwatch on Roblox
 
 **Public since 2026-12-26** for age-checked players of 16 and over, version 0.17.1 (2026-12-27) with the paid "Rise again", 50 players per server. A run never has more than 5: a wagon has five seats and its server is private.
-Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). All four pictures are on the page. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
+Rated **Mild** since 2026-12-26 (`docs/06-content-answers.md`). The poster and three action pictures are on the page since 2026-12-27. Still to do: the last steps for players under 16 (ID check, 2-step login, fee, 100 players).
 
 Rules checked on 2026-12-26 in the Roblox Creator docs. All models and textures belong to
 the account that made them. **Publish from that same account**, or players will not see the models.
 
 ## Texts to paste
-The description below is on the Roblox page since 2026-12-27. The promotional text is still empty there.
+All texts below are on the Roblox page since 2026-12-27.
 
 **Name**
 
 Grimwatch
 
-**Promotional text** (optional)
+**Promotional text** (25 characters at most)
 
-How many nights can you last?
+Endless nights. One fire.
 
 **Genre**: Survival
 
 **Description**
 
-> How many nights can you last in a ruined keep, alone or with up to 4 friends?
+> How many nights can you last? 🔥
+> A crowned shadow walks in the dark. Feed the Beacon, push back the night and hold your keep, alone or with up to 4 friends.
 >
-> Chop wood and feed the Beacon. The bigger the fire, the wider its light reaches at night.
-> Mine iron, cook food and craft beds, walls, traps and better weapons at the craft table.
-> Find four lost children in the dark woods and bring them home.
-> Goblins steal, orcs break walls, and every 15 nights the Oathbroken raid your keep. Be ready.
+> ⚔️ CRAFT & BUILD
+> • Chop wood, mine ore, smelt copper, iron and gold
+> • Make swords, crossbows, blunderbusses and armour you can see on your hero
+> • Raise walls, traps, archers, a ballista and your own house
 >
-> Works on computer, tablet and phone.
+> 🐺 FIGHT & RESCUE
+> • Face wolves, bears, goblins, orcs and the Hollow King
+> • Every 15 nights: RAID NIGHT!
+> • Find 4 lost children and carry them home
+> • Friend down? Get them back up with a bandage or medkit
 >
-> This is an early version. Tell us what you liked and what broke!
+> 🏆 There is no last night. Climb the boards for nights, kills and gold.
+>
+> 📱 Phone, tablet and computer. Early version: tell us what to add next!
 
 ## Pictures (in `docs/store`)
 - Icon: `icon.png`
-- Pictures, in this order: `picture-1-raid.jpg`, `picture-2-fire.jpg`, `picture-3-raiders.jpg`, `picture-4-day.jpg`
+- Pictures, in this order: `action-1-raid-night.jpg`, `action-2-feed-the-fire.jpg`, `action-3-save-your-friends.jpg`
+- The same three are active under **Thumbnails > Home Page**, for the lists of Roblox. Roblox takes turns showing them.
+- `old/`: the first icon and pictures. The four pictures are still on the game page, after the new ones.
+- `mockups/`: the two posters that were not chosen
 
 ## Steps
 1. Open `Grimwatch.rbxlx` in Studio, then **File > Publish**. Turn Team Create off, so the file can overwrite the game later. Fill in the texts,
@@ -48,6 +58,7 @@ How many nights can you last?
    When there are new models, Studio asks to **Grant Permissions and Publish**. That permission is permanent, so the owner says yes to it each time.
 5. On the Creator Dashboard, open the game: **Configurations > Places > Thumbnails > Experience Detail Page** for the other pictures. (Done.)
    A new picture goes live at once, on top of the list. Drag the list into order, then **Save Changes**.
+   Texts: **Publish settings > Game details**. Icon: **Configurations > Places > Icon**.
 
 ## Who can play
 | | Who | What it needs |
