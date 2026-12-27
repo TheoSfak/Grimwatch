@@ -87,6 +87,8 @@ The list was worked out with Antigravity, which also wrote the panel ([task](tas
 - `crypt`: opens the catacombs at any fire level, takes you in or to the last door, or makes them new.
 - `test`: sets night, fire, table and gear for everyone and starts the moment. Raid and late night begin at the fire.
 
+**Revive button:** while somebody lies on the ground, admins see "Revive" under the Admin button. One tap raises yourself first ("Revive me"), otherwise everybody. It is the command `revive`, so the run leaves the boards. Players without the role never see it. In the panel Revive is now first under People.
+
 **Everyone:** in the panel pick Everyone as target, in the chat write `all`. Works for give, heal, revive, unstuck and (without yourself) bring, freeze, silence, kick. `freeze all` again lets all go. Only the owner can kick everyone. goto, spectate and ban take one player.
 
 In the lobby only the ones that make sense there: no give, god, heal, revive or World.

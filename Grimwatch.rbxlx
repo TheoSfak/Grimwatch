@@ -154469,6 +154469,53 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
+-- One tap to bring back the fallen. It shows only while somebody lies there
+local reviveBtn, reviveStroke = makeButton(strip, "Revive", 13)
+reviveBtn.Name = "Revive"
+reviveBtn.Size = UDim2.fromOffset(92, BUTTON_SIZE.Y.Offset)
+reviveBtn.AnchorPoint = BUTTON_ANCHOR
+reviveBtn.Position = BUTTON_POS + UDim2.fromOffset(0, BUTTON_SIZE.Y.Offset + 6)
+reviveBtn.Visible = false
+reviveBtn.TextColor3 = COL_GREEN
+reviveStroke.Color = COL_GREEN
+
+local function mayRevive()
+	for _, cmd in ipairs(groupedCmds.People or {}) do
+		if cmd.Name == "revive" then
+			return true
+		end
+	end
+	return false
+end
+
+local function updateRevive()
+	local count = 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player:GetAttribute("Status") == "Downed" then
+			count += 1
+		end
+	end
+	local me = Players.LocalPlayer:GetAttribute("Status") == "Downed"
+	reviveBtn.Visible = count > 0 and currentRole ~= "" and mayRevive()
+	reviveBtn.Text = if me then "Revive me" elseif count > 1 then "Revive " .. count else "Revive"
+end
+
+reviveBtn.MouseButton1Click:Connect(function()
+	local me = Players.LocalPlayer:GetAttribute("Status") == "Downed"
+	tryFireLine(if me then "revive me" else "revive all")
+end)
+
+local function watchStatus(player)
+	player:GetAttributeChangedSignal("Status"):Connect(updateRevive)
+end
+for _, player in ipairs(Players:GetPlayers()) do
+	watchStatus(player)
+end
+Players.PlayerAdded:Connect(watchStatus)
+Players.PlayerRemoving:Connect(function()
+	task.defer(updateRevive)
+end)
+
 -- Server events
 AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 	if kind == "Role" then
@@ -154484,6 +154531,7 @@ AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 			roleLbl.Text = ""
 			renderTabs()
 			setView("grid")
+			updateRevive()
 			return
 		end
 
@@ -154493,7 +154541,11 @@ AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 					if not groupedCmds[cmd.Tab] then
 						groupedCmds[cmd.Tab] = {}
 					end
-					table.insert(groupedCmds[cmd.Tab], cmd)
+					if cmd.Name == "revive" then -- first in its tab, it is the one in a hurry
+						table.insert(groupedCmds[cmd.Tab], 1, cmd)
+					else
+						table.insert(groupedCmds[cmd.Tab], cmd)
+					end
 				end
 			end
 		end
@@ -154502,6 +154554,7 @@ AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 		toggleBtn.Visible = true
 		renderTabs()
 		setView("grid")
+		updateRevive()
 	elseif kind == "Reply" then
 		setFooter(a == true, tostring(b or ""))
 	elseif kind == "List" then
