@@ -1,6 +1,6 @@
 # Status: v0.24.0 (2026-12-27)
 
-v0.24.0 (clear at a glance, deeds, Greek) is built and **not public yet**. v0.23.0 is **public since 2026-12-27** (first night, action button on phones). v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
