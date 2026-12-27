@@ -100,6 +100,15 @@ local function stepRain()
 	end
 end
 
+function Wilds.toggleRain()
+	if rainEnds then
+		rainEnds = 0
+		return false
+	end
+	nextRain = 0
+	return true
+end
+
 function Wilds.step(dt)
 	stepNoise(dt)
 	stepRain()

@@ -1,0 +1,229 @@
+-- The admin commands that change a run. The first one that does takes the run off the boards of
+-- the lobby, so nobody gets there with gifts.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Beacon = require(script.Parent.Beacon)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Enemies = require(script.Parent.Enemies)
+local King = require(script.Parent.King)
+local Crafting = require(script.Parent.Crafting)
+local Wilds = require(script.Parent.Wilds)
+local Records = require(script.Parent.Records)
+
+local AdminRun = {}
+
+local MOST_CREATURES = 60 -- more would make the server slow
+local SPAWN_MOST = 10
+local DROP_MOST = 20
+local STOCK_MOST = 9999
+
+local hooks -- from Main: skipPhase, raid
+
+function AdminRun.setup(given)
+	hooks = given
+end
+
+function AdminRun.spoil()
+	if Records.spoil() then
+		State.notify("An admin changed this run. It does not count for the boards", "info")
+	end
+end
+
+function AdminRun.newRun()
+	Records.fresh()
+	for _, player in Players:GetPlayers() do
+		for _, name in { "Flying", "God", "AdminSpeed" } do
+			player:SetAttribute(name, nil)
+		end
+	end
+end
+
+AdminRun.updateSpeed = State.updateSpeed
+
+function AdminRun.busy(player)
+	if not State.isAlive(player) then
+		return player.DisplayName .. " does not stand"
+	elseif player:GetAttribute("Mount") then
+		return player.DisplayName .. " mans the ballista"
+	elseif player:GetAttribute("Inside") or player:GetAttribute("Passing") then
+		return player.DisplayName .. " is in the house"
+	end
+	return nil
+end
+
+local things = {} -- what can be given, by its name in small letters
+for id in Config.Items do
+	things[string.lower(id)] = { Id = id, Item = true }
+end
+for _, recipe in Config.Recipes do
+	if not Config.Items[recipe.Id] and recipe.Kind ~= "Build" and recipe.Id ~= "LifeCandle" then
+		things[string.lower(recipe.Id)] = { Id = recipe.Id, Gear = recipe.Kind == "Gear" }
+	end
+end
+
+local function give(player, thing, amount)
+	if thing.Gear then
+		if not player:GetAttribute("Own_" .. thing.Id) or Config.Guns[thing.Id] then
+			PlayerSystem.giveGear(player, thing.Id)
+		end
+	elseif thing.Item then
+		local left = amount - Items.give(player, thing.Id, amount)
+		if left > 0 then -- the bag is full
+			Items.drop(thing.Id, State.rootOf(player).Position, math.min(left, DROP_MOST))
+		end
+	else
+		local kit = "Kit_" .. thing.Id
+		player:SetAttribute(kit, (player:GetAttribute(kit) or 0) + amount)
+	end
+end
+
+-- For everyone in the list who stands. Returns how many
+local function each(list, change)
+	local count = 0
+	for _, player in list do
+		if State.isAlive(player) then
+			change(player)
+			count += 1
+		end
+	end
+	return count > 0, count == 0 and "Nobody stands" or nil
+end
+
+function AdminRun.addCommands(add)
+	local function command(tab, name, args, info, callback)
+		add({ Name = name, Args = args, Info = info, Tab = tab, RunOnly = true, Cheat = true, Do = function(...)
+			if not State.isRunning() then
+				return false, "The run has not begun"
+			end
+			return callback(...)
+		end })
+	end
+
+	command("People", "give", { "player", "item", "amount" }, "Items, gear and things to build", function(_, list, name, amount)
+		local thing = things[string.lower(name)]
+		if not thing then
+			return false, "There is no " .. name
+		end
+		local ok, why = each(list, function(player)
+			give(player, thing, amount)
+		end)
+		return ok, why or "Given: " .. (thing.Gear and 1 or amount) .. " " .. thing.Id
+	end)
+	command("People", "heal", { "player" }, "Health, food and warmth", function(_, list)
+		return each(list, function(player)
+			player:SetAttribute("Health", Config.Player.MaxHealth)
+			player:SetAttribute("Hunger", Config.Player.MaxHunger)
+			player:SetAttribute("Cold", 0)
+			State.updateSpeed(player)
+		end)
+	end)
+	command("People", "revive", { "player" }, "Get up again", function(_, list)
+		local count = 0
+		for _, player in list do
+			count += PlayerSystem.rise(player) and 1 or 0
+		end
+		return count > 0, count == 0 and "Nobody of them has fallen" or nil
+	end)
+
+	command("Me", "god", {}, "Nothing hurts you", function(player)
+		local on = not player:GetAttribute("God")
+		player:SetAttribute("God", on or nil)
+		return true, on and "Nothing hurts you now" or "You can be hurt again"
+	end)
+
+	command("World", "spawn", { "creature", "amount" }, "In front of you", function(player, name, amount)
+		local kind
+		for _, known in { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" } do
+			if string.lower(known) == string.lower(name) then
+				kind = known
+			end
+		end
+		local root = State.rootOf(player)
+		if not kind or not root then
+			return false, kind and "You are not in the world" or "There is no " .. name
+		end
+		amount = math.min(amount, SPAWN_MOST, MOST_CREATURES - Enemies.total())
+		if amount <= 0 then
+			return false, "There are enough creatures. Use clear first"
+		end
+		local middle = root.Position + root.CFrame.LookVector * 24
+		for i = 1, amount do
+			local angle = i * 2.4
+			local reach = 2.5 * math.sqrt(i)
+			local enemy = Enemies.spawn(kind, Items.groundAt(middle.X + math.cos(angle) * reach, middle.Z + math.sin(angle) * reach))
+			enemy.Raid = kind == "Oathbroken" or nil
+		end
+		return true, amount .. " " .. kind
+	end)
+	command("World", "clear", {}, "All creatures fall", function()
+		return true, Enemies.clear() .. " fell"
+	end)
+	command("World", "king", {}, "Call the King, or send him off", function()
+		if King.isHere() then
+			King.leave()
+			return true, "He is gone"
+		elseif not State.isNight() then
+			return false, "He walks only at night"
+		end
+		King.nightBegins(false, false)
+		return true, "He comes in 8 seconds"
+	end)
+	command("World", "raid", {}, "Raiders attack now", function()
+		if Enemies.total() >= MOST_CREATURES then
+			return false, "There are enough creatures. Use clear first"
+		end
+		State.notify("The Oathbroken attack the keep!", "danger")
+		hooks.raid(math.max(State.get("Night") // Config.RaidEvery, 1))
+		return true
+	end)
+	command("World", "time", { "phase" }, "day or night, now", function(_, phase)
+		phase = string.lower(phase)
+		if phase ~= "day" and phase ~= "night" then
+			return false, "day or night"
+		end
+		if State.isNight() == (phase == "night") then
+			return false, "It is " .. phase .. " already"
+		end
+		hooks.skipPhase()
+		return true
+	end)
+	command("World", "night", { "night" }, "Set the number of nights", function(_, number)
+		local before = State.tier()
+		State.set("Night", number)
+		if State.tier() > before then
+			Enemies.harden()
+		end
+		return true, "Nights: " .. number
+	end)
+	command("World", "fire", { "level" }, "Grow the fire, 2 to 6", function(_, level)
+		if level <= State.get("BeaconLevel") then
+			return false, "The fire has level " .. State.get("BeaconLevel") .. ". It never shrinks"
+		end
+		Beacon.raise(level)
+		return true, "Fire level " .. State.get("BeaconLevel")
+	end)
+	command("World", "table", { "level" }, "Level of the Craft Table, 1 to 5", function(_, level)
+		level = Crafting.setLevel(level)
+		return true, "Craft Table level " .. level
+	end)
+	command("World", "stock", { "stock", "amount" }, "Fill the stockpile", function(_, name, amount)
+		local found = false
+		for _, id in Config.StockItems do
+			if string.lower(name) == "all" or string.lower(name) == string.lower(id) then
+				found = true
+				State.set("Stock_" .. id, math.min(State.get("Stock_" .. id) + amount, STOCK_MOST))
+			end
+		end
+		return found, not found and "The stockpile holds no " .. name or nil
+	end)
+	command("World", "rain", {}, "Begin or stop", function()
+		return true, Wilds.toggleRain() and "It rains" or "It stops"
+	end)
+end
+
+return AdminRun

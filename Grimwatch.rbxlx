@@ -29135,7 +29135,7 @@ gP+A/4D/gP+AXg==]]></BinaryString>
 		<Properties>
 			<bool name="ChatTranslationFTUXShown">true</bool>
 			<bool name="ChatTranslationToggleEnabled">false</bool>
-			<token name="ChatVersion">0</token>
+			<token name="ChatVersion">1</token>
 			<bool name="CreateDefaultCommands">true</bool>
 			<bool name="CreateDefaultTextChannels">true</bool>
 			<bool name="HasSeenDeprecationDialog">false</bool>
@@ -43811,6 +43811,1137 @@ end)
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000a31b7</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX1BDDF6FB00F3457687756EF08A1222B4">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The panel for admins. It writes one line, like "give id:12 Log 5", and the server checks and
+-- does it (Admin.luau). Who is no admin sees nothing of it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local AdminRemote = ReplicatedStorage:WaitForChild("AdminRemote")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
+-- In the strip at the top, right after Roblox's own buttons: nothing else stands there
+local BUTTON_SIZE = UDim2.fromOffset(56, 30)
+local BUTTON_ANCHOR = Vector2.new(0, 0.5)
+local BUTTON_POS = UDim2.new(0, 8, 0.5, 0)
+
+local PANEL_W = 330
+local PANEL_H = 280
+local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
+local CREATURES = { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" }
+local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true }
+local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true }
+local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }
+
+local COL_PANEL = Color3.fromRGB(16, 14, 18)
+local COL_CARD = Color3.fromRGB(26, 22, 28)
+local COL_BORDER = Color3.fromRGB(92, 74, 50)
+local COL_TEXT = Color3.fromRGB(232, 220, 196)
+local COL_DIM = Color3.fromRGB(148, 138, 122)
+local COL_EMBER = Color3.fromRGB(240, 142, 52)
+local COL_GOLD = Color3.fromRGB(245, 204, 92)
+local COL_RED = Color3.fromRGB(200, 52, 44)
+local COL_GREEN = Color3.fromRGB(92, 174, 102)
+
+-- Helpers for text and UI styling
+local function capFirst(s)
+	if s == "" then
+		return s
+	end
+	return string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
+end
+
+local function trim(s)
+	return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
+end
+
+local function addCorner(parent)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 6)
+	c.Parent = parent
+	return c
+end
+
+local function addStroke(parent, color)
+	local s = Instance.new("UIStroke")
+	s.Color = color or COL_BORDER
+	s.Thickness = 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	return s
+end
+
+local function addPad(parent, left, right, top, bottom)
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, left)
+	p.PaddingRight = UDim.new(0, right or left)
+	p.PaddingTop = UDim.new(0, top or left)
+	p.PaddingBottom = UDim.new(0, bottom or top or left)
+	p.Parent = parent
+	return p
+end
+
+local function makeLabel(parent, text, size, color, font, align)
+	local lbl = Instance.new("TextLabel")
+	lbl.BackgroundTransparency = 1
+	lbl.Text = text or ""
+	lbl.TextSize = math.max(11, size or 13)
+	lbl.TextColor3 = color or COL_TEXT
+	lbl.Font = font or Enum.Font.GothamMedium
+	lbl.TextXAlignment = align or Enum.TextXAlignment.Left
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
+	lbl.Parent = parent
+	return lbl
+end
+
+local function makeButton(parent, text, size)
+	local btn = Instance.new("TextButton")
+	btn.BackgroundColor3 = COL_CARD
+	btn.AutoButtonColor = true
+	btn.Text = text or ""
+	btn.TextSize = math.max(11, size or 13)
+	btn.TextColor3 = COL_TEXT
+	btn.Font = Enum.Font.GothamMedium
+	btn.TextTruncate = Enum.TextTruncate.AtEnd
+	btn.Parent = parent
+	addCorner(btn)
+	local stroke = addStroke(btn, COL_BORDER)
+	return btn, stroke
+end
+
+local function makeScroll(parent)
+	local sf = Instance.new("ScrollingFrame")
+	sf.BackgroundTransparency = 1
+	sf.BorderSizePixel = 0
+	sf.ScrollBarThickness = 4
+	sf.ScrollBarImageColor3 = COL_BORDER
+	sf.CanvasSize = UDim2.new()
+	sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sf.Parent = parent
+	return sf
+end
+
+local function clearChildren(parent, keepClass)
+	for _, child in ipairs(parent:GetChildren()) do
+		if not keepClass or not child:IsA(keepClass) then
+			child:Destroy()
+		end
+	end
+end
+
+-- Build picker option lists from Config
+local function buildPickers()
+	local items = {}
+	local seen = {}
+	if type(Config.Items) == "table" then
+		for id, info in pairs(Config.Items) do
+			local key = tostring(id)
+			seen[key] = true
+			local label = (type(info) == "table" and info.Name) or key
+			table.insert(items, { Id = key, Name = tostring(label) })
+		end
+	end
+	if type(Config.Recipes) == "table" then
+		for _, entry in pairs(Config.Recipes) do
+			if type(entry) == "table" and entry.Id ~= nil then
+				local k = entry.Kind
+				if (k == "Gear" or k == "Place" or k == "Kit") and entry.Id ~= "LifeCandle" then
+					local key = tostring(entry.Id)
+					if not seen[key] then
+						seen[key] = true
+						table.insert(items, { Id = key, Name = (string.gsub(entry.Name, "^%d+ ", "")) })
+					end
+				end
+			end
+		end
+	end
+	table.sort(items, function(a, b)
+		return a.Name < b.Name
+	end)
+
+	local creatures = {}
+	for _, name in ipairs(CREATURES) do
+		table.insert(creatures, { Id = name, Name = name })
+	end
+
+	local stock = { { Id = "all", Name = "All" } }
+	if type(Config.StockItems) == "table" then
+		local extra = {}
+		for k, v in pairs(Config.StockItems) do
+			local id = if type(k) == "number"
+				then (if type(v) == "table" then tostring(v.Id or v.Name) else tostring(v))
+				else tostring(k)
+			local label = (type(v) == "table" and v.Name)
+				or (type(Config.Items) == "table" and type(Config.Items[id]) == "table" and Config.Items[id].Name)
+				or id
+			table.insert(extra, { Id = id, Name = tostring(label) })
+		end
+		table.sort(extra, function(a, b)
+			return a.Name < b.Name
+		end)
+		for _, v in ipairs(extra) do
+			table.insert(stock, v)
+		end
+	end
+
+	local phase = {
+		{ Id = "day", Name = "Day" },
+		{ Id = "night", Name = "Night" },
+	}
+
+	return {
+		item = items,
+		creature = creatures,
+		stock = stock,
+		phase = phase,
+	}
+end
+
+local pickerData = buildPickers()
+
+-- Build ScreenGui and main widgets
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdminGui"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 60
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local strip = Instance.new("ScreenGui")
+strip.Name = "AdminButton"
+strip.ResetOnSpawn = false
+strip.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+strip.DisplayOrder = 60
+strip.Parent = playerGui
+
+local toggleBtn = makeButton(strip, "Admin", 13)
+toggleBtn.Size = BUTTON_SIZE
+toggleBtn.AnchorPoint = BUTTON_ANCHOR
+toggleBtn.Position = BUTTON_POS
+toggleBtn.Visible = false
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
+panel.AnchorPoint = Vector2.new(1, 0.5)
+panel.Position = UDim2.new(1, -8, 0.5, 0)
+panel.BackgroundColor3 = COL_PANEL
+panel.Visible = false
+panel.Parent = gui
+addCorner(panel)
+addStroke(panel, COL_BORDER)
+addPad(panel, 8)
+
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = panel
+
+local function updateScale()
+	local s = Screen.scale(gui)
+	local h = gui.AbsoluteSize.Y
+	if h > 16 then
+		local maxScale = (h - 16) / PANEL_H
+		if s > maxScale then
+			s = maxScale
+		end
+	end
+	uiScale.Scale = math.max(0.1, s)
+end
+
+updateScale()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
+
+-- Row 1: Title, role, close button
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 34)
+header.BackgroundTransparency = 1
+header.Parent = panel
+
+local titleLbl = makeLabel(header, "Admin", 20, COL_TEXT, Enum.Font.Fondamento)
+titleLbl.Size = UDim2.fromOffset(60, 34)
+
+local roleLbl = makeLabel(header, "", 12, COL_DIM)
+roleLbl.Position = UDim2.fromOffset(62, 2)
+roleLbl.Size = UDim2.new(1, -106, 1, -2)
+
+local closeBtn = makeButton(header, "X", 14)
+closeBtn.Size = UDim2.fromOffset(40, 34)
+closeBtn.Position = UDim2.new(1, -40, 0, 0)
+
+-- Row 2: Target selector
+local targetBtn = makeButton(panel, "Target: Me", 13)
+targetBtn.Size = UDim2.new(1, 0, 0, 28)
+targetBtn.Position = UDim2.fromOffset(0, 38)
+targetBtn.TextXAlignment = Enum.TextXAlignment.Left
+addPad(targetBtn, 8, 8, 0, 0)
+
+-- Row 3: Tabs bar
+local tabsBar = Instance.new("Frame")
+tabsBar.Size = UDim2.new(1, 0, 0, 26)
+tabsBar.Position = UDim2.fromOffset(0, 70)
+tabsBar.BackgroundTransparency = 1
+tabsBar.Parent = panel
+
+local tabsLayout = Instance.new("UIListLayout")
+tabsLayout.FillDirection = Enum.FillDirection.Horizontal
+tabsLayout.Padding = UDim.new(0, 4)
+tabsLayout.Parent = tabsBar
+
+-- Row 4: Body container holding grid, form, picker and list views
+local body = Instance.new("Frame")
+body.Position = UDim2.fromOffset(0, 100)
+body.Size = UDim2.new(1, 0, 1, -134)
+body.BackgroundTransparency = 1
+body.Parent = panel
+
+local gridView = makeScroll(body)
+gridView.Size = UDim2.fromScale(1, 1)
+addPad(gridView, 1, 8, 1, 1) -- room for the borders and the scroll bar
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.new(0.5, -8, 0, 38)
+gridLayout.CellPadding = UDim2.fromOffset(6, 6)
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = gridView
+
+local formView = Instance.new("Frame")
+formView.Size = UDim2.fromScale(1, 1)
+formView.BackgroundTransparency = 1
+formView.Visible = false
+formView.Parent = body
+
+local formTitle = makeLabel(formView, "", 13, COL_EMBER)
+formTitle.Size = UDim2.new(1, 0, 0, 16)
+local formInfo = makeLabel(formView, "", 11, COL_DIM)
+formInfo.Position = UDim2.fromOffset(0, 16)
+formInfo.Size = UDim2.new(1, 0, 0, 14)
+
+local formFields = makeScroll(formView)
+formFields.Position = UDim2.fromOffset(0, 32)
+formFields.Size = UDim2.new(1, 0, 1, -66)
+local fieldsLayout = Instance.new("UIListLayout")
+fieldsLayout.Padding = UDim.new(0, 4)
+fieldsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+fieldsLayout.Parent = formFields
+
+local formActions = Instance.new("Frame")
+formActions.Position = UDim2.new(0, 0, 1, -30)
+formActions.Size = UDim2.new(1, 0, 0, 30)
+formActions.BackgroundTransparency = 1
+formActions.Parent = formView
+
+local sendBtn, sendStroke = makeButton(formActions, "Send", 13)
+sendBtn.Size = UDim2.new(0.5, -3, 1, 0)
+sendStroke.Color = COL_EMBER
+
+local formBackBtn = makeButton(formActions, "Back", 13)
+formBackBtn.Position = UDim2.new(0.5, 3, 0, 0)
+formBackBtn.Size = UDim2.new(0.5, -3, 1, 0)
+
+local pickerView = Instance.new("Frame")
+pickerView.Size = UDim2.fromScale(1, 1)
+pickerView.BackgroundTransparency = 1
+pickerView.Visible = false
+pickerView.Parent = body
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -64, 0, 28)
+searchBox.BackgroundColor3 = COL_CARD
+searchBox.TextColor3 = COL_TEXT
+searchBox.PlaceholderColor3 = COL_DIM
+searchBox.PlaceholderText = "Search..."
+searchBox.Text = ""
+searchBox.TextSize = 12
+searchBox.Font = Enum.Font.GothamMedium
+searchBox.TextXAlignment = Enum.TextXAlignment.Left
+searchBox.ClearTextOnFocus = false
+searchBox.Parent = pickerView
+addCorner(searchBox)
+addStroke(searchBox, COL_BORDER)
+addPad(searchBox, 8, 8, 0, 0)
+
+local pickerBackBtn = makeButton(pickerView, "Back", 13)
+pickerBackBtn.Position = UDim2.new(1, -58, 0, 0)
+pickerBackBtn.Size = UDim2.fromOffset(58, 28)
+
+local pickerList = makeScroll(pickerView)
+pickerList.Position = UDim2.fromOffset(0, 32)
+pickerList.Size = UDim2.new(1, 0, 1, -32)
+local pickerLayout = Instance.new("UIListLayout")
+pickerLayout.Padding = UDim.new(0, 4)
+pickerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pickerLayout.Parent = pickerList
+
+local listView = Instance.new("Frame")
+listView.Size = UDim2.fromScale(1, 1)
+listView.BackgroundTransparency = 1
+listView.Visible = false
+listView.Parent = body
+
+local listTitle = makeLabel(listView, "", 13, COL_GOLD)
+listTitle.Size = UDim2.new(1, -64, 0, 28)
+
+local listBackBtn = makeButton(listView, "Back", 13)
+listBackBtn.Position = UDim2.new(1, -58, 0, 0)
+listBackBtn.Size = UDim2.fromOffset(58, 28)
+
+local listScroll = makeScroll(listView)
+listScroll.Position = UDim2.fromOffset(0, 32)
+listScroll.Size = UDim2.new(1, 0, 1, -32)
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 3)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = listScroll
+
+-- Row 5: Footer reply line
+local footerLbl = makeLabel(panel, "", 12, COL_TEXT)
+footerLbl.Position = UDim2.new(0, 0, 1, -30)
+footerLbl.Size = UDim2.new(1, 0, 0, 30)
+footerLbl.TextWrapped = true
+footerLbl.TextYAlignment = Enum.TextYAlignment.Center
+
+-- Panel state
+local currentRole = ""
+local activeTab = nil
+local activeView = "grid"
+local returnView = "grid"
+local groupedCmds = {}
+local target = { mode = "me", label = "Me", userId = nil }
+local footerToken = 0
+local sendTimes = {}
+local activeForm = nil
+local pickerState = nil
+local confirmState = {}
+
+local function setFooter(ok, text)
+	footerToken += 1
+	local myToken = footerToken
+	footerLbl.TextColor3 = if ok then COL_GREEN else COL_RED
+	footerLbl.Text = text or ""
+	task.delay(6, function()
+		if footerToken == myToken then
+			footerLbl.Text = ""
+		end
+	end)
+end
+
+local function setView(name)
+	activeView = name
+	gridView.Visible = (name == "grid")
+	formView.Visible = (name == "form")
+	pickerView.Visible = (name == "picker")
+	listView.Visible = (name == "list")
+end
+
+local function setOpen(open)
+	if currentRole == "" then
+		panel.Visible = false
+		return
+	end
+	panel.Visible = open
+end
+
+local function resetConfirm(btn)
+	local st = confirmState[btn]
+	if not st then
+		return
+	end
+	confirmState[btn] = nil
+	btn.BackgroundColor3 = st.origColor
+	if st.sub then
+		st.sub.Visible = true
+	end
+	if st.main then
+		st.main.Text = st.origText
+	else
+		btn.Text = st.origText
+	end
+end
+
+-- Run command with rate limit and optional second-tap confirmation
+local function tryFireLine(line)
+	local now = os.clock()
+	local kept = {}
+	for _, t in ipairs(sendTimes) do
+		if now - t < 1 then
+			table.insert(kept, t)
+		end
+	end
+	sendTimes = kept
+	if #sendTimes >= 3 then
+		setFooter(false, "Slow down (max 3 commands/sec)")
+		return false
+	end
+	table.insert(sendTimes, now)
+	AdminRemote:FireServer(line)
+	return true
+end
+
+local function buildLine(cmd, values)
+	local parts = { cmd.Name }
+	for i, argKind in ipairs(cmd.Args or {}) do
+		if argKind == "player" then
+			if target.mode == "me" then
+				table.insert(parts, "me")
+			elseif target.mode == "all" then
+				table.insert(parts, "all")
+			else
+				table.insert(parts, "id:" .. tostring(target.userId))
+			end
+		elseif argKind == "other" then
+			if target.mode ~= "player" or not target.userId then
+				return nil, "Pick a player first"
+			end
+			table.insert(parts, "id:" .. tostring(target.userId))
+		elseif argKind == "reason" then
+			local v = trim(values[i] or "")
+			if v ~= "" then
+				table.insert(parts, v)
+			end
+		elseif argKind == "name" or argKind == "text" then
+			local v = trim(values[i] or "")
+			if v == "" then
+				return nil, "Enter " .. argKind
+			end
+			table.insert(parts, v)
+		elseif NUMBER_ARGS[argKind] then
+			local v = trim(values[i] or "")
+			if not string.match(v, "^%-?%d+$") then
+				return nil, "Enter a whole number"
+			end
+			table.insert(parts, v)
+		elseif PICKER_ARGS[argKind] then
+			local v = values[i]
+			if not v or v == "" then
+				return nil, "Pick " .. argKind
+			end
+			table.insert(parts, v)
+		else
+			local v = trim(values[i] or "")
+			if v ~= "" then
+				table.insert(parts, v)
+			end
+		end
+	end
+	return table.concat(parts, " "), nil
+end
+
+local function handleConfirmAndSend(btn, mainLbl, subLbl, cmd, values)
+	local line, err = buildLine(cmd, values)
+	if not line then
+		resetConfirm(btn)
+		setFooter(false, err)
+		return
+	end
+	if CONFIRM_SET[string.lower(cmd.Name)] then
+		local existing = confirmState[btn]
+		if existing then
+			resetConfirm(btn)
+			tryFireLine(line)
+			return
+		end
+		local origText = if mainLbl then mainLbl.Text else btn.Text
+		local token = os.clock()
+		confirmState[btn] = {
+			token = token,
+			origColor = btn.BackgroundColor3,
+			origText = origText,
+			main = mainLbl,
+			sub = subLbl,
+		}
+		btn.BackgroundColor3 = COL_RED
+		if subLbl then
+			subLbl.Visible = false
+		end
+		if mainLbl then
+			mainLbl.Text = "Sure?"
+		else
+			btn.Text = "Sure?"
+		end
+		task.delay(3, function()
+			local st = confirmState[btn]
+			if st and st.token == token then
+				resetConfirm(btn)
+			end
+		end)
+		return
+	end
+	tryFireLine(line)
+end
+
+-- Searchable picker view shared by target and command args
+local function renderPickerOptions()
+	clearChildren(pickerList, "UIListLayout")
+	if not pickerState then
+		return
+	end
+	local query = string.lower(trim(searchBox.Text))
+	local options = pickerState.getOptions()
+	local order = 0
+	for _, opt in ipairs(options) do
+		local nameLower = string.lower(opt.Name)
+		local idLower = string.lower(tostring(opt.Id))
+		if query == "" or string.find(nameLower, query, 1, true) or string.find(idLower, query, 1, true) then
+			order += 1
+			local row = makeButton(pickerList, opt.Name, 12)
+			row.Size = UDim2.new(1, -6, 0, 26)
+			row.LayoutOrder = order
+			row.TextXAlignment = Enum.TextXAlignment.Left
+			addPad(row, 8, 8, 0, 0)
+			row.MouseButton1Click:Connect(function()
+				local chosen = pickerState.onPick
+				pickerState = nil
+				chosen(opt)
+				setView(returnView)
+			end)
+		end
+	end
+end
+
+local function openPicker(getOptions, onPick)
+	if activeView ~= "picker" then
+		returnView = activeView
+	end
+	pickerState = { getOptions = getOptions, onPick = onPick }
+	searchBox.Text = ""
+	renderPickerOptions()
+	setView("picker")
+end
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	if activeView == "picker" then
+		renderPickerOptions()
+	end
+end)
+
+pickerBackBtn.MouseButton1Click:Connect(function()
+	pickerState = nil
+	setView(returnView)
+end)
+
+listBackBtn.MouseButton1Click:Connect(function()
+	setView("grid")
+end)
+
+-- Form view for commands with extra arguments
+local function openForm(cmd)
+	resetConfirm(sendBtn)
+	clearChildren(formFields, "UIListLayout")
+	formTitle.Text = capFirst(cmd.Name)
+	formInfo.Text = cmd.Info or ""
+
+	local values = {}
+	local order = 0
+	for i, argKind in ipairs(cmd.Args or {}) do
+		if argKind ~= "player" and argKind ~= "other" then
+			order += 1
+			if PICKER_ARGS[argKind] then
+				local btn = makeButton(formFields, "Pick " .. argKind, 12)
+				btn.Size = UDim2.new(1, -6, 0, 28)
+				btn.LayoutOrder = order
+				btn.TextXAlignment = Enum.TextXAlignment.Left
+				addPad(btn, 8, 8, 0, 0)
+				btn.MouseButton1Click:Connect(function()
+					openPicker(function()
+						return pickerData[argKind] or {}
+					end, function(opt)
+						values[i] = opt.Id
+						btn.Text = capFirst(argKind) .. ": " .. opt.Name
+					end)
+				end)
+			else
+				local box = Instance.new("TextBox")
+				box.Size = UDim2.new(1, -6, 0, 28)
+				box.LayoutOrder = order
+				box.BackgroundColor3 = COL_CARD
+				box.TextColor3 = COL_TEXT
+				box.PlaceholderColor3 = COL_DIM
+				box.TextSize = 12
+				box.Font = Enum.Font.GothamMedium
+				box.TextXAlignment = Enum.TextXAlignment.Left
+				box.ClearTextOnFocus = false
+				if argKind == "minutes" then
+					box.Text = "10"
+				elseif argKind == "days" or NUMBER_ARGS[argKind] then
+					box.Text = "1"
+				else
+					box.Text = ""
+				end
+				if argKind == "name" then
+					box.PlaceholderText = "Username"
+				elseif argKind == "reason" then
+					box.PlaceholderText = "Reason (optional)"
+				else
+					box.PlaceholderText = capFirst(argKind)
+				end
+				values[i] = box.Text
+				box:GetPropertyChangedSignal("Text"):Connect(function()
+					values[i] = box.Text
+				end)
+				box.Parent = formFields
+				addCorner(box)
+				addStroke(box, COL_BORDER)
+				addPad(box, 8, 8, 0, 0)
+			end
+		end
+	end
+
+	activeForm = { cmd = cmd, values = values }
+	setView("form")
+end
+
+sendBtn.MouseButton1Click:Connect(function()
+	if activeForm then
+		handleConfirmAndSend(sendBtn, nil, nil, activeForm.cmd, activeForm.values)
+	end
+end)
+
+formBackBtn.MouseButton1Click:Connect(function()
+	resetConfirm(sendBtn)
+	activeForm = nil
+	setView("grid")
+end)
+
+-- Grid and tabs rebuilding
+local function needsForm(cmd)
+	for _, argKind in ipairs(cmd.Args or {}) do
+		if argKind ~= "player" and argKind ~= "other" then
+			return true
+		end
+	end
+	return false
+end
+
+local function renderGrid()
+	for btn in pairs(confirmState) do
+		if btn ~= sendBtn then
+			confirmState[btn] = nil
+		end
+	end
+	clearChildren(gridView, "UIGridLayout")
+	local list = groupedCmds[activeTab] or {}
+	for i, cmd in ipairs(list) do
+		local btn, stroke = makeButton(gridView, "", 13)
+		btn.LayoutOrder = i
+		if cmd.Owner then
+			stroke.Color = COL_GOLD
+		end
+		addPad(btn, 6, 6, 3, 3)
+
+		local nameLbl = makeLabel(btn, capFirst(cmd.Name), 13, COL_TEXT)
+		nameLbl.Size = UDim2.new(1, 0, 0, 16)
+
+		local infoLbl = makeLabel(btn, cmd.Info or "", 11, COL_DIM)
+		infoLbl.Position = UDim2.fromOffset(0, 17)
+		infoLbl.Size = UDim2.new(1, 0, 0, 14)
+
+		btn.MouseButton1Click:Connect(function()
+			if needsForm(cmd) then
+				openForm(cmd)
+			else
+				handleConfirmAndSend(btn, nameLbl, infoLbl, cmd, {})
+			end
+		end)
+	end
+end
+
+local function renderTabs()
+	clearChildren(tabsBar, "UIListLayout")
+	local firstTab = nil
+	local tabButtons = {}
+	for i, tabName in ipairs(TAB_ORDER) do
+		local list = groupedCmds[tabName]
+		if list and #list > 0 then
+			if not firstTab then
+				firstTab = tabName
+			end
+			local btn, stroke = makeButton(tabsBar, tabName, 12)
+			btn.Size = UDim2.new(0.2, -4, 1, 0)
+			btn.LayoutOrder = i
+			tabButtons[tabName] = { btn = btn, stroke = stroke }
+			btn.MouseButton1Click:Connect(function()
+				activeTab = tabName
+				for name, pair in pairs(tabButtons) do
+					local on = (name == activeTab)
+					pair.stroke.Color = if on then COL_EMBER else COL_BORDER
+					pair.btn.TextColor3 = if on then COL_EMBER else COL_TEXT
+				end
+				renderGrid()
+				setView("grid")
+			end)
+		end
+	end
+	if not activeTab or not tabButtons[activeTab] then
+		activeTab = firstTab
+	end
+	for name, pair in pairs(tabButtons) do
+		local on = (name == activeTab)
+		pair.stroke.Color = if on then COL_EMBER else COL_BORDER
+		pair.btn.TextColor3 = if on then COL_EMBER else COL_TEXT
+	end
+	renderGrid()
+end
+
+-- Target list and player tracking
+local function getTargetOptions()
+	local opts = {
+		{ Id = "me", Name = "Me", mode = "me" },
+		{ Id = "all", Name = "Everyone", mode = "all" },
+	}
+	local others = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		table.insert(others, {
+			Id = plr.UserId,
+			Name = plr.DisplayName .. " (@" .. plr.Name .. ")",
+			DisplayName = plr.DisplayName,
+			mode = "player",
+		})
+	end
+	table.sort(others, function(a, b)
+		return a.Name < b.Name
+	end)
+	for _, o in ipairs(others) do
+		table.insert(opts, o)
+	end
+	return opts
+end
+
+targetBtn.MouseButton1Click:Connect(function()
+	openPicker(getTargetOptions, function(opt)
+		if opt.mode == "me" then
+			target = { mode = "me", label = "Me", userId = nil }
+		elseif opt.mode == "all" then
+			target = { mode = "all", label = "Everyone", userId = nil }
+		else
+			target = { mode = "player", label = opt.DisplayName, userId = opt.Id }
+		end
+		targetBtn.Text = "Target: " .. target.label
+	end)
+end)
+
+Players.PlayerAdded:Connect(function()
+	if activeView == "picker" and pickerState and pickerState.getOptions == getTargetOptions then
+		renderPickerOptions()
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+	if target.mode == "player" and target.userId == plr.UserId then
+		target = { mode = "me", label = "Me", userId = nil }
+		targetBtn.Text = "Target: Me"
+	end
+	if activeView == "picker" and pickerState and pickerState.getOptions == getTargetOptions then
+		renderPickerOptions()
+	end
+end)
+
+-- Button and F2 toggle
+toggleBtn.MouseButton1Click:Connect(function()
+	setOpen(not panel.Visible)
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	setOpen(false)
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.F2 and currentRole ~= "" then
+		setOpen(not panel.Visible)
+	end
+end)
+
+-- Server events
+AdminRemote.OnClientEvent:Connect(function(kind, a, b)
+	if kind == "Role" then
+		currentRole = if type(a) == "string" then a else ""
+		groupedCmds = {}
+		activeForm = nil
+		pickerState = nil
+		resetConfirm(sendBtn)
+
+		if currentRole == "" then
+			toggleBtn.Visible = false
+			panel.Visible = false
+			roleLbl.Text = ""
+			renderTabs()
+			setView("grid")
+			return
+		end
+
+		if type(b) == "table" then
+			for _, cmd in ipairs(b) do
+				if type(cmd) == "table" and cmd.Tab then
+					if not groupedCmds[cmd.Tab] then
+						groupedCmds[cmd.Tab] = {}
+					end
+					table.insert(groupedCmds[cmd.Tab], cmd)
+				end
+			end
+		end
+
+		roleLbl.Text = currentRole
+		toggleBtn.Visible = true
+		renderTabs()
+		setView("grid")
+	elseif kind == "Reply" then
+		setFooter(a == true, tostring(b or ""))
+	elseif kind == "List" then
+		if currentRole == "" then
+			return
+		end
+		listTitle.Text = tostring(a or "")
+		clearChildren(listScroll, "UIListLayout")
+		if type(b) == "table" then
+			for i, rowText in ipairs(b) do
+				local row = makeLabel(listScroll, tostring(rowText), 12, COL_TEXT)
+				row.Size = UDim2.new(1, -6, 0, 0)
+				row.AutomaticSize = Enum.AutomaticSize.Y
+				row.TextWrapped = true
+				row.TextTruncate = Enum.TextTruncate.None
+				row.LayoutOrder = i
+			end
+		end
+		setView("list")
+		setOpen(true)
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{D738E90E-928E-4A4C-8616-654099EB5635}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">AdminPanel</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000cbda8</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXD525884E14D544189FE99BA196370EDF">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- What admins can do, on the screen: flying, hiding, and their words for everyone. Runs for all
+-- players, because all see the words and nobody sees who hides. The server decides who may
+-- (Admin.luau); the panel is AdminPanel.client.luau.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
+local player = Players.LocalPlayer
+local FLY_SPEED = 46
+local HIGHEST = 170 -- far below the rooms of the house
+local WORDS_FOR = 9
+
+-- Flying: walk controls move along the view, jump goes up ------------------------------------
+
+local middle, drive, turn
+
+local function land()
+	if drive then
+		middle:Destroy()
+		turn:Destroy()
+		drive = nil
+	end
+end
+
+local function takeOff(root)
+	middle = Instance.new("Attachment")
+	middle.Name = "FlyMiddle"
+	drive = Instance.new("LinearVelocity")
+	drive.Attachment0 = middle
+	drive.MaxForce = math.huge
+	drive.VectorVelocity = Vector3.zero
+	drive.Parent = middle
+	turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = middle
+	turn.MaxTorque = math.huge
+	turn.Responsiveness = 40
+	turn.CFrame = root.CFrame.Rotation
+	turn.Parent = root
+	middle.Parent = root
+end
+
+RunService.PreSimulation:Connect(function()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not player:GetAttribute("Flying") or not root or not humanoid or root.Anchored or humanoid.SeatPart then
+		land()
+		return
+	end
+	if drive and turn.Parent ~= root then
+		land() -- a new body
+	end
+	if not drive then
+		takeOff(root)
+	end
+	local view = workspace.CurrentCamera.CFrame
+	local ahead = view.LookVector * Vector3.new(1, 0, 1)
+	ahead = ahead.Magnitude > 0.05 and ahead.Unit or root.CFrame.LookVector
+	local move = humanoid.MoveDirection
+	local way = view.LookVector * move:Dot(ahead) + view.RightVector * move:Dot(view.RightVector)
+	if humanoid.Jump then
+		way += Vector3.yAxis
+	end
+	local velocity = way * FLY_SPEED * (player:GetAttribute("AdminSpeed") or 1)
+	if root.Position.Y > HIGHEST and velocity.Y > 0 then
+		velocity *= Vector3.new(1, 0, 1)
+	end
+	drive.VectorVelocity = velocity
+	turn.CFrame = CFrame.lookAt(Vector3.zero, move.Magnitude > 0.1 and move or ahead)
+end)
+
+-- Hiding: others see nothing, and you see yourself like a ghost -------------------------------
+
+local hidden = {} -- player -> true while their body is see-through
+
+local function fade(character, amount)
+	for _, thing in character:GetDescendants() do
+		if thing:IsA("BasePart") or thing:IsA("Decal") then
+			thing.LocalTransparencyModifier = amount
+		elseif thing:IsA("Light") or thing:IsA("BillboardGui") or thing:IsA("ParticleEmitter") then
+			if amount > 0 and thing.Enabled then
+				thing:SetAttribute("WasOn", true)
+				thing.Enabled = false
+			elseif amount == 0 and thing:GetAttribute("WasOn") then
+				thing:SetAttribute("WasOn", nil)
+				thing.Enabled = true
+			end
+		end
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = amount > 0 and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer
+	end
+end
+
+-- After the camera, which sets the same thing for your own body
+RunService:BindToRenderStep("AdminHide", Enum.RenderPriority.Last.Value, function()
+	for _, other in Players:GetPlayers() do
+		local hides = other:GetAttribute("Hidden") == true
+		if hides or hidden[other] then
+			hidden[other] = hides or nil
+			if other.Character then
+				fade(other.Character, hides and (other == player and 0.6 or 1) or 0)
+			end
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(other)
+	hidden[other] = nil
+end)
+
+-- Words of an admin ---------------------------------------------------------------------------
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AdminWords"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 55
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local panel = Instance.new("CanvasGroup")
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.AutomaticSize = Enum.AutomaticSize.Y
+panel.BackgroundColor3 = Color3.fromRGB(16, 14, 18)
+panel.BackgroundTransparency = 0.08
+panel.BorderSizePixel = 0
+panel.GroupTransparency = 1
+panel.Visible = false
+panel.Parent = gui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 6)
+corner.Parent = panel
+local border = Instance.new("UIStroke")
+border.Color = Color3.fromRGB(245, 204, 92)
+border.Parent = panel
+local padding = Instance.new("UIPadding")
+padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 6), UDim.new(0, 9)
+padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
+padding.Parent = panel
+local list = Instance.new("UIListLayout")
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = panel
+local scale = Instance.new("UIScale")
+scale.Parent = panel
+
+local function line(order, font, size, color)
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = order
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Size = UDim2.fromScale(1, 0)
+	label.BackgroundTransparency = 1
+	label.Font = font
+	label.TextSize = size
+	label.TextColor3 = color
+	label.TextWrapped = true
+	label.Parent = panel
+	return label
+end
+local head = line(1, Enum.Font.Fondamento, 17, Color3.fromRGB(245, 204, 92))
+local body = line(2, Enum.Font.GothamMedium, 15, Color3.fromRGB(232, 220, 196))
+
+local waiting = {}
+local showing = false
+
+local function showNext()
+	if showing then
+		return
+	end
+	showing = true
+	while #waiting > 0 do
+		local words = table.remove(waiting, 1)
+		head.Text = words.Wide and "Word to all of Grimwatch, from " .. words.Writer or "Word from " .. words.Writer
+		body.Text = words.Text
+		scale.Scale = Screen.scale(gui)
+		panel.Size = UDim2.fromOffset(math.min(400, gui.AbsoluteSize.X / scale.Scale - 40), 0)
+		panel.Position = UDim2.new(0.5, 0, 0, 58 * scale.Scale)
+		panel.Visible = true
+		TweenService:Create(panel, TweenInfo.new(0.35), { GroupTransparency = 0 }):Play()
+		task.wait(WORDS_FOR)
+		TweenService:Create(panel, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play()
+		task.wait(0.4)
+		panel.Visible = false
+	end
+	showing = false
+end
+
+ReplicatedStorage:WaitForChild("AdminRemote").OnClientEvent:Connect(function(kind, text, writer, wide)
+	if kind == "Text" then
+		table.insert(waiting, { Text = tostring(text), Writer = tostring(writer), Wide = wide == true })
+		showNext()
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{CDB718C5-F31D-4D37-AF84-DC2BC193769E}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">AdminPowers</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000cbdaa</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -66508,6 +67639,13 @@ function Beacon.addFuel(amount)
 	updateLook()
 end
 
+-- At once to this level (admins)
+function Beacon.raise(level)
+	State.set("BeaconFed", math.max(State.get("BeaconFed"), Config.Beacon.Levels[level].Fed))
+	updateLevel()
+	updateLook()
+end
+
 -- Over any fire
 function Beacon.roast(player, at)
 	local raw = Items.take(player, "RawMeat", math.huge)
@@ -67793,6 +68931,24 @@ function Enemies.endRaid()
 	end
 end
 
+function Enemies.total()
+	local count = 0
+	for _ in active do
+		count += 1
+	end
+	return count
+end
+
+-- Everything that hunts falls, without loot. Returns how many
+function Enemies.clear()
+	local count = 0
+	for _, enemy in active do
+		die(enemy)
+		count += 1
+	end
+	return count
+end
+
 function Enemies.reset()
 	folder:ClearAllChildren()
 	table.clear(active)
@@ -68084,6 +69240,10 @@ function King.nightBegins(watchOnly, bellRung)
 	watching = watchOnly
 	enraged = bellRung
 	spawnAt = os.clock() + 8
+end
+
+function King.isHere()
+	return king ~= nil or spawnAt ~= nil
 end
 
 function King.leave()
@@ -68787,7 +69947,7 @@ end
 
 -- from: where the attacker stands. push: how hard it throws them back, 20 when left out
 function PlayerSystem.damage(player, amount, position, from, push)
-	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
+	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) or player:GetAttribute("God") then
 		return
 	end
 	if from and position and math.abs(from.Y - position.Y) > 60 then
@@ -70015,6 +71175,7 @@ function State.updateSpeed(player)
 	if (player:GetAttribute("Cold") or 0) >= Config.Cold.Slow then
 		speed *= Config.Cold.SlowBy
 	end
+	speed *= player:GetAttribute("AdminSpeed") or 1
 	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
 	humanoid.WalkSpeed = stuck and 0 or speed
 	humanoid.JumpHeight = stuck and 0 or 7.2
@@ -70661,6 +71822,13 @@ function Crafting.upgrade(player)
 	dressTable()
 	State.notify("The Craft Table is now level " .. NUMERALS[level], "good")
 	State.fx("forge", core.Position)
+end
+
+function Crafting.setLevel(level)
+	level = math.clamp(level, 1, #NUMERALS)
+	State.set("TableLevel", level)
+	dressTable()
+	return level
 end
 
 function Crafting.craft(player, id)
@@ -73362,6 +74530,15 @@ local function stepRain()
 	if rainEnds and State.get("RainComing") then
 		State.set("RainComing", false)
 	end
+end
+
+function Wilds.toggleRain()
+	if rainEnds then
+		rainEnds = 0
+		return false
+	end
+	nextRain = 0
+	return true
 end
 
 function Wilds.step(dt)
@@ -77515,6 +78692,7 @@ local BEST = { Nights = true } -- the highest counts. The others add up
 
 local pending = {} -- userId -> { Kind = amount } not written yet
 local saving = {}
+local spoiled = false -- an admin helped, so this run does not count
 local began = {} -- player -> the night on which they joined this run
 local memory = { Nights = {}, Gold = {}, Kills = {} }
 Records.memory = memory -- for tests in Studio
@@ -77524,6 +78702,9 @@ local function store(kind)
 end
 
 local function note(userId, kind, amount)
+	if spoiled then
+		return
+	end
 	local mine = pending[userId] or {}
 	pending[userId] = mine
 	mine[kind] = BEST[kind] and math.max(mine[kind] or 0, amount) or (mine[kind] or 0) + amount
@@ -77571,6 +78752,17 @@ function Records.saveAll()
 	for userId in pending do
 		task.spawn(Records.save, userId)
 	end
+end
+
+-- Returns true the first time in a run
+function Records.spoil()
+	local first = not spoiled
+	spoiled = true
+	return first
+end
+
+function Records.fresh()
+	spoiled = false
 end
 
 function Records.kill(player)
@@ -78600,6 +79792,995 @@ return Stashes
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000a31b3</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXC19FC60A464B4618AD62DE248BF2DD5E">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- Admin commands, in the lobby and in a run. The owner of the game is always an admin. The owner
+-- makes others an admin: that is saved, and every server hears of it at once.
+-- A command comes from the panel (AdminPanel.client.luau) or from the chat: "/a give me Log 5".
+-- Everything is checked here. What the client shows or sends is never trusted.
+
+local DataStoreService = game:GetService("DataStoreService")
+local MessagingService = game:GetService("MessagingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
+local TextChatService = game:GetService("TextChatService")
+local TextService = game:GetService("TextService")
+
+local Admin = {}
+
+local TOPIC = "GrimwatchAdmin"
+local PAUSE = 0.2 -- seconds between two commands of one admin
+local TEXT_PAUSE = 60 -- Roblox: text that others see at most once a minute for each writer
+local TEXT_MOST = 150
+local LOG_MOST = 50
+
+local remote
+local run_ = nil -- only in a run: what changes the run (AdminRun.luau)
+local commands = {} -- in the order of the panel
+local byName = {}
+local roles = {} -- player -> "Owner", "Admin" or ""
+local lastCommand, lastText = {}, {}
+local serverLog = {}
+local unsaved = {} -- userId -> lines of the log that are not written yet
+local silenced = {} -- userId -> until when
+
+-- Saved data ---------------------------------------------------------------------------
+-- One key for each admin. In Studio nothing is written: it stays in memory
+
+local memory = { Admins = {}, AdminLog = {} }
+
+local function keyOf(userId)
+	return "User_" .. userId
+end
+
+local function try(callback, ...)
+	local result
+	for attempt = 1, 3 do
+		result = table.pack(pcall(callback, ...))
+		if result[1] then
+			break
+		end
+		task.wait(attempt)
+	end
+	if not result[1] then
+		warn("[Grimwatch] Admin: " .. tostring(result[2]))
+	end
+	return table.unpack(result, 1, result.n)
+end
+
+local function read(name, userId)
+	if RunService:IsStudio() then
+		return true, memory[name][keyOf(userId)]
+	end
+	return try(function()
+		return (DataStoreService:GetDataStore(name):GetAsync(keyOf(userId)))
+	end)
+end
+
+-- change gets the old value and returns the new one
+local function write(name, userId, change)
+	if RunService:IsStudio() then
+		memory[name][keyOf(userId)] = change(memory[name][keyOf(userId)])
+		return true
+	end
+	return try(function()
+		DataStoreService:GetDataStore(name):UpdateAsync(keyOf(userId), function(old)
+			return change(old), { userId }
+		end)
+	end)
+end
+
+local function erase(name, userId)
+	if RunService:IsStudio() then
+		memory[name][keyOf(userId)] = nil
+		return true
+	end
+	return try(function()
+		DataStoreService:GetDataStore(name):RemoveAsync(keyOf(userId))
+	end)
+end
+
+local function savedAdmins()
+	local list = {}
+	if RunService:IsStudio() then
+		for key in memory.Admins do
+			table.insert(list, tonumber(string.sub(key, 6)))
+		end
+		return true, list
+	end
+	local ok = try(function()
+		table.clear(list)
+		local pages = DataStoreService:GetDataStore("Admins"):ListKeysAsync("User_", 50, "", true)
+		while true do
+			for _, key in pages:GetCurrentPage() do
+				table.insert(list, tonumber(string.sub(key.KeyName, 6)))
+			end
+			if pages.IsFinished then
+				return
+			end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	return ok, list
+end
+
+-- Who may do what ------------------------------------------------------------------------
+
+local studioOwner = nil -- a file has no owner, so in Studio the first one to come is it
+local function isOwner(userId)
+	if game.CreatorType == Enum.CreatorType.User and game.CreatorId > 0 then
+		return userId == game.CreatorId
+	end
+	if RunService:IsStudio() then
+		studioOwner = studioOwner or userId
+		return userId == studioOwner
+	end
+	return false
+end
+
+local RANK = { Owner = 2, Admin = 1 }
+local function rank(player)
+	return RANK[roles[player]] or 0
+end
+
+local function mayUse(player, command)
+	return rank(player) >= (command.Owner and 2 or 1) and (not command.RunOnly or run_ ~= nil)
+end
+
+local function sendRole(player)
+	local list = {}
+	for _, command in commands do
+		if mayUse(player, command) then
+			table.insert(list, { Name = command.Name, Args = command.Args, Info = command.Info, Tab = command.Tab, Owner = command.Owner == true })
+		end
+	end
+	remote:FireClient(player, "Role", roles[player] or "", list)
+end
+
+local function powersOff(player)
+	for _, name in { "Flying", "Hidden", "God", "AdminSpeed" } do
+		player:SetAttribute(name, nil)
+	end
+	Admin.updateSpeed(player)
+end
+
+local function loadRole(player)
+	local role = ""
+	if isOwner(player.UserId) then
+		role = "Owner"
+	else
+		local ok, saved = read("Admins", player.UserId)
+		if ok and saved then
+			role = "Admin"
+		end
+	end
+	if not player.Parent then
+		return
+	end
+	local old = roles[player]
+	roles[player] = role
+	if role == "" and (old or "") ~= "" then
+		powersOff(player)
+	end
+	if role ~= "" or (old or "") ~= "" then
+		sendRole(player)
+	end
+end
+
+local function reload(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		loadRole(player)
+	end
+end
+
+-- Other servers ---------------------------------------------------------------------------
+
+local function publish(message)
+	if RunService:IsStudio() then
+		return false, "Studio has no other servers" -- the call would never return there
+	end
+	message.From = game.JobId
+	return pcall(MessagingService.PublishAsync, MessagingService, TOPIC, message)
+end
+
+-- "Text" for everyone on the screen. wide: it went to all servers
+local function show(text, writer, wide)
+	remote:FireAllClients("Text", text, writer, wide)
+end
+
+local function hear(packet)
+	local message = packet.Data
+	if type(message) ~= "table" or message.From == game.JobId and game.JobId ~= "" then
+		return -- this server did it already
+	end
+	if message.Kind == "Text" then
+		show(message.Text, message.Writer, true)
+	elseif message.Kind == "Role" then
+		reload(message.UserId)
+	end
+end
+
+-- Roblox's filter first. Returns nil and why when it cannot be shown
+local function cleanText(player, text)
+	text = string.gsub(text, "%s+", " ")
+	if text == "" or text == " " then
+		return nil, "Write something first"
+	end
+	if (utf8.len(text) or math.huge) > TEXT_MOST then
+		return nil, "At most " .. TEXT_MOST .. " letters"
+	end
+	local wait = (lastText[player.UserId] or -math.huge) + TEXT_PAUSE - os.clock()
+	if wait > 0 then
+		return nil, "One message a minute. Wait " .. math.ceil(wait) .. " s"
+	end
+	lastText[player.UserId] = os.clock()
+	local ok, clean = pcall(function()
+		return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok then
+		lastText[player.UserId] = nil
+		return nil, "Roblox's text filter does not answer. Try again"
+	end
+	if clean ~= text then
+		lastText[player.UserId] = os.clock() - TEXT_PAUSE + 5
+		return nil, "Roblox's text filter does not allow that. Nothing was sent"
+	end
+	return clean
+end
+
+-- Reading a command -----------------------------------------------------------------------
+
+local NUMBERS = { amount = { 1, 999 }, level = { 1, 6 }, night = { 0, 9999 }, minutes = { 0, 600 }, days = { 0, 365 }, speed = { 1, 5 } }
+
+local function findPlayer(word)
+	local id = tonumber(string.match(word, "^id:(%-?%d+)$"))
+	if id then
+		return Players:GetPlayerByUserId(id), "This player has left"
+	end
+	word = string.lower((string.gsub(word, "^@", "")))
+	local found = {}
+	for _, player in Players:GetPlayers() do
+		if string.lower(player.Name) == word then
+			return player
+		end
+		if string.sub(string.lower(player.Name), 1, #word) == word or string.sub(string.lower(player.DisplayName), 1, #word) == word then
+			table.insert(found, player)
+		end
+	end
+	return #found == 1 and found[1] or nil, #found == 0 and "Nobody here is called " .. word or "More than one player is called " .. word
+end
+
+-- A list of players for "player", one player for "other"
+local function readTarget(kind, word, player)
+	local small = string.lower(word)
+	if kind == "player" then
+		if small == "me" then
+			return { player }
+		elseif small == "all" then
+			return Players:GetPlayers()
+		end
+	end
+	local found, why = findPlayer(word)
+	if not found then
+		return nil, why
+	end
+	if kind == "other" and found == player then
+		return nil, "Not on yourself"
+	end
+	return kind == "player" and { found } or found
+end
+
+-- Returns the arguments, or nil and what is wrong
+local function readArgs(command, player, rest)
+	local args = {}
+	for i, kind in command.Args do
+		if kind == "text" or kind == "reason" then
+			args[i] = string.match(rest, "^%s*(.-)%s*$")
+			if kind == "text" and args[i] == "" then
+				return nil, "Write something first"
+			end
+			break
+		end
+		local word, after = string.match(rest, "^%s*(%S+)(.*)$")
+		if not word then
+			if kind == "player" then
+				word, after = "me", "" -- "/a heal" is for yourself
+			elseif NUMBERS[kind] and kind ~= "night" and kind ~= "level" then
+				word, after = kind == "minutes" and "10" or "1", ""
+			else
+				return nil, "It goes like this: " .. command.Name .. " " .. table.concat(command.Args, " ")
+			end
+		end
+		rest = after
+		if kind == "player" or kind == "other" then
+			local target, why = readTarget(kind, word, player)
+			if not target then
+				return nil, why
+			end
+			args[i] = target
+		elseif NUMBERS[kind] then
+			local number, range = tonumber(word), NUMBERS[kind]
+			if not number or number ~= number then
+				return nil, word .. " is not a number"
+			end
+			args[i] = math.clamp(math.floor(number), range[1], range[2])
+		else
+			args[i] = string.sub(word, 1, 40)
+		end
+	end
+	return args
+end
+
+-- The log ---------------------------------------------------------------------------------
+
+-- Names of others stay in the log of this server. What is saved says only what was done
+local function log(player, command, args)
+	local words, saved = { command.Name }, { command.Name }
+	for i, kind in command.Args do
+		local value = args[i]
+		if kind == "player" or kind == "other" then
+			local name = kind == "other" and value.Name or #value == 1 and value[1].Name or "everyone"
+			table.insert(words, name)
+		elseif kind == "name" then
+			table.insert(words, value)
+		elseif value ~= nil and kind ~= "text" and kind ~= "reason" then
+			table.insert(words, tostring(value))
+			table.insert(saved, tostring(value))
+		end
+	end
+	table.insert(serverLog, 1, os.date("!%H:%M", os.time()) .. "  " .. player.Name .. ": " .. table.concat(words, " "))
+	serverLog[LOG_MOST + 1] = nil
+	local mine = unsaved[player.UserId] or {}
+	unsaved[player.UserId] = mine
+	table.insert(mine, os.date("!%d.%m. %H:%M", os.time()) .. "  " .. table.concat(saved, " "))
+end
+
+local function saveLog()
+	for userId, lines in unsaved do
+		unsaved[userId] = nil
+		write("AdminLog", userId, function(old)
+			local all = type(old) == "table" and table.clone(old) or {}
+			for _, line in lines do
+				table.insert(all, 1, line)
+			end
+			for i = #all, LOG_MOST + 1, -1 do
+				all[i] = nil
+			end
+			return all
+		end)
+	end
+end
+
+-- Doing it --------------------------------------------------------------------------------
+
+local function reply(player, ok, text)
+	if player.Parent then
+		remote:FireClient(player, "Reply", ok, text)
+	end
+end
+
+local function execute(player, line)
+	if rank(player) == 0 or type(line) ~= "string" or #line > 600 or not utf8.len(line) then
+		return
+	end
+	if os.clock() - (lastCommand[player] or -1) < PAUSE then
+		return reply(player, false, "Not so fast")
+	end
+	lastCommand[player] = os.clock()
+	local name, rest = string.match(line, "^%s*/?(%S+)(.*)$")
+	local command = name and byName[string.lower(name)]
+	if not command then
+		return reply(player, false, run_ and "There is no such command. The panel shows them all" or "No such command here. Some work only in a run")
+	end
+	if not mayUse(player, command) then
+		return reply(player, false, rank(player) < 2 and command.Owner and "Only the owner may do that" or "That works only in a run")
+	end
+	local args, why = readArgs(command, player, rest)
+	if not args then
+		return reply(player, false, why)
+	end
+	-- Nobody can act against the owner or another admin. The owner can
+	if command.Against then
+		local target = args[1]
+		if type(target) == "table" then
+			for i = #target, 1, -1 do
+				if rank(target[i]) >= rank(player) then
+					table.remove(target, i)
+				end
+			end
+			if #target == 0 then
+				return reply(player, false, "Not against an admin")
+			end
+		elseif rank(target) >= rank(player) then
+			return reply(player, false, "Not against an admin")
+		end
+	end
+	local worked, ok, text = xpcall(command.Do, debug.traceback, player, table.unpack(args, 1, #command.Args))
+	if not worked then
+		warn("[Grimwatch] Admin " .. command.Name .. ": " .. tostring(ok))
+		return reply(player, false, "Something went wrong")
+	end
+	if ok then
+		log(player, command, args)
+		if command.Cheat and run_ then
+			run_.spoil()
+		end
+	end
+	reply(player, ok, text or (ok and "Done" or "That did not work"))
+end
+
+-- { Name, Args, Info, Tab, Do, Owner, RunOnly, Cheat, Against }. Do returns whether it worked, and a text
+function Admin.add(command)
+	table.insert(commands, command)
+	byName[command.Name] = command
+end
+
+local function rootOf(player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+function Admin.updateSpeed(player)
+	if run_ then
+		run_.updateSpeed(player)
+		return
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = StarterPlayer.CharacterWalkSpeed * (player:GetAttribute("AdminSpeed") or 1)
+	end
+end
+
+local function userIdOf(name)
+	name = string.gsub(name, "^@", "")
+	if not string.match(name, "^[%w_]+$") or #name > 20 then
+		return nil
+	end
+	for _, player in Players:GetPlayers() do
+		if string.lower(player.Name) == string.lower(name) then
+			return player.UserId
+		end
+	end
+	local ok, userId = pcall(Players.GetUserIdFromNameAsync, Players, name)
+	return ok and userId or nil
+end
+
+-- Can this player be moved now? Returns why not
+local function busy(player)
+	local root = rootOf(player)
+	if not root then
+		return player.DisplayName .. " is not in the world yet"
+	end
+	if run_ then
+		return run_.busy(player)
+	end
+	local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+	return humanoid and humanoid.SeatPart and player.DisplayName .. " sits in a wagon" or nil
+end
+
+local function moveTo(player, target)
+	rootOf(player).CFrame = rootOf(target).CFrame * CFrame.new(math.random() * 4 - 2, 0.5, -4)
+end
+
+local function toggle(player, attribute, name)
+	local on = not player:GetAttribute(attribute)
+	player:SetAttribute(attribute, on or nil)
+	return true, name .. (on and " on" or " off")
+end
+
+local function applySilence(source)
+	if source:IsA("TextSource") then
+		local ends = silenced[source.UserId]
+		if ends then
+			source.CanSend = os.clock() >= ends
+		end
+	end
+end
+
+local function silence(userId)
+	for _, thing in TextChatService:GetDescendants() do
+		applySilence(thing)
+	end
+	if os.clock() >= (silenced[userId] or 0) then
+		silenced[userId] = nil
+	end
+end
+
+local function addCommands()
+	-- People
+	Admin.add({ Name = "bring", Args = { "other" }, Info = "Fetch them to you", Tab = "People", Cheat = true, Do = function(player, other)
+		local why = busy(player) or busy(other)
+		if why then
+			return false, why
+		end
+		moveTo(other, player)
+		return true, other.DisplayName .. " is with you"
+	end })
+	Admin.add({ Name = "goto", Args = { "other" }, Info = "Go to them", Tab = "People", Cheat = true, Do = function(player, other)
+		local why = busy(player) or busy(other)
+		if why then
+			return false, why
+		end
+		moveTo(player, other)
+		return true, "You are with " .. other.DisplayName
+	end })
+	Admin.add({ Name = "freeze", Args = { "other" }, Info = "Hold them, or let them go", Tab = "People", Against = true, Do = function(_, other)
+		local root = rootOf(other)
+		local why = not other:GetAttribute("Frozen") and busy(other)
+		if why or not root then
+			return false, why
+		end
+		local on = not other:GetAttribute("Frozen")
+		other:SetAttribute("Frozen", on or nil)
+		if on or not (run_ and run_.busy(other)) then
+			root.Anchored = on
+		end
+		return true, other.DisplayName .. (on and " cannot move" or " can move again")
+	end })
+	Admin.add({ Name = "silence", Args = { "other", "minutes" }, Info = "No chat here. 0 lifts it", Tab = "People", Against = true, Do = function(_, other, minutes)
+		local userId = other.UserId
+		silenced[userId] = os.clock() + minutes * 60
+		silence(userId)
+		if minutes > 0 then
+			task.delay(minutes * 60 + 0.1, silence, userId)
+		end
+		return true, other.DisplayName .. (minutes > 0 and " cannot chat for " .. minutes .. " min" or " can chat again")
+	end })
+	Admin.add({ Name = "kick", Args = { "other" }, Info = "Out of this server", Tab = "People", Against = true, Do = function(_, other)
+		other:Kick("An admin removed you from this server. Please play fair and be kind.")
+		return true, other.DisplayName .. " is out"
+	end })
+	Admin.add({ Name = "ban", Args = { "other", "days", "reason" }, Info = "Out of the game. 0 days: for good", Tab = "People", Owner = true, Against = true, Do = function(player, other, days, reason)
+		local name = other.DisplayName
+		local ok, message = pcall(Players.BanAsync, Players, {
+			UserIds = { other.UserId },
+			ApplyToUniverse = true,
+			Duration = days > 0 and days * 86400 or -1,
+			DisplayReason = "You are banned from Grimwatch for breaking its rules.",
+			PrivateReason = string.sub("By " .. player.UserId .. ": " .. (reason or ""), 1, 900),
+		})
+		if not ok then
+			warn("[Grimwatch] Ban: " .. tostring(message))
+			return false, "Roblox did not accept the ban"
+		end
+		return true, name .. " is banned" .. (days > 0 and " for " .. days .. " days" or " for good")
+	end })
+	Admin.add({ Name = "unban", Args = { "name" }, Info = "By username", Tab = "People", Owner = true, Do = function(_, name)
+		local userId = userIdOf(name)
+		if not userId then
+			return false, "Roblox knows no " .. name
+		end
+		local ok = pcall(Players.UnbanAsync, Players, { UserIds = { userId }, ApplyToUniverse = true })
+		return ok, ok and name .. " may come back" or "Roblox did not accept that"
+	end })
+
+	-- Admins
+	Admin.add({ Name = "admin", Args = { "name" }, Info = "Make an account an admin", Tab = "Admins", Owner = true, Do = function(_, name)
+		local userId = userIdOf(name)
+		if not userId then
+			return false, "Roblox knows no " .. name
+		end
+		if isOwner(userId) then
+			return false, "The owner is always an admin"
+		end
+		if not write("Admins", userId, function(old)
+			return old or { Since = os.time() }
+		end) then
+			return false, "It could not be saved. Try again"
+		end
+		reload(userId)
+		task.spawn(publish, { Kind = "Role", UserId = userId })
+		return true, name .. " is an admin now, in every server"
+	end })
+	Admin.add({ Name = "unadmin", Args = { "name" }, Info = "Take it away again", Tab = "Admins", Owner = true, Do = function(_, name)
+		local userId = userIdOf(name)
+		if not userId then
+			return false, "Roblox knows no " .. name
+		end
+		local ok, saved = read("Admins", userId)
+		if ok and not saved then
+			return false, name .. " is no admin"
+		end
+		if not ok or not erase("Admins", userId) then
+			return false, "It could not be saved. Try again"
+		end
+		reload(userId)
+		task.spawn(publish, { Kind = "Role", UserId = userId })
+		return true, name .. " is no admin any more"
+	end })
+	Admin.add({ Name = "admins", Args = {}, Info = "Who is an admin", Tab = "Admins", Owner = true, Do = function(player)
+		local ok, list = savedAdmins()
+		if not ok then
+			return false, "The list could not be read"
+		end
+		local rows = {}
+		for _, userId in list do
+			local known, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+			table.insert(rows, known and name or tostring(userId))
+		end
+		table.sort(rows)
+		remote:FireClient(player, "List", "Admins", #rows > 0 and rows or { "Only you" })
+		return true, #rows .. " besides you"
+	end })
+	Admin.add({ Name = "history", Args = { "name" }, Info = "What an admin did lately", Tab = "Admins", Owner = true, Do = function(player, name)
+		local userId = userIdOf(name)
+		if not userId then
+			return false, "Roblox knows no " .. name
+		end
+		saveLog()
+		local ok, lines = read("AdminLog", userId)
+		if not ok then
+			return false, "It could not be read"
+		end
+		remote:FireClient(player, "List", name, type(lines) == "table" and #lines > 0 and lines or { "Nothing yet" })
+		return true
+	end })
+
+	-- Yourself
+	Admin.add({ Name = "fly", Args = {}, Info = "On or off", Tab = "Me", Cheat = true, Do = function(player)
+		local why = not player:GetAttribute("Flying") and busy(player)
+		if why then
+			return false, why
+		end
+		return toggle(player, "Flying", "Flying")
+	end })
+	Admin.add({ Name = "speed", Args = { "speed" }, Info = "1 is normal, 5 the most", Tab = "Me", Cheat = true, Do = function(player, speed)
+		player:SetAttribute("AdminSpeed", speed > 1 and speed or nil)
+		Admin.updateSpeed(player)
+		return true, "Speed x" .. speed
+	end })
+	Admin.add({ Name = "hide", Args = {}, Info = "Others cannot see you", Tab = "Me", Do = function(player)
+		return toggle(player, "Hidden", "Hiding")
+	end })
+
+	-- Words
+	Admin.add({ Name = "say", Args = { "text" }, Info = "To this server", Tab = "Talk", Do = function(player, text)
+		local clean, why = cleanText(player, text)
+		if not clean then
+			return false, why
+		end
+		show(clean, player.DisplayName, false)
+		return true, "Said"
+	end })
+	Admin.add({ Name = "global", Args = { "text" }, Info = "To every server", Tab = "Talk", Owner = true, Do = function(player, text)
+		local clean, why = cleanText(player, text)
+		if not clean then
+			return false, why
+		end
+		show(clean, player.DisplayName, true)
+		local ok, message = publish({ Kind = "Text", Text = clean, Writer = player.DisplayName })
+		if not ok then
+			warn("[Grimwatch] Global message: " .. tostring(message))
+			return false, "Only this server got it. Roblox did not pass it on"
+		end
+		return true, "Sent to every server"
+	end })
+	Admin.add({ Name = "log", Args = {}, Info = "What admins did here", Tab = "Admins", Do = function(player)
+		remote:FireClient(player, "List", "This server (UTC)", #serverLog > 0 and serverLog or { "Nothing yet" })
+		return true
+	end })
+end
+
+-- run: AdminRun in a run, nil in the lobby
+function Admin.start(run)
+	run_ = run
+	remote = Instance.new("RemoteEvent")
+	remote.Name = "AdminRemote"
+	remote.OnServerEvent:Connect(execute)
+	addCommands()
+	if run then
+		run.addCommands(Admin.add)
+	end
+	remote.Parent = ReplicatedStorage
+
+	local chat = Instance.new("TextChatCommand")
+	chat.Name = "GrimwatchAdmin"
+	chat.PrimaryAlias = "/a"
+	chat.SecondaryAlias = "/admin"
+	chat.AutocompleteVisible = false
+	chat.Triggered:Connect(function(source, text)
+		local player = Players:GetPlayerByUserId(source.UserId)
+		if player then
+			execute(player, (string.gsub(text, "^%s*/%S+", "", 1)))
+		end
+	end)
+	chat.Parent = TextChatService
+	TextChatService.DescendantAdded:Connect(applySilence)
+
+	local function welcome(player)
+		player.CharacterAdded:Connect(function(character)
+			player:SetAttribute("Frozen", nil)
+			if player:GetAttribute("AdminSpeed") then
+				character:WaitForChild("Humanoid", 10)
+				Admin.updateSpeed(player)
+			end
+		end)
+		loadRole(player)
+	end
+	Players.PlayerAdded:Connect(welcome)
+	for _, player in Players:GetPlayers() do
+		task.spawn(welcome, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		roles[player] = nil
+		lastCommand[player] = nil
+	end)
+
+	if not RunService:IsStudio() then
+		task.spawn(try, MessagingService.SubscribeAsync, MessagingService, TOPIC, hear)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			saveLog()
+		end
+	end)
+	game:BindToClose(saveLog)
+end
+
+return Admin
+]]></ProtectedString>
+					<string name="ScriptGuid">{5191B140-189D-44CA-85EB-6293B1EA057D}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Admin</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000cbda4</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX589F64898C5A4FD68D625985672868CA">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The admin commands that change a run. The first one that does takes the run off the boards of
+-- the lobby, so nobody gets there with gifts.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Beacon = require(script.Parent.Beacon)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Enemies = require(script.Parent.Enemies)
+local King = require(script.Parent.King)
+local Crafting = require(script.Parent.Crafting)
+local Wilds = require(script.Parent.Wilds)
+local Records = require(script.Parent.Records)
+
+local AdminRun = {}
+
+local MOST_CREATURES = 60 -- more would make the server slow
+local SPAWN_MOST = 10
+local DROP_MOST = 20
+local STOCK_MOST = 9999
+
+local hooks -- from Main: skipPhase, raid
+
+function AdminRun.setup(given)
+	hooks = given
+end
+
+function AdminRun.spoil()
+	if Records.spoil() then
+		State.notify("An admin changed this run. It does not count for the boards", "info")
+	end
+end
+
+function AdminRun.newRun()
+	Records.fresh()
+	for _, player in Players:GetPlayers() do
+		for _, name in { "Flying", "God", "AdminSpeed" } do
+			player:SetAttribute(name, nil)
+		end
+	end
+end
+
+AdminRun.updateSpeed = State.updateSpeed
+
+function AdminRun.busy(player)
+	if not State.isAlive(player) then
+		return player.DisplayName .. " does not stand"
+	elseif player:GetAttribute("Mount") then
+		return player.DisplayName .. " mans the ballista"
+	elseif player:GetAttribute("Inside") or player:GetAttribute("Passing") then
+		return player.DisplayName .. " is in the house"
+	end
+	return nil
+end
+
+local things = {} -- what can be given, by its name in small letters
+for id in Config.Items do
+	things[string.lower(id)] = { Id = id, Item = true }
+end
+for _, recipe in Config.Recipes do
+	if not Config.Items[recipe.Id] and recipe.Kind ~= "Build" and recipe.Id ~= "LifeCandle" then
+		things[string.lower(recipe.Id)] = { Id = recipe.Id, Gear = recipe.Kind == "Gear" }
+	end
+end
+
+local function give(player, thing, amount)
+	if thing.Gear then
+		if not player:GetAttribute("Own_" .. thing.Id) or Config.Guns[thing.Id] then
+			PlayerSystem.giveGear(player, thing.Id)
+		end
+	elseif thing.Item then
+		local left = amount - Items.give(player, thing.Id, amount)
+		if left > 0 then -- the bag is full
+			Items.drop(thing.Id, State.rootOf(player).Position, math.min(left, DROP_MOST))
+		end
+	else
+		local kit = "Kit_" .. thing.Id
+		player:SetAttribute(kit, (player:GetAttribute(kit) or 0) + amount)
+	end
+end
+
+-- For everyone in the list who stands. Returns how many
+local function each(list, change)
+	local count = 0
+	for _, player in list do
+		if State.isAlive(player) then
+			change(player)
+			count += 1
+		end
+	end
+	return count > 0, count == 0 and "Nobody stands" or nil
+end
+
+function AdminRun.addCommands(add)
+	local function command(tab, name, args, info, callback)
+		add({ Name = name, Args = args, Info = info, Tab = tab, RunOnly = true, Cheat = true, Do = function(...)
+			if not State.isRunning() then
+				return false, "The run has not begun"
+			end
+			return callback(...)
+		end })
+	end
+
+	command("People", "give", { "player", "item", "amount" }, "Items, gear and things to build", function(_, list, name, amount)
+		local thing = things[string.lower(name)]
+		if not thing then
+			return false, "There is no " .. name
+		end
+		local ok, why = each(list, function(player)
+			give(player, thing, amount)
+		end)
+		return ok, why or "Given: " .. (thing.Gear and 1 or amount) .. " " .. thing.Id
+	end)
+	command("People", "heal", { "player" }, "Health, food and warmth", function(_, list)
+		return each(list, function(player)
+			player:SetAttribute("Health", Config.Player.MaxHealth)
+			player:SetAttribute("Hunger", Config.Player.MaxHunger)
+			player:SetAttribute("Cold", 0)
+			State.updateSpeed(player)
+		end)
+	end)
+	command("People", "revive", { "player" }, "Get up again", function(_, list)
+		local count = 0
+		for _, player in list do
+			count += PlayerSystem.rise(player) and 1 or 0
+		end
+		return count > 0, count == 0 and "Nobody of them has fallen" or nil
+	end)
+
+	command("Me", "god", {}, "Nothing hurts you", function(player)
+		local on = not player:GetAttribute("God")
+		player:SetAttribute("God", on or nil)
+		return true, on and "Nothing hurts you now" or "You can be hurt again"
+	end)
+
+	command("World", "spawn", { "creature", "amount" }, "In front of you", function(player, name, amount)
+		local kind
+		for _, known in { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" } do
+			if string.lower(known) == string.lower(name) then
+				kind = known
+			end
+		end
+		local root = State.rootOf(player)
+		if not kind or not root then
+			return false, kind and "You are not in the world" or "There is no " .. name
+		end
+		amount = math.min(amount, SPAWN_MOST, MOST_CREATURES - Enemies.total())
+		if amount <= 0 then
+			return false, "There are enough creatures. Use clear first"
+		end
+		local middle = root.Position + root.CFrame.LookVector * 24
+		for i = 1, amount do
+			local angle = i * 2.4
+			local reach = 2.5 * math.sqrt(i)
+			local enemy = Enemies.spawn(kind, Items.groundAt(middle.X + math.cos(angle) * reach, middle.Z + math.sin(angle) * reach))
+			enemy.Raid = kind == "Oathbroken" or nil
+		end
+		return true, amount .. " " .. kind
+	end)
+	command("World", "clear", {}, "All creatures fall", function()
+		return true, Enemies.clear() .. " fell"
+	end)
+	command("World", "king", {}, "Call the King, or send him off", function()
+		if King.isHere() then
+			King.leave()
+			return true, "He is gone"
+		elseif not State.isNight() then
+			return false, "He walks only at night"
+		end
+		King.nightBegins(false, false)
+		return true, "He comes in 8 seconds"
+	end)
+	command("World", "raid", {}, "Raiders attack now", function()
+		if Enemies.total() >= MOST_CREATURES then
+			return false, "There are enough creatures. Use clear first"
+		end
+		State.notify("The Oathbroken attack the keep!", "danger")
+		hooks.raid(math.max(State.get("Night") // Config.RaidEvery, 1))
+		return true
+	end)
+	command("World", "time", { "phase" }, "day or night, now", function(_, phase)
+		phase = string.lower(phase)
+		if phase ~= "day" and phase ~= "night" then
+			return false, "day or night"
+		end
+		if State.isNight() == (phase == "night") then
+			return false, "It is " .. phase .. " already"
+		end
+		hooks.skipPhase()
+		return true
+	end)
+	command("World", "night", { "night" }, "Set the number of nights", function(_, number)
+		local before = State.tier()
+		State.set("Night", number)
+		if State.tier() > before then
+			Enemies.harden()
+		end
+		return true, "Nights: " .. number
+	end)
+	command("World", "fire", { "level" }, "Grow the fire, 2 to 6", function(_, level)
+		if level <= State.get("BeaconLevel") then
+			return false, "The fire has level " .. State.get("BeaconLevel") .. ". It never shrinks"
+		end
+		Beacon.raise(level)
+		return true, "Fire level " .. State.get("BeaconLevel")
+	end)
+	command("World", "table", { "level" }, "Level of the Craft Table, 1 to 5", function(_, level)
+		level = Crafting.setLevel(level)
+		return true, "Craft Table level " .. level
+	end)
+	command("World", "stock", { "stock", "amount" }, "Fill the stockpile", function(_, name, amount)
+		local found = false
+		for _, id in Config.StockItems do
+			if string.lower(name) == "all" or string.lower(name) == string.lower(id) then
+				found = true
+				State.set("Stock_" .. id, math.min(State.get("Stock_" .. id) + amount, STOCK_MOST))
+			end
+		end
+		return found, not found and "The stockpile holds no " .. name or nil
+	end)
+	command("World", "rain", {}, "Begin or stop", function()
+		return true, Wilds.toggleRain() and "It rains" or "It stops"
+	end)
+end
+
+return AdminRun
+]]></ProtectedString>
+					<string name="ScriptGuid">{DCD3BF94-623B-4259-9CEB-E4CDD31AE6C2}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">AdminRun</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000cbda6</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -78615,9 +80796,11 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
 local Records = require(modules.Records)
+local Admin = require(modules.Admin)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
+	Admin.start(nil)
 	require(modules.Lobby).run()
 	return
 end
@@ -78642,6 +80825,7 @@ local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
 local Ring = require(modules.Ring)
 local Home = require(modules.Home)
+local AdminRun = require(modules.AdminRun)
 
 local STEP = 0.2
 local ready = {}
@@ -78818,11 +81002,14 @@ local function runIsOver()
 	return left <= 0
 end
 
+local skip = false -- an admin wants the next phase now
+
 -- Runs one phase. Returns false when the run is over.
 local function runPhase(name, seconds, onStep)
 	local endsAt = workspace:GetServerTimeNow() + seconds
 	State.set("PhaseEndsAt", endsAt)
 	State.set("Phase", name)
+	skip = false
 	local last = os.clock()
 	while true do
 		task.wait(STEP)
@@ -78844,7 +81031,7 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
-		if left <= 0 or (onStep and onStep(left)) then
+		if left <= 0 or skip or (onStep and onStep(left)) then
 			return true
 		end
 	end
@@ -78871,6 +81058,14 @@ local function startRaid(raid)
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
 	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier, raid)
 end
+
+AdminRun.setup({
+	raid = startRaid,
+	skipPhase = function()
+		skip = true
+	end,
+})
+Admin.start(AdminRun)
 
 local passing = 1 -- nights that this night counts for
 
@@ -78954,6 +81149,7 @@ end
 
 local function startRun()
 	State.resetRun()
+	AdminRun.newRun()
 	lostSince = nil
 	PlayerSystem.newRun()
 	Rise.newRun()

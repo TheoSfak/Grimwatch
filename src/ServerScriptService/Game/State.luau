@@ -158,6 +158,7 @@ function State.updateSpeed(player)
 	if (player:GetAttribute("Cold") or 0) >= Config.Cold.Slow then
 		speed *= Config.Cold.SlowBy
 	end
+	speed *= player:GetAttribute("AdminSpeed") or 1
 	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
 	humanoid.WalkSpeed = stuck and 0 or speed
 	humanoid.JumpHeight = stuck and 0 or 7.2

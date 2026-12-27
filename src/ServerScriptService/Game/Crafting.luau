@@ -103,6 +103,13 @@ function Crafting.upgrade(player)
 	State.fx("forge", core.Position)
 end
 
+function Crafting.setLevel(level)
+	level = math.clamp(level, 1, #NUMERALS)
+	State.set("TableLevel", level)
+	dressTable()
+	return level
+end
+
 function Crafting.craft(player, id)
 	local recipe = type(id) == "string" and recipes[id]
 	if not recipe or not atTable(player) then

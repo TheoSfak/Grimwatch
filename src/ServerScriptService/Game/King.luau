@@ -80,6 +80,10 @@ function King.nightBegins(watchOnly, bellRung)
 	spawnAt = os.clock() + 8
 end
 
+function King.isHere()
+	return king ~= nil or spawnAt ~= nil
+end
+
 function King.leave()
 	spawnAt = nil
 	setHunted(nil)

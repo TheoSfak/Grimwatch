@@ -513,7 +513,7 @@ end
 
 -- from: where the attacker stands. push: how hard it throws them back, 20 when left out
 function PlayerSystem.damage(player, amount, position, from, push)
-	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) then
+	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) or player:GetAttribute("God") then
 		return
 	end
 	if from and position and math.abs(from.Y - position.Y) > 60 then

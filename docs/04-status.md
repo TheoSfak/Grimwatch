@@ -1,9 +1,39 @@
-# Status: v0.17.1 (2026-12-27)
+# Status: v0.18.0 (2026-12-27)
 
-v0.17.1 is **public since 2026-12-27**. The server size is 50.
+v0.17.1 is **public since 2026-12-27**. v0.18.0 is not published yet. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Admin commands (v0.18.0)
+There were none before. Now 31, from a panel (button "Admin" at the top, or F2) or from the chat: `/a give me Log 5`.
+The list was worked out with Antigravity, which also wrote the panel ([task](tasks/ag-09-admin-panel.md)).
+
+**Owner:** the account that owns the game on Roblox, always. **Admin:** any account the owner adds with `/a admin Username` or in the panel under Admins. It is saved and holds in every server at once. `/a unadmin Username` takes it away, with all powers.
+
+| Tab | Commands (**bold**: owner only) |
+|---|---|
+| People | bring, goto, freeze, silence (minutes), kick, **ban** (days, 0 for good), **unban**, give (item, gear or thing to build), heal, revive |
+| Me | fly, speed (1 to 5), hide, god |
+| World | spawn (creature, up to 10), clear, king, raid, time (day, night), night (number), fire (level), table (level), stock (item or all), rain |
+| Talk | say (this server), **global** (every server) |
+| Admins | **admin**, **unadmin**, **admins**, **history** (what an admin did lately), log (this server) |
+
+In the lobby only the ones that make sense there: no give, god, heal, revive or World.
+
+**Rules**
+- The server checks everything. Who is no admin gets no answer at all, and sees no button.
+- An admin cannot kick, ban, silence or freeze the owner or another admin.
+- Whoever changes a run (all but freeze, silence, kick, ban, hide and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
+- `say` and `global` go through Roblox's text filter, at most 150 letters and one a minute for each admin. Anything the filter changes is not sent.
+- Left out on purpose: changing the numbers on the boards, free paid revives, secret messages, closing all servers.
+
+Code: `Game/Admin.luau` (roles, reading, words), `Game/AdminRun.luau` (what changes a run), `AdminPanel.client.luau`, `AdminPowers.client.luau` (flying, hiding, words on the screen). Data stores: `Admins` and `AdminLog`, key `User_<id>`.
+
+**Chat setting:** the place was still set to Roblox's old chat (`TextChatService.ChatVersion`). It is now the current one, which the chat commands and `silence` need.
+
+**Checked in Studio:** every command except ban and unban with a real account; wrong input; a player without the role trying everything, also with broken messages; two players with the roles changing; falling, revive, a lost run and the next one; the lobby; flying with real keys; the panel on two small phones and a PC.
+**Not checked, only possible in the live game:** a global message and a new admin reaching other servers, ban and unban, the saved list of admins.
 
 ## Balance with the armour prices (v0.17.1)
 Before, every suit came one raid too late, and sunguard practically never before night 100. So all fifteen pieces became cheaper.

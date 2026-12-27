@@ -121,6 +121,13 @@ function Beacon.addFuel(amount)
 	updateLook()
 end
 
+-- At once to this level (admins)
+function Beacon.raise(level)
+	State.set("BeaconFed", math.max(State.get("BeaconFed"), Config.Beacon.Levels[level].Fed))
+	updateLevel()
+	updateLook()
+end
+
 -- Over any fire
 function Beacon.roast(player, at)
 	local raw = Items.take(player, "RawMeat", math.huge)

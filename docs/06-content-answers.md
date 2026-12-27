@@ -43,3 +43,5 @@ Scary elements: yes, often (dark nights, the King, eerie sounds). Horrifying ele
 ## Still needed for players under 16 (Manage audience page, 2026-12-26)
 Only the owner can do these: verify identity with a government ID, turn on 2-step verification, pay the refundable 1,000 Robux fee.
 Then 100 highly engaged players (0 so far) and Roblox's review. Game details and content rating are done.
+
+**v0.18.0 (admin commands), not published yet:** the owner and admins can show a filtered message to everyone. Players cannot write anything for others outside the chat, so the answers stay the same.

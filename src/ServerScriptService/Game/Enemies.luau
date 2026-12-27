@@ -989,6 +989,24 @@ function Enemies.endRaid()
 	end
 end
 
+function Enemies.total()
+	local count = 0
+	for _ in active do
+		count += 1
+	end
+	return count
+end
+
+-- Everything that hunts falls, without loot. Returns how many
+function Enemies.clear()
+	local count = 0
+	for _, enemy in active do
+		die(enemy)
+		count += 1
+	end
+	return count
+end
+
 function Enemies.reset()
 	folder:ClearAllChildren()
 	table.clear(active)

@@ -14,6 +14,7 @@ local BEST = { Nights = true } -- the highest counts. The others add up
 
 local pending = {} -- userId -> { Kind = amount } not written yet
 local saving = {}
+local spoiled = false -- an admin helped, so this run does not count
 local began = {} -- player -> the night on which they joined this run
 local memory = { Nights = {}, Gold = {}, Kills = {} }
 Records.memory = memory -- for tests in Studio
@@ -23,6 +24,9 @@ local function store(kind)
 end
 
 local function note(userId, kind, amount)
+	if spoiled then
+		return
+	end
 	local mine = pending[userId] or {}
 	pending[userId] = mine
 	mine[kind] = BEST[kind] and math.max(mine[kind] or 0, amount) or (mine[kind] or 0) + amount
@@ -70,6 +74,17 @@ function Records.saveAll()
 	for userId in pending do
 		task.spawn(Records.save, userId)
 	end
+end
+
+-- Returns true the first time in a run
+function Records.spoil()
+	local first = not spoiled
+	spoiled = true
+	return first
+end
+
+function Records.fresh()
+	spoiled = false
 end
 
 function Records.kill(player)

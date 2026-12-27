@@ -10,9 +10,11 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
 local Records = require(modules.Records)
+local Admin = require(modules.Admin)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
+	Admin.start(nil)
 	require(modules.Lobby).run()
 	return
 end
@@ -37,6 +39,7 @@ local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
 local Ring = require(modules.Ring)
 local Home = require(modules.Home)
+local AdminRun = require(modules.AdminRun)
 
 local STEP = 0.2
 local ready = {}
@@ -213,11 +216,14 @@ local function runIsOver()
 	return left <= 0
 end
 
+local skip = false -- an admin wants the next phase now
+
 -- Runs one phase. Returns false when the run is over.
 local function runPhase(name, seconds, onStep)
 	local endsAt = workspace:GetServerTimeNow() + seconds
 	State.set("PhaseEndsAt", endsAt)
 	State.set("Phase", name)
+	skip = false
 	local last = os.clock()
 	while true do
 		task.wait(STEP)
@@ -239,7 +245,7 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
-		if left <= 0 or (onStep and onStep(left)) then
+		if left <= 0 or skip or (onStep and onStep(left)) then
 			return true
 		end
 	end
@@ -266,6 +272,14 @@ local function startRaid(raid)
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
 	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier, raid)
 end
+
+AdminRun.setup({
+	raid = startRaid,
+	skipPhase = function()
+		skip = true
+	end,
+})
+Admin.start(AdminRun)
 
 local passing = 1 -- nights that this night counts for
 
@@ -349,6 +363,7 @@ end
 
 local function startRun()
 	State.resetRun()
+	AdminRun.newRun()
 	lostSince = nil
 	PlayerSystem.newRun()
 	Rise.newRun()
