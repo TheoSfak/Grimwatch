@@ -43,7 +43,7 @@ Endless nights. One fire.
 - Icon: `icon.png`
 - Pictures, in this order: `action-1-raid-night.jpg`, `action-2-feed-the-fire.jpg`, `action-3-save-your-friends.jpg`
 - The same three are active under **Thumbnails > Home Page**, for the lists of Roblox. Roblox takes turns showing them.
-- `old/`: the first icon and pictures. The four pictures are still on the game page, after the new ones.
+- `old/`: the first icon and pictures. Taken off the Roblox page on 2026-12-27.
 - `mockups/`: the two posters that were not chosen
 
 ## Steps
