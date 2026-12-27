@@ -14,7 +14,7 @@ There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no viole
 
 **Sent again on 2026-12-27 for v0.15.0**, with the owner's yes. One answer changed: "creatures behave like humans" is now Yes, because goblins and orcs walk on two legs, use weapons, steal and laugh. The preview kept **Mild** and the same ages everywhere. Still no blood: the powder keg gives fire, smoke and dust.
 
-**To look at before v0.20.0 is published:** the catacombs add a ghost, a stone guard, a bat and an armoured boss with a bell for a head, old bones as pale stones on shelves, and a wraith that appears behind whoever shoots it. No blood, no wounds. "Creatures behave like humans" and "dark overtones" are already Yes. Open question: does the wraith count as a jump scare? It comes with a sound and a half second of warning.
+**v0.20.0 was published on 2026-12-27 with the same answers.** The form was not sent again. The catacombs add a ghost, a stone guard, a bat and an armoured boss with a bell for a head, old bones as pale stones on shelves, and a wraith that appears behind whoever shoots it. No blood, no wounds. "Creatures behave like humans" and "dark overtones" are already Yes. Judgement call: the wraith is not a jump scare. It only moves when a player shoots it, with a quiet sound first and no sudden picture or loud noise. Roblox lists jump scares under horrifying elements, so make it calmer or change the answer if players are startled.
 
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
@@ -46,4 +46,4 @@ Scary elements: yes, often (dark nights, the King, eerie sounds). Horrifying ele
 Only the owner can do these: verify identity with a government ID, turn on 2-step verification, pay the refundable 1,000 Robux fee.
 Then 100 highly engaged players (0 so far) and Roblox's review. Game details and content rating are done.
 
-**v0.18.0 (admin commands), not published yet:** the owner and admins can show a filtered message to everyone. Players cannot write anything for others outside the chat, so the answers stay the same.
+**v0.18.0 (admin commands):** the owner and admins can show a filtered message to everyone. Players cannot write anything for others outside the chat, so the answers stay the same.
