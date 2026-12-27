@@ -1,6 +1,6 @@
 # Status: v0.17.0 (2026-12-27)
 
-v0.17.0 (with everything of v0.16.0) is finished in `Grimwatch.rbxlx` and **not published yet**. The public game is v0.15.0, with a server size of 50.
+v0.17.0 is **public since 2026-12-27**, together with everything of v0.16.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
