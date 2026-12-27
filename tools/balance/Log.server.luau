@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local PlayerSystem = require(game:GetService("ServerScriptService"):WaitForChild("Game"):WaitForChild("PlayerSystem"))
 local run = ReplicatedStorage:WaitForChild("RunState")
 local folder = Instance.new("Folder")
 folder.Name = "BalanceLog"
@@ -28,12 +29,13 @@ local function add(name, amount)
 end
 
 -- Health only drops in known steps, so the size says what did it
-local SOURCES = { "Wolf", "AlphaWolf", "Bear", "Oathbroken", "King" }
+local SOURCES = { "Wolf", "AlphaWolf", "Bear", "Oathbroken", "Goblin", "Orc", "King" }
 local function sourceOf(player, amount)
-	local armour = player:GetAttribute("Own_Armor2") and Config.Armor.Armor2 or player:GetAttribute("Own_Armor") and Config.Armor.Armor or 1
+	local armour = 1 - (Config.armourOf(player))
+	local tier = 1 + Config.Harder.Damage * (run:GetAttribute("Night") // Config.Harder.Every)
 	for _, vow in { 0.75, 1 } do
 		for _, name in SOURCES do
-			if math.abs(amount - Config.Enemies[name].Damage * armour * vow) < 0.04 then
+			if math.abs(amount - Config.Enemies[name].Damage * tier * armour * vow) < 0.04 then
 				return name
 			end
 		end
@@ -47,20 +49,8 @@ local function getUp(player)
 	if player:GetAttribute("Status") ~= "Downed" then
 		return
 	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local prompt = character and character:FindFirstChild("RevivePrompt", true)
-	if prompt then
-		prompt:Destroy()
-	end
-	player:SetAttribute("Status", "Alive")
-	player:SetAttribute("Health", 60)
+	PlayerSystem.raiseAll()
 	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), 40))
-	if humanoid then
-		humanoid.PlatformStand = false
-		humanoid.WalkSpeed = Config.WalkSpeed
-		humanoid.JumpHeight = 7.2
-	end
 end
 
 local function watch(player)
@@ -128,7 +118,7 @@ local function snapshot(label)
 		run:GetAttribute("BeaconFed"), run:GetAttribute("TableLevel"), run:GetAttribute("NightsPerDawn") or 1, list(Config.StockItems, "Stock_", run)) }
 	for _, player in Players:GetPlayers() do
 		table.insert(lines, string.format("  %s %s hp %.0f food %.0f bandage %d [%s]", player.Name, player:GetAttribute("Status"),
-			player:GetAttribute("Health") or 0, player:GetAttribute("Hunger") or 0, player:GetAttribute("Kit_Bandage") or 0,
+			player:GetAttribute("Health") or 0, player:GetAttribute("Hunger") or 0, player:GetAttribute("Inv_Bandage") or 0,
 			list(Config.ItemOrder, "Inv_", player)))
 	end
 	local sums = {}

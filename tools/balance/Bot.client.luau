@@ -14,6 +14,7 @@ local resources = workspace:WaitForChild("Resources")
 local enemies = workspace:WaitForChild("Enemies")
 local loot = workspace:WaitForChild("GroundItems")
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local stashes = workspace:WaitForChild("Stashes")
 local rng = Random.new()
 
 local TICK = 0.1
@@ -45,6 +46,16 @@ end
 
 -- Walking ---------------------------------------------------------------------
 
+-- Runs on longer ways, like most people do, and catches breath in between
+local function pace(far)
+	local on = me:GetAttribute("Sprinting") == true
+	if not on and far > 40 and attr("Stamina") > 70 and attr("Carrying") == 0 then
+		action:FireServer("Sprint", true)
+	elseif on and far < 12 then
+		action:FireServer("Sprint", false)
+	end
+end
+
 local walk = { Next = 0, Checked = 0, DetourUntil = 0 }
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
@@ -55,6 +66,7 @@ local function goTo(goal, stop)
 	if flat(goal, root.Position) <= stop then
 		return true
 	end
+	pace(flat(goal, root.Position))
 	local now = os.clock()
 	if now - walk.Checked > 0.6 then
 		if walk.At and walk.Busy and flat(walk.At, root.Position) < 2 then
@@ -131,8 +143,7 @@ local function owns(id)
 end
 
 local function weaponInHand()
-	local id = me:GetAttribute("Equipped")
-	return Config.Weapons[owns(id .. "2") and id .. "2" or id]
+	return Config.Weapons[Config.meleeId(me)]
 end
 
 local nextSwing = 0
@@ -177,6 +188,17 @@ end
 
 local function stationPrompt(place, name)
 	return world[place][name]:FindFirstChildOfClass("ProximityPrompt")
+end
+
+-- Puts everything into the stockpile, with the same request as the key for it
+local function storeAll()
+	local stock = stashes:WaitForChild("Stockpile")
+	if goTo(stock:GetAttribute("At"), 8) then
+		stand()
+		task.wait(rng:NextNumber(0.4, 0.8))
+		action:FireServer("StashPutAll", stock)
+		task.wait(0.3)
+	end
 end
 
 -- Choosing ----------------------------------------------------------------------
@@ -246,8 +268,16 @@ local function space()
 	return attr("SatchelCap") - attr("SatchelUsed")
 end
 
+local FOOD = { "Stew", "CookedMeat", "Bread", "Turnip", "Berries" }
+local function meals()
+	local total = 0
+	for _, id in FOOD do
+		total += inv(id) * Config.Food[id].Hunger / 45
+	end
+	return total
+end
 local function meat()
-	return inv("RawMeat") + inv("CookedMeat") + inv("Stew")
+	return inv("RawMeat") + meals()
 end
 
 local function stock(id)
@@ -258,9 +288,10 @@ end
 
 -- "Fire" is a fire level, "Table" a table level, anything else a recipe
 local WISHES = {
-	{ "Fire", 2 }, { "Table", 2 }, { "Sword" }, { "BedStraw" }, { "Satchel2" }, { "BedWood" }, { "Table", 3 }, { "BedGood" },
-	{ "Fire", 3 }, { "Axe2" }, { "Satchel3" }, { "Armor" }, { "FarmPlot", 2 }, { "CookPot" }, { "Fire", 4 }, { "Table", 4 },
-	{ "BedRoyal" }, { "Sword2" }, { "Mine", 1 }, { "Fire", 5 }, { "Table", 5 }, { "Armor2" }, { "Mine", 2 }, { "Fire", 6 },
+	{ "Fire", 2 }, { "Table", 2 }, { "Sword" }, { "BedStraw" }, { "Chest1" }, { "Satchel2" }, { "BedWood" }, { "Axe2" }, { "Legs1" }, { "Head1" }, { "Feet1" }, { "Hands1" }, { "Table", 3 },
+	{ "Fire", 3 }, { "BedGood" }, { "Satchel3" }, { "FarmPlot", 2 }, { "CookPot" },
+	{ "Pickaxe" }, { "Head2" }, { "Fire", 4 }, { "Hands2" }, { "Feet2" }, { "Table", 4 }, { "Chest2" }, { "Legs2" }, { "Sword2" }, { "BedRoyal" },
+	{ "Mine", 1 }, { "Fire", 5 }, { "Table", 5 }, { "Chest3" }, { "Legs3" }, { "Head3" }, { "Fire", 6 }, { "Hands3" }, { "Feet3" }, { "Mine", 2 }, { "Sword3" },
 }
 local recipes = {}
 for _, recipe in Config.Recipes do
@@ -279,13 +310,35 @@ local function done(wish)
 	return (run:GetAttribute("Built_" .. id) or 0) >= amount
 end
 
+-- Bars that are not cast yet are counted as the ore and the coal that go into them
+local ORES = { "Iron", "Copper", "Gold" }
+local function inFurnace(ore)
+	return run:GetAttribute("SmeltOre") == ore and 1 + run:GetAttribute("SmeltWaiting") or 0
+end
+local function raw(cost)
+	local list = table.clone(cost)
+	for _, ore in ORES do
+		local bars = list[ore .. "Bar"]
+		if bars then
+			list[ore .. "Bar"] = nil
+			local open = math.max(bars - stock(ore .. "Bar") - inFurnace(ore), 0)
+			if open > 0 then
+				list[ore] = (list[ore] or 0) + open * Config.Smithy.Ore
+				list.Coal = (list.Coal or 0) + open * Config.Smithy.Coal
+			end
+		end
+	end
+	return list
+end
+
 local function nextWish()
 	for _, wish in WISHES do
 		if not done(wish) then
-			return wish[1], wish[1] == "Table" and Config.TableUpgrades[wish[2]] or recipes[wish[1]] and recipes[wish[1]].Cost or {}
+			local cost = wish[1] == "Table" and Config.TableUpgrades[wish[2]] or recipes[wish[1]] and recipes[wish[1]].Cost or {}
+			return wish[1], raw(cost), cost
 		end
 	end
-	return "Fire", {}
+	return "Fire", {}, {}
 end
 
 -- What is still missing, with and without what is in the satchels
@@ -310,8 +363,10 @@ local function wants(id)
 		return inv("Log") < attr("SatchelCap") - 1
 	elseif id == "RawMeat" then
 		return meat() < 3
-	elseif id == "Turnip" then
-		return inv("Turnip") < 2
+	elseif id == "Turnip" or id == "Berries" or id == "Bread" then
+		return inv(id) < 2
+	elseif id == "Powder" then
+		return false -- the bot has no gun
 	end
 	return true
 end
@@ -342,7 +397,8 @@ local function threat()
 	for _, model in enemies:GetChildren() do
 		if model:GetAttribute("Kind") == "Enemy" and model.PrimaryPart then
 			local distance = flat(model.PrimaryPart.Position, root.Position)
-			local raider = model.Name == "Oathbroken"
+			-- Raiders never count as hunting: orcs march with them, goblins only matter up close
+			local raider = model.Name == "Oathbroken" or model.Name == "Orc" or model.Name == "Goblin" and distance < 14
 			if (raider or model:GetAttribute("Hunting")) and distance < bestDistance then
 				best, bestDistance = model, distance
 			end
@@ -386,16 +442,38 @@ local function hunt(name)
 	return true
 end
 
-local function chest()
-	local model = nearest(resources, function(object)
-		return object.Name == "Chest" and not object:GetAttribute("Opened")
-	end)
-	local link = model and model:FindFirstChild("Prompt")
-	if not link or not link.Value then
+-- Chests in the wild, and what stands in the old houses
+local searched = {}
+local function search(limit)
+	local root = body()
+	local reach = run:GetAttribute("WorldRadius") - 8
+	local best, bestDistance = nil, limit
+	for _, stash in stashes:GetChildren() do
+		local title, at = stash:GetAttribute("Title"), stash:GetAttribute("At")
+		if (title == "Chest" or title == "Crate" or title == "Barrel" or title == "Cupboard") and not stash:GetAttribute("Idle") and (searched[stash] or 0) < os.clock() then
+			local distance = flat(at, root.Position)
+			if distance < bestDistance and flat(at, Vector3.zero) < reach then
+				best, bestDistance = stash, distance
+			end
+		end
+	end
+	if not best then
 		return false
 	end
-	status("chest")
-	use(link.Value, 6)
+	if not keep(best) then -- behind a loose wall, or stuck on the way
+		searched[best] = os.clock() + 400
+		return false
+	end
+	status("search")
+	if goTo(best:GetAttribute("At"), 7) then
+		stand()
+		task.wait(rng:NextNumber(0.8, 1.4))
+		action:FireServer("StashOpen", best)
+		task.wait(rng:NextNumber(0.6, 1.2)) -- looks at what is inside
+		action:FireServer("StashTakeAll", best)
+		task.wait(0.3)
+		searched[best] = os.clock() + 400
+	end
 	return true
 end
 
@@ -403,9 +481,9 @@ end
 
 local READY = {
 	function() return me:GetAttribute("HasSword") end,
-	function() return owns("Armor") end,
-	function() return owns("Armor") and owns("Sword2") end,
-	function() return owns("Armor") and owns("Sword2") end,
+	function() return owns("Chest1") and owns("Legs1") end,
+	function() return owns("Chest2") and owns("Sword2") end,
+	function() return owns("Chest2") and owns("Sword2") end,
 }
 
 local function rescue()
@@ -472,15 +550,34 @@ local function goToTable()
 	return core and goTo(core.Position, 9)
 end
 
+-- Pumps the bellows and strikes the bar until the furnace is empty
+local function smith()
+	status("smith")
+	local forge = world.Forge
+	if not goTo(forge.Bellows.Position, 7) then
+		return
+	end
+	stand()
+	for _, prompt in { forge.ForgeCore:FindFirstChild("StrikePrompt"), forge.Bellows:FindFirstChild("PumpPrompt") } do
+		if prompt.Enabled then
+			prompt:InputHoldBegin()
+			task.wait(0.1)
+			prompt:InputHoldEnd()
+			break
+		end
+	end
+	task.wait(rng:NextNumber(0.35, 0.6))
+end
+
 -- Things to do in the keep. True while there is one
 local function chores()
-	local wish, cost = nextWish()
+	local wish, cost, price = nextWish()
 	local short = missing(cost, false)
 	local fuel = inv("Log") + inv("Coal")
 	-- Feeding burns everything in the satchel, so what the table needs is stored first
 	if short.Log and inv("Log") > 0 or short.Coal and inv("Coal") > 0 then
 		status("store")
-		use(stationPrompt("Stockpile", "StockCore"), 7)
+		storeAll()
 		return true
 	end
 	if fuel > 0 or inv("RawMeat") > 0 then
@@ -488,9 +585,9 @@ local function chores()
 		use(stationPrompt("Beacon", "Bowl"), 9)
 		return true
 	end
-	if inv("Iron") + inv("Pelt") + inv("Sigil") > 0 then
+	if inv("Iron") + inv("Copper") + inv("Gold") + inv("Pelt") + inv("Sigil") + inv("Powder") > 0 then
 		status("store")
-		use(stationPrompt("Stockpile", "StockCore"), 7)
+		storeAll()
 		return true
 	end
 	for id, recipe in recipes do
@@ -498,7 +595,24 @@ local function chores()
 			return true
 		end
 	end
+	if run:GetAttribute("SmeltOre") ~= "" and wish ~= "Fire" and next(short) == nil then
+		smith()
+		return true
+	end
 	if wish ~= "Fire" and next(short) == nil then
+		for _, ore in ORES do
+			local bars = (price[ore .. "Bar"] or 0) - stock(ore .. "Bar")
+			if bars > 0 then
+				status("smith")
+				if goTo(world.Forge.Door.Position, 7) then
+					stand()
+					task.wait(rng:NextNumber(1, 2)) -- choosing
+					action:FireServer("Melt", { Ore = ore, Count = bars })
+					task.wait(0.4)
+				end
+				return true
+			end
+		end
 		status("craft")
 		if goToTable() then
 			stand()
@@ -509,7 +623,7 @@ local function chores()
 		return true
 	end
 	-- A pelt that is not needed becomes a bandage
-	if attr("Kit_Bandage") < 3 and stock("Pelt") > (cost.Pelt or 0) then
+	if inv("Bandage") < 3 and space() > 0 and stock("Pelt") > (cost.Pelt or 0) then
 		status("craft")
 		if goToTable() then
 			action:FireServer("Craft", "Bandage")
@@ -542,6 +656,9 @@ local function gather()
 		return true
 	end
 	local night = run:GetAttribute("Phase") == "Night"
+	if not night and left() > 35 and attr("Health") > 60 and space() > 2 and search(45) then
+		return true
+	end
 	if not night and attr("Hunger") < 70 and meat() == 0 and hunt("Wolf") then
 		return true
 	end
@@ -550,7 +667,13 @@ local function gather()
 	if short.Sigil and not night and run:GetAttribute("WorldRadius") >= 300 and attr("Health") > 70 and left() > 60 and hunt("Oathbroken") then
 		return true
 	end
-	if short.Iron and (not night and left() > 40 and chest() or harvest("Iron")) then
+	if short.Iron and (not night and left() > 40 and space() > 2 and search(90) or harvest("Iron")) then
+		return true
+	end
+	if short.Gold and harvest("Gold") then
+		return true
+	end
+	if short.Copper and harvest("Copper") then
 		return true
 	end
 	if short.Pelt and not night and attr("Health") > 55 and hunt("Wolf") then
@@ -578,10 +701,10 @@ local function think()
 	end
 	if os.clock() > lastNeed then
 		lastNeed = os.clock() + 1.5
-		if attr("Health") < 45 and attr("Kit_Bandage") > 0 then
-			action:FireServer("Bandage")
+		if attr("Health") < 45 and inv("Bandage") + inv("Medkit") > 0 then
+			action:FireServer("Heal")
 		end
-		if attr("Hunger") < 55 and meat() - inv("RawMeat") > 0 or attr("Hunger") < 12 and inv("RawMeat") > 0 and attr("Health") > 25 then
+		if attr("Hunger") < 60 and meals() > 0 or attr("Hunger") < 12 and inv("RawMeat") > 0 and attr("Health") > 25 then
 			action:FireServer("Eat")
 		end
 	end
@@ -620,12 +743,12 @@ local function think()
 
 	local enemy = threat()
 	if enemy then
-		if enemy.Name ~= "Oathbroken" and attr("Health") < 35 and attr("Kit_Bandage") == 0 and not safe then
+		if enemy.Name ~= "Oathbroken" and enemy.Name ~= "Orc" and attr("Health") < 35 and inv("Bandage") == 0 and not safe then
 			status("flee")
 			goTo(Vector3.zero, 20)
 			return
 		end
-		if enemy.Name == "Oathbroken" or not safe then
+		if enemy.Name == "Oathbroken" or enemy.Name == "Orc" or enemy.Name == "Goblin" or not safe then
 			fight(enemy)
 			return
 		end

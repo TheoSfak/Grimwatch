@@ -18,18 +18,23 @@ results.Parent = ServerStorage
 
 local PLACE = Vector3.new(0, 0, 112)
 local REPEATS = 4
--- { name, enemy, amount, toughness, sword, armour, vow }
+-- { name, enemy (or a list of them), amount, toughness, sword, kind of armour (1 leather, 2 iron, 3 sunguard), vow }
 local FIGHTS = {
 	{ "wolf, axe", "Wolf", 1, 1 },
 	{ "3 wolves, sword", "Wolf", 3, 1, "Sword" },
+	{ "orc, sword, leather", "Orc", 1, 1, "Sword", 1 },
 	{ "raid 1, sword", "Oathbroken", 3, 1, "Sword" },
-	{ "raid 2, sword", "Oathbroken", 3, 1.2, "Sword" },
-	{ "raid 4, sword, leather, vow", "Oathbroken", 5, 1.6, "Sword", "Armor", true },
-	{ "raid 6, blade, leather, vow", "Oathbroken", 7, 2, "Sword2", "Armor", true },
-	{ "raid 6, blade, plate, vow", "Oathbroken", 7, 2, "Sword2", "Armor2", true },
-	{ "3 alphas, sword, leather, vow", "AlphaWolf", 3, 1.4, "Sword", "Armor", true },
-	{ "2 bears, blade, leather, vow", "Bear", 2, 1.6, "Sword2", "Armor", true },
-	{ "4 bears, blade, plate, vow", "Bear", 4, 1.8, "Sword2", "Armor2", true },
+	{ "raid 1, sword, leather", "Oathbroken", 3, 1, "Sword", 1 },
+	{ "raid 3, sword, leather, vow", "Oathbroken", 5, 1.2, "Sword", 1, true },
+	{ "raid 3, blade, iron, vow", "Oathbroken", 5, 1.2, "Sword2", 2, true },
+	{ "raid 6, blade, iron, vow", "Oathbroken", 7, 1.95, "Sword2", 2, true },
+	{ "raid 6, blade, sunguard, vow", "Oathbroken", 7, 1.95, "Sword2", 3, true },
+	-- A lone player's raid 4 and 6, with one orc less in the second line of each
+	{ "raid 4, 2 orcs, sword, leather, vow", { "Orc", "Orc", "Oathbroken", "Goblin" }, 4, 1.3, "Sword", 1, true },
+	{ "raid 4, 1 orc, sword, leather, vow", { "Orc", "Oathbroken", "Oathbroken", "Goblin", "Oathbroken" }, 5, 1.3, "Sword", 1, true },
+	{ "raid 6, 2 orcs, blade, iron, vow", { "Orc", "Orc", "Oathbroken", "Goblin", "Oathbroken" }, 5, 1.5, "Sword2", 2, true },
+	{ "raid 6, 1 orc, blade, iron, vow", { "Orc", "Oathbroken", "Oathbroken", "Goblin", "Oathbroken", "Oathbroken" }, 6, 1.5, "Sword2", 2, true },
+	{ "2 bears, blade, iron, vow", "Bear", 2, 1, "Sword2", 2, true },
 }
 
 local function fight(player, info)
@@ -41,16 +46,20 @@ local function fight(player, info)
 		player:SetAttribute("Own_" .. id, sword == id or sword == "Sword2")
 	end
 	player:SetAttribute("HasSword", sword ~= nil)
-	player:SetAttribute("Own_Armor", armour ~= nil)
-	player:SetAttribute("Own_Armor2", armour == "Armor2")
-	player:SetAttribute("Kit_Bandage", 0)
+	for _, slot in Config.Armour.Slots do
+		for tier = 1, 3 do
+			player:SetAttribute("Own_" .. slot .. tier, armour ~= nil and tier <= armour)
+		end
+	end
+	player:SetAttribute("Inv_Bandage", 0)
+	player:SetAttribute("Stamina", 100)
 	player:SetAttribute("Hunger", 100)
 	player:SetAttribute("Health", 100)
 	player.Character:PivotTo(CFrame.new(Items.groundAt(PLACE.X, PLACE.Z) + Vector3.new(0, 4, 0)))
 	local fighters = {}
 	for i = 1, amount do
 		local spread = (i - (amount + 1) / 2) * 7
-		local enemy = Enemies.spawn(kind, Items.groundAt(PLACE.X + spread, PLACE.Z + 22), tough)
+		local enemy = Enemies.spawn(type(kind) == "table" and kind[i] or kind, Items.groundAt(PLACE.X + spread, PLACE.Z + 22), tough)
 		-- Everyone comes for the player, like keepers and raiders do
 		enemy.Angry, enemy.AngryUntil = player, math.huge
 		enemy.Model:SetAttribute("Hunting", true) -- the bot looks at this
@@ -74,7 +83,7 @@ local function fight(player, info)
 		for model in fighters do
 			left += model.Parent and model:GetAttribute("Kind") == "Enemy" and 1 or 0
 		end
-	until left == 0 or os.clock() - started > 90
+	until left == 0 or os.clock() - started > 60
 	watch:Disconnect()
 	local line = Instance.new("StringValue")
 	line.Name = name

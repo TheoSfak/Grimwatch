@@ -660,7 +660,7 @@ local function stepGuard(enemy)
 	if target and State.flatDistance(State.rootOf(target).Position, enemy.Home) >= 60 then
 		target = nil
 	end
-	if enemy.Keeper then
+	if enemy.Keeper or enemy.Kind ~= "Oathbroken" then -- also the beasts that live in the old houses
 		enemy.Model:SetAttribute("Hunting", target ~= nil)
 	end
 	if target then

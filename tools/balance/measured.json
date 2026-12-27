@@ -1,10 +1,14 @@
 {
   "walk": 13,
-  "treeSeconds": 5,
+  "treeSeconds": 10,
   "rockSeconds": 7,
   "wolfSeconds": 5,
-  "homeSeconds": 12,
+  "homeSeconds": 30,
   "craftSeconds": 5,
+  "barSeconds": 3.6,
+  "houseSeconds": 30,
+  "goblinChance": 0.12,
+  "orcChance": 0.08,
   "swingShare": 1.27,
-  "hitShare": 0.65
+  "hitShare": 0.58
 }

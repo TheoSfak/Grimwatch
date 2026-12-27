@@ -1,9 +1,52 @@
-# Status: v0.17.0 (2026-12-27)
+# Status: v0.17.1 (2026-12-27)
 
-v0.17.0 is **public since 2026-12-27**, together with everything of v0.16.0. The server size is 50.
+v0.17.0 is **public since 2026-12-27**, together with everything of v0.16.0. **v0.17.1 is not published yet.** The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Balance with the armour prices (v0.17.1)
+Before, every suit came one raid too late, and sunguard practically never before night 100. So all fifteen pieces became cheaper.
+
+| | Leather | Iron | Sunguard |
+|---|---|---|---|
+| Head | 1 pelt (was 2) | 1 iron bar, 1 pelt (2, 1) | 1 iron bar, 1 gold bar, 1 sigil (2, 1, 1) |
+| Chest | 4 pelts, 1 iron (5, 1) | 4 iron bars, 1 pelt (5, 2) | 3 iron bars, 2 gold bars, 1 sigil (5, 2, 1) |
+| Legs | 2 pelts (3) | 2 iron bars, 1 pelt (3, 1) | 2 iron bars, 1 gold bar (3, 1) |
+| Hands | 1 pelt (1, and 1 iron) | 1 iron bar (2) | 1 iron bar, 2 copper bars (2 iron, 1 gold) |
+| Feet | 1 pelt (2) | 1 iron bar, 1 pelt (2, 1) | 1 iron bar, 2 copper bars (2 iron, 1 gold) |
+
+**Simulator, night at which the whole team wears the full suit** (middle of 200 to 300 runs, a team that buys armour early):
+
+| Players | Leather, old / new | Iron, old / new | Sunguard, old / new | Iron worn by all at raid 4, old / new |
+|---|---|---|---|---|
+| 1 | 15 / 15 | 57 / 52 | 123 / 106 | 42% / 80% |
+| 3 | 18 / 17 | 57 / 51 | 114 / 102 | 61% / 100% |
+| 5 | 20 / 15 | 62 / 55 | 126 / 111 | 5% / 76% |
+
+Table level 5 (about night 70 to 90) decides when sunguard starts, not the gold. One gold bar less on the chest, or richer gold rocks, changed almost nothing.
+A lone player without walls or defences falls around raid 7 or 8 (night 105 to 120). Teams of 3 and 5 get further.
+
+**A whole run in the real game, one bot, new prices:** night 101 after 84 minutes and 19 days, no fall. It stands still at night while the light is small, so it is slower than a good player.
+
+| Reached | Bot, minute (night) | Simulator |
+|---|---|---|
+| Full leather | 30 (27) | 27 (15) |
+| Table 3 | 34 (32) | 28 (17) |
+| Table 4 | 66 (69) | 51 (49) |
+| Full iron | 68 (75) | 52 (52) |
+| Sunguard | not by night 100 | 76 (106) |
+
+| Raid | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Health lost by the bot | 43 | 38 | 91 | 230 | 319 | 137, in full iron |
+
+It wore leather up to raid 4, and an iron helm, gauntlets and boots at raid 5. In raids 4 and 5 most of the damage came from two orcs, healed with 3 or 4 bandages each time.
+One orc less was tried in single fights and made no clear difference (raid 4: 147 instead of 122, raid 6: 96 instead of 126, 5 fights each), so the raids stay as they are.
+
+**Fixed:** wolves, bears and goblins that live in the old houses attacked without a growl. They call out now, like the ones in the woods.
+**Tools:** the bot and the simulator know the smithy, bars, copper, gold, houses, goblins, orcs and armour. Fights were measured again (`Trial`), and the gathering speeds follow the bot. `until=150` plays on after night 100, `cost.Chest2.IronBar=4` tries a price.
+**Not checked:** a whole team run in the real game, and walls and defences in the simulator.
 
 ## Chests that open, armour you can see (v0.17.0)
 **Everything that holds items opens as a window.** Press E on it, or click or tap the thing itself. Left is what is inside, right is your bag. One click takes a stack from a chest, or one piece from a store (hold to go on, Shift for all). "Take all" and "Store all" are below. What you leave stays there.
@@ -33,7 +76,7 @@ Code: `Armour` (how each piece is drawn, on a body and as a picture). Numbers: `
 
 **Checked in Studio:** 66 containers opened one by one, wrong requests to the server, every store, kiln, farm plot, snare and mine at dawn, healer's shelf, clicks and keys, the damage of all three sets, the order of the upgrades, a lost run and a clean restart, the lobby at 60 frames per second. Two players: the armour on the other one, the bag of the fallen one. On a simulated Galaxy A16: both windows, the bag, the craft table, a tap on the stockpile. No script errors.
 
-**Not checked:** a real phone, gamepad, a full run with the new armour prices.
+**Not checked:** a real phone, gamepad.
 
 ## The smithy, the boards and a livelier camp (v0.16.0)
 **The smithy works.** Bring ore and coal to the stockpile, open the furnace (E), choose a bar. One bar takes 2 ore, 1 coal and 9 seconds, and up to 12 can wait. Pushing the bellows makes it faster. A new bar glows on the anvil for 7 seconds: strike it (T), and every 4th strike gives a free bar. Everybody can help.
@@ -221,7 +264,6 @@ Traps: trip wire, iron jaws, rotten floor, falling bell, dust, and rigged chests
 **Checked in Studio:** bag and eating by mouse, dropping, the four guns against wolves, the wolf pack that noise calls, all five traps, disarming, chests, a barrel, the loose walls, healing with a bandage, 60 frames per second on this PC, crafting ten of the new things, chopping, rain, cold, the scene, a lone fall that ends the run and starts the next.
 With two simulated players: a fall, the spirit flying, a friend bringing the other back with a bandage, and both down ending the run.
 **Not checked:** a whole run with the new numbers, so difficulty is a guess after the first days; raiders and bears in the houses, shooting the King, using a medkit, the new buttons on a phone, a gamepad, and more than two players.
-The bot and simulator in `tools/balance` still use the old numbers and names (`Kit_Bandage`, `BandageHeal`, `TargetNight`, `WolfHealthGrowth`) and must be updated before they are used again.
 
 ## Checked in single-player playtests (up to v0.9.2)
 Chop, carry, feed, cook, eat, craft, store, chests, palisade, torch, bandage, lantern, Beacon levels and vows,
