@@ -9,6 +9,7 @@ local Building = require(ReplicatedStorage:WaitForChild("Building"))
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local Beacon = require(script.Parent.Beacon)
 local Enemies = require(script.Parent.Enemies)
@@ -34,6 +35,14 @@ end
 
 -- Helpers ---------------------------------------------------------------------------
 
+-- In the middle of the piece, where the player can see it
+local function holderOf(piece)
+	local holder = Instance.new("Attachment")
+	holder.Parent = piece.Model:FindFirstChildWhichIsA("BasePart")
+	holder.WorldCFrame = piece.CFrame * CFrame.new(0, 3, 0)
+	return holder
+end
+
 local function addPrompt(piece, action, object, hold, callback)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = action
@@ -46,11 +55,7 @@ local function addPrompt(piece, action, object, hold, callback)
 			callback(player, prompt)
 		end
 	end)
-	-- In the middle of the piece, where the player can see it
-	local holder = Instance.new("Attachment")
-	holder.Parent = piece.Model:FindFirstChildWhichIsA("BasePart")
-	holder.WorldCFrame = piece.CFrame * CFrame.new(0, 3, 0)
-	prompt.Parent = holder
+	prompt.Parent = holderOf(piece)
 	CollectionService:AddTag(prompt, "BuiltPrompt")
 	return prompt
 end
@@ -61,17 +66,28 @@ local function setIdle(prompt, idle)
 	prompt:SetAttribute("Idle", idle)
 end
 
--- Gives items, unless enough of them already lie there
-local function yield(piece, item, amount)
-	local lying = 0
-	for _, other in Items.folder:GetChildren() do
-		if other:GetAttribute("ItemId") == item and State.flatDistance(other.Position, piece.At) < 8 then
-			lying += 1
-		end
+-- Makes a piece something that holds items. storeText: a second prompt that puts all in at once
+local function hold(piece, info, storeText)
+	info.At, info.Body, info.Spill = piece.At, piece.Model, info.Shared == nil
+	info.Title = recipes[piece.Id].Name
+	local stash = Stashes.new(info)
+	local open, store = Stashes.prompts(stash, holderOf(piece), 10, storeText)
+	for _, prompt in { open, store } do
+		CollectionService:AddTag(prompt, "BuiltPrompt")
 	end
-	if lying < amount * 2 then
+	stash.Prompt = open
+	piece.Stash = stash
+	return stash
+end
+
+-- What a piece gives at dawn waits inside it, unless enough is there already
+local function yield(piece, item, amount)
+	if not piece.Stash then
 		local _, depth = Building.size(piece.Id)
-		Items.drop(item, piece.CFrame * Vector3.new(0, 2, -depth / 2 - 1.5), amount)
+		hold(piece, { Whole = true, HideEmpty = true, ShowAt = piece.CFrame * CFrame.new(0, 1.3, -depth / 2 - 1.2) })
+	end
+	if Stashes.count(piece.Stash, item) < amount * 2 then
+		Stashes.add(piece.Stash, item, amount)
 	end
 end
 
@@ -272,74 +288,36 @@ end
 
 -- One shared store. What is in it stays when the larder is moved
 function setup.Larder(piece)
-	local store, take
-	local function label()
-		local total = 0
-		for _, id in Config.EatOrder do
-			total += State.get("Larder_" .. id)
-		end
-		store.ObjectText = "Larder: " .. total .. " food"
-		setIdle(take, total == 0)
+	local keys = {}
+	for _, id in Config.EatOrder do
+		table.insert(keys, { id, "Larder_" .. id })
 	end
-	store = addPrompt(piece, "Store food", "Larder", 0.2, function(player)
-		local total = 0
-		for _, id in Config.EatOrder do
-			local amount = Items.take(player, id, math.huge)
-			State.set("Larder_" .. id, State.get("Larder_" .. id) + amount)
-			total += amount
-		end
-		label()
-		State.notify(total > 0 and "Stored " .. total .. " food" or "You carry no food", total > 0 and "good" or "info", player)
-		State.fx("pickup", piece.At)
-	end)
-	take = addPrompt(piece, "Take food", "Larder", 0, function(player)
-		for _, id in Config.EatOrder do
-			if State.get("Larder_" .. id) > 0 then
-				if Items.give(player, id, 1) > 0 then
-					State.set("Larder_" .. id, State.get("Larder_" .. id) - 1)
-					label()
-					State.fx("pickup", piece.At)
-				else
-					State.notify("Your satchel is full", "info", player)
-				end
-				return
-			end
-		end
-	end)
-	take.KeyboardKeyCode = Enum.KeyCode.T
-	take.GamepadKeyCode = Enum.KeyCode.ButtonY
-	take.UIOffset = Vector2.new(0, 76)
-	label()
+	hold(piece, { Shared = keys, Takes = Config.EatOrder }, "Store food")
 end
 
+-- Logs go in, and coal is made of them two by two
 function setup.Kiln(piece)
-	local prompt
-	prompt = addPrompt(piece, "Burn logs to coal", "Charcoal Kiln", 0.4, function(player)
-		if piece.ReadyAt then
-			return
-		end
-		local coal = math.floor(Items.count(player, "Log") / Config.Kiln.Logs)
-		if coal == 0 then
-			State.notify("Bring at least " .. Config.Kiln.Logs .. " logs", "info", player)
-			return
-		end
-		Items.take(player, "Log", coal * Config.Kiln.Logs)
-		setIdle(prompt, true)
-		State.fx("feed", piece.At)
-		piece.Coal = coal
-		piece.ReadyAt = os.clock() + Config.Kiln.Seconds
-		piece.Prompt = prompt
-		piece.Fire = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(0, 1.2, -1.6), 14, 1.6)
-	end)
+	hold(piece, { Takes = { "Log" } }, "Store logs")
 end
 
 function step.Kiln(piece, now)
-	if piece.ReadyAt and now >= piece.ReadyAt then
+	local logs = Stashes.count(piece.Stash, "Log")
+	if logs < Config.Kiln.Logs then
 		piece.ReadyAt = nil
-		piece.Fire:Destroy()
-		setIdle(piece.Prompt, false)
-		local _, depth = Building.size("Kiln")
-		Items.drop("Coal", piece.CFrame * Vector3.new(0, 2, -depth / 2 - 1.5), piece.Coal)
+		if piece.Fire then
+			piece.Fire:Destroy()
+			piece.Fire = nil
+		end
+	elseif not piece.ReadyAt then
+		piece.ReadyAt = now + Config.Kiln.Seconds
+		if not piece.Fire then
+			State.fx("feed", piece.At)
+			piece.Fire = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(0, 1.2, -1.6), 14, 1.6)
+		end
+	elseif now >= piece.ReadyAt then
+		piece.ReadyAt = nil
+		Stashes.add(piece.Stash, "Log", -Config.Kiln.Logs)
+		Stashes.add(piece.Stash, "Coal", 1)
 	end
 end
 

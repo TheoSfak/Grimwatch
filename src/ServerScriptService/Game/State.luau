@@ -19,6 +19,7 @@ for name, class in
 		Action = "RemoteEvent",
 		Notify = "RemoteEvent",
 		RunEnded = "RemoteEvent",
+		Stash = "RemoteEvent", -- opens the window of a chest
 		Fx = "UnreliableRemoteEvent",
 	}
 do

@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -196,26 +197,6 @@ local function shareMeal(player)
 	State.notify("Bring stew, cooked meat or bread. It feeds everyone inside", "info", player)
 end
 
-local function labelShelf()
-	if room and room.Shelf then
-		local left = State.get("HomeBandages")
-		room.Shelf.ObjectText = "Healer's shelf: " .. left
-		Structures.setIdle(room.Shelf, left == 0)
-	end
-end
-
-local function takeBandage(player)
-	if State.get("HomeBandages") <= 0 then
-		return
-	elseif Items.give(player, "Bandage", 1) == 0 then
-		State.notify("Your bag is full", "info", player)
-		return
-	end
-	State.set("HomeBandages", State.get("HomeBandages") - 1)
-	State.fx("pickup", State.rootOf(player).Position)
-	labelShelf()
-end
-
 -- A calmer light than outside, and small flames on candles
 local function flame(parent, name, cframe, range, brightness)
 	local part = Models.flame(parent, name, cframe, range * 1.15, brightness * (room.Level >= 4 and 0.85 or 0.5))
@@ -266,8 +247,18 @@ local function buildRoom(level)
 		prompt(spots.Bench, "Craft", "Craft Table", 0, function() end).Name = "CraftPrompt" -- the menu opens on the client
 	end
 	if spots.Shelf then
-		room.Shelf = prompt(spots.Shelf, "Take a bandage", "Healer's shelf", 0.2, takeBandage)
-		labelShelf()
+		-- A box in front of the boards, so that a click finds the shelf
+		local touch = Instance.new("Part")
+		touch.Name = "ShelfTouch"
+		touch.Size = Vector3.new(4, 5, 2)
+		touch.CFrame = ROOM * spots.Shelf
+		touch.Transparency = 1
+		touch.Anchored, touch.CanCollide, touch.CanTouch = true, false, false
+		touch.Parent = model
+		local shelf = Stashes.new({ Title = "Healer's shelf", At = touch.Position, Body = touch, Shared = { { "Bandage", "HomeBandages" } }, Takes = { "Bandage" } })
+		prompt(spots.Shelf, "Open", "Healer's shelf", 0, function(player)
+			Stashes.open(player, shelf)
+		end)
 	end
 	for _, player in inside do
 		if State.isAlive(player) then
@@ -394,7 +385,6 @@ function Home.dawn()
 	end
 	if State.get("HomeLevel") >= 3 and State.get("HomeStands") then
 		State.set("HomeBandages", math.min(State.get("HomeBandages") + Config.HomeBandages.Dawn, Config.HomeBandages.Most))
-		labelShelf()
 	end
 end
 

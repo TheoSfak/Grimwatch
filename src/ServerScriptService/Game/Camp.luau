@@ -16,6 +16,7 @@ local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 local Smithy = require(script.Parent.Smithy)
+local Stashes = require(script.Parent.Stashes)
 
 local Camp = {}
 
@@ -23,6 +24,9 @@ local nextSwing = {}
 
 local actions = {}
 for name, callback in PlayerSystem.actions do
+	actions[name] = callback
+end
+for name, callback in Stashes.actions do
 	actions[name] = callback
 end
 
@@ -57,8 +61,9 @@ local function land(player, weapon)
 		table.sort(enemies, function(a, b)
 			return a.Distance < b.Distance
 		end)
+		local gloves = Config.Armour.Swing[Config.armourKind(player, "Hands")] or 1
 		for i = 1, math.min(#enemies, weapon.Cleave or 1) do
-			Enemies.damage(enemies[i].Model, weapon.Enemy, player)
+			Enemies.damage(enemies[i].Model, weapon.Enemy * gloves, player)
 		end
 	elseif work then
 		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
@@ -103,35 +108,14 @@ function actions.Vow(player, choice)
 	Beacon.vote(player, choice)
 end
 
-local function deposit(player)
-	if not State.isAlive(player) or not State.isRunning() then
-		return
-	end
-	local total = 0
-	for _, id in Config.StockItems do
-		local amount = Items.take(player, id, math.huge)
-		if amount > 0 then
-			State.set("Stock_" .. id, State.get("Stock_" .. id) + amount)
-			total += amount
-		end
-	end
-	if total > 0 then
-		State.notify("Stored " .. total .. " items", "good", player)
-		State.fx("pickup", workspace.World.Stockpile.StockCore.Position)
-	else
-		State.notify("Nothing to store", "info", player)
-	end
-end
-
 function Camp.setup()
-	local store = Instance.new("ProximityPrompt")
-	store.ActionText = "Store materials"
-	store.ObjectText = "Stockpile"
-	store.HoldDuration = 0.3
-	store.RequiresLineOfSight = false
-	store.MaxActivationDistance = 11
-	store.Triggered:Connect(deposit)
-	store.Parent = workspace.World.Stockpile.StockCore
+	local place = workspace.World.Stockpile
+	local keys = {}
+	for _, id in Config.StockItems do
+		table.insert(keys, { id, "Stock_" .. id })
+	end
+	local stock = Stashes.new({ Title = "Stockpile", At = place.StockCore.Position, Body = place, Shared = keys, Takes = Config.StockItems })
+	Stashes.prompts(stock, place.StockCore, 11, "Store all")
 
 	Crafting.setup()
 	Smithy.setup()

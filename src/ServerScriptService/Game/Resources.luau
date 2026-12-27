@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local WorldBuilder = require(script.Parent.WorldBuilder)
 local Models = require(script.Parent.Models)
 
@@ -130,24 +131,19 @@ local function findSpot(minRadius, maxRadius, margin)
 	return nil
 end
 
-local function openChest(player, model)
-	if not State.isAlive(player) or not State.isRunning() or model:GetAttribute("Opened") then
-		return
-	end
+-- The first time: the lid swings up around its back edge
+local function openChest(stash, model)
 	model:SetAttribute("Opened", true)
-	model.Prompt.Value.Enabled = false
-	-- Swing the lid up around its back edge
+	stash.Prompt.HoldDuration = 0
 	local lid = model.Lid
 	local hinge = CFrame.new(0, -lid.Size.Y / 2, lid.Size.Z / 2)
 	lid.CFrame *= hinge * CFrame.Angles(1.2, 0, 0) * hinge:Inverse()
-	local at = model.PrimaryPart.Position + Vector3.new(0, -0.5, 0)
-	local front = at + model.PrimaryPart.CFrame.LookVector * 3
-	Items.drop("Iron", front, rng:NextInteger(2, 4))
-	Items.drop("Coal", front, rng:NextInteger(1, 2))
+	Stashes.add(stash, "Iron", rng:NextInteger(2, 4))
+	Stashes.add(stash, "Coal", rng:NextInteger(1, 2))
 	if rng:NextNumber() < 0.5 then
-		Items.drop("Bandage", front, 1)
+		Stashes.add(stash, "Bandage", 1)
 	end
-	State.fx("chest", at)
+	State.fx("chest", stash.At)
 end
 
 local function spawnChest(spot)
@@ -172,14 +168,14 @@ local function spawnChest(spot)
 	prompt.ObjectText = "Chest"
 	prompt.HoldDuration = 0.8
 	prompt.RequiresLineOfSight = false
-	prompt.Triggered:Connect(function(player)
-		openChest(player, model)
-	end)
 	prompt.Parent = body
-	local link = Instance.new("ObjectValue")
-	link.Name = "Prompt"
-	link.Value = prompt
-	link.Parent = model
+	local stash
+	stash = Stashes.new({ Title = "Chest", At = body.Position, Body = model, Prompt = prompt, Whole = true, HideEmpty = true, First = function()
+		openChest(stash, model)
+	end })
+	prompt.Triggered:Connect(function(player)
+		Stashes.open(player, stash)
+	end)
 	model.Parent = folder
 end
 

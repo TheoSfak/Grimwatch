@@ -1,9 +1,39 @@
-# Status: v0.16.0 (2026-12-27)
+# Status: v0.17.0 (2026-12-27)
 
-v0.16.0 is finished in `Grimwatch.rbxlx` and **not published yet**. The public game is v0.15.0, with a server size of 50.
+v0.17.0 (with everything of v0.16.0) is finished in `Grimwatch.rbxlx` and **not published yet**. The public game is v0.15.0, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Chests that open, armour you can see (v0.17.0)
+**Everything that holds items opens as a window.** Press E on it, or click or tap the thing itself. Left is what is inside, right is your bag. One click takes a stack from a chest, or one piece from a store (hold to go on, Shift for all). "Take all" and "Store all" are below. What you leave stays there.
+It works for chests, crates, barrels, cupboards, the stockpile (you can take things out again), larder, healer's shelf, kiln, snare, farm plot and mine. At the stores T still puts everything in at once.
+A click next to an enemy swings the weapon and opens nothing. Hidden chests stay shut until the loose wall is pushed. A rigged chest still blows its dust.
+Whoever falls or leaves drops one bag with their name on it, and friends can open it.
+Things on the ground and berry bushes are still picked up directly.
+The kiln now takes logs from the window and burns them two by two, 3 seconds for each coal.
+Code: `Stashes` (all the rules, on the server), `StashMenu` (the window, by Antigravity), the click in `Input`.
+
+**Armour: 5 places, 3 kinds.** Everybody sees it on you. It replaces the old armours, the Iron Helm and the Ranger Boots of v0.16.0.
+
+| | Leather (table 2) | Iron (table 3 and 4) | Sunguard (table 5) |
+|---|---|---|---|
+| Head | 3% | 6% | 8% |
+| Chest | 9% | 15% | 22% |
+| Legs | 4% | 7% | 10% |
+| Hands (you also hit harder) | 2%, +4% | 3%, +8% | 5%, +15% |
+| Feet (you also run longer) | 2% | 4% | 5% |
+| All five: blows hurt less by | 20% | 35% | 50% |
+| All five: extra | the cold comes slower | blows hardly throw you | wounds close |
+
+Each kind needs the one before it. Chests in houses sometimes hold a piece, better houses better ones. The bag shows what you wear in a row at the top. The Fur Cloak can be seen now too, and the Sun Crown sits around a helmet.
+Code: `Armour` (how each piece is drawn, on a body and as a picture). Numbers: `Config.Armour`.
+
+**10 villagers instead of 27:** a dancing couple, a lute player, a couple with a flower, a merchant, a cook, two guards and one on a walk.
+
+**Checked in Studio:** 66 containers opened one by one, wrong requests to the server, every store, kiln, farm plot, snare and mine at dawn, healer's shelf, clicks and keys, the damage of all three sets, the order of the upgrades, a lost run and a clean restart, the lobby at 60 frames per second. Two players: the armour on the other one, the bag of the fallen one. On a simulated Galaxy A16: both windows, the bag, the craft table. No script errors.
+
+**Not checked:** a tap on a chest with a real finger, gamepad, a full run with the new armour prices.
 
 ## The smithy, the boards and a livelier camp (v0.16.0)
 **The smithy works.** Bring ore and coal to the stockpile, open the furnace (E), choose a bar. One bar takes 2 ore, 1 coal and 9 seconds, and up to 12 can wait. Pushing the bellows makes it faster. A new bar glows on the anvil for 7 seconds: strike it (T), and every 4th strike gives a free bar. Everybody can help.
@@ -13,8 +43,6 @@ Bars are now part of the price of craft table levels 4 and 5 and of what is made
 | Table level | New item | What it does |
 |---|---|---|
 | 2 | Copper Pickaxe | rocks break twice as fast and give 1 more ore |
-| 3 | Iron Helm | 10% less damage, with any armour |
-| 3 | Ranger Boots | run almost twice as long |
 | 3 | War Horn | friends run faster, beasts and goblins flee |
 | 3 | Storm Rod | lightning strikes attackers, twice as fast in the rain |
 | 3 | Springboard | throws you over a wall |
@@ -27,12 +55,12 @@ Bars are now part of the price of craft table levels 4 and 5 and of what is made
 | 5 | Iron Knight | a clockwork guard with a great hammer |
 
 Goblin thieves take gold first.
-Code: `Smithy`, `Machines`, `SmithyMenu`, `Contraptions`. Numbers: `Config.Smithy` and the block after `Config.HelmGuard`.
+Code: `Smithy`, `Machines`, `SmithyMenu`, `Contraptions`. Numbers: `Config.Smithy` and the block after it.
 
 **Three boards in the lobby:** most nights in one run, most gold bars, most kills. Each shows the best eight and your own number, and the first one stands on a pedestal as a figure. Gold bars count for everybody in the run. A kill counts for the last player who hit the enemy.
 Code: `Records` (ordered data stores `TopNights1`, `TopGold1`, `TopKills1`), `Boards`. In Studio the numbers are kept in memory only, so tests never reach the real boards.
 
-**The camp:** 5 wagons instead of 10, and 27 villagers: dancers and a band on a dance floor, two couples (he offers a flower, she decides), a storyteller with children, a cook, merchants, guards, a lamplighter, people on a walk, children playing tag. They greet players by name.
+**The camp:** 5 wagons instead of 10, and 27 villagers (10 since v0.17.0): dancers and a band on a dance floor, two couples (he offers a flower, she decides), a storyteller with children, a cook, merchants, guards, a lamplighter, people on a walk, children playing tag. They greet players by name.
 Code: `Villagers` (the bodies), `LobbyLife` (by Antigravity: how they move and what they say), `LobbyBuilder.buildVillage`.
 
 **Ideas from Antigravity, not built:** ore cart on rails, grappling hook, bolas, spyglass, speaking tube, a prism that throws sunlight, golden fire.

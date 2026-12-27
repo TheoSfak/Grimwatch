@@ -31253,12 +31253,50 @@ local function mouseOverButton()
 	end
 	local position = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 	for _, object in playerGui:GetGuiObjectsAtPosition(position.X, position.Y) do
-		if object:IsA("GuiButton") or object:IsA("ScrollingFrame") then
+		if object:IsA("GuiButton") or object:IsA("ScrollingFrame") or object:FindFirstAncestor("StashGui") then
 			return true
 		end
 	end
 	return false
 end
+
+-- A click or a tap on a chest opens it. Not in a fight, and not from far away
+local function touchStash(ray)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or player:GetAttribute("Status") ~= "Alive" or player:GetAttribute("Building") or player:GetAttribute("Mount") then
+		return false
+	end
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 200, aimParams)
+	local object = hit and hit.Instance
+	while object and object ~= workspace do
+		local link = object:FindFirstChild("Stash")
+		local stash = link and link:IsA("ObjectValue") and link.Value
+		if stash then
+			local way = (stash:GetAttribute("At") - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 12 or stash:GetAttribute("Idle") then
+				return false
+			end
+			for _, model in workspace.Enemies:GetChildren() do
+				local body = model:GetAttribute("Kind") == "Enemy" and model.PrimaryPart
+				if body and (body.Position - root.Position).Magnitude < 14 then
+					return false
+				end
+			end
+			action:FireServer("StashOpen", stash)
+			return true
+		end
+		object = object.Parent
+	end
+	return false
+end
+
+UserInputService.TouchTapInWorld:Connect(function(position, taken)
+	if not taken then
+		touchStash(workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y))
+	end
+end)
 
 local context = Instance.new("InputContext")
 context.Name = "GrimwatchPlay"
@@ -31284,9 +31322,15 @@ end
 
 local K = Enum.KeyCode
 bind("Swing", { K.MouseLeftButton, K.ButtonR2 }, function()
-	if not mouseOverButton() and not player:GetAttribute("Building") then
-		swing()
+	if mouseOverButton() or player:GetAttribute("Building") then
+		return
+	elseif UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		if touchStash(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)) then
+			return
+		end
 	end
+	swing()
 end)
 bind("Axe", { K.One, K.DPadLeft }, send("Equip", "Axe"))
 bind("Sword", { K.Two }, send("Equip", "Sword"))
@@ -31382,11 +31426,12 @@ local function sortPrompts()
 	for _, station in STATIONS do
 		local place = world:FindFirstChild(station.Place)
 		local part = place and place:FindFirstChild(station.Part)
-		local prompt = part and part:FindFirstChildOfClass("ProximityPrompt")
-		if prompt then
-			enable(prompt, not friendDown)
-			if near(prompt) and (full or carriesAny(station.Uses)) then
-				lootWaits = true
+		for _, prompt in part and part:GetChildren() or {} do
+			if prompt:IsA("ProximityPrompt") then
+				enable(prompt, not friendDown)
+				if near(prompt) and (full or carriesAny(station.Uses)) then
+					lootWaits = true
+				end
 			end
 		end
 	end
@@ -36513,9 +36558,11 @@ local isOpen = false
 local isSmallScreen = false
 local isTouch = UserInputService.TouchEnabled
 local selectedSlot: number? = nil
+local selectedArmour: string? = nil
 local lastClickSlot: number? = nil
 local lastClickTime = 0
 local refreshQueued = false
+local refresh: () -> ()
 local hasInitialized = false
 
 local prevCounts: { [string]: number } = {}
@@ -36625,7 +36672,7 @@ header.BackgroundTransparency = 1
 header.Parent = panel
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(0.45, 0, 1, 0)
+titleLabel.Size = UDim2.new(0, 40, 1, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Font = FONT_HEAD
 titleLabel.Text = "Bag"
@@ -36638,7 +36685,7 @@ titleLabel.Parent = header
 local countLabel = Instance.new("TextLabel")
 countLabel.AnchorPoint = Vector2.new(1, 0.5)
 countLabel.Position = UDim2.new(1, if isTouch then -50 else -38, 0.5, 0)
-countLabel.Size = UDim2.new(0.35, 0, 1, 0)
+countLabel.Size = UDim2.new(0, 58, 1, 0)
 countLabel.BackgroundTransparency = 1
 countLabel.Font = FONT_BODY
 countLabel.Text = "0 / 8"
@@ -36662,6 +36709,21 @@ closeBtn.AutoButtonColor = true
 closeBtn.Parent = header
 addCorner(closeBtn, 6)
 addStroke(closeBtn, C.border, 1)
+
+-- What you wear, from head to feet
+local armourRow = Instance.new("Frame")
+armourRow.Name = "Armour"
+armourRow.Position = UDim2.fromOffset(44, 0)
+armourRow.Size = UDim2.new(1, if isTouch then -154 else -142, 1, 0)
+armourRow.BackgroundTransparency = 1
+armourRow.Parent = header
+local armourLayout = Instance.new("UIListLayout")
+armourLayout.FillDirection = Enum.FillDirection.Horizontal
+armourLayout.SortOrder = Enum.SortOrder.LayoutOrder
+armourLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+armourLayout.Padding = UDim.new(0, 4)
+armourLayout.Parent = armourRow
+local armourCards: { [string]: { btn: TextButton, stroke: UIStroke, kind: number, vp: ViewportFrame? } } = {}
 
 -- Belt row: weapons + ammo
 local beltFrame = Instance.new("Frame")
@@ -36841,8 +36903,30 @@ local function attachHover(target: GuiObject, getTitle: () -> string?)
 	end)
 end
 
+local NO_ARMOUR = { Head = "No helmet", Chest = "No armour", Legs = "No leg armour", Hands = "No gloves", Feet = "No boots" }
+
 local function updateDetail()
 	local id = if selectedSlot then currentItems[selectedSlot] else nil
+	detailContent.Size = UDim2.fromScale(1, 1)
+	if selectedArmour then
+		local slot = selectedArmour
+		local kind = Config.armourKind(player, slot)
+		local name, info = getItemMeta(slot .. kind)
+		detailName.Text = if kind > 0 then name else NO_ARMOUR[slot] .. " yet"
+		detailInfo.Size = UDim2.new(1, 0, 1, -22)
+		detailInfo.Text = if kind > 0 then info else "Make some at the craft table, or look in chests"
+		local all = math.floor(Config.armourOf(player) * 100 + 0.5)
+		if Screen.phone(gui) then
+			detailName.Text ..= string.format("   (all you wear: %d%% less)", all)
+		else
+			detailInfo.Text ..= string.format("\nAll you wear: blows hurt %d%% less", all)
+		end
+		eatBtn.Visible, useBtn.Visible, dropBtn.Visible = false, false, false
+		emptyDetail.Visible = false
+		detailContent.Visible = true
+		return
+	end
+	detailInfo.Size = UDim2.new(1, 0, 0, 32)
 	if not id then
 		selectedSlot = nil
 		emptyDetail.Visible = true
@@ -36910,6 +36994,7 @@ local function getOrCreateSlot(index: number)
 
 	btn.Activated:Connect(function()
 		local id = currentItems[index]
+		selectedArmour = nil
 		if not id then
 			selectedSlot = nil
 			updateDetail()
@@ -36949,6 +37034,47 @@ local function getOrCreateSlot(index: number)
 	end)
 
 	return rec
+end
+
+local function syncArmour()
+	for order, slot in Config.Armour.Slots do
+		local card = armourCards[slot]
+		if not card then
+			local btn = Instance.new("TextButton")
+			btn.Name = slot
+			btn.LayoutOrder = order
+			btn.Text = ""
+			btn.AutoButtonColor = false
+			btn.Parent = armourRow
+			addCorner(btn, 6)
+			card = { btn = btn, stroke = addStroke(btn, C.border, 1), kind = -1, vp = nil }
+			armourCards[slot] = card
+			attachHover(btn, function()
+				local kind = Config.armourKind(player, slot)
+				local name = getItemMeta(slot .. kind)
+				return if kind > 0 then name else NO_ARMOUR[slot]
+			end)
+			btn.Activated:Connect(function()
+				selectedArmour = if selectedArmour == slot then nil else slot
+				selectedSlot = nil
+				refresh()
+			end)
+		end
+		local size = if isTouch then 34 else 30
+		card.btn.Size = UDim2.fromOffset(size, size)
+		local kind = Config.armourKind(player, slot)
+		if card.kind ~= kind then
+			card.kind = kind
+			if card.vp then
+				card.vp:Destroy()
+			end
+			card.vp = makeViewport(card.btn, slot .. math.max(kind, 1))
+			card.vp.ImageTransparency = if kind > 0 then 0 else 0.82 -- a shadow of what could be there
+			card.btn.BackgroundColor3 = if kind > 0 then C.alt else C.empty
+		end
+		card.stroke.Color = if selectedArmour == slot then C.ember elseif kind == 3 then C.gold else C.border
+		card.stroke.Thickness = if selectedArmour == slot then 2 else 1
+	end
 end
 
 local function syncBelt()
@@ -37100,8 +37226,9 @@ local function updateLayout()
 	detailFrame.Size = UDim2.new(1, 0, 0, if phone then 52 elseif isTouch then 116 else 104)
 	detailPad.PaddingTop = UDim.new(0, if phone then 4 else 8)
 	detailPad.PaddingBottom = UDim.new(0, if phone then 4 else 8)
-	detailInfo.Visible = not phone
-	detailName.Size = if phone then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, 22)
+	detailInfo.Visible = not phone or selectedArmour ~= nil
+	detailName.Size = if phone and not selectedArmour then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, if phone then 16 else 22)
+	detailInfo.Position = UDim2.fromOffset(0, if phone then 16 else 22)
 	btnRowLayout.HorizontalAlignment = if phone then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
 	emptyDetail.Text = if phone then "Tap an item" else "Choose an item to eat, use or drop it."
 	local maxW = math.max(220, screen.X - 20)
@@ -37171,7 +37298,7 @@ local function setOpen(openState: boolean)
 	end
 end
 
-local function refresh()
+function refresh()
 	refreshQueued = false
 	if not canOpen() and isOpen then
 		setOpen(false)
@@ -37257,6 +37384,7 @@ local function refresh()
 	end
 
 	syncBelt()
+	syncArmour()
 	updateDetail()
 	updateLayout()
 end
@@ -37326,8 +37454,8 @@ player.AttributeChanged:Connect(function(attrName: string)
 	if attrName == "BagToggle" then
 		return
 	end
-	if (attrName == "Status" or attrName == "Building") and not canOpen() then
-		setOpen(false)
+	if (attrName == "Status" or attrName == "Building") and not canOpen() or attrName == "StashOpen" and boolAttr("StashOpen") then
+		setOpen(false) -- the window of a chest shows the bag too
 	end
 	scheduleRefresh()
 end)
@@ -41366,11 +41494,11 @@ local DANCER_LINES = {
 
 local MUSIC_LINES = {
 	{ role = "Lute", text = "Keep the beat steady, friends!" },
-	{ role = "Drum", text = "Boom! Boom! Can you hear me?" },
-	{ role = "Flute", text = "We can hear you from the woods!" },
+	{ role = "Lute", text = "Any wishes? I know three songs!" },
+	{ role = "Lute", text = "They can hear me from the woods!" },
 	{ role = "Lute", text = "My strings are singing tonight!" },
-	{ role = "Flute", text = "Wait, did I play a squeak?" },
-	{ role = "Drum", text = "Play louder, nobody will know!" },
+	{ role = "Lute", text = "Wait, was that a wrong note?" },
+	{ role = "Lute", text = "Louder, then nobody will notice!" },
 }
 
 local WOOER_OFFERS = {
@@ -42635,6 +42763,1056 @@ end)
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df79</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBXF8E04B79AAA34C028B57BD74E66D98D2">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The window of a chest, a store or a bag: what is inside on the left, your own bag on the right.
+-- The server opens it (Stashes.luau), and decides about everything that is taken or put in.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+
+local Config = require(ReplicatedStorage:WaitForChild("Config")) :: any
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook")) :: any
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local StashRemote = Remotes:WaitForChild("Stash") :: RemoteEvent
+local ActionRemote = Remotes:WaitForChild("Action") :: RemoteEvent
+local RunState = ReplicatedStorage:WaitForChild("RunState")
+
+local PANEL_WIDTH_DUAL = 560
+local PANEL_WIDTH_SINGLE = 330
+local PANEL_HEIGHT = 292
+local SLOT_SIZE = 56
+local SLOT_PAD = 6
+local MIN_SLOTS = 12
+local HOLD_DELAY = 0.35
+local REPEAT_INTERVAL = 0.09
+local TOUCH_SCROLL_PX = 12
+local MAX_DISTANCE_SQ = 15 * 15
+local POP_TWEEN_INFO = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PANEL_TWEEN_INFO = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local COLORS = {
+	Panel = Color3.fromRGB(16, 14, 18),
+	SlotItem = Color3.fromRGB(26, 22, 28),
+	SlotEmpty = Color3.fromRGB(12, 10, 14),
+	Border = Color3.fromRGB(92, 74, 50),
+	Text = Color3.fromRGB(232, 220, 196),
+	Dim = Color3.fromRGB(148, 138, 122),
+	Ember = Color3.fromRGB(240, 142, 52),
+	Red = Color3.fromRGB(255, 92, 80),
+	Gold = Color3.fromRGB(245, 204, 92),
+	BtnDisabled = Color3.fromRGB(32, 28, 36),
+	StrokeDark = Color3.fromRGB(10, 8, 12),
+}
+
+type Side = "left" | "right"
+
+type ItemEntry = {
+	id: string,
+	count: number,
+}
+
+type ItemMeta = {
+	name: string,
+	info: string,
+	isGold: boolean,
+	order: number,
+}
+
+type SharedEntry = {
+	id: string,
+	attr: string,
+}
+
+type SlotView = {
+	button: TextButton,
+	stroke: UIStroke,
+	iconHolder: Frame,
+	iconScale: UIScale,
+	countLabel: TextLabel,
+	pictureFrame: ViewportFrame?,
+	popTween: Tween?,
+	currentId: string?,
+	count: number,
+	canPut: boolean,
+	isGold: boolean,
+	hovered: boolean,
+	side: Side,
+}
+
+type ActivePress = {
+	token: number,
+	slot: SlotView,
+	itemId: string,
+	input: InputObject,
+	startPos: Vector3,
+	repeated: boolean,
+	cancelled: boolean,
+}
+
+local itemOrderMap: { [string]: number } = {}
+if type(Config.ItemOrder) == "table" then
+	for i, id in ipairs(Config.ItemOrder) do
+		itemOrderMap[id] = i
+	end
+end
+
+local metaCache: { [string]: ItemMeta } = {}
+
+local function getItemMeta(id: string): ItemMeta
+	local cached = metaCache[id]
+	if cached then
+		return cached
+	end
+
+	local name = id
+	local info = ""
+	local isGold = false
+	local order = itemOrderMap[id] or 10000
+
+	local itemDef = if type(Config.Items) == "table" then Config.Items[id] else nil
+	if itemDef then
+		name = itemDef.Name or id
+		info = itemDef.Info or ""
+		isGold = itemDef.Rare == true
+	elseif type(Config.Recipes) == "table" then
+		for i, recipe in ipairs(Config.Recipes) do
+			if recipe.Id == id then
+				name = recipe.Name or id
+				info = recipe.Info or ""
+				isGold = recipe.Kind == "Gear"
+				order = if isGold then i - 1000 else 5000 + i
+				break
+			end
+		end
+	end
+
+	local meta: ItemMeta = {
+		name = name,
+		info = info,
+		isGold = isGold,
+		order = order,
+	}
+	metaCache[id] = meta
+	return meta
+end
+
+local function addCorner(parent: GuiObject, radius: number): UICorner
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+	return corner
+end
+
+local function addStroke(parent: GuiObject, color: Color3, thickness: number): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Parent = parent
+	return stroke
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "StashGui"
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 21
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Enabled = false
+screenGui.Parent = playerGui
+
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.fromOffset(PANEL_WIDTH_DUAL, PANEL_HEIGHT)
+panel.BackgroundColor3 = COLORS.Panel
+panel.BorderSizePixel = 0
+panel.Active = true
+panel.Parent = screenGui
+addCorner(panel, 10)
+addStroke(panel, COLORS.Border, 1.5)
+
+local panelScale = Instance.new("UIScale")
+panelScale.Scale = 1
+panelScale.Parent = panel
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.new(1, -8, 0, 6)
+closeButton.Size = UDim2.fromOffset(40, 36)
+closeButton.BackgroundColor3 = COLORS.SlotItem
+closeButton.BorderSizePixel = 0
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Text = "X"
+closeButton.TextSize = 16
+closeButton.TextColor3 = COLORS.Text
+closeButton.ZIndex = 4
+closeButton.Parent = panel
+addCorner(closeButton, 6)
+addStroke(closeButton, COLORS.Border, 1)
+
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.AnchorPoint = Vector2.new(0.5, 0)
+divider.Position = UDim2.fromOffset(280, 12)
+divider.Size = UDim2.fromOffset(1, 206)
+divider.BackgroundColor3 = COLORS.Border
+divider.BorderSizePixel = 0
+divider.Parent = panel
+
+local function createGridSection(name: string, xOffset: number, defaultTitle: string, font: Enum.Font, textSize: number)
+	local container = Instance.new("Frame")
+	container.Name = name
+	container.Position = UDim2.fromOffset(xOffset, 8)
+	container.Size = UDim2.fromOffset(254, 212)
+	container.BackgroundTransparency = 1
+	container.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Position = UDim2.fromOffset(0, 0)
+	title.Size = UDim2.new(1, 0, 0, 28)
+	title.BackgroundTransparency = 1
+	title.Font = font
+	title.Text = defaultTitle
+	title.TextSize = textSize
+	title.TextColor3 = COLORS.Text
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Parent = container
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "GridScroll"
+	scroll.AnchorPoint = Vector2.new(0.5, 0)
+	scroll.Position = UDim2.new(0.5, 0, 0, 30)
+	scroll.Size = UDim2.fromOffset(254, 182)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.CanvasSize = UDim2.fromOffset(0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = 4
+	scroll.ScrollBarImageColor3 = COLORS.Border
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.Parent = container
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 1)
+	padding.PaddingBottom = UDim.new(0, 1)
+	padding.PaddingLeft = UDim.new(0, 2)
+	padding.PaddingRight = UDim.new(0, 2)
+	padding.Parent = scroll
+
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
+	grid.CellPadding = UDim2.fromOffset(SLOT_PAD, SLOT_PAD)
+	grid.FillDirection = Enum.FillDirection.Horizontal
+	grid.FillDirectionMaxCells = 4
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = scroll
+
+	return container, title, scroll
+end
+
+local leftHalf, leftTitle, leftScroll = createGridSection("LeftHalf", 14, "Stash", Enum.Font.Fondamento, 22)
+local rightHalf, rightTitle, rightScroll = createGridSection("RightHalf", 292, "Your bag  0 / 0", Enum.Font.GothamMedium, 16)
+rightTitle.Size = UDim2.new(1, -46, 0, 28)
+
+local infoLabel = Instance.new("TextLabel")
+infoLabel.Name = "InfoLine"
+infoLabel.Position = UDim2.fromOffset(14, 224)
+infoLabel.Size = UDim2.fromOffset(532, 18)
+infoLabel.BackgroundTransparency = 1
+infoLabel.Font = Enum.Font.GothamMedium
+infoLabel.Text = ""
+infoLabel.TextSize = 13
+infoLabel.TextColor3 = COLORS.Text
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoLabel.TextTruncate = Enum.TextTruncate.AtEnd
+infoLabel.Parent = panel
+
+local function createBottomButton(name: string, xOffset: number, labelText: string): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Position = UDim2.fromOffset(xOffset, 246)
+	button.Size = UDim2.fromOffset(254, 38)
+	button.BackgroundColor3 = COLORS.Ember
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamBold
+	button.Text = labelText
+	button.TextSize = 15
+	button.TextColor3 = COLORS.Panel
+	button.Parent = panel
+	addCorner(button, 8)
+	addStroke(button, COLORS.Border, 1)
+	return button
+end
+
+local takeAllButton = createBottomButton("TakeAllButton", 14, "Take all")
+local storeAllButton = createBottomButton("StoreAllButton", 292, "Store all")
+
+local closeContext = Instance.new("InputContext")
+closeContext.Name = "StashCloseContext"
+closeContext.Enabled = false
+closeContext.Priority = 3000
+closeContext.Sink = true -- Tab closes this window and does not open the bag
+closeContext.Parent = screenGui
+
+local closeAction = Instance.new("InputAction")
+closeAction.Name = "CloseStash"
+closeAction.Type = Enum.InputActionType.Bool
+closeAction.Parent = closeContext
+
+local tabBinding = Instance.new("InputBinding")
+tabBinding.Name = "TabBinding"
+tabBinding.KeyCode = Enum.KeyCode.Tab
+tabBinding.Parent = closeAction
+
+local gamepadBBinding = Instance.new("InputBinding")
+gamepadBBinding.Name = "ButtonBBinding"
+gamepadBBinding.KeyCode = Enum.KeyCode.ButtonB
+gamepadBBinding.Parent = closeAction
+
+local isOpen = false
+local currentStash: Instance? = nil
+local currentWhole = false
+local currentStashEmpty = true
+local currentCanTakeAll = false
+local currentCanStoreAll = false
+local panelWidth = PANEL_WIDTH_DUAL
+local targetScale = 1
+local panelTween: Tween? = nil
+local closeToken = 0
+local rebuildQueued = false
+local stashConnections: { RBXScriptConnection } = {}
+local watchedRunAttrs: { [string]: boolean } = {}
+
+local leftSlots: { SlotView } = {}
+local rightSlots: { SlotView } = {}
+
+local hoveredId: string? = nil
+local tappedId: string? = nil
+local tappedSide: Side? = nil
+local activePress: ActivePress? = nil
+local pressToken = 0
+
+local function computeScale(width: number): number
+	local size = screenGui.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then
+		local camera = workspace.CurrentCamera
+		if camera then
+			size = camera.ViewportSize
+		end
+	end
+	local screenWidth = math.max(size.X, 1)
+	local screenHeight = math.max(size.Y, 1)
+	local best = if screenHeight < 500 then 0.95 else math.clamp(screenHeight / 680, 0.9, 1.35)
+	return math.max(math.min(best, (screenWidth - 24) / width, (screenHeight - 12) / PANEL_HEIGHT), 0.5)
+end
+
+local function updateScale(applyImmediately: boolean)
+	targetScale = computeScale(panelWidth)
+	if applyImmediately then
+		panelScale.Scale = targetScale
+	end
+end
+
+local function updateInfoLine()
+	local id = hoveredId or tappedId
+	if id then
+		local meta = getItemMeta(id)
+		infoLabel.TextColor3 = COLORS.Text
+		infoLabel.Text = if meta.info ~= "" then string.format("%s — %s", meta.name, meta.info) else meta.name
+	elseif currentStashEmpty then
+		infoLabel.TextColor3 = COLORS.Dim
+		infoLabel.Text = "Empty"
+	else
+		infoLabel.Text = ""
+	end
+end
+
+local function applySlotStroke(slot: SlotView)
+	if not slot.currentId then
+		slot.stroke.Color = COLORS.Border
+		slot.stroke.Thickness = 1
+		slot.stroke.Transparency = 0.45
+	elseif slot.hovered then
+		slot.stroke.Color = if slot.isGold then COLORS.Gold else COLORS.Ember
+		slot.stroke.Thickness = 2
+		slot.stroke.Transparency = 0
+	elseif slot.isGold then
+		slot.stroke.Color = COLORS.Gold
+		slot.stroke.Thickness = 1.5
+		slot.stroke.Transparency = 0
+	else
+		slot.stroke.Color = COLORS.Border
+		slot.stroke.Thickness = 1
+		slot.stroke.Transparency = if slot.side == "right" and not slot.canPut then 0.55 else 0
+	end
+end
+
+local function setButtonEnabled(button: TextButton, enabled: boolean)
+	button.Active = enabled
+	button.Selectable = enabled
+	button.AutoButtonColor = enabled
+	button.BackgroundColor3 = if enabled then COLORS.Ember else COLORS.BtnDisabled
+	button.TextColor3 = if enabled then COLORS.Panel else COLORS.Dim
+end
+
+local function fireSlotAction(side: Side, itemId: string, count: number)
+	if not currentStash or count <= 0 then
+		return
+	end
+	if side == "left" then
+		ActionRemote:FireServer("StashTake", { Stash = currentStash, Id = itemId, Count = count })
+	else
+		ActionRemote:FireServer("StashPut", { Stash = currentStash, Id = itemId, Count = count })
+	end
+end
+
+local function cancelActivePress()
+	if activePress then
+		activePress.cancelled = true
+		activePress = nil
+	end
+end
+
+local function startSlotPress(slot: SlotView, input: InputObject)
+	local itemId = slot.currentId
+	if not itemId then
+		return
+	end
+
+	tappedId = itemId
+	tappedSide = slot.side
+	updateInfoLine()
+
+	if slot.side == "right" and not slot.canPut then
+		return
+	end
+
+	cancelActivePress()
+	pressToken += 1
+	local myToken = pressToken
+	local press: ActivePress = {
+		token = myToken,
+		slot = slot,
+		itemId = itemId,
+		input = input,
+		startPos = input.Position,
+		repeated = false,
+		cancelled = false,
+	}
+	activePress = press
+
+	task.spawn(function()
+		task.wait(HOLD_DELAY)
+		while isOpen and activePress == press and not press.cancelled do
+			if slot.currentId ~= press.itemId or slot.count <= 0 then
+				press.cancelled = true
+				activePress = nil
+				break
+			end
+			press.repeated = true
+			fireSlotAction(slot.side, press.itemId, 1)
+			task.wait(REPEAT_INTERVAL)
+		end
+	end)
+end
+
+local function createSlot(side: Side, parent: ScrollingFrame, index: number): SlotView
+	local button = Instance.new("TextButton")
+	button.Name = "Slot" .. tostring(index)
+	button.LayoutOrder = index
+	button.BackgroundColor3 = COLORS.SlotEmpty
+	button.BorderSizePixel = 0
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.Selectable = true
+	button.Parent = parent
+	addCorner(button, 8)
+	local stroke = addStroke(button, COLORS.Border, 1)
+
+	local iconHolder = Instance.new("Frame")
+	iconHolder.Name = "IconHolder"
+	iconHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	iconHolder.Position = UDim2.fromScale(0.5, 0.5)
+	iconHolder.Size = UDim2.fromScale(1, 1)
+	iconHolder.BackgroundTransparency = 1
+	iconHolder.Parent = button
+
+	local iconScale = Instance.new("UIScale")
+	iconScale.Scale = 1
+	iconScale.Parent = iconHolder
+
+	local countLabel = Instance.new("TextLabel")
+	countLabel.Name = "Count"
+	countLabel.AnchorPoint = Vector2.new(1, 1)
+	countLabel.Position = UDim2.new(1, -3, 1, -2)
+	countLabel.Size = UDim2.fromOffset(48, 16)
+	countLabel.BackgroundTransparency = 1
+	countLabel.Font = Enum.Font.GothamBold
+	countLabel.Text = ""
+	countLabel.TextSize = 13
+	countLabel.TextColor3 = COLORS.Text
+	countLabel.TextStrokeColor3 = COLORS.StrokeDark
+	countLabel.TextStrokeTransparency = 0
+	countLabel.TextXAlignment = Enum.TextXAlignment.Right
+	countLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+	countLabel.Visible = false
+	countLabel.ZIndex = 3
+	countLabel.Parent = button
+
+	local slot: SlotView = {
+		button = button,
+		stroke = stroke,
+		iconHolder = iconHolder,
+		iconScale = iconScale,
+		countLabel = countLabel,
+		pictureFrame = nil,
+		popTween = nil,
+		currentId = nil,
+		count = 0,
+		canPut = true,
+		isGold = false,
+		hovered = false,
+		side = side,
+	}
+
+	button.MouseEnter:Connect(function()
+		slot.hovered = true
+		applySlotStroke(slot)
+		if slot.currentId then
+			hoveredId = slot.currentId
+			updateInfoLine()
+		end
+	end)
+
+	button.MouseLeave:Connect(function()
+		slot.hovered = false
+		applySlotStroke(slot)
+		if hoveredId and hoveredId == slot.currentId then
+			hoveredId = nil
+			updateInfoLine()
+		end
+		if activePress and activePress.slot == slot and activePress.input.UserInputType == Enum.UserInputType.MouseButton1 then
+			cancelActivePress()
+		end
+	end)
+
+	button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			startSlotPress(slot, input)
+		end
+	end)
+
+	button.Activated:Connect(function(inputObject: InputObject)
+		if inputObject and (inputObject.UserInputType == Enum.UserInputType.Gamepad1 or inputObject.KeyCode == Enum.KeyCode.ButtonA) then
+			local itemId = slot.currentId
+			if not itemId then
+				return
+			end
+			tappedId = itemId
+			tappedSide = slot.side
+			updateInfoLine()
+			if slot.side == "right" and not slot.canPut then
+				return
+			end
+			local count = if slot.side == "left" and currentWhole then slot.count else 1
+			fireSlotAction(slot.side, itemId, count)
+		end
+	end)
+
+	return slot
+end
+
+local function clearSlotPicture(slot: SlotView)
+	if slot.popTween then
+		slot.popTween:Cancel()
+		slot.popTween = nil
+	end
+	slot.iconScale.Scale = 1
+	if slot.pictureFrame then
+		slot.pictureFrame:Destroy()
+		slot.pictureFrame = nil
+	end
+	slot.currentId = nil
+end
+
+local function playPop(slot: SlotView)
+	if slot.popTween then
+		slot.popTween:Cancel()
+	end
+	slot.iconScale.Scale = 0.7
+	local tween = TweenService:Create(slot.iconScale, POP_TWEEN_INFO, { Scale = 1 })
+	slot.popTween = tween
+	tween:Play()
+end
+
+local function updateSlot(slot: SlotView, entry: ItemEntry?, takesSet: { [string]: boolean })
+	if not entry then
+		if slot.currentId ~= nil then
+			clearSlotPicture(slot)
+		end
+		slot.count = 0
+		slot.canPut = false
+		slot.isGold = false
+		slot.button.BackgroundColor3 = COLORS.SlotEmpty
+		slot.countLabel.Visible = false
+		applySlotStroke(slot)
+		return
+	end
+
+	local meta = getItemMeta(entry.id)
+	local canPut = slot.side == "left" or takesSet[entry.id] == true
+	slot.count = entry.count
+	slot.canPut = canPut
+	slot.isGold = meta.isGold
+
+	if slot.currentId ~= entry.id then
+		clearSlotPicture(slot)
+		slot.currentId = entry.id
+		local pic = ItemLook.picture(slot.iconHolder, entry.id)
+		if pic then
+			slot.pictureFrame = pic
+		end
+		playPop(slot)
+	end
+
+	if slot.pictureFrame then
+		slot.pictureFrame.ImageTransparency = if canPut then 0 else 0.6
+	end
+
+	slot.button.BackgroundColor3 = COLORS.SlotItem
+	if entry.count > 1 then
+		slot.countLabel.Text = "x" .. tostring(entry.count)
+		slot.countLabel.TextTransparency = if canPut then 0 else 0.6
+		slot.countLabel.TextStrokeTransparency = if canPut then 0 else 0.6
+		slot.countLabel.Visible = true
+	else
+		slot.countLabel.Visible = false
+	end
+
+	applySlotStroke(slot)
+end
+
+local function syncSlotPool(
+	pool: { SlotView },
+	side: Side,
+	scroll: ScrollingFrame,
+	items: { ItemEntry },
+	takesSet: { [string]: boolean }
+)
+	local needed = math.max(MIN_SLOTS, #items)
+	for i = #pool + 1, needed do
+		table.insert(pool, createSlot(side, scroll, i))
+	end
+	for i = 1, #pool do
+		local slot = pool[i]
+		if i <= needed then
+			slot.button.Visible = true
+			updateSlot(slot, items[i], takesSet)
+		else
+			slot.button.Visible = false
+			if slot.currentId ~= nil then
+				clearSlotPicture(slot)
+			end
+		end
+	end
+end
+
+local function parseTakes(value: unknown): ({ [string]: boolean }, boolean)
+	local set: { [string]: boolean } = {}
+	local hasAny = false
+	if typeof(value) == "string" and value ~= "" then
+		for token in string.gmatch(value, "[^,]+") do
+			local id = string.match(token, "^%s*(.-)%s*$")
+			if id and id ~= "" then
+				set[id] = true
+				hasAny = true
+			end
+		end
+	end
+	return set, hasAny
+end
+
+local function parseShared(value: unknown): { SharedEntry }?
+	if typeof(value) ~= "string" or value == "" then
+		return nil
+	end
+	local list: { SharedEntry } = {}
+	for token in string.gmatch(value, "[^,]+") do
+		local id, attr = string.match(token, "^%s*([^=]-)%s*=%s*(.-)%s*$")
+		if id and id ~= "" and attr and attr ~= "" then
+			table.insert(list, { id = id, attr = attr })
+		end
+	end
+	return list
+end
+
+local function collectStashItems(stash: Instance): { ItemEntry }
+	local items: { ItemEntry } = {}
+	table.clear(watchedRunAttrs)
+
+	local sharedList = parseShared(stash:GetAttribute("Shared"))
+	if sharedList then
+		for _, pair in ipairs(sharedList) do
+			watchedRunAttrs[pair.attr] = true
+			local val = RunState:GetAttribute(pair.attr)
+			if typeof(val) == "number" and val > 0 then
+				table.insert(items, { id = pair.id, count = math.floor(val) })
+			end
+		end
+		return items
+	end
+
+	for key, val in pairs(stash:GetAttributes()) do
+		if string.sub(key, 1, 3) == "In_" and typeof(val) == "number" and val > 0 then
+			table.insert(items, { id = string.sub(key, 4), count = math.floor(val) })
+		end
+	end
+
+	table.sort(items, function(a: ItemEntry, b: ItemEntry): boolean
+		local ma = getItemMeta(a.id)
+		local mb = getItemMeta(b.id)
+		if ma.order ~= mb.order then
+			return ma.order < mb.order
+		end
+		return a.id < b.id
+	end)
+
+	return items
+end
+
+local function collectBagItems(takesSet: { [string]: boolean }): ({ ItemEntry }, boolean)
+	local items: { ItemEntry } = {}
+	local canStoreAny = false
+	if type(Config.ItemOrder) == "table" then
+		for _, id in ipairs(Config.ItemOrder) do
+			local val = player:GetAttribute("Inv_" .. id)
+			if typeof(val) == "number" and val > 0 then
+				local count = math.floor(val)
+				table.insert(items, { id = id, count = count })
+				if takesSet[id] then
+					canStoreAny = true
+				end
+			end
+		end
+	end
+	return items, canStoreAny
+end
+
+local function rebuild()
+	if not isOpen or not currentStash then
+		return
+	end
+
+	local stash = currentStash
+	local titleAttr = stash:GetAttribute("Title")
+	leftTitle.Text = if typeof(titleAttr) == "string" and titleAttr ~= "" then titleAttr else "Stash"
+	currentWhole = stash:GetAttribute("Whole") == true
+
+	local takesSet, hasTakes = parseTakes(stash:GetAttribute("Takes"))
+	local nextWidth = if hasTakes then PANEL_WIDTH_DUAL else PANEL_WIDTH_SINGLE
+	if nextWidth ~= panelWidth then
+		panelWidth = nextWidth
+		panel.Size = UDim2.fromOffset(panelWidth, PANEL_HEIGHT)
+		if not panelTween or panelTween.PlaybackState ~= Enum.PlaybackState.Playing then
+			updateScale(true)
+		else
+			updateScale(false)
+		end
+	end
+
+	rightHalf.Visible = hasTakes
+	divider.Visible = hasTakes
+	storeAllButton.Visible = hasTakes
+
+	if hasTakes then
+		leftHalf.Size = UDim2.fromOffset(254, 212)
+		leftTitle.Size = UDim2.new(1, 0, 0, 28)
+		takeAllButton.Size = UDim2.fromOffset(254, 38)
+		infoLabel.Size = UDim2.fromOffset(532, 18)
+	else
+		leftHalf.Size = UDim2.fromOffset(302, 212)
+		leftTitle.Size = UDim2.new(1, -46, 0, 28)
+		takeAllButton.Size = UDim2.fromOffset(302, 38)
+		infoLabel.Size = UDim2.fromOffset(302, 18)
+	end
+
+	local stashItems = collectStashItems(stash)
+	currentStashEmpty = #stashItems == 0
+	currentCanTakeAll = #stashItems > 0
+	setButtonEnabled(takeAllButton, currentCanTakeAll)
+	syncSlotPool(leftSlots, "left", leftScroll, stashItems, takesSet)
+
+	if hasTakes then
+		local bagItems, canStoreAny = collectBagItems(takesSet)
+		local used = player:GetAttribute("SatchelUsed")
+		local cap = player:GetAttribute("SatchelCap")
+		local usedNum = if typeof(used) == "number" then math.floor(used) else 0
+		local capNum = if typeof(cap) == "number" then math.floor(cap) else 0
+		rightTitle.Text = string.format("Your bag  %d / %d", usedNum, capNum)
+		rightTitle.TextColor3 = if capNum > 0 and usedNum >= capNum then COLORS.Red else COLORS.Text
+
+		currentCanStoreAll = canStoreAny
+		setButtonEnabled(storeAllButton, canStoreAny)
+		syncSlotPool(rightSlots, "right", rightScroll, bagItems, takesSet)
+	else
+		currentCanStoreAll = false
+		setButtonEnabled(storeAllButton, false)
+	end
+
+	if currentStashEmpty and tappedSide == "left" then
+		tappedId = nil
+		tappedSide = nil
+	end
+	updateInfoLine()
+end
+
+local function scheduleRebuild()
+	if not isOpen or rebuildQueued then
+		return
+	end
+	rebuildQueued = true
+	task.defer(function()
+		rebuildQueued = false
+		if isOpen and currentStash then
+			rebuild()
+		end
+	end)
+end
+
+local function disconnectStash()
+	for _, conn in ipairs(stashConnections) do
+		conn:Disconnect()
+	end
+	table.clear(stashConnections)
+	table.clear(watchedRunAttrs)
+end
+
+local function closeStash()
+	if not isOpen then
+		return
+	end
+	isOpen = false
+	currentStash = nil
+	rebuildQueued = false
+	hoveredId = nil
+	tappedId = nil
+	tappedSide = nil
+	cancelActivePress()
+	disconnectStash()
+
+	closeContext.Enabled = false
+	player:SetAttribute("StashOpen", false)
+
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(screenGui) then
+		GuiService.SelectedObject = nil
+	end
+
+	closeToken += 1
+	local myToken = closeToken
+	if panelTween then
+		panelTween:Cancel()
+	end
+	local tween = TweenService:Create(panelScale, PANEL_TWEEN_INFO, { Scale = targetScale * 0.9 })
+	panelTween = tween
+	tween.Completed:Connect(function()
+		if closeToken == myToken and not isOpen then
+			screenGui.Enabled = false
+		end
+	end)
+	tween:Play()
+end
+
+local function checkDistance()
+	if not currentStash then
+		return
+	end
+	local at = currentStash:GetAttribute("At")
+	if typeof(at) ~= "Vector3" then
+		return
+	end
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = (character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart) :: BasePart?
+	if not root then
+		return
+	end
+	local pos = root.Position
+	local dx = pos.X - at.X
+	local dz = pos.Z - at.Z
+	if dx * dx + dz * dz > MAX_DISTANCE_SQ then
+		closeStash()
+	end
+end
+
+local function openStash(stash: Instance)
+	if player:GetAttribute("Status") ~= "Alive" then
+		return
+	end
+
+	local wasOpen = isOpen
+	disconnectStash()
+	cancelActivePress()
+	hoveredId = nil
+	tappedId = nil
+	tappedSide = nil
+	rebuildQueued = false
+
+	isOpen = true
+	currentStash = stash
+	closeToken += 1
+	closeContext.Enabled = true
+	player:SetAttribute("StashOpen", true)
+
+	table.insert(stashConnections, stash.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			closeStash()
+		end
+	end))
+
+	table.insert(stashConnections, stash.AttributeChanged:Connect(function()
+		scheduleRebuild()
+	end))
+
+	table.insert(stashConnections, RunState.AttributeChanged:Connect(function(attrName: string)
+		if watchedRunAttrs[attrName] then
+			scheduleRebuild()
+		end
+	end))
+
+	table.insert(stashConnections, player.AttributeChanged:Connect(function(attrName: string)
+		if attrName == "BagToggle" then
+			closeStash()
+		elseif attrName == "Status" then
+			if player:GetAttribute("Status") ~= "Alive" then
+				closeStash()
+			end
+		elseif attrName == "SatchelUsed" or attrName == "SatchelCap" or string.sub(attrName, 1, 4) == "Inv_" then
+			scheduleRebuild()
+		end
+	end))
+
+	table.insert(stashConnections, RunService.Heartbeat:Connect(checkDistance))
+
+	screenGui.Enabled = true
+	rebuild()
+	updateScale(false)
+
+	if not wasOpen then
+		if panelTween then
+			panelTween:Cancel()
+		end
+		panelScale.Scale = targetScale * 0.9
+		local tween = TweenService:Create(panelScale, PANEL_TWEEN_INFO, { Scale = targetScale })
+		panelTween = tween
+		tween:Play()
+	else
+		panelScale.Scale = targetScale
+	end
+
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and leftSlots[1] then
+		GuiService.SelectedObject = leftSlots[1].button
+	end
+end
+
+UserInputService.InputChanged:Connect(function(input: InputObject)
+	if not activePress or input ~= activePress.input then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Touch then
+		if (input.Position - activePress.startPos).Magnitude > TOUCH_SCROLL_PX then
+			cancelActivePress()
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	local press = activePress
+	if not press or input ~= press.input then
+		return
+	end
+	activePress = nil
+	if press.cancelled or press.repeated or not isOpen then
+		return
+	end
+
+	local slot = press.slot
+	if slot.currentId ~= press.itemId or slot.count <= 0 then
+		return
+	end
+
+	local shiftHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+	local count = if shiftHeld or (slot.side == "left" and currentWhole) then slot.count else 1
+	fireSlotAction(slot.side, press.itemId, count)
+end)
+
+closeButton.Activated:Connect(closeStash)
+closeAction.Pressed:Connect(closeStash)
+
+takeAllButton.Activated:Connect(function()
+	if isOpen and currentStash and currentCanTakeAll then
+		ActionRemote:FireServer("StashTakeAll", currentStash)
+	end
+end)
+
+storeAllButton.Activated:Connect(function()
+	if isOpen and currentStash and currentCanStoreAll then
+		ActionRemote:FireServer("StashPutAll", currentStash)
+	end
+end)
+
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	updateScale(false)
+	if isOpen and (not panelTween or panelTween.PlaybackState ~= Enum.PlaybackState.Playing) then
+		panelScale.Scale = targetScale
+	end
+end)
+
+player:SetAttribute("StashOpen", false)
+
+StashRemote.OnClientEvent:Connect(function(stash: unknown)
+	if typeof(stash) ~= "Instance" or stash.Parent == nil then
+		closeStash()
+		return
+	end
+	if isOpen and currentStash == stash then
+		closeStash()
+		return
+	end
+	openStash(stash)
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{21C74C2E-D462-4FFC-BE7A-9B2A324F0018}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">StashMenu</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000a31b7</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -43427,8 +44605,22 @@ Config.Recipes = {
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
 	{ Id = "Pickaxe", Level = 2, Kind = "Gear", Name = "Copper Pickaxe", Info = "Breaks rocks twice as fast, and 1 more ore from each", Cost = { Log = 3, CopperBar = 2 } },
-	{ Id = "Helm", Level = 3, Kind = "Gear", Name = "Iron Helm", Info = "Take 10% less damage, with any armour", Cost = { IronBar = 3, Pelt = 1 } },
-	{ Id = "Boots", Level = 3, Kind = "Gear", Name = "Ranger Boots", Info = "Run almost twice as long", Cost = { CopperBar = 2, Pelt = 3 } },
+	-- Armour. Everybody can see it on you
+	{ Id = "Head1", Level = 2, Kind = "Gear", Name = "Leather Cap", Info = "Blows hurt 3% less", Cost = { Pelt = 2 } },
+	{ Id = "Chest1", Level = 2, Kind = "Gear", Name = "Leather Jerkin", Info = "Blows hurt 9% less. All 5 leather pieces keep you warm", Cost = { Pelt = 5, Iron = 1 } },
+	{ Id = "Legs1", Level = 2, Kind = "Gear", Name = "Leather Trousers", Info = "Blows hurt 4% less", Cost = { Pelt = 3 } },
+	{ Id = "Hands1", Level = 2, Kind = "Gear", Name = "Leather Gloves", Info = "Blows hurt 2% less, and you hit 4% harder", Cost = { Pelt = 1, Iron = 1 } },
+	{ Id = "Feet1", Level = 2, Kind = "Gear", Name = "Leather Boots", Info = "Blows hurt 2% less, and you run longer", Cost = { Pelt = 2 } },
+	{ Id = "Head2", Level = 3, Kind = "Gear", After = "Head1", Name = "Iron Helm", Info = "Blows hurt 6% less", Cost = { IronBar = 2, Pelt = 1 } },
+	{ Id = "Hands2", Level = 3, Kind = "Gear", After = "Hands1", Name = "Iron Gauntlets", Info = "Blows hurt 3% less, and you hit 8% harder", Cost = { IronBar = 2 } },
+	{ Id = "Feet2", Level = 3, Kind = "Gear", After = "Feet1", Name = "Iron Boots", Info = "Blows hurt 4% less, and you run much longer", Cost = { IronBar = 2, Pelt = 1 } },
+	{ Id = "Chest2", Level = 4, Kind = "Gear", After = "Chest1", Name = "Iron Breastplate", Info = "Blows hurt 15% less. In full iron nothing throws you back", Cost = { IronBar = 5, Pelt = 2 } },
+	{ Id = "Legs2", Level = 4, Kind = "Gear", After = "Legs1", Name = "Iron Leg Plates", Info = "Blows hurt 7% less", Cost = { IronBar = 3, Pelt = 1 } },
+	{ Id = "Head3", Level = 5, Kind = "Gear", After = "Head2", Name = "Sunguard Helm", Info = "Blows hurt 8% less", Cost = { IronBar = 2, GoldBar = 1, Sigil = 1 } },
+	{ Id = "Chest3", Level = 5, Kind = "Gear", After = "Chest2", Name = "Sunguard Plate", Info = "Blows hurt 22% less. In full sunguard your wounds close", Cost = { IronBar = 5, GoldBar = 2, Sigil = 1 } },
+	{ Id = "Legs3", Level = 5, Kind = "Gear", After = "Legs2", Name = "Sunguard Leg Plates", Info = "Blows hurt 10% less", Cost = { IronBar = 3, GoldBar = 1 } },
+	{ Id = "Hands3", Level = 5, Kind = "Gear", After = "Hands2", Name = "Sunguard Gauntlets", Info = "Blows hurt 5% less, and you hit 15% harder", Cost = { IronBar = 2, GoldBar = 1 } },
+	{ Id = "Feet3", Level = 5, Kind = "Gear", After = "Feet2", Name = "Sunguard Boots", Info = "Blows hurt 5% less, and you run twice as long", Cost = { IronBar = 2, GoldBar = 1 } },
 	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
 	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
 	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
@@ -43440,7 +44632,6 @@ Config.Recipes = {
 	{ Id = "Handgonne", Level = 3, Kind = "Gear", Name = "Handgonne", Info = "A loud iron tube that kicks. Needs shot", Cost = { Log = 6, Iron = 12, Powder = 2 } },
 	{ Id = "Shot", Level = 3, Kind = "Kit", Gives = 5, Name = "5 Shot", Info = "For every powder gun", Cost = { Iron = 1, Powder = 1 } },
 	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "22 slots in your bag", Cost = { Pelt = 7, Iron = 9 } },
-	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
 	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
 	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 60, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
 	{ Id = "ArcherTower", Level = 3, Kind = "Place", Max = 4, Name = "Archer Tower", Info = "An archer shoots at what attacks. Can be upgraded", Cost = { Log = 20, Iron = 8, Pelt = 2 } },
@@ -43466,7 +44657,6 @@ Config.Recipes = {
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
 
-	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { IronBar = 11, Pelt = 8, Sigil = 2 } },
 	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { IronBar = 9, GoldBar = 2, Coal = 15, Sigil = 4 } },
 	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { IronBar = 10, GoldBar = 2, Sigil = 5 } },
 	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, IronBar = 9, CopperBar = 2, Powder = 6, Sigil = 2 } },
@@ -43476,11 +44666,44 @@ Config.Recipes = {
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
-Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
+-- Armour by place: 1 leather, 2 iron, 3 sunguard
+Config.Armour = {
+	Slots = { "Head", "Chest", "Legs", "Hands", "Feet" },
+	Guard = { Head = { 0.03, 0.06, 0.08 }, Chest = { 0.09, 0.15, 0.22 }, Legs = { 0.04, 0.07, 0.1 }, Hands = { 0.02, 0.03, 0.05 }, Feet = { 0.02, 0.04, 0.05 } }, -- share of a blow that it stops. They add up
+	Swing = { 1.04, 1.08, 1.15 }, -- how much harder you hit with gloves
+	Run = { 0.8, 0.65, 0.5 }, -- share of the stamina that running costs with boots
+	-- All five pieces of one kind, or better
+	Warm = 0.7, -- leather: how fast the cold comes
+	Firm = 0.25, -- iron: how far a blow throws you
+	Mend = 0.5, -- sunguard: health per second
+	-- What lies in a chest of a house, by how good the house is: how often, and which kind
+	Found = { { 0.25, 1 }, { 0.35, 1 }, { 0.25, 2 }, { 0.3, 2 }, { 0.25, 3 } },
+}
 Config.TurnipsPerPlot = 2
 Config.MeatPerSnare = 1
 Config.MineYield = { Iron = 6, Copper = 2, Coal = 4 }
-Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
+Config.Kiln = { Logs = 2, Seconds = 3 } -- logs for one coal, and how long they burn
+
+-- Which kind of armour somebody wears there. 0: none
+function Config.armourKind(player, slot)
+	for kind = 3, 1, -1 do
+		if player:GetAttribute("Own_" .. slot .. kind) then
+			return kind
+		end
+	end
+	return 0
+end
+
+-- How much of a blow all of it stops, and the kind that all five places reach
+function Config.armourOf(player)
+	local guard, set = 0, 3
+	for _, slot in Config.Armour.Slots do
+		local kind = Config.armourKind(player, slot)
+		guard += Config.Armour.Guard[slot][kind] or 0
+		set = math.min(set, kind)
+	end
+	return guard, set
+end
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
@@ -43506,8 +44729,6 @@ Config.Repair = {
 	StormRod = { Log = 2 },
 }
 -- What the machines from the smithy do
-Config.HelmGuard = 0.9 -- share of the damage that gets through
-Config.BootsDrain = 0.55 -- share of the stamina that running costs
 Config.MasterMend = 26 -- how far the Master Hammer mends
 Config.WarHorn = { Reach = 60, Seconds = 12, Scare = 6, Rest = 45 }
 Config.StormRod = { Damage = 26, Every = 6, Reach = 30, Most = 3, Hold = 0.8 }
@@ -64172,6 +65393,8 @@ return Building
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Armour = require(script.Parent:WaitForChild("Armour"))
+
 local ItemLook = {}
 
 local WOOD = Color3.fromRGB(96, 62, 38)
@@ -64448,24 +65671,14 @@ function BLOCKS.Cloak()
 	}
 end
 
-local function armour(chest, trim, material)
-	return function()
-		local list = {
-			part(Block, Vector3.new(1.5, 1.3, 0.9), at(0, 0.3, 0), chest, material),
-			part(Block, Vector3.new(1.2, 0.7, 0.8), at(0, -0.6, 0), chest, material),
-			part(Block, Vector3.new(1.4, 0.24, 0.94), at(0, -0.34, 0), trim, M.Metal),
-			part(Block, Vector3.new(0.16, 1.2, 0.1), at(0, 0.32, 0.46), trim, M.Metal),
-		}
-		for _, side in { -1, 1 } do
-			table.insert(list, part(Ball, Vector3.new(0.9, 0.9, 0.9), at(0.95 * side, 0.75, 0), chest, material))
-			table.insert(list, part(Block, Vector3.new(0.5, 0.16, 0.96), at(0.95 * side, 0.56, 0), trim, M.Metal))
-			table.insert(list, part(Block, Vector3.new(0.56, 0.7, 0.84), at(0.36 * side, -1.1, 0) * tilt(0, 0, 8 * side), chest, material))
+-- Armour is drawn where it is worn (Armour.luau)
+for _, slot in Armour.Slots do
+	for kind = 1, 3 do
+		BLOCKS[slot .. kind] = function()
+			return Armour.parts(slot .. kind)
 		end
-		return list
 	end
 end
-BLOCKS.Armor = armour(Color3.fromRGB(134, 86, 50), Color3.fromRGB(74, 46, 32), M.Leather)
-BLOCKS.Armor2 = armour(Color3.fromRGB(168, 176, 190), BRASS, M.Metal)
 
 -- The lantern in a golden ring
 function BLOCKS.Lantern2()
@@ -64584,34 +65797,6 @@ function BLOCKS.Pickaxe()
 		part(Block, Vector3.new(0.6, 0.2, 0.22), at(1.3, 0.54, 0) * tilt(0, 0, -30), copper, M.Metal),
 		part(Block, Vector3.new(0.6, 0.2, 0.22), at(-1.3, 0.54, 0) * tilt(0, 0, 30), copper, M.Metal),
 	}
-end
-
--- Open below, so that it fits on a head. It looks to -Z
-function BLOCKS.Helm()
-	local steel = Color3.fromRGB(150, 158, 172)
-	local list = {
-		part(Ball, Vector3.new(1.5, 1.5, 1.5), at(0, 0.12, 0.03), steel, M.Metal),
-		post(0.2, 1.6, at(0, 0.06, 0.02), BRASS, M.Metal),
-		part(Block, Vector3.new(0.18, 0.75, 0.14), at(0, -0.12, -0.72), BRASS, M.Metal),
-		part(Block, Vector3.new(0.14, 0.24, 1.3), at(0, 0.84, 0.05), Color3.fromRGB(168, 44, 42), M.Fabric),
-	}
-	for _, side in { -1, 1 } do
-		table.insert(list, part(Block, Vector3.new(0.12, 0.7, 0.6), at(0.72 * side, -0.35, -0.02), steel, M.Metal))
-	end
-	return list
-end
-
-function BLOCKS.Boots()
-	local list = {}
-	for _, side in { -1, 1 } do
-		local x = 0.5 * side
-		table.insert(list, part(Block, Vector3.new(0.62, 1.2, 0.7), at(x, 0.2, 0.1), Color3.fromRGB(122, 78, 46), M.Leather))
-		table.insert(list, part(Block, Vector3.new(0.64, 0.46, 1.2), at(x, -0.5, -0.16), Color3.fromRGB(104, 64, 38), M.Leather))
-		table.insert(list, part(Block, Vector3.new(0.7, 0.16, 1.26), at(x, -0.78, -0.16), Color3.fromRGB(222, 122, 70), M.Metal))
-		table.insert(list, part(Block, Vector3.new(0.72, 0.24, 0.8), at(x, 0.78, 0.1), Color3.fromRGB(190, 164, 134), M.Fabric))
-		table.insert(list, part(Block, Vector3.new(0.68, 0.14, 0.76), at(x, 0.1, 0.1), Color3.fromRGB(222, 122, 70), M.Metal))
-	end
-	return list
 end
 
 function BLOCKS.Hammer2()
@@ -64877,6 +66062,290 @@ return Screen
 				<int64 name="SourceAssetId">-1</int64>
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40004be8f</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX8CF26834211E468F885C0F1D2D56CDCF">
+			<Properties>
+				<Content name="LinkedSource"><null></null></Content>
+				<ProtectedString name="Source"><![CDATA[-- Armour that is worn: how each piece looks on a body, and as a picture. Five places, three kinds:
+-- 1 leather, 2 iron, 3 sunguard. Every piece is built around the limb it covers, so it fits every avatar.
+-- Armour.wear(character, id) puts one on. Armour.parts(id) is for the pictures in ItemLook.
+
+local Armour = {}
+
+Armour.Slots = { "Head", "Chest", "Legs", "Hands", "Feet" }
+
+local M = Enum.Material
+local C = Color3.fromRGB
+local Ball, Block, Tube = Enum.PartType.Ball, Enum.PartType.Block, Enum.PartType.Cylinder
+local UP = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder that stands
+local FRONT = CFrame.Angles(0, math.pi / 2, 0) -- a flat disc that looks forward
+local at = CFrame.new
+local V = Vector3.new
+
+local function tilt(x, y, z)
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+local KINDS = {
+	{ Main = C(112, 76, 48), Mat = M.Leather, Trim = C(82, 52, 34), TrimMat = M.Leather, Stud = C(196, 150, 74), Under = C(94, 62, 40) },
+	{ Main = C(150, 158, 172), Mat = M.Metal, Trim = C(98, 104, 116), TrimMat = M.Metal, Stud = C(196, 150, 74), Under = C(84, 88, 98) },
+	{ Main = C(66, 82, 124), Mat = M.Metal, Trim = C(248, 194, 58), TrimMat = M.Metal, Stud = C(255, 170, 80), Under = C(44, 54, 84) },
+}
+
+-- Each draws its parts with put(limb, shape, size, offset, color, material). s(limb) is the size of a limb
+local DRAW = {}
+
+function DRAW.Head(kind, k, s, put)
+	local h = s("Head")
+	local u = h.X / 1.2
+	local up = h.Y * 0.24
+	local function on(shape, size, offset, color, material)
+		put("Head", shape, size * u, at(0, up, 0) * (offset.Rotation + offset.Position * u), color, material)
+	end
+	if kind == 1 then
+		on(Ball, V(1.46, 1.46, 1.46), at(0, 0.1, 0.04), k.Main, k.Mat)
+		on(Tube, V(0.2, 1.54, 1.54), at(0, 0.02, 0.03) * UP, k.Trim, k.TrimMat)
+		on(Block, V(0.1, 0.1, 1.44), at(0, 0.74, 0.04) * tilt(0, 0, 0), k.Trim, k.TrimMat)
+		on(Ball, V(0.2, 0.2, 0.2), at(0, 0.02, -0.74), k.Stud, M.Metal)
+		for _, side in { -1, 1 } do
+			on(Block, V(0.12, 0.72, 0.5), at(0.7 * side, -0.34, 0.06) * tilt(0, 0, 5 * side), k.Main, k.Mat)
+		end
+		return
+	end
+	on(Ball, V(1.5, 1.5, 1.5), at(0, 0.12, 0.03), k.Main, k.Mat)
+	on(Tube, V(0.2, 1.6, 1.6), at(0, 0.06, 0.02) * UP, kind == 2 and k.Stud or k.Trim, M.Metal)
+	on(Block, V(0.18, 0.75, 0.14), at(0, -0.12, -0.72), kind == 2 and k.Stud or k.Trim, M.Metal)
+	for _, side in { -1, 1 } do
+		on(Block, V(0.12, 0.7, 0.62), at(0.72 * side, -0.35, -0.02), k.Main, k.Mat)
+		if kind == 3 then
+			on(Block, V(0.14, 0.16, 0.66), at(0.73 * side, -0.66, -0.02), k.Trim, M.Metal)
+			for feather = 0, 2 do -- the wings of the sun
+				on(Block, V(0.09, 0.9 - feather * 0.2, 0.24), at((0.82 + feather * 0.05) * side, 0.62 - feather * 0.16, 0.1 + feather * 0.26) * tilt(-24 - feather * 14, 0, -12 * side), k.Trim, M.Metal)
+			end
+		end
+	end
+	if kind == 2 then
+		on(Block, V(0.14, 0.24, 1.3), at(0, 0.84, 0.05), C(168, 44, 42), M.Fabric)
+	else
+		on(Block, V(0.12, 0.34, 1.36), at(0, 0.86, 0.05), k.Trim, M.Metal)
+		on(Block, V(0.28, 0.28, 0.12), at(0, 0.3, -0.76) * tilt(0, 0, 45), k.Stud, M.Neon)
+	end
+end
+
+function DRAW.Chest(kind, k, s, put)
+	local t, a = s("UpperTorso"), s("LeftUpperArm")
+	local u = t.X / 2
+	put("UpperTorso", Block, V(t.X * 1.1, t.Y * 0.98, t.Z * 1.18), at(0, 0, 0), k.Main, k.Mat)
+	put("UpperTorso", Block, V(t.X * 0.62, 0.24 * u, t.Z * 1.24), at(0, t.Y * 0.47, 0), k.Trim, k.TrimMat)
+	put("UpperTorso", Block, V(t.X * 1.13, 0.2 * u, t.Z * 1.22), at(0, -t.Y * 0.42, 0), k.Trim, k.TrimMat)
+	local face = -t.Z * 0.6
+	if kind == 1 then
+		for i = -1, 1 do -- laces
+			put("UpperTorso", Block, V(0.5 * u, 0.08 * u, 0.06 * u), at(0, i * t.Y * 0.2, face) * tilt(0, 0, i % 2 == 0 and 24 or -24), C(222, 206, 168), M.Fabric)
+		end
+		put("UpperTorso", Block, V(0.08 * u, t.Y * 0.74, 0.04 * u), at(0, 0, face), k.Trim, k.TrimMat)
+	elseif kind == 2 then
+		put("UpperTorso", Block, V(t.X * 0.8, t.Y * 0.46, 0.14 * u), at(0, t.Y * 0.14, face), k.Main, k.Mat)
+		put("UpperTorso", Block, V(0.12 * u, t.Y * 0.8, 0.12 * u), at(0, 0, face - 0.08 * u), k.Trim, k.TrimMat)
+		for _, side in { -1, 1 } do
+			put("UpperTorso", Ball, V(0.18, 0.18, 0.18) * u, at(t.X * 0.36 * side, t.Y * 0.3, face - 0.06 * u), k.Stud, M.Metal)
+		end
+	else
+		put("UpperTorso", Block, V(t.X * 0.84, t.Y * 0.5, 0.14 * u), at(0, t.Y * 0.12, face), k.Main, k.Mat)
+		put("UpperTorso", Tube, V(0.12, 0.92, 0.92) * u, at(0, t.Y * 0.1, face - 0.08 * u) * FRONT, k.Trim, M.Metal)
+		put("UpperTorso", Tube, V(0.14, 0.5, 0.5) * u, at(0, t.Y * 0.1, face - 0.11 * u) * FRONT, k.Stud, M.Neon)
+		for ray = 0, 3 do
+			put("UpperTorso", Block, V(1.24, 0.1, 0.08) * u, at(0, t.Y * 0.1, face - 0.06 * u) * tilt(0, 0, ray * 45), k.Trim, M.Metal)
+		end
+	end
+	for _, side in { "Left", "Right" } do
+		local way = side == "Left" and -1 or 1
+		local limb = side .. "UpperArm"
+		if kind == 1 then
+			put(limb, Block, V(a.X * 1.16, a.Y * 0.42, a.Z * 1.16), at(0, a.Y * 0.32, 0), k.Main, k.Mat)
+			put(limb, Block, V(a.X * 1.2, 0.1 * u, a.Z * 1.2), at(0, a.Y * 0.1, 0), k.Trim, k.TrimMat)
+		else
+			local wide = math.max(a.X, a.Z) * 1.42
+			put(limb, Ball, V(wide, wide, wide), at(0.06 * u * way, a.Y * 0.26, 0), k.Main, k.Mat)
+			put(limb, Block, V(a.X * 1.3, 0.14 * u, a.Z * 1.3), at(0.04 * u * way, a.Y * 0.02, 0) * tilt(0, 0, -8 * way), kind == 3 and k.Trim or k.Under, M.Metal)
+			if kind == 3 then
+				put(limb, Block, V(0.16 * u, 0.5 * u, a.Z * 0.9), at(0.42 * u * way, a.Y * 0.52, 0) * tilt(0, 0, -24 * way), k.Trim, M.Metal)
+			end
+		end
+	end
+end
+
+function DRAW.Legs(kind, k, s, put)
+	local t, leg, shin = s("LowerTorso"), s("LeftUpperLeg"), s("LeftLowerLeg")
+	local u = t.X / 2
+	put("LowerTorso", Block, V(t.X * 1.08, t.Y * 1.1, t.Z * 1.14), at(0, -t.Y * 0.05, 0), k.Main, k.Mat)
+	put("LowerTorso", Block, V(t.X * 1.12, 0.2 * u, t.Z * 1.2), at(0, t.Y * 0.4, 0), k.Trim, k.TrimMat)
+	put("LowerTorso", Block, V(0.34, 0.3, 0.1) * u, at(0, t.Y * 0.4, -t.Z * 0.62), k.Stud, kind == 3 and M.Neon or M.Metal)
+	for _, side in { "Left", "Right" } do
+		local way = side == "Left" and -1 or 1
+		put(side .. "UpperLeg", Block, V(leg.X * 1.1, leg.Y * 0.98, leg.Z * 1.12), at(0.02 * u * way, 0, 0), kind == 1 and k.Under or k.Main, k.Mat)
+		if kind == 1 then
+			put(side .. "UpperLeg", Block, V(0.08 * u, leg.Y * 0.9, leg.Z * 1.16), at(leg.X * 0.54 * way, 0, 0), k.Trim, k.TrimMat)
+			put(side .. "LowerLeg", Block, V(leg.X * 0.8, shin.Y * 0.3, 0.12 * u), at(0, shin.Y * 0.36, -shin.Z * 0.54), k.Trim, k.TrimMat)
+		else
+			put("LowerTorso", Block, V(0.14 * u, 0.9 * u, t.Z * 0.96), at(t.X * 0.55 * way, -t.Y * 0.6 - 0.2 * u, 0) * tilt(0, 0, 12 * way), k.Main, k.Mat) -- the plate over the hip
+			put("LowerTorso", Block, V(0.16 * u, 0.12 * u, t.Z * 1), at(t.X * 0.55 * way + 0.09 * u * way, -t.Y * 0.6 - 0.62 * u, 0) * tilt(0, 0, 12 * way), k.Trim, M.Metal)
+			put(side .. "LowerLeg", Ball, V(0.72, 0.72, 0.72) * u, at(0, shin.Y * 0.42, -shin.Z * 0.3), kind == 3 and k.Trim or k.Main, M.Metal)
+			if kind == 3 then
+				put(side .. "UpperLeg", Block, V(0.14 * u, leg.Y * 0.7, 0.08 * u), at(0, 0, -leg.Z * 0.58), k.Trim, M.Metal)
+			end
+		end
+	end
+end
+
+function DRAW.Hands(kind, k, s, put)
+	local h, a = s("LeftHand"), s("LeftLowerArm")
+	local u = a.X
+	for _, side in { "Left", "Right" } do
+		local way = side == "Left" and -1 or 1
+		put(side .. "Hand", Block, V(h.X * 1.04, h.Y * 0.8, h.Z * 1.04), at(0, -h.Y * 0.04, 0), k.Main, k.Mat)
+		put(side .. "Hand", Block, V(h.X * 0.36, h.Y * 0.44, h.Z * 0.34), at(-h.X * 0.2 * way, h.Y * 0.06, -h.Z * 0.6) * tilt(-14, 0, 0), k.Main, k.Mat) -- the thumb
+		put(side .. "LowerArm", Block, V(a.X * 1.05, a.Y * 0.56, a.Z * 1.05), at(0, -a.Y * 0.14, 0), kind == 1 and k.Under or k.Main, k.Mat)
+		put(side .. "LowerArm", Block, V(a.X * 1.18, a.Y * 0.12, a.Z * 1.18), at(0, a.Y * 0.16, 0), k.Trim, k.TrimMat)
+		if kind == 1 then
+			put(side .. "LowerArm", Block, V(a.X * 1.1, 0.08 * u, a.Z * 1.1), at(0, -a.Y * 0.2, 0), k.Trim, k.TrimMat)
+		else
+			put(side .. "Hand", Block, V(0.1 * u, h.Y * 0.5, h.Z * 0.76), at(h.X * 0.54 * way, 0, 0), kind == 3 and k.Trim or k.Under, M.Metal)
+			if kind == 3 then
+				put(side .. "LowerArm", Block, V(0.08 * u, a.Y * 0.3, a.Z * 0.3), at(a.X * 0.55 * way, -a.Y * 0.14, 0) * tilt(45, 0, 0), k.Stud, M.Neon)
+			end
+		end
+	end
+end
+
+function DRAW.Feet(kind, k, s, put)
+	local f, shin = s("LeftFoot"), s("LeftLowerLeg")
+	local u = shin.X
+	for _, side in { "Left", "Right" } do
+		put(side .. "Foot", Block, V(f.X * 1.14, f.Y * 1.1, f.Z * 1.24), at(0, 0.02 * u, -f.Z * 0.06), k.Main, k.Mat)
+		put(side .. "Foot", Block, V(f.X * 1.2, 0.1 * u, f.Z * 1.32), at(0, -f.Y * 0.44, -f.Z * 0.06), kind == 1 and k.Trim or k.Under, k.TrimMat)
+		put(side .. "LowerLeg", Block, V(shin.X * 1.13, shin.Y * 0.62, shin.Z * 1.13), at(0, -shin.Y * 0.22, 0), kind == 1 and k.Under or k.Main, k.Mat)
+		put(side .. "LowerLeg", Block, V(shin.X * 1.22, 0.16 * u, shin.Z * 1.22), at(0, shin.Y * 0.1, 0), k.Trim, k.TrimMat)
+		if kind == 1 then
+			put(side .. "LowerLeg", Block, V(shin.X * 1.18, 0.1 * u, shin.Z * 1.18), at(0, -shin.Y * 0.24, 0), k.Trim, k.TrimMat)
+		else
+			put(side .. "LowerLeg", Block, V(0.14 * u, shin.Y * 0.56, 0.12 * u), at(0, -shin.Y * 0.2, -shin.Z * 0.58), kind == 3 and k.Trim or k.Under, M.Metal)
+			put(side .. "Foot", Block, V(f.X * 1.18, f.Y * 0.7, 0.24 * u), at(0, 0, -f.Z * 0.6), kind == 3 and k.Trim or k.Under, M.Metal)
+		end
+	end
+end
+
+-- A fur collar and a cape down the back
+function DRAW.Cloak(_, _, s, put)
+	local t = s("UpperTorso")
+	local u = t.X / 2
+	local cloth, fur = C(112, 62, 52), C(190, 164, 134)
+	put("UpperTorso", Block, V(t.X * 1.2, 0.36 * u, t.Z * 1.36), at(0, t.Y * 0.46, 0.04 * u), fur, M.Fabric)
+	put("UpperTorso", Block, V(t.X * 1.06, 2.9 * u, 0.14 * u), at(0, t.Y * 0.44 - 1.42 * u, t.Z * 0.62 + 0.28 * u) * tilt(-8, 0, 0), cloth, M.Fabric)
+	put("UpperTorso", Block, V(t.X * 1.1, 0.24 * u, 0.2 * u), at(0, t.Y * 0.44 - 2.78 * u, t.Z * 0.62 + 0.48 * u) * tilt(-8, 0, 0), fur, M.Fabric)
+	put("UpperTorso", Ball, V(0.3, 0.3, 0.3) * u, at(0, t.Y * 0.4, -t.Z * 0.72), C(206, 160, 84), M.Metal)
+end
+
+-- "Chest2" -> "Chest", 2
+local function split(id)
+	local slot, kind = id:match("^(%a+)(%d)$")
+	return slot or id, tonumber(kind)
+end
+
+local function draw(id, size, put)
+	local slot, kind = split(id)
+	DRAW[slot](kind, KINDS[kind], size, put)
+end
+
+function Armour.isPiece(id)
+	local slot, kind = split(id)
+	return DRAW[slot] ~= nil and (kind == nil or KINDS[kind] ~= nil) and (kind ~= nil or slot == "Cloak")
+end
+
+local function make(shape, size, color, material)
+	local part = Instance.new("Part")
+	part.Shape = shape
+	part.Size = size
+	part.Color = color
+	part.Material = material
+	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	return part
+end
+
+-- Puts one piece on a character. Returns the model
+function Armour.wear(character, id)
+	local model = Instance.new("Model")
+	model.Name = id
+	draw(id, function(limb)
+		local part = character:FindFirstChild(limb)
+		return part and part.Size or Vector3.one
+	end, function(limb, shape, size, offset, color, material)
+		local body = character:FindFirstChild(limb)
+		if not body then
+			return
+		end
+		local part = make(shape, size, color, material)
+		part.Name = limb
+		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+		part.Massless = true
+		part.CastShadow = false
+		part.CFrame = body.CFrame * offset
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1, weld.C0 = body, part, offset
+		weld.Parent = part
+		part.Parent = model
+	end)
+	model.Parent = character
+	return model
+end
+
+-- A body to draw the pictures on
+local BODY = {
+	Head = { V(1.2, 1.2, 1.2), V(0, 2.2, 0) },
+	UpperTorso = { V(1.9, 2.2, 1), V(0, 1.1, 0) },
+	LowerTorso = { V(1.8, 0.5, 0.9), V(0, -0.1, 0) },
+	LeftUpperArm = { V(0.85, 1.2, 0.9), V(-1.32, 1.5, 0) },
+	LeftLowerArm = { V(0.8, 1.5, 0.8), V(-0.8, 0, 0) },
+	LeftHand = { V(0.74, 0.95, 0.5), V(-0.8, -0.95, 0) },
+	LeftUpperLeg = { V(0.72, 1.7, 0.8), V(-0.6, -1.15, 0) },
+	LeftLowerLeg = { V(0.72, 1.7, 0.75), V(-0.6, -2.7, 0) },
+	LeftFoot = { V(0.76, 0.5, 1.5), V(-0.6, -3.65, -0.34) },
+}
+
+function Armour.parts(id)
+	local list = { make(Block, V(0.05, 0.05, 0.05), Color3.new(), M.SmoothPlastic) }
+	list[1].Transparency = 1
+	local middle = Vector3.zero
+	draw(id, function(limb)
+		return BODY[limb][1]
+	end, function(limb, shape, size, offset, color, material)
+		local way = 1
+		if limb:sub(1, 5) == "Right" then
+			limb, way = "Left" .. limb:sub(6), -1
+		end
+		local place = BODY[limb][2]
+		local part = make(shape, size, color, material)
+		part.CFrame = CFrame.Angles(0, math.pi, 0) * at(place.X * way, place.Y, place.Z) * offset
+		table.insert(list, part)
+		middle += part.Position
+	end)
+	list[1].CFrame = at(middle / (#list - 1)) -- the picture turns around it
+	return list
+end
+
+return Armour
+]]></ProtectedString>
+				<string name="ScriptGuid">{BD550BE6-DC32-4E43-9C82-A3F4125C4362}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Armour</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000a31b5</UniqueId>
 			</Properties>
 		</Item>
 	</Item>
@@ -65186,6 +66655,7 @@ local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 local Smithy = require(script.Parent.Smithy)
+local Stashes = require(script.Parent.Stashes)
 
 local Camp = {}
 
@@ -65193,6 +66663,9 @@ local nextSwing = {}
 
 local actions = {}
 for name, callback in PlayerSystem.actions do
+	actions[name] = callback
+end
+for name, callback in Stashes.actions do
 	actions[name] = callback
 end
 
@@ -65227,8 +66700,9 @@ local function land(player, weapon)
 		table.sort(enemies, function(a, b)
 			return a.Distance < b.Distance
 		end)
+		local gloves = Config.Armour.Swing[Config.armourKind(player, "Hands")] or 1
 		for i = 1, math.min(#enemies, weapon.Cleave or 1) do
-			Enemies.damage(enemies[i].Model, weapon.Enemy, player)
+			Enemies.damage(enemies[i].Model, weapon.Enemy * gloves, player)
 		end
 	elseif work then
 		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
@@ -65273,35 +66747,14 @@ function actions.Vow(player, choice)
 	Beacon.vote(player, choice)
 end
 
-local function deposit(player)
-	if not State.isAlive(player) or not State.isRunning() then
-		return
-	end
-	local total = 0
-	for _, id in Config.StockItems do
-		local amount = Items.take(player, id, math.huge)
-		if amount > 0 then
-			State.set("Stock_" .. id, State.get("Stock_" .. id) + amount)
-			total += amount
-		end
-	end
-	if total > 0 then
-		State.notify("Stored " .. total .. " items", "good", player)
-		State.fx("pickup", workspace.World.Stockpile.StockCore.Position)
-	else
-		State.notify("Nothing to store", "info", player)
-	end
-end
-
 function Camp.setup()
-	local store = Instance.new("ProximityPrompt")
-	store.ActionText = "Store materials"
-	store.ObjectText = "Stockpile"
-	store.HoldDuration = 0.3
-	store.RequiresLineOfSight = false
-	store.MaxActivationDistance = 11
-	store.Triggered:Connect(deposit)
-	store.Parent = workspace.World.Stockpile.StockCore
+	local place = workspace.World.Stockpile
+	local keys = {}
+	for _, id in Config.StockItems do
+		table.insert(keys, { id, "Stock_" .. id })
+	end
+	local stock = Stashes.new({ Title = "Stockpile", At = place.StockCore.Position, Body = place, Shared = keys, Takes = Config.StockItems })
+	Stashes.prompts(stock, place.StockCore, 11, "Store all")
 
 	Crafting.setup()
 	Smithy.setup()
@@ -66830,6 +68283,8 @@ local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local Models = require(script.Parent.Models)
+local Stashes = require(script.Parent.Stashes)
+local Armour = require(ReplicatedStorage:WaitForChild("Armour"))
 
 local PlayerSystem = {}
 
@@ -66947,17 +68402,60 @@ local function wearShield(player, character)
 	model.Parent = character
 end
 
--- The crown or the helm on the head, and the boots
-local function wearHat(player, character)
+-- Which clothes of the avatar would poke through a piece of armour
+local T = Enum.AccessoryType
+local COVERS = {
+	Head = { [T.Hat] = true, [T.Hair] = true },
+	Chest = { [T.Jacket] = true, [T.Sweater] = true, [T.Shirt] = true, [T.TShirt] = true },
+	Legs = { [T.Pants] = true, [T.Shorts] = true, [T.DressSkirt] = true },
+	Feet = { [T.LeftShoe] = true, [T.RightShoe] = true },
+}
+
+-- The armour and the cloak. Built again only when something new is worn
+local function wearArmour(player, character)
+	local ids = {}
+	for _, slot in Armour.Slots do
+		local kind = Config.armourKind(player, slot)
+		if kind > 0 then
+			table.insert(ids, slot .. kind)
+		end
+		for _, own in character:GetChildren() do
+			local handle = COVERS[slot] and own:IsA("Accessory") and COVERS[slot][own.AccessoryType] and own:FindFirstChild("Handle")
+			if handle then
+				handle.Transparency = kind > 0 and 1 or 0
+			end
+		end
+	end
+	if player:GetAttribute("Own_Cloak") then
+		table.insert(ids, "Cloak")
+	end
+	local look = table.concat(ids, " ")
+	local worn = character:FindFirstChild("WornArmour")
+	if worn and worn:GetAttribute("Look") == look then
+		return
+	elseif worn then
+		worn:Destroy()
+	end
+	worn = Instance.new("Model")
+	worn.Name = "WornArmour"
+	worn:SetAttribute("Look", look)
+	for _, id in ids do
+		Armour.wear(character, id).Parent = worn
+	end
+	worn.Parent = character
+end
+
+-- The crown sits on the hair, or around the helm
+local function wearCrown(player, character)
 	local head = character:FindFirstChild("Head")
 	local crown = player:GetAttribute("Own_SunCrown")
+	local helm = Config.armourKind(player, "Head") > 0
 	local lift = head and head.Size.Y * 0.52 or 0 -- the crown sits on the hair
-	-- What would poke through it is not seen
 	for _, own in character:GetChildren() do
 		if own:IsA("Accessory") and (own.AccessoryType == Enum.AccessoryType.Hat or own.AccessoryType == Enum.AccessoryType.Hair) then
 			local handle = own:FindFirstChild("Handle")
 			if handle then
-				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or player:GetAttribute("Own_Helm") and not crown
+				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or helm
 				handle.Transparency = hide and 1 or 0
 				if head and not hide then
 					local top = head.CFrame:PointToObjectSpace(handle.Position).Y + handle.Size.Y / 2
@@ -66966,13 +68464,16 @@ local function wearHat(player, character)
 			end
 		end
 	end
-	if not head or not (crown or player:GetAttribute("Own_Helm")) then
+	if not head or not crown then
 		return
+	end
+	if helm then
+		lift = head.Size.Y * 0.42
 	end
 	local model = Instance.new("Model")
 	model.Name = "HeldHat"
-	local look = ItemLook.make(crown and "SunCrown" or "Helm")
-	local scale = head.Size.X / 1.2 * (crown and 1.1 or 1)
+	local look = ItemLook.make("SunCrown")
+	local scale = head.Size.X / 1.2 * (helm and 1.16 or 1.1)
 	local list = look:GetChildren()
 	table.insert(list, look)
 	local base = look.CFrame
@@ -66983,7 +68484,7 @@ local function wearHat(player, character)
 			local weld = Instance.new("Weld")
 			weld.Part0 = head
 			weld.Part1 = part
-			weld.C0 = CFrame.new(0, crown and lift or head.Size.Y * 0.24, 0) * (offset.Rotation + offset.Position * scale)
+			weld.C0 = CFrame.new(0, lift, 0) * (offset.Rotation + offset.Position * scale)
 			part.CFrame = head.CFrame * weld.C0
 			part.Anchored = false
 			part.Massless = true
@@ -66991,13 +68492,11 @@ local function wearHat(player, character)
 			part.Parent = model
 		end
 	end
-	if crown then
-		local glow = Instance.new("PointLight")
-		glow.Color = Color3.fromRGB(255, 214, 120)
-		glow.Range = Config.SunCrown.Radius + 6
-		glow.Brightness = 1.6
-		glow.Parent = look
-	end
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 214, 120)
+	glow.Range = Config.SunCrown.Radius + 6
+	glow.Brightness = 1.6
+	glow.Parent = look
 	model.Parent = character
 end
 
@@ -67012,6 +68511,7 @@ local function updateHeld(player)
 			old:Destroy()
 		end
 	end
+	wearArmour(player, character)
 	if player:GetAttribute("Status") == "Downed" then
 		return -- it lies on the ground. The clients show it
 	end
@@ -67020,7 +68520,7 @@ local function updateHeld(player)
 	end
 	holdWeapon(player, character)
 	wearShield(player, character)
-	wearHat(player, character)
+	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
@@ -67057,12 +68557,17 @@ local function updateHeld(player)
 	end
 end
 
+-- All that somebody carried lies there in one bag
 local function dropAll(player, position)
+	local inside = {}
 	for _, id in Config.ItemOrder do
 		local amount = Items.take(player, id, math.huge)
 		if amount > 0 then
-			Items.drop(id, position, amount)
+			inside[id] = amount
 		end
+	end
+	if next(inside) then
+		Stashes.dropBag(player, position, inside)
 	end
 end
 
@@ -67289,11 +68794,10 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		return -- the rooms of the house are far above the ground
 	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
-		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
-			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
-			or 1
-		if player:GetAttribute("Own_Helm") then
-			amount *= Config.HelmGuard
+		local guard, set = Config.armourOf(player)
+		amount *= 1 - guard
+		if set >= 2 then
+			push = (push or 20) * Config.Armour.Firm
 		end
 		if player:GetAttribute("Feasted") then
 			amount *= Config.FeastTable.Guard
@@ -67373,8 +68877,20 @@ function PlayerSystem.prepare(player)
 	Items.give(player, "Bandage", 1)
 end
 
+local before = {} -- what a better piece replaces
+for _, recipe in Config.Recipes do
+	before[recipe.Id] = recipe.After
+end
+
 function PlayerSystem.giveGear(player, id)
-	player:SetAttribute("Own_" .. id, true)
+	local owned = id
+	while owned do -- whoever finds a better one needs no worse one
+		player:SetAttribute("Own_" .. owned, true)
+		if owned == "Sword" then
+			player:SetAttribute("HasSword", true)
+		end
+		owned = before[owned]
+	end
 	if id == "Sword" then
 		player:SetAttribute("HasSword", true)
 		player:SetAttribute("Equipped", "Sword")
@@ -67593,6 +69109,7 @@ local function stepCold(player, root, dt)
 		if change > 0 then
 			change *= player:GetAttribute("LanternOn") and settings.Lantern or 1
 			change *= player:GetAttribute("Own_Cloak") and settings.Cloak or 1
+			change *= select(2, Config.armourOf(player)) >= 1 and Config.Armour.Warm or 1
 			if nearSpirit(root.Position) then
 				change = -1
 			elseif roof then
@@ -67621,7 +69138,7 @@ local function stepStamina(player, root, dt)
 	local stamina = player:GetAttribute("Stamina") or 100
 	local velocity = root.AssemblyLinearVelocity
 	local sprinting = player:GetAttribute("Sprinting") and Vector2.new(velocity.X, velocity.Z).Magnitude > 4
-	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (player:GetAttribute("Own_Boots") and Config.BootsDrain or 1) or Config.Sprint.Gain) * dt, 0, 100)
+	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (Config.Armour.Run[Config.armourKind(player, "Feet")] or 1) or Config.Sprint.Gain) * dt, 0, 100)
 	if after ~= stamina then
 		player:SetAttribute("Stamina", after)
 	end
@@ -67633,6 +69150,7 @@ local function stepStamina(player, root, dt)
 end
 
 PlayerSystem.actions = actions
+Stashes.giveGear = PlayerSystem.giveGear
 PlayerSystem.updateHeld = updateHeld
 PlayerSystem.gesture = gesture
 
@@ -67650,6 +69168,9 @@ function PlayerSystem.step(dt)
 				PlayerSystem.damage(player, P.StarveDamage * dt)
 			elseif hunger > P.RegenHunger and player:GetAttribute("Health") < P.MaxHealth then
 				PlayerSystem.heal(player, P.RegenPerSecond * dt)
+			end
+			if player:GetAttribute("Health") < P.MaxHealth and player:GetAttribute("Health") > 0 and select(2, Config.armourOf(player)) >= 3 then
+				PlayerSystem.heal(player, Config.Armour.Mend * dt)
 			end
 			stepCold(player, root, dt)
 
@@ -67697,6 +69218,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local WorldBuilder = require(script.Parent.WorldBuilder)
 local Models = require(script.Parent.Models)
 
@@ -67822,24 +69344,19 @@ local function findSpot(minRadius, maxRadius, margin)
 	return nil
 end
 
-local function openChest(player, model)
-	if not State.isAlive(player) or not State.isRunning() or model:GetAttribute("Opened") then
-		return
-	end
+-- The first time: the lid swings up around its back edge
+local function openChest(stash, model)
 	model:SetAttribute("Opened", true)
-	model.Prompt.Value.Enabled = false
-	-- Swing the lid up around its back edge
+	stash.Prompt.HoldDuration = 0
 	local lid = model.Lid
 	local hinge = CFrame.new(0, -lid.Size.Y / 2, lid.Size.Z / 2)
 	lid.CFrame *= hinge * CFrame.Angles(1.2, 0, 0) * hinge:Inverse()
-	local at = model.PrimaryPart.Position + Vector3.new(0, -0.5, 0)
-	local front = at + model.PrimaryPart.CFrame.LookVector * 3
-	Items.drop("Iron", front, rng:NextInteger(2, 4))
-	Items.drop("Coal", front, rng:NextInteger(1, 2))
+	Stashes.add(stash, "Iron", rng:NextInteger(2, 4))
+	Stashes.add(stash, "Coal", rng:NextInteger(1, 2))
 	if rng:NextNumber() < 0.5 then
-		Items.drop("Bandage", front, 1)
+		Stashes.add(stash, "Bandage", 1)
 	end
-	State.fx("chest", at)
+	State.fx("chest", stash.At)
 end
 
 local function spawnChest(spot)
@@ -67864,14 +69381,14 @@ local function spawnChest(spot)
 	prompt.ObjectText = "Chest"
 	prompt.HoldDuration = 0.8
 	prompt.RequiresLineOfSight = false
-	prompt.Triggered:Connect(function(player)
-		openChest(player, model)
-	end)
 	prompt.Parent = body
-	local link = Instance.new("ObjectValue")
-	link.Name = "Prompt"
-	link.Value = prompt
-	link.Parent = model
+	local stash
+	stash = Stashes.new({ Title = "Chest", At = body.Position, Body = model, Prompt = prompt, Whole = true, HideEmpty = true, First = function()
+		openChest(stash, model)
+	end })
+	prompt.Triggered:Connect(function(player)
+		Stashes.open(player, stash)
+	end)
 	model.Parent = folder
 end
 
@@ -68359,6 +69876,7 @@ for name, class in
 		Action = "RemoteEvent",
 		Notify = "RemoteEvent",
 		RunEnded = "RemoteEvent",
+		Stash = "RemoteEvent", -- opens the window of a chest
 		Fx = "UnreliableRemoteEvent",
 	}
 do
@@ -69658,6 +71176,7 @@ local Building = require(ReplicatedStorage:WaitForChild("Building"))
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local Beacon = require(script.Parent.Beacon)
 local Enemies = require(script.Parent.Enemies)
@@ -69683,6 +71202,14 @@ end
 
 -- Helpers ---------------------------------------------------------------------------
 
+-- In the middle of the piece, where the player can see it
+local function holderOf(piece)
+	local holder = Instance.new("Attachment")
+	holder.Parent = piece.Model:FindFirstChildWhichIsA("BasePart")
+	holder.WorldCFrame = piece.CFrame * CFrame.new(0, 3, 0)
+	return holder
+end
+
 local function addPrompt(piece, action, object, hold, callback)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = action
@@ -69695,11 +71222,7 @@ local function addPrompt(piece, action, object, hold, callback)
 			callback(player, prompt)
 		end
 	end)
-	-- In the middle of the piece, where the player can see it
-	local holder = Instance.new("Attachment")
-	holder.Parent = piece.Model:FindFirstChildWhichIsA("BasePart")
-	holder.WorldCFrame = piece.CFrame * CFrame.new(0, 3, 0)
-	prompt.Parent = holder
+	prompt.Parent = holderOf(piece)
 	CollectionService:AddTag(prompt, "BuiltPrompt")
 	return prompt
 end
@@ -69710,17 +71233,28 @@ local function setIdle(prompt, idle)
 	prompt:SetAttribute("Idle", idle)
 end
 
--- Gives items, unless enough of them already lie there
-local function yield(piece, item, amount)
-	local lying = 0
-	for _, other in Items.folder:GetChildren() do
-		if other:GetAttribute("ItemId") == item and State.flatDistance(other.Position, piece.At) < 8 then
-			lying += 1
-		end
+-- Makes a piece something that holds items. storeText: a second prompt that puts all in at once
+local function hold(piece, info, storeText)
+	info.At, info.Body, info.Spill = piece.At, piece.Model, info.Shared == nil
+	info.Title = recipes[piece.Id].Name
+	local stash = Stashes.new(info)
+	local open, store = Stashes.prompts(stash, holderOf(piece), 10, storeText)
+	for _, prompt in { open, store } do
+		CollectionService:AddTag(prompt, "BuiltPrompt")
 	end
-	if lying < amount * 2 then
+	stash.Prompt = open
+	piece.Stash = stash
+	return stash
+end
+
+-- What a piece gives at dawn waits inside it, unless enough is there already
+local function yield(piece, item, amount)
+	if not piece.Stash then
 		local _, depth = Building.size(piece.Id)
-		Items.drop(item, piece.CFrame * Vector3.new(0, 2, -depth / 2 - 1.5), amount)
+		hold(piece, { Whole = true, HideEmpty = true, ShowAt = piece.CFrame * CFrame.new(0, 1.3, -depth / 2 - 1.2) })
+	end
+	if Stashes.count(piece.Stash, item) < amount * 2 then
+		Stashes.add(piece.Stash, item, amount)
 	end
 end
 
@@ -69921,74 +71455,36 @@ end
 
 -- One shared store. What is in it stays when the larder is moved
 function setup.Larder(piece)
-	local store, take
-	local function label()
-		local total = 0
-		for _, id in Config.EatOrder do
-			total += State.get("Larder_" .. id)
-		end
-		store.ObjectText = "Larder: " .. total .. " food"
-		setIdle(take, total == 0)
+	local keys = {}
+	for _, id in Config.EatOrder do
+		table.insert(keys, { id, "Larder_" .. id })
 	end
-	store = addPrompt(piece, "Store food", "Larder", 0.2, function(player)
-		local total = 0
-		for _, id in Config.EatOrder do
-			local amount = Items.take(player, id, math.huge)
-			State.set("Larder_" .. id, State.get("Larder_" .. id) + amount)
-			total += amount
-		end
-		label()
-		State.notify(total > 0 and "Stored " .. total .. " food" or "You carry no food", total > 0 and "good" or "info", player)
-		State.fx("pickup", piece.At)
-	end)
-	take = addPrompt(piece, "Take food", "Larder", 0, function(player)
-		for _, id in Config.EatOrder do
-			if State.get("Larder_" .. id) > 0 then
-				if Items.give(player, id, 1) > 0 then
-					State.set("Larder_" .. id, State.get("Larder_" .. id) - 1)
-					label()
-					State.fx("pickup", piece.At)
-				else
-					State.notify("Your satchel is full", "info", player)
-				end
-				return
-			end
-		end
-	end)
-	take.KeyboardKeyCode = Enum.KeyCode.T
-	take.GamepadKeyCode = Enum.KeyCode.ButtonY
-	take.UIOffset = Vector2.new(0, 76)
-	label()
+	hold(piece, { Shared = keys, Takes = Config.EatOrder }, "Store food")
 end
 
+-- Logs go in, and coal is made of them two by two
 function setup.Kiln(piece)
-	local prompt
-	prompt = addPrompt(piece, "Burn logs to coal", "Charcoal Kiln", 0.4, function(player)
-		if piece.ReadyAt then
-			return
-		end
-		local coal = math.floor(Items.count(player, "Log") / Config.Kiln.Logs)
-		if coal == 0 then
-			State.notify("Bring at least " .. Config.Kiln.Logs .. " logs", "info", player)
-			return
-		end
-		Items.take(player, "Log", coal * Config.Kiln.Logs)
-		setIdle(prompt, true)
-		State.fx("feed", piece.At)
-		piece.Coal = coal
-		piece.ReadyAt = os.clock() + Config.Kiln.Seconds
-		piece.Prompt = prompt
-		piece.Fire = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(0, 1.2, -1.6), 14, 1.6)
-	end)
+	hold(piece, { Takes = { "Log" } }, "Store logs")
 end
 
 function step.Kiln(piece, now)
-	if piece.ReadyAt and now >= piece.ReadyAt then
+	local logs = Stashes.count(piece.Stash, "Log")
+	if logs < Config.Kiln.Logs then
 		piece.ReadyAt = nil
-		piece.Fire:Destroy()
-		setIdle(piece.Prompt, false)
-		local _, depth = Building.size("Kiln")
-		Items.drop("Coal", piece.CFrame * Vector3.new(0, 2, -depth / 2 - 1.5), piece.Coal)
+		if piece.Fire then
+			piece.Fire:Destroy()
+			piece.Fire = nil
+		end
+	elseif not piece.ReadyAt then
+		piece.ReadyAt = now + Config.Kiln.Seconds
+		if not piece.Fire then
+			State.fx("feed", piece.At)
+			piece.Fire = Models.flame(piece.Model, "Fire", piece.CFrame * CFrame.new(0, 1.2, -1.6), 14, 1.6)
+		end
+	elseif now >= piece.ReadyAt then
+		piece.ReadyAt = nil
+		Stashes.add(piece.Stash, "Log", -Config.Kiln.Logs)
+		Stashes.add(piece.Stash, "Coal", 1)
 	end
 end
 
@@ -70476,6 +71972,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
@@ -70561,25 +72058,40 @@ local function pick(weights)
 	return next(weights)
 end
 
-local function spill(player, kind, tier, at)
+-- Somebody can still use it
+local function wanted(id)
+	for _, player in Players:GetPlayers() do
+		if not player:GetAttribute("Own_" .. id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- What lies in it
+local function fill(stash, kind, tier)
 	for _ = 1, rng:NextInteger(ROLLS[kind] - 1, ROLLS[kind]) do
-		Items.drop(pick(COMMON[tier]), at, 1)
+		Stashes.add(stash, pick(COMMON[tier]), 1)
 	end
 	if kind ~= "Chest" then
 		if tier > 1 and rng:NextNumber() < 0.15 then
-			player:SetAttribute("Kit_Bolt", (player:GetAttribute("Kit_Bolt") or 0) + 4)
-			State.notify("You found 4 bolts", "good", player)
+			Stashes.add(stash, "Bolt", 4)
 		end
 		return
 	end
 	for id, amount in CHEST[tier] do
-		Items.drop(id, at, amount)
+		Stashes.add(stash, id, amount)
 	end
 	local gun = GUN[tier]
-	if gun and rng:NextNumber() < gun[2] and not player:GetAttribute("Own_" .. gun[1]) then
-		PlayerSystem.giveGear(player, gun[1])
-		State.notify("You found a " .. Config.Guns[gun[1]].Name .. "!", "good")
-		State.fx("levelUp", at)
+	if gun and rng:NextNumber() < gun[2] and wanted(gun[1]) then
+		Stashes.add(stash, gun[1], 1)
+	end
+	local found = Config.Armour.Found[tier]
+	if rng:NextNumber() < found[1] then
+		local id = Config.Armour.Slots[rng:NextInteger(1, #Config.Armour.Slots)] .. found[2]
+		if wanted(id) then
+			Stashes.add(stash, id, 1)
+		end
 	end
 end
 
@@ -70656,21 +72168,25 @@ local function addContainer(house, parent, kind, base, tier, rigged)
 	local body = model.PrimaryPart
 	local label = kind == "Chest" and (rigged and "Chest (it smells odd)" or "Chest") or kind
 	local disarm
-	local open = addPrompt(body, kind == "Chest" and "Open" or "Search", label, kind == "Chest" and 0.9 or 0.5, 8, function(player, prompt)
-		prompt:Destroy()
+	local open, stash
+	open = addPrompt(body, kind == "Chest" and "Open" or "Search", label, kind == "Chest" and 0.9 or 0.5, 8, function(player)
+		Stashes.open(player, stash)
+	end)
+	stash = Stashes.new({ Title = kind, At = body.Position, Body = model, Prompt = open, Whole = true, HideEmpty = true, First = function()
 		if disarm then
 			disarm:Destroy()
 		end
+		open.ActionText, open.ObjectText, open.HoldDuration = "Open", kind, 0
 		model:SetAttribute("Searched", true)
 		house.Searched = house.Searched or State.get("Night")
 		openLid(model)
 		State.fx(kind == "Chest" and "chest" or "search", body.Position)
-		spill(player, kind, tier, (base * CFrame.new(0, 2, -2.6)).Position)
+		fill(stash, kind, tier)
 		if rigged then
 			rigged = false
 			task.spawn(dust, body.Position)
 		end
-	end)
+	end })
 	if rigged then
 		-- The sign: a thin green breath from under the lid
 		local leak = Instance.new("ParticleEmitter")
@@ -72871,12 +74387,6 @@ local function buildVillage(parent)
 		end
 	end
 
-	-- Stumps for the storyteller and the children
-	for index, at in { spot(106, 25), spot(97, 19), spot(106, 19), spot(115, 19) } do
-		local tall, wide = index == 1 and 1.95 or 1.35, index == 1 and 2.4 or 1.8
-		block(parent, "Stump", Vector3.new(tall, wide, wide), at * CFrame.new(0, tall / 2, index == 1 and 0.2 or 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood).Shape = Enum.PartType.Cylinder
-	end
-
 	Models.place(parent, "Cauldron", spot(128, 43), 1)
 	Models.flame(parent, "StewFire", spot(128, 43) * CFrame.new(0, 0.6, 0), 14, 1)
 end
@@ -72892,42 +74402,22 @@ local function peopleOf()
 	end
 	local floor = spot(DANCE, 40)
 	local centre = floor.Position
-	for pair = 1, 3 do
-		local middle = floor * CFrame.Angles(0, pair * math.pi * 2 / 3, 0) * CFrame.new(0, 0.55, -5.4)
-		for slot = 1, 2 do
-			local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
-			add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = pair, Slot = slot, Look = { Dress = slot == 2, Long = pair == 2, Bun = pair ~= 2, Hat = slot == 1 and pair ~= 2 and "cap" or nil }, Extra = { Centre = centre } })
-		end
+	for slot = 1, 2 do
+		local middle = floor * CFrame.new(0, 0.55, 0)
+		local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
+		add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = 1, Slot = slot, Look = { Dress = slot == 2, Long = slot == 2, Hat = slot == 1 and "cap" or nil }, Extra = { Centre = centre } })
 	end
-	for slot, role in { "Lute", "Drum", "Flute" } do
-		add(role, spot(DANCE, 53) * CFrame.new((slot - 2) * 4, 1.2, 0), { Group = 1, Slot = slot, Look = { Hat = slot ~= 2 and "cap" or nil, Beard = slot == 2, Dress = slot == 3, Long = slot == 3 } })
-	end
-	for group, at in { spot(141, 34), spot(-105, 43) } do
-		add("Wooer", at * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = group, Slot = 1, Look = { Hat = group == 1 and "cap" or nil } })
-		add("Maiden", at * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = group, Slot = 2, Look = { Dress = true, Long = group == 1, Bun = group == 2 } })
-	end
-	add("Storyteller", spot(106, 25) * CFrame.Angles(0, 0, 0), { Group = 1, Slot = 1, Look = { Beard = true, Hair = Color3.fromRGB(206, 204, 200), Cloth = Color3.fromRGB(96, 84, 124) } })
-	for slot = 1, 3 do
-		local at = spot(88 + slot * 9, 19)
-		add("Listener", CFrame.lookAt(at.Position, spot(106, 25).Position), { Group = 1, Slot = slot + 1, Scale = 0.7, Look = { Dress = false, Long = slot == 2, Bun = slot == 3 } })
-	end
+	add("Lute", spot(DANCE, 53) * CFrame.new(0, 1.2, 0), { Group = 1, Slot = 1, Look = { Hat = "cap" } })
+	local couple = spot(141, 34)
+	add("Wooer", couple * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = 1, Slot = 1, Look = { Hat = "cap" } })
+	add("Maiden", couple * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = 1, Slot = 2, Look = { Dress = true, Bun = true } })
 	add("Merchant", spot(-113, 54), { Look = { Beard = true, Hat = "cap" } })
-	add("Merchant", spot(-131, 54), { Group = 2, Look = { Dress = true, Bun = true } })
-	local pot = spot(128, 47.5)
-	add("Cook", pot, { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
+	add("Cook", spot(128, 47.5), { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
 	for side = -1, 1, 2 do
 		local at = Vector3.new(side * 8.5, GROUND, 38)
 		add("Guard", CFrame.lookAt(at, Vector3.new(0, GROUND, 52)), { Group = side, Look = { Hat = "helm", Cloth = Color3.fromRGB(70, 82, 110), Beard = side == 1 } })
 	end
-	local yard = spot(150, 42).Position
-	for slot = 1, 2 do
-		local at = yard + Vector3.new(0, 0, -6)
-		add("Runner", CFrame.new(at), { Group = 1, Slot = slot, Scale = 0.68, Look = { Long = slot == 2 }, Extra = { Centre = yard, Radius = 6 } })
-	end
-	for index, walk in { { 33, 44, 130 }, { 34, -150, -100 } } do
-		add("Stroller", spot(walk[2], walk[1]), { Group = index, Slot = index, Look = { Dress = index == 1, Bun = index == 1, Hat = index == 2 and "straw" or nil, Beard = index == 2 }, Extra = { Centre = around, Radius = walk[1], From = walk[2], To = walk[3] } })
-	end
-	add("Lamplighter", spot(-80, 26), { Look = { Hat = "straw" }, Extra = { Centre = around, Radius = 26, Stops = "-80,-40,0,40,80" } })
+	add("Stroller", spot(44, 33), { Look = { Dress = true, Bun = true }, Extra = { Centre = around, Radius = 33, From = 44, To = 130 } })
 	return list
 end
 
@@ -73699,6 +75189,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -73888,26 +75379,6 @@ local function shareMeal(player)
 	State.notify("Bring stew, cooked meat or bread. It feeds everyone inside", "info", player)
 end
 
-local function labelShelf()
-	if room and room.Shelf then
-		local left = State.get("HomeBandages")
-		room.Shelf.ObjectText = "Healer's shelf: " .. left
-		Structures.setIdle(room.Shelf, left == 0)
-	end
-end
-
-local function takeBandage(player)
-	if State.get("HomeBandages") <= 0 then
-		return
-	elseif Items.give(player, "Bandage", 1) == 0 then
-		State.notify("Your bag is full", "info", player)
-		return
-	end
-	State.set("HomeBandages", State.get("HomeBandages") - 1)
-	State.fx("pickup", State.rootOf(player).Position)
-	labelShelf()
-end
-
 -- A calmer light than outside, and small flames on candles
 local function flame(parent, name, cframe, range, brightness)
 	local part = Models.flame(parent, name, cframe, range * 1.15, brightness * (room.Level >= 4 and 0.85 or 0.5))
@@ -73958,8 +75429,18 @@ local function buildRoom(level)
 		prompt(spots.Bench, "Craft", "Craft Table", 0, function() end).Name = "CraftPrompt" -- the menu opens on the client
 	end
 	if spots.Shelf then
-		room.Shelf = prompt(spots.Shelf, "Take a bandage", "Healer's shelf", 0.2, takeBandage)
-		labelShelf()
+		-- A box in front of the boards, so that a click finds the shelf
+		local touch = Instance.new("Part")
+		touch.Name = "ShelfTouch"
+		touch.Size = Vector3.new(4, 5, 2)
+		touch.CFrame = ROOM * spots.Shelf
+		touch.Transparency = 1
+		touch.Anchored, touch.CanCollide, touch.CanTouch = true, false, false
+		touch.Parent = model
+		local shelf = Stashes.new({ Title = "Healer's shelf", At = touch.Position, Body = touch, Shared = { { "Bandage", "HomeBandages" } }, Takes = { "Bandage" } })
+		prompt(spots.Shelf, "Open", "Healer's shelf", 0, function(player)
+			Stashes.open(player, shelf)
+		end)
 	end
 	for _, player in inside do
 		if State.isAlive(player) then
@@ -74086,7 +75567,6 @@ function Home.dawn()
 	end
 	if State.get("HomeLevel") >= 3 and State.get("HomeStands") then
 		State.set("HomeBandages", math.min(State.get("HomeBandages") + Config.HomeBandages.Dawn, Config.HomeBandages.Most))
-		labelShelf()
 	end
 end
 
@@ -76696,6 +78176,430 @@ return Villagers
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df73</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX0E230D7702AA47EAA32649A76A1088A2">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- Everything that holds items: chests, crates, the stockpile, the larder, the bag of someone who fell.
+-- A stash is a Configuration in workspace.Stashes, and its attributes say what is inside. The clients
+-- only show it (StashMenu.client.luau) and ask. Every rule is here.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+
+local Stashes = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "Stashes"
+folder.Parent = workspace
+
+local bags = Instance.new("Folder") -- what somebody dropped, all in one bag
+bags.Name = "Bags"
+bags.Parent = workspace
+
+local REACH = 12
+local MOST = 5 -- how many things of a stash lie there to be seen
+
+local gear = {} -- everything that is worn or held, not carried
+for _, recipe in Config.Recipes do
+	if recipe.Kind == "Gear" then
+		gear[recipe.Id] = recipe
+	end
+end
+local AMMO = { Bolt = true, Shot = true }
+
+local known = {} -- Configuration -> stash
+
+-- PlayerSystem puts its giveGear here. It needs this module, so this one cannot ask for it
+Stashes.giveGear = nil
+
+-- What is inside --------------------------------------------------------------------
+
+function Stashes.count(stash, id)
+	if stash.Shared then
+		local key = stash.Shared[id]
+		return key and State.get(key) or 0
+	end
+	return stash.Config:GetAttribute("In_" .. id) or 0
+end
+
+local function set(stash, id, amount)
+	if stash.Shared then
+		State.set(stash.Shared[id], amount)
+	else
+		stash.Config:SetAttribute("In_" .. id, amount > 0 and amount or nil)
+	end
+end
+
+-- { id, amount }, the rare things first
+function Stashes.list(stash)
+	local list = {}
+	if stash.Shared then
+		for _, id in stash.Order do
+			if Stashes.count(stash, id) > 0 then
+				table.insert(list, { id, Stashes.count(stash, id) })
+			end
+		end
+		return list
+	end
+	for name, amount in stash.Config:GetAttributes() do
+		if name:sub(1, 3) == "In_" and amount > 0 then
+			table.insert(list, { name:sub(4), amount })
+		end
+	end
+	local function rank(id)
+		return (gear[id] and 0) or (Config.Items[id] and (Config.Items[id].Rare and 1 or 2)) or 3
+	end
+	table.sort(list, function(a, b)
+		local x, y = rank(a[1]), rank(b[1])
+		return x < y or x == y and a[1] < b[1]
+	end)
+	return list
+end
+
+function Stashes.isEmpty(stash)
+	return #Stashes.list(stash) == 0
+end
+
+-- The first few things are seen next to it
+local function show(stash)
+	if not stash.ShowAt then
+		return
+	end
+	stash.Config:ClearAllChildren()
+	local n = 0
+	for _, entry in Stashes.list(stash) do
+		for _ = 1, entry[2] do
+			if n >= MOST then
+				return
+			end
+			n += 1
+			local look = ItemLook.make(entry[1])
+			local angle = n * 2.4
+			look:PivotTo(stash.ShowAt * CFrame.new(math.cos(angle) * 0.5 * n ^ 0.7, 0, math.sin(angle) * 0.5 * n ^ 0.7) * CFrame.Angles(0, angle, 0))
+			look.Parent = stash.Config
+		end
+	end
+end
+
+local function changed(stash)
+	if stash.HideEmpty then
+		local empty = (stash.Seen or not stash.First) and Stashes.isEmpty(stash)
+		stash.Config:SetAttribute("Idle", empty) -- a click on it does nothing then
+		if stash.Prompt then
+			stash.Prompt.Enabled = not empty
+			stash.Prompt:SetAttribute("Idle", empty)
+		end
+	end
+	show(stash)
+	if stash.Changed then
+		stash.Changed(stash)
+	end
+end
+
+Stashes.refresh = changed
+
+function Stashes.add(stash, id, amount)
+	set(stash, id, Stashes.count(stash, id) + amount)
+	changed(stash)
+end
+
+-- Making one --------------------------------------------------------------------------
+
+--[[ info:
+	Title, At (Vector3), Body (what can be clicked), Prompt
+	Inside = { id = amount }, or Shared = { { id, name of an attribute in RunState } }
+	Takes = { ids that can be put in }
+	Whole: one click takes all of a kind
+	First(player, stash): before it is opened for the first time. Changed(stash): after every change
+	HideEmpty: no prompt while there is nothing inside. ShowAt: where a few of the things can be seen
+	Spill: what is left falls on the ground when the body goes ]]
+function Stashes.new(info)
+	local config = Instance.new("Configuration")
+	config.Name = info.Title
+	config:SetAttribute("Title", info.Title)
+	config:SetAttribute("At", info.At)
+	config:SetAttribute("Whole", info.Whole == true)
+	config:SetAttribute("Takes", table.concat(info.Takes or {}, ","))
+	local stash = table.clone(info)
+	stash.Config = config
+	stash.Accepts = {}
+	for _, id in info.Takes or {} do
+		stash.Accepts[id] = true
+	end
+	if info.Shared then
+		stash.Shared, stash.Order = {}, {}
+		local words = {}
+		for _, pair in info.Shared do
+			stash.Shared[pair[1]] = pair[2]
+			table.insert(stash.Order, pair[1])
+			table.insert(words, pair[1] .. "=" .. pair[2])
+		end
+		config:SetAttribute("Shared", table.concat(words, ","))
+	end
+	for id, amount in info.Inside or {} do
+		config:SetAttribute("In_" .. id, amount)
+	end
+	known[config] = stash
+	config.Parent = folder
+	if info.Body then
+		local link = Instance.new("ObjectValue") -- so that a click finds it
+		link.Name = "Stash"
+		link.Value = config
+		link.Parent = info.Body
+		info.Body.Destroying:Connect(function()
+			Stashes.remove(stash)
+		end)
+	end
+	changed(stash)
+	return stash
+end
+
+function Stashes.remove(stash)
+	if not known[stash.Config] then
+		return
+	end
+	known[stash.Config] = nil
+	if stash.Spill and State.isRunning() then
+		for _, entry in Stashes.list(stash) do
+			if Config.Items[entry[1]] then
+				Items.drop(entry[1], stash.At, math.min(entry[2], 12))
+			end
+		end
+	end
+	stash.Config:Destroy()
+end
+
+-- Hands -------------------------------------------------------------------------------
+
+local function near(player, stash)
+	local root = State.isAlive(player) and State.isRunning() and State.rootOf(player)
+	return root and State.flatDistance(root.Position, stash.At) <= (stash.Reach or REACH) + 3 and math.abs(root.Position.Y - stash.At.Y) < 24
+end
+
+function Stashes.open(player, stash)
+	if not near(player, stash) or stash.Prompt and not stash.Prompt.Enabled then
+		return
+	end
+	if stash.First and not stash.Seen then
+		stash.Seen = true
+		stash.First(player, stash)
+		changed(stash)
+	end
+	State.remotes.Stash:FireClient(player, stash.Config)
+end
+
+-- Returns how many the player got, and whether the bag is too small
+local function hand(player, id, amount)
+	if gear[id] then
+		if player:GetAttribute("Own_" .. id) then
+			State.notify("You have this already. Leave it for a friend", "info", player)
+			return 0, false
+		end
+		Stashes.giveGear(player, id)
+		State.notify("You took: " .. gear[id].Name, "good", player)
+		State.fx("levelUp", State.rootOf(player).Position)
+		return 1, false
+	elseif AMMO[id] then
+		player:SetAttribute("Kit_" .. id, (player:GetAttribute("Kit_" .. id) or 0) + amount)
+		return amount, false
+	end
+	local got = Items.give(player, id, amount)
+	return got, got < amount
+end
+
+local function take(player, stash, id, amount)
+	amount = math.min(amount, Stashes.count(stash, id))
+	if amount <= 0 then
+		return 0, false
+	end
+	local got, full = hand(player, id, amount)
+	if got > 0 then
+		set(stash, id, Stashes.count(stash, id) - got)
+	end
+	return got, full
+end
+
+local function took(player, stash, got, full)
+	if got > 0 then
+		State.fx("pickup", stash.At)
+		player:SetAttribute("Picks", (player:GetAttribute("Picks") or 0) + 1) -- the clients show the reach
+		changed(stash)
+	end
+	if full then
+		State.notify("Your bag is full", "danger", player)
+	end
+end
+
+local function put(player, stash, id, amount)
+	if not stash.Accepts[id] then
+		return 0
+	end
+	local moved = Items.take(player, id, amount)
+	if moved > 0 then
+		set(stash, id, Stashes.count(stash, id) + moved)
+	end
+	return moved
+end
+
+function Stashes.putAll(player, stash)
+	local total = 0
+	for _, id in Config.ItemOrder do
+		total += put(player, stash, id, math.huge)
+	end
+	if total > 0 then
+		State.notify("Stored " .. total .. (total == 1 and " item" or " items"), "good", player)
+		State.fx("pickup", stash.At)
+		changed(stash)
+	else
+		State.notify("Nothing to store", "info", player)
+	end
+end
+
+function Stashes.takeAll(player, stash)
+	local total, tight = 0, false
+	for _, entry in Stashes.list(stash) do
+		local got, full = take(player, stash, entry[1], entry[2])
+		total += got
+		tight = tight or full
+	end
+	took(player, stash, total, tight)
+end
+
+-- What a client asks for --------------------------------------------------------------
+
+Stashes.actions = {}
+
+local function asked(player, config)
+	local stash = typeof(config) == "Instance" and known[config]
+	return stash and near(player, stash) and stash or nil
+end
+
+-- One kind of item, and how many: a whole number that makes sense
+local function order(player, request)
+	if type(request) ~= "table" or type(request.Id) ~= "string" or type(request.Count) ~= "number" then
+		return nil
+	end
+	local count = request.Count
+	if count ~= count or count < 1 then
+		return nil
+	end
+	local stash = asked(player, request.Stash)
+	if not stash or stash.First and not stash.Seen then
+		return nil
+	end
+	return stash, math.floor(math.min(count, 999))
+end
+
+function Stashes.actions.StashOpen(player, config)
+	local stash = asked(player, config)
+	if stash then
+		Stashes.open(player, stash)
+	end
+end
+
+function Stashes.actions.StashTake(player, request)
+	local stash, count = order(player, request)
+	if stash then
+		took(player, stash, take(player, stash, request.Id, count))
+	end
+end
+
+function Stashes.actions.StashPut(player, request)
+	local stash, count = order(player, request)
+	if stash and Config.Items[request.Id] and put(player, stash, request.Id, count) > 0 then
+		State.fx("pickup", stash.At)
+		changed(stash)
+	end
+end
+
+function Stashes.actions.StashTakeAll(player, config)
+	local stash = asked(player, config)
+	if stash and (stash.Seen or not stash.First) then
+		Stashes.takeAll(player, stash)
+	end
+end
+
+function Stashes.actions.StashPutAll(player, config)
+	local stash = asked(player, config)
+	if stash and (stash.Seen or not stash.First) then
+		Stashes.putAll(player, stash)
+	end
+end
+
+-- The two prompts of a store: open it, and put everything in at once
+function Stashes.prompts(stash, parent, reach, storeText)
+	local function prompt(action, key, pad, hold, offset, callback)
+		local made = Instance.new("ProximityPrompt")
+		made.ActionText = action
+		made.ObjectText = stash.Title
+		made.HoldDuration = hold
+		made.MaxActivationDistance = reach
+		made.RequiresLineOfSight = false
+		made.KeyboardKeyCode = key
+		made.GamepadKeyCode = pad
+		made.UIOffset = Vector2.new(0, offset)
+		made.Triggered:Connect(function(player)
+			if near(player, stash) then
+				callback(player, stash)
+			end
+		end)
+		made.Parent = parent
+		return made
+	end
+	local open = prompt("Open", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0, 0, Stashes.open)
+	local store = storeText and prompt(storeText, Enum.KeyCode.T, Enum.KeyCode.ButtonY, 0.2, 76, Stashes.putAll)
+	return open, store
+end
+
+-- Everything somebody carried, in one bag on the ground
+function Stashes.dropBag(player, position, inside)
+	local at = Items.floorAt(position + Vector3.new(2.6, 0, 1.6))
+	local body = ItemLook.make("Bag")
+	body.Name = "Bag"
+	body.CanQuery = true
+	body:PivotTo(CFrame.new(at + Vector3.new(0, 0.75, 0)) * CFrame.Angles(0, math.random() * 6, 0))
+	body.Parent = bags
+	local stash
+	stash = Stashes.new({ Title = player.DisplayName .. "'s bag", At = at, Body = body, Inside = inside, Whole = true, Takes = Config.ItemOrder, Changed = function(this)
+		if Stashes.isEmpty(this) then
+			body:Destroy()
+		end
+	end })
+	local prompt = Stashes.prompts(stash, body, 9)
+	CollectionService:AddTag(prompt, "BuiltPrompt") -- a fallen friend comes first
+	return stash
+end
+
+-- For a new run. What stood in the keep is gone, and nothing of it falls out
+function Stashes.reset()
+	for config, stash in known do
+		if stash.Spill then
+			known[config] = nil
+			config:Destroy()
+		end
+	end
+	bags:ClearAllChildren()
+end
+
+return Stashes
+]]></ProtectedString>
+					<string name="ScriptGuid">{B79AF362-A5DE-482E-8ADF-56CF4BEDDC16}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Stashes</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d4000a31b3</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -76723,6 +78627,7 @@ WorldBuilder.ensure()
 
 local State = require(modules.State)
 local Items = require(modules.Items)
+local Stashes = require(modules.Stashes)
 local Resources = require(modules.Resources)
 local Beacon = require(modules.Beacon)
 local PlayerSystem = require(modules.PlayerSystem)
@@ -77053,6 +78958,7 @@ local function startRun()
 	PlayerSystem.newRun()
 	Rise.newRun()
 	Items.reset()
+	Stashes.reset()
 	Camp.reset()
 	Beacon.reset()
 	King.leave()

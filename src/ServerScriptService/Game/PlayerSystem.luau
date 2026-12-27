@@ -9,6 +9,8 @@ local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local Models = require(script.Parent.Models)
+local Stashes = require(script.Parent.Stashes)
+local Armour = require(ReplicatedStorage:WaitForChild("Armour"))
 
 local PlayerSystem = {}
 
@@ -126,17 +128,60 @@ local function wearShield(player, character)
 	model.Parent = character
 end
 
--- The crown or the helm on the head, and the boots
-local function wearHat(player, character)
+-- Which clothes of the avatar would poke through a piece of armour
+local T = Enum.AccessoryType
+local COVERS = {
+	Head = { [T.Hat] = true, [T.Hair] = true },
+	Chest = { [T.Jacket] = true, [T.Sweater] = true, [T.Shirt] = true, [T.TShirt] = true },
+	Legs = { [T.Pants] = true, [T.Shorts] = true, [T.DressSkirt] = true },
+	Feet = { [T.LeftShoe] = true, [T.RightShoe] = true },
+}
+
+-- The armour and the cloak. Built again only when something new is worn
+local function wearArmour(player, character)
+	local ids = {}
+	for _, slot in Armour.Slots do
+		local kind = Config.armourKind(player, slot)
+		if kind > 0 then
+			table.insert(ids, slot .. kind)
+		end
+		for _, own in character:GetChildren() do
+			local handle = COVERS[slot] and own:IsA("Accessory") and COVERS[slot][own.AccessoryType] and own:FindFirstChild("Handle")
+			if handle then
+				handle.Transparency = kind > 0 and 1 or 0
+			end
+		end
+	end
+	if player:GetAttribute("Own_Cloak") then
+		table.insert(ids, "Cloak")
+	end
+	local look = table.concat(ids, " ")
+	local worn = character:FindFirstChild("WornArmour")
+	if worn and worn:GetAttribute("Look") == look then
+		return
+	elseif worn then
+		worn:Destroy()
+	end
+	worn = Instance.new("Model")
+	worn.Name = "WornArmour"
+	worn:SetAttribute("Look", look)
+	for _, id in ids do
+		Armour.wear(character, id).Parent = worn
+	end
+	worn.Parent = character
+end
+
+-- The crown sits on the hair, or around the helm
+local function wearCrown(player, character)
 	local head = character:FindFirstChild("Head")
 	local crown = player:GetAttribute("Own_SunCrown")
+	local helm = Config.armourKind(player, "Head") > 0
 	local lift = head and head.Size.Y * 0.52 or 0 -- the crown sits on the hair
-	-- What would poke through it is not seen
 	for _, own in character:GetChildren() do
 		if own:IsA("Accessory") and (own.AccessoryType == Enum.AccessoryType.Hat or own.AccessoryType == Enum.AccessoryType.Hair) then
 			local handle = own:FindFirstChild("Handle")
 			if handle then
-				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or player:GetAttribute("Own_Helm") and not crown
+				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or helm
 				handle.Transparency = hide and 1 or 0
 				if head and not hide then
 					local top = head.CFrame:PointToObjectSpace(handle.Position).Y + handle.Size.Y / 2
@@ -145,13 +190,16 @@ local function wearHat(player, character)
 			end
 		end
 	end
-	if not head or not (crown or player:GetAttribute("Own_Helm")) then
+	if not head or not crown then
 		return
+	end
+	if helm then
+		lift = head.Size.Y * 0.42
 	end
 	local model = Instance.new("Model")
 	model.Name = "HeldHat"
-	local look = ItemLook.make(crown and "SunCrown" or "Helm")
-	local scale = head.Size.X / 1.2 * (crown and 1.1 or 1)
+	local look = ItemLook.make("SunCrown")
+	local scale = head.Size.X / 1.2 * (helm and 1.16 or 1.1)
 	local list = look:GetChildren()
 	table.insert(list, look)
 	local base = look.CFrame
@@ -162,7 +210,7 @@ local function wearHat(player, character)
 			local weld = Instance.new("Weld")
 			weld.Part0 = head
 			weld.Part1 = part
-			weld.C0 = CFrame.new(0, crown and lift or head.Size.Y * 0.24, 0) * (offset.Rotation + offset.Position * scale)
+			weld.C0 = CFrame.new(0, lift, 0) * (offset.Rotation + offset.Position * scale)
 			part.CFrame = head.CFrame * weld.C0
 			part.Anchored = false
 			part.Massless = true
@@ -170,13 +218,11 @@ local function wearHat(player, character)
 			part.Parent = model
 		end
 	end
-	if crown then
-		local glow = Instance.new("PointLight")
-		glow.Color = Color3.fromRGB(255, 214, 120)
-		glow.Range = Config.SunCrown.Radius + 6
-		glow.Brightness = 1.6
-		glow.Parent = look
-	end
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 214, 120)
+	glow.Range = Config.SunCrown.Radius + 6
+	glow.Brightness = 1.6
+	glow.Parent = look
 	model.Parent = character
 end
 
@@ -191,6 +237,7 @@ local function updateHeld(player)
 			old:Destroy()
 		end
 	end
+	wearArmour(player, character)
 	if player:GetAttribute("Status") == "Downed" then
 		return -- it lies on the ground. The clients show it
 	end
@@ -199,7 +246,7 @@ local function updateHeld(player)
 	end
 	holdWeapon(player, character)
 	wearShield(player, character)
-	wearHat(player, character)
+	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
@@ -236,12 +283,17 @@ local function updateHeld(player)
 	end
 end
 
+-- All that somebody carried lies there in one bag
 local function dropAll(player, position)
+	local inside = {}
 	for _, id in Config.ItemOrder do
 		local amount = Items.take(player, id, math.huge)
 		if amount > 0 then
-			Items.drop(id, position, amount)
+			inside[id] = amount
 		end
+	end
+	if next(inside) then
+		Stashes.dropBag(player, position, inside)
 	end
 end
 
@@ -468,11 +520,10 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		return -- the rooms of the house are far above the ground
 	end
 	if position then -- a blow. Armour does not help against hunger or the Gloom
-		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
-			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
-			or 1
-		if player:GetAttribute("Own_Helm") then
-			amount *= Config.HelmGuard
+		local guard, set = Config.armourOf(player)
+		amount *= 1 - guard
+		if set >= 2 then
+			push = (push or 20) * Config.Armour.Firm
 		end
 		if player:GetAttribute("Feasted") then
 			amount *= Config.FeastTable.Guard
@@ -552,8 +603,20 @@ function PlayerSystem.prepare(player)
 	Items.give(player, "Bandage", 1)
 end
 
+local before = {} -- what a better piece replaces
+for _, recipe in Config.Recipes do
+	before[recipe.Id] = recipe.After
+end
+
 function PlayerSystem.giveGear(player, id)
-	player:SetAttribute("Own_" .. id, true)
+	local owned = id
+	while owned do -- whoever finds a better one needs no worse one
+		player:SetAttribute("Own_" .. owned, true)
+		if owned == "Sword" then
+			player:SetAttribute("HasSword", true)
+		end
+		owned = before[owned]
+	end
 	if id == "Sword" then
 		player:SetAttribute("HasSword", true)
 		player:SetAttribute("Equipped", "Sword")
@@ -772,6 +835,7 @@ local function stepCold(player, root, dt)
 		if change > 0 then
 			change *= player:GetAttribute("LanternOn") and settings.Lantern or 1
 			change *= player:GetAttribute("Own_Cloak") and settings.Cloak or 1
+			change *= select(2, Config.armourOf(player)) >= 1 and Config.Armour.Warm or 1
 			if nearSpirit(root.Position) then
 				change = -1
 			elseif roof then
@@ -800,7 +864,7 @@ local function stepStamina(player, root, dt)
 	local stamina = player:GetAttribute("Stamina") or 100
 	local velocity = root.AssemblyLinearVelocity
 	local sprinting = player:GetAttribute("Sprinting") and Vector2.new(velocity.X, velocity.Z).Magnitude > 4
-	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (player:GetAttribute("Own_Boots") and Config.BootsDrain or 1) or Config.Sprint.Gain) * dt, 0, 100)
+	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (Config.Armour.Run[Config.armourKind(player, "Feet")] or 1) or Config.Sprint.Gain) * dt, 0, 100)
 	if after ~= stamina then
 		player:SetAttribute("Stamina", after)
 	end
@@ -812,6 +876,7 @@ local function stepStamina(player, root, dt)
 end
 
 PlayerSystem.actions = actions
+Stashes.giveGear = PlayerSystem.giveGear
 PlayerSystem.updateHeld = updateHeld
 PlayerSystem.gesture = gesture
 
@@ -829,6 +894,9 @@ function PlayerSystem.step(dt)
 				PlayerSystem.damage(player, P.StarveDamage * dt)
 			elseif hunger > P.RegenHunger and player:GetAttribute("Health") < P.MaxHealth then
 				PlayerSystem.heal(player, P.RegenPerSecond * dt)
+			end
+			if player:GetAttribute("Health") < P.MaxHealth and player:GetAttribute("Health") > 0 and select(2, Config.armourOf(player)) >= 3 then
+				PlayerSystem.heal(player, Config.Armour.Mend * dt)
 			end
 			stepCold(player, root, dt)
 

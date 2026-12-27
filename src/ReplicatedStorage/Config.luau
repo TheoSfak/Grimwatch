@@ -194,8 +194,22 @@ Config.Recipes = {
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
 	{ Id = "Pickaxe", Level = 2, Kind = "Gear", Name = "Copper Pickaxe", Info = "Breaks rocks twice as fast, and 1 more ore from each", Cost = { Log = 3, CopperBar = 2 } },
-	{ Id = "Helm", Level = 3, Kind = "Gear", Name = "Iron Helm", Info = "Take 10% less damage, with any armour", Cost = { IronBar = 3, Pelt = 1 } },
-	{ Id = "Boots", Level = 3, Kind = "Gear", Name = "Ranger Boots", Info = "Run almost twice as long", Cost = { CopperBar = 2, Pelt = 3 } },
+	-- Armour. Everybody can see it on you
+	{ Id = "Head1", Level = 2, Kind = "Gear", Name = "Leather Cap", Info = "Blows hurt 3% less", Cost = { Pelt = 2 } },
+	{ Id = "Chest1", Level = 2, Kind = "Gear", Name = "Leather Jerkin", Info = "Blows hurt 9% less. All 5 leather pieces keep you warm", Cost = { Pelt = 5, Iron = 1 } },
+	{ Id = "Legs1", Level = 2, Kind = "Gear", Name = "Leather Trousers", Info = "Blows hurt 4% less", Cost = { Pelt = 3 } },
+	{ Id = "Hands1", Level = 2, Kind = "Gear", Name = "Leather Gloves", Info = "Blows hurt 2% less, and you hit 4% harder", Cost = { Pelt = 1, Iron = 1 } },
+	{ Id = "Feet1", Level = 2, Kind = "Gear", Name = "Leather Boots", Info = "Blows hurt 2% less, and you run longer", Cost = { Pelt = 2 } },
+	{ Id = "Head2", Level = 3, Kind = "Gear", After = "Head1", Name = "Iron Helm", Info = "Blows hurt 6% less", Cost = { IronBar = 2, Pelt = 1 } },
+	{ Id = "Hands2", Level = 3, Kind = "Gear", After = "Hands1", Name = "Iron Gauntlets", Info = "Blows hurt 3% less, and you hit 8% harder", Cost = { IronBar = 2 } },
+	{ Id = "Feet2", Level = 3, Kind = "Gear", After = "Feet1", Name = "Iron Boots", Info = "Blows hurt 4% less, and you run much longer", Cost = { IronBar = 2, Pelt = 1 } },
+	{ Id = "Chest2", Level = 4, Kind = "Gear", After = "Chest1", Name = "Iron Breastplate", Info = "Blows hurt 15% less. In full iron nothing throws you back", Cost = { IronBar = 5, Pelt = 2 } },
+	{ Id = "Legs2", Level = 4, Kind = "Gear", After = "Legs1", Name = "Iron Leg Plates", Info = "Blows hurt 7% less", Cost = { IronBar = 3, Pelt = 1 } },
+	{ Id = "Head3", Level = 5, Kind = "Gear", After = "Head2", Name = "Sunguard Helm", Info = "Blows hurt 8% less", Cost = { IronBar = 2, GoldBar = 1, Sigil = 1 } },
+	{ Id = "Chest3", Level = 5, Kind = "Gear", After = "Chest2", Name = "Sunguard Plate", Info = "Blows hurt 22% less. In full sunguard your wounds close", Cost = { IronBar = 5, GoldBar = 2, Sigil = 1 } },
+	{ Id = "Legs3", Level = 5, Kind = "Gear", After = "Legs2", Name = "Sunguard Leg Plates", Info = "Blows hurt 10% less", Cost = { IronBar = 3, GoldBar = 1 } },
+	{ Id = "Hands3", Level = 5, Kind = "Gear", After = "Hands2", Name = "Sunguard Gauntlets", Info = "Blows hurt 5% less, and you hit 15% harder", Cost = { IronBar = 2, GoldBar = 1 } },
+	{ Id = "Feet3", Level = 5, Kind = "Gear", After = "Feet2", Name = "Sunguard Boots", Info = "Blows hurt 5% less, and you run twice as long", Cost = { IronBar = 2, GoldBar = 1 } },
 	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
 	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
 	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
@@ -207,7 +221,6 @@ Config.Recipes = {
 	{ Id = "Handgonne", Level = 3, Kind = "Gear", Name = "Handgonne", Info = "A loud iron tube that kicks. Needs shot", Cost = { Log = 6, Iron = 12, Powder = 2 } },
 	{ Id = "Shot", Level = 3, Kind = "Kit", Gives = 5, Name = "5 Shot", Info = "For every powder gun", Cost = { Iron = 1, Powder = 1 } },
 	{ Id = "Satchel3", Level = 3, Kind = "Gear", After = "Satchel2", Name = "Grand Satchel", Info = "22 slots in your bag", Cost = { Pelt = 7, Iron = 9 } },
-	{ Id = "Armor", Level = 3, Kind = "Gear", Name = "Leather Armour", Info = "Take 25% less damage", Cost = { Pelt = 8, Iron = 4 } },
 	{ Id = "BedGood", Level = 3, Kind = "Place", Max = 1, Name = "Good Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 25, Iron = 10 } },
 	{ Id = "StrongWall", Level = 3, Kind = "Place", Max = 60, Name = "Stone Wall", Info = "Three times as strong as a palisade", Cost = { Log = 10, Iron = 4 } },
 	{ Id = "ArcherTower", Level = 3, Kind = "Place", Max = 4, Name = "Archer Tower", Info = "An archer shoots at what attacks. Can be upgraded", Cost = { Log = 20, Iron = 8, Pelt = 2 } },
@@ -233,7 +246,6 @@ Config.Recipes = {
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
 
-	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { IronBar = 11, Pelt = 8, Sigil = 2 } },
 	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { IronBar = 9, GoldBar = 2, Coal = 15, Sigil = 4 } },
 	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { IronBar = 10, GoldBar = 2, Sigil = 5 } },
 	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, IronBar = 9, CopperBar = 2, Powder = 6, Sigil = 2 } },
@@ -243,11 +255,44 @@ Config.Recipes = {
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
-Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
+-- Armour by place: 1 leather, 2 iron, 3 sunguard
+Config.Armour = {
+	Slots = { "Head", "Chest", "Legs", "Hands", "Feet" },
+	Guard = { Head = { 0.03, 0.06, 0.08 }, Chest = { 0.09, 0.15, 0.22 }, Legs = { 0.04, 0.07, 0.1 }, Hands = { 0.02, 0.03, 0.05 }, Feet = { 0.02, 0.04, 0.05 } }, -- share of a blow that it stops. They add up
+	Swing = { 1.04, 1.08, 1.15 }, -- how much harder you hit with gloves
+	Run = { 0.8, 0.65, 0.5 }, -- share of the stamina that running costs with boots
+	-- All five pieces of one kind, or better
+	Warm = 0.7, -- leather: how fast the cold comes
+	Firm = 0.25, -- iron: how far a blow throws you
+	Mend = 0.5, -- sunguard: health per second
+	-- What lies in a chest of a house, by how good the house is: how often, and which kind
+	Found = { { 0.25, 1 }, { 0.35, 1 }, { 0.25, 2 }, { 0.3, 2 }, { 0.25, 3 } },
+}
 Config.TurnipsPerPlot = 2
 Config.MeatPerSnare = 1
 Config.MineYield = { Iron = 6, Copper = 2, Coal = 4 }
-Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
+Config.Kiln = { Logs = 2, Seconds = 3 } -- logs for one coal, and how long they burn
+
+-- Which kind of armour somebody wears there. 0: none
+function Config.armourKind(player, slot)
+	for kind = 3, 1, -1 do
+		if player:GetAttribute("Own_" .. slot .. kind) then
+			return kind
+		end
+	end
+	return 0
+end
+
+-- How much of a blow all of it stops, and the kind that all five places reach
+function Config.armourOf(player)
+	local guard, set = 0, 3
+	for _, slot in Config.Armour.Slots do
+		local kind = Config.armourKind(player, slot)
+		guard += Config.Armour.Guard[slot][kind] or 0
+		set = math.min(set, kind)
+	end
+	return guard, set
+end
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
@@ -273,8 +318,6 @@ Config.Repair = {
 	StormRod = { Log = 2 },
 }
 -- What the machines from the smithy do
-Config.HelmGuard = 0.9 -- share of the damage that gets through
-Config.BootsDrain = 0.55 -- share of the stamina that running costs
 Config.MasterMend = 26 -- how far the Master Hammer mends
 Config.WarHorn = { Reach = 60, Seconds = 12, Scare = 6, Rest = 45 }
 Config.StormRod = { Damage = 26, Every = 6, Reach = 30, Most = 3, Hold = 0.8 }

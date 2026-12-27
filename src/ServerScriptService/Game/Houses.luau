@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
+local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
@@ -93,25 +94,40 @@ local function pick(weights)
 	return next(weights)
 end
 
-local function spill(player, kind, tier, at)
+-- Somebody can still use it
+local function wanted(id)
+	for _, player in Players:GetPlayers() do
+		if not player:GetAttribute("Own_" .. id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- What lies in it
+local function fill(stash, kind, tier)
 	for _ = 1, rng:NextInteger(ROLLS[kind] - 1, ROLLS[kind]) do
-		Items.drop(pick(COMMON[tier]), at, 1)
+		Stashes.add(stash, pick(COMMON[tier]), 1)
 	end
 	if kind ~= "Chest" then
 		if tier > 1 and rng:NextNumber() < 0.15 then
-			player:SetAttribute("Kit_Bolt", (player:GetAttribute("Kit_Bolt") or 0) + 4)
-			State.notify("You found 4 bolts", "good", player)
+			Stashes.add(stash, "Bolt", 4)
 		end
 		return
 	end
 	for id, amount in CHEST[tier] do
-		Items.drop(id, at, amount)
+		Stashes.add(stash, id, amount)
 	end
 	local gun = GUN[tier]
-	if gun and rng:NextNumber() < gun[2] and not player:GetAttribute("Own_" .. gun[1]) then
-		PlayerSystem.giveGear(player, gun[1])
-		State.notify("You found a " .. Config.Guns[gun[1]].Name .. "!", "good")
-		State.fx("levelUp", at)
+	if gun and rng:NextNumber() < gun[2] and wanted(gun[1]) then
+		Stashes.add(stash, gun[1], 1)
+	end
+	local found = Config.Armour.Found[tier]
+	if rng:NextNumber() < found[1] then
+		local id = Config.Armour.Slots[rng:NextInteger(1, #Config.Armour.Slots)] .. found[2]
+		if wanted(id) then
+			Stashes.add(stash, id, 1)
+		end
 	end
 end
 
@@ -188,21 +204,25 @@ local function addContainer(house, parent, kind, base, tier, rigged)
 	local body = model.PrimaryPart
 	local label = kind == "Chest" and (rigged and "Chest (it smells odd)" or "Chest") or kind
 	local disarm
-	local open = addPrompt(body, kind == "Chest" and "Open" or "Search", label, kind == "Chest" and 0.9 or 0.5, 8, function(player, prompt)
-		prompt:Destroy()
+	local open, stash
+	open = addPrompt(body, kind == "Chest" and "Open" or "Search", label, kind == "Chest" and 0.9 or 0.5, 8, function(player)
+		Stashes.open(player, stash)
+	end)
+	stash = Stashes.new({ Title = kind, At = body.Position, Body = model, Prompt = open, Whole = true, HideEmpty = true, First = function()
 		if disarm then
 			disarm:Destroy()
 		end
+		open.ActionText, open.ObjectText, open.HoldDuration = "Open", kind, 0
 		model:SetAttribute("Searched", true)
 		house.Searched = house.Searched or State.get("Night")
 		openLid(model)
 		State.fx(kind == "Chest" and "chest" or "search", body.Position)
-		spill(player, kind, tier, (base * CFrame.new(0, 2, -2.6)).Position)
+		fill(stash, kind, tier)
 		if rigged then
 			rigged = false
 			task.spawn(dust, body.Position)
 		end
-	end)
+	end })
 	if rigged then
 		-- The sign: a thin green breath from under the lid
 		local leak = Instance.new("ParticleEmitter")

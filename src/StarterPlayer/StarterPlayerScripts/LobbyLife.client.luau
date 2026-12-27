@@ -149,11 +149,11 @@ local DANCER_LINES = {
 
 local MUSIC_LINES = {
 	{ role = "Lute", text = "Keep the beat steady, friends!" },
-	{ role = "Drum", text = "Boom! Boom! Can you hear me?" },
-	{ role = "Flute", text = "We can hear you from the woods!" },
+	{ role = "Lute", text = "Any wishes? I know three songs!" },
+	{ role = "Lute", text = "They can hear me from the woods!" },
 	{ role = "Lute", text = "My strings are singing tonight!" },
-	{ role = "Flute", text = "Wait, did I play a squeak?" },
-	{ role = "Drum", text = "Play louder, nobody will know!" },
+	{ role = "Lute", text = "Wait, was that a wrong note?" },
+	{ role = "Lute", text = "Louder, then nobody will notice!" },
 }
 
 local WOOER_OFFERS = {

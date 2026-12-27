@@ -100,12 +100,50 @@ local function mouseOverButton()
 	end
 	local position = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 	for _, object in playerGui:GetGuiObjectsAtPosition(position.X, position.Y) do
-		if object:IsA("GuiButton") or object:IsA("ScrollingFrame") then
+		if object:IsA("GuiButton") or object:IsA("ScrollingFrame") or object:FindFirstAncestor("StashGui") then
 			return true
 		end
 	end
 	return false
 end
+
+-- A click or a tap on a chest opens it. Not in a fight, and not from far away
+local function touchStash(ray)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or player:GetAttribute("Status") ~= "Alive" or player:GetAttribute("Building") or player:GetAttribute("Mount") then
+		return false
+	end
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 200, aimParams)
+	local object = hit and hit.Instance
+	while object and object ~= workspace do
+		local link = object:FindFirstChild("Stash")
+		local stash = link and link:IsA("ObjectValue") and link.Value
+		if stash then
+			local way = (stash:GetAttribute("At") - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 12 or stash:GetAttribute("Idle") then
+				return false
+			end
+			for _, model in workspace.Enemies:GetChildren() do
+				local body = model:GetAttribute("Kind") == "Enemy" and model.PrimaryPart
+				if body and (body.Position - root.Position).Magnitude < 14 then
+					return false
+				end
+			end
+			action:FireServer("StashOpen", stash)
+			return true
+		end
+		object = object.Parent
+	end
+	return false
+end
+
+UserInputService.TouchTapInWorld:Connect(function(position, taken)
+	if not taken then
+		touchStash(workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y))
+	end
+end)
 
 local context = Instance.new("InputContext")
 context.Name = "GrimwatchPlay"
@@ -131,9 +169,15 @@ end
 
 local K = Enum.KeyCode
 bind("Swing", { K.MouseLeftButton, K.ButtonR2 }, function()
-	if not mouseOverButton() and not player:GetAttribute("Building") then
-		swing()
+	if mouseOverButton() or player:GetAttribute("Building") then
+		return
+	elseif UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation()
+		if touchStash(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)) then
+			return
+		end
 	end
+	swing()
 end)
 bind("Axe", { K.One, K.DPadLeft }, send("Equip", "Axe"))
 bind("Sword", { K.Two }, send("Equip", "Sword"))
@@ -229,11 +273,12 @@ local function sortPrompts()
 	for _, station in STATIONS do
 		local place = world:FindFirstChild(station.Place)
 		local part = place and place:FindFirstChild(station.Part)
-		local prompt = part and part:FindFirstChildOfClass("ProximityPrompt")
-		if prompt then
-			enable(prompt, not friendDown)
-			if near(prompt) and (full or carriesAny(station.Uses)) then
-				lootWaits = true
+		for _, prompt in part and part:GetChildren() or {} do
+			if prompt:IsA("ProximityPrompt") then
+				enable(prompt, not friendDown)
+				if near(prompt) and (full or carriesAny(station.Uses)) then
+					lootWaits = true
+				end
 			end
 		end
 	end

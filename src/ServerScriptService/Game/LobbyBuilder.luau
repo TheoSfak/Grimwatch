@@ -456,12 +456,6 @@ local function buildVillage(parent)
 		end
 	end
 
-	-- Stumps for the storyteller and the children
-	for index, at in { spot(106, 25), spot(97, 19), spot(106, 19), spot(115, 19) } do
-		local tall, wide = index == 1 and 1.95 or 1.35, index == 1 and 2.4 or 1.8
-		block(parent, "Stump", Vector3.new(tall, wide, wide), at * CFrame.new(0, tall / 2, index == 1 and 0.2 or 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood).Shape = Enum.PartType.Cylinder
-	end
-
 	Models.place(parent, "Cauldron", spot(128, 43), 1)
 	Models.flame(parent, "StewFire", spot(128, 43) * CFrame.new(0, 0.6, 0), 14, 1)
 end
@@ -477,42 +471,22 @@ local function peopleOf()
 	end
 	local floor = spot(DANCE, 40)
 	local centre = floor.Position
-	for pair = 1, 3 do
-		local middle = floor * CFrame.Angles(0, pair * math.pi * 2 / 3, 0) * CFrame.new(0, 0.55, -5.4)
-		for slot = 1, 2 do
-			local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
-			add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = pair, Slot = slot, Look = { Dress = slot == 2, Long = pair == 2, Bun = pair ~= 2, Hat = slot == 1 and pair ~= 2 and "cap" or nil }, Extra = { Centre = centre } })
-		end
+	for slot = 1, 2 do
+		local middle = floor * CFrame.new(0, 0.55, 0)
+		local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
+		add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = 1, Slot = slot, Look = { Dress = slot == 2, Long = slot == 2, Hat = slot == 1 and "cap" or nil }, Extra = { Centre = centre } })
 	end
-	for slot, role in { "Lute", "Drum", "Flute" } do
-		add(role, spot(DANCE, 53) * CFrame.new((slot - 2) * 4, 1.2, 0), { Group = 1, Slot = slot, Look = { Hat = slot ~= 2 and "cap" or nil, Beard = slot == 2, Dress = slot == 3, Long = slot == 3 } })
-	end
-	for group, at in { spot(141, 34), spot(-105, 43) } do
-		add("Wooer", at * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = group, Slot = 1, Look = { Hat = group == 1 and "cap" or nil } })
-		add("Maiden", at * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = group, Slot = 2, Look = { Dress = true, Long = group == 1, Bun = group == 2 } })
-	end
-	add("Storyteller", spot(106, 25) * CFrame.Angles(0, 0, 0), { Group = 1, Slot = 1, Look = { Beard = true, Hair = Color3.fromRGB(206, 204, 200), Cloth = Color3.fromRGB(96, 84, 124) } })
-	for slot = 1, 3 do
-		local at = spot(88 + slot * 9, 19)
-		add("Listener", CFrame.lookAt(at.Position, spot(106, 25).Position), { Group = 1, Slot = slot + 1, Scale = 0.7, Look = { Dress = false, Long = slot == 2, Bun = slot == 3 } })
-	end
+	add("Lute", spot(DANCE, 53) * CFrame.new(0, 1.2, 0), { Group = 1, Slot = 1, Look = { Hat = "cap" } })
+	local couple = spot(141, 34)
+	add("Wooer", couple * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = 1, Slot = 1, Look = { Hat = "cap" } })
+	add("Maiden", couple * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = 1, Slot = 2, Look = { Dress = true, Bun = true } })
 	add("Merchant", spot(-113, 54), { Look = { Beard = true, Hat = "cap" } })
-	add("Merchant", spot(-131, 54), { Group = 2, Look = { Dress = true, Bun = true } })
-	local pot = spot(128, 47.5)
-	add("Cook", pot, { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
+	add("Cook", spot(128, 47.5), { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
 	for side = -1, 1, 2 do
 		local at = Vector3.new(side * 8.5, GROUND, 38)
 		add("Guard", CFrame.lookAt(at, Vector3.new(0, GROUND, 52)), { Group = side, Look = { Hat = "helm", Cloth = Color3.fromRGB(70, 82, 110), Beard = side == 1 } })
 	end
-	local yard = spot(150, 42).Position
-	for slot = 1, 2 do
-		local at = yard + Vector3.new(0, 0, -6)
-		add("Runner", CFrame.new(at), { Group = 1, Slot = slot, Scale = 0.68, Look = { Long = slot == 2 }, Extra = { Centre = yard, Radius = 6 } })
-	end
-	for index, walk in { { 33, 44, 130 }, { 34, -150, -100 } } do
-		add("Stroller", spot(walk[2], walk[1]), { Group = index, Slot = index, Look = { Dress = index == 1, Bun = index == 1, Hat = index == 2 and "straw" or nil, Beard = index == 2 }, Extra = { Centre = around, Radius = walk[1], From = walk[2], To = walk[3] } })
-	end
-	add("Lamplighter", spot(-80, 26), { Look = { Hat = "straw" }, Extra = { Centre = around, Radius = 26, Stops = "-80,-40,0,40,80" } })
+	add("Stroller", spot(44, 33), { Look = { Dress = true, Bun = true }, Extra = { Centre = around, Radius = 33, From = 44, To = 130 } })
 	return list
 end
 

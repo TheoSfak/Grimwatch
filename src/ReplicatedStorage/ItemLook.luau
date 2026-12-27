@@ -5,6 +5,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Armour = require(script.Parent:WaitForChild("Armour"))
+
 local ItemLook = {}
 
 local WOOD = Color3.fromRGB(96, 62, 38)
@@ -281,24 +283,14 @@ function BLOCKS.Cloak()
 	}
 end
 
-local function armour(chest, trim, material)
-	return function()
-		local list = {
-			part(Block, Vector3.new(1.5, 1.3, 0.9), at(0, 0.3, 0), chest, material),
-			part(Block, Vector3.new(1.2, 0.7, 0.8), at(0, -0.6, 0), chest, material),
-			part(Block, Vector3.new(1.4, 0.24, 0.94), at(0, -0.34, 0), trim, M.Metal),
-			part(Block, Vector3.new(0.16, 1.2, 0.1), at(0, 0.32, 0.46), trim, M.Metal),
-		}
-		for _, side in { -1, 1 } do
-			table.insert(list, part(Ball, Vector3.new(0.9, 0.9, 0.9), at(0.95 * side, 0.75, 0), chest, material))
-			table.insert(list, part(Block, Vector3.new(0.5, 0.16, 0.96), at(0.95 * side, 0.56, 0), trim, M.Metal))
-			table.insert(list, part(Block, Vector3.new(0.56, 0.7, 0.84), at(0.36 * side, -1.1, 0) * tilt(0, 0, 8 * side), chest, material))
+-- Armour is drawn where it is worn (Armour.luau)
+for _, slot in Armour.Slots do
+	for kind = 1, 3 do
+		BLOCKS[slot .. kind] = function()
+			return Armour.parts(slot .. kind)
 		end
-		return list
 	end
 end
-BLOCKS.Armor = armour(Color3.fromRGB(134, 86, 50), Color3.fromRGB(74, 46, 32), M.Leather)
-BLOCKS.Armor2 = armour(Color3.fromRGB(168, 176, 190), BRASS, M.Metal)
 
 -- The lantern in a golden ring
 function BLOCKS.Lantern2()
@@ -417,34 +409,6 @@ function BLOCKS.Pickaxe()
 		part(Block, Vector3.new(0.6, 0.2, 0.22), at(1.3, 0.54, 0) * tilt(0, 0, -30), copper, M.Metal),
 		part(Block, Vector3.new(0.6, 0.2, 0.22), at(-1.3, 0.54, 0) * tilt(0, 0, 30), copper, M.Metal),
 	}
-end
-
--- Open below, so that it fits on a head. It looks to -Z
-function BLOCKS.Helm()
-	local steel = Color3.fromRGB(150, 158, 172)
-	local list = {
-		part(Ball, Vector3.new(1.5, 1.5, 1.5), at(0, 0.12, 0.03), steel, M.Metal),
-		post(0.2, 1.6, at(0, 0.06, 0.02), BRASS, M.Metal),
-		part(Block, Vector3.new(0.18, 0.75, 0.14), at(0, -0.12, -0.72), BRASS, M.Metal),
-		part(Block, Vector3.new(0.14, 0.24, 1.3), at(0, 0.84, 0.05), Color3.fromRGB(168, 44, 42), M.Fabric),
-	}
-	for _, side in { -1, 1 } do
-		table.insert(list, part(Block, Vector3.new(0.12, 0.7, 0.6), at(0.72 * side, -0.35, -0.02), steel, M.Metal))
-	end
-	return list
-end
-
-function BLOCKS.Boots()
-	local list = {}
-	for _, side in { -1, 1 } do
-		local x = 0.5 * side
-		table.insert(list, part(Block, Vector3.new(0.62, 1.2, 0.7), at(x, 0.2, 0.1), Color3.fromRGB(122, 78, 46), M.Leather))
-		table.insert(list, part(Block, Vector3.new(0.64, 0.46, 1.2), at(x, -0.5, -0.16), Color3.fromRGB(104, 64, 38), M.Leather))
-		table.insert(list, part(Block, Vector3.new(0.7, 0.16, 1.26), at(x, -0.78, -0.16), Color3.fromRGB(222, 122, 70), M.Metal))
-		table.insert(list, part(Block, Vector3.new(0.72, 0.24, 0.8), at(x, 0.78, 0.1), Color3.fromRGB(190, 164, 134), M.Fabric))
-		table.insert(list, part(Block, Vector3.new(0.68, 0.14, 0.76), at(x, 0.1, 0.1), Color3.fromRGB(222, 122, 70), M.Metal))
-	end
-	return list
 end
 
 function BLOCKS.Hammer2()

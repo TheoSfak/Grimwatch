@@ -38,9 +38,11 @@ local isOpen = false
 local isSmallScreen = false
 local isTouch = UserInputService.TouchEnabled
 local selectedSlot: number? = nil
+local selectedArmour: string? = nil
 local lastClickSlot: number? = nil
 local lastClickTime = 0
 local refreshQueued = false
+local refresh: () -> ()
 local hasInitialized = false
 
 local prevCounts: { [string]: number } = {}
@@ -150,7 +152,7 @@ header.BackgroundTransparency = 1
 header.Parent = panel
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(0.45, 0, 1, 0)
+titleLabel.Size = UDim2.new(0, 40, 1, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Font = FONT_HEAD
 titleLabel.Text = "Bag"
@@ -163,7 +165,7 @@ titleLabel.Parent = header
 local countLabel = Instance.new("TextLabel")
 countLabel.AnchorPoint = Vector2.new(1, 0.5)
 countLabel.Position = UDim2.new(1, if isTouch then -50 else -38, 0.5, 0)
-countLabel.Size = UDim2.new(0.35, 0, 1, 0)
+countLabel.Size = UDim2.new(0, 58, 1, 0)
 countLabel.BackgroundTransparency = 1
 countLabel.Font = FONT_BODY
 countLabel.Text = "0 / 8"
@@ -187,6 +189,21 @@ closeBtn.AutoButtonColor = true
 closeBtn.Parent = header
 addCorner(closeBtn, 6)
 addStroke(closeBtn, C.border, 1)
+
+-- What you wear, from head to feet
+local armourRow = Instance.new("Frame")
+armourRow.Name = "Armour"
+armourRow.Position = UDim2.fromOffset(44, 0)
+armourRow.Size = UDim2.new(1, if isTouch then -154 else -142, 1, 0)
+armourRow.BackgroundTransparency = 1
+armourRow.Parent = header
+local armourLayout = Instance.new("UIListLayout")
+armourLayout.FillDirection = Enum.FillDirection.Horizontal
+armourLayout.SortOrder = Enum.SortOrder.LayoutOrder
+armourLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+armourLayout.Padding = UDim.new(0, 4)
+armourLayout.Parent = armourRow
+local armourCards: { [string]: { btn: TextButton, stroke: UIStroke, kind: number, vp: ViewportFrame? } } = {}
 
 -- Belt row: weapons + ammo
 local beltFrame = Instance.new("Frame")
@@ -366,8 +383,30 @@ local function attachHover(target: GuiObject, getTitle: () -> string?)
 	end)
 end
 
+local NO_ARMOUR = { Head = "No helmet", Chest = "No armour", Legs = "No leg armour", Hands = "No gloves", Feet = "No boots" }
+
 local function updateDetail()
 	local id = if selectedSlot then currentItems[selectedSlot] else nil
+	detailContent.Size = UDim2.fromScale(1, 1)
+	if selectedArmour then
+		local slot = selectedArmour
+		local kind = Config.armourKind(player, slot)
+		local name, info = getItemMeta(slot .. kind)
+		detailName.Text = if kind > 0 then name else NO_ARMOUR[slot] .. " yet"
+		detailInfo.Size = UDim2.new(1, 0, 1, -22)
+		detailInfo.Text = if kind > 0 then info else "Make some at the craft table, or look in chests"
+		local all = math.floor(Config.armourOf(player) * 100 + 0.5)
+		if Screen.phone(gui) then
+			detailName.Text ..= string.format("   (all you wear: %d%% less)", all)
+		else
+			detailInfo.Text ..= string.format("\nAll you wear: blows hurt %d%% less", all)
+		end
+		eatBtn.Visible, useBtn.Visible, dropBtn.Visible = false, false, false
+		emptyDetail.Visible = false
+		detailContent.Visible = true
+		return
+	end
+	detailInfo.Size = UDim2.new(1, 0, 0, 32)
 	if not id then
 		selectedSlot = nil
 		emptyDetail.Visible = true
@@ -435,6 +474,7 @@ local function getOrCreateSlot(index: number)
 
 	btn.Activated:Connect(function()
 		local id = currentItems[index]
+		selectedArmour = nil
 		if not id then
 			selectedSlot = nil
 			updateDetail()
@@ -474,6 +514,47 @@ local function getOrCreateSlot(index: number)
 	end)
 
 	return rec
+end
+
+local function syncArmour()
+	for order, slot in Config.Armour.Slots do
+		local card = armourCards[slot]
+		if not card then
+			local btn = Instance.new("TextButton")
+			btn.Name = slot
+			btn.LayoutOrder = order
+			btn.Text = ""
+			btn.AutoButtonColor = false
+			btn.Parent = armourRow
+			addCorner(btn, 6)
+			card = { btn = btn, stroke = addStroke(btn, C.border, 1), kind = -1, vp = nil }
+			armourCards[slot] = card
+			attachHover(btn, function()
+				local kind = Config.armourKind(player, slot)
+				local name = getItemMeta(slot .. kind)
+				return if kind > 0 then name else NO_ARMOUR[slot]
+			end)
+			btn.Activated:Connect(function()
+				selectedArmour = if selectedArmour == slot then nil else slot
+				selectedSlot = nil
+				refresh()
+			end)
+		end
+		local size = if isTouch then 34 else 30
+		card.btn.Size = UDim2.fromOffset(size, size)
+		local kind = Config.armourKind(player, slot)
+		if card.kind ~= kind then
+			card.kind = kind
+			if card.vp then
+				card.vp:Destroy()
+			end
+			card.vp = makeViewport(card.btn, slot .. math.max(kind, 1))
+			card.vp.ImageTransparency = if kind > 0 then 0 else 0.82 -- a shadow of what could be there
+			card.btn.BackgroundColor3 = if kind > 0 then C.alt else C.empty
+		end
+		card.stroke.Color = if selectedArmour == slot then C.ember elseif kind == 3 then C.gold else C.border
+		card.stroke.Thickness = if selectedArmour == slot then 2 else 1
+	end
 end
 
 local function syncBelt()
@@ -625,8 +706,9 @@ local function updateLayout()
 	detailFrame.Size = UDim2.new(1, 0, 0, if phone then 52 elseif isTouch then 116 else 104)
 	detailPad.PaddingTop = UDim.new(0, if phone then 4 else 8)
 	detailPad.PaddingBottom = UDim.new(0, if phone then 4 else 8)
-	detailInfo.Visible = not phone
-	detailName.Size = if phone then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, 22)
+	detailInfo.Visible = not phone or selectedArmour ~= nil
+	detailName.Size = if phone and not selectedArmour then UDim2.new(1, -170, 1, 0) else UDim2.new(1, 0, 0, if phone then 16 else 22)
+	detailInfo.Position = UDim2.fromOffset(0, if phone then 16 else 22)
 	btnRowLayout.HorizontalAlignment = if phone then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
 	emptyDetail.Text = if phone then "Tap an item" else "Choose an item to eat, use or drop it."
 	local maxW = math.max(220, screen.X - 20)
@@ -696,7 +778,7 @@ local function setOpen(openState: boolean)
 	end
 end
 
-local function refresh()
+function refresh()
 	refreshQueued = false
 	if not canOpen() and isOpen then
 		setOpen(false)
@@ -782,6 +864,7 @@ local function refresh()
 	end
 
 	syncBelt()
+	syncArmour()
 	updateDetail()
 	updateLayout()
 end
@@ -851,8 +934,8 @@ player.AttributeChanged:Connect(function(attrName: string)
 	if attrName == "BagToggle" then
 		return
 	end
-	if (attrName == "Status" or attrName == "Building") and not canOpen() then
-		setOpen(false)
+	if (attrName == "Status" or attrName == "Building") and not canOpen() or attrName == "StashOpen" and boolAttr("StashOpen") then
+		setOpen(false) -- the window of a chest shows the bag too
 	end
 	scheduleRefresh()
 end)
