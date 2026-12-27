@@ -51,7 +51,47 @@ local NIGHT = {
 	Exposure = 0.75,
 	Density = 0.36,
 	Fog = Color3.fromRGB(16, 22, 38),
+	Tint = Color3.new(1, 1, 1),
 }
+
+-- The colours of the special nights
+local SPECIAL = {
+	Blood = {
+		Ambient = Color3.fromRGB(98, 40, 44),
+		Outdoor = Color3.fromRGB(158, 58, 52),
+		Brightness = 1.3,
+		Exposure = 0.75,
+		Density = 0.36,
+		Fog = Color3.fromRGB(56, 12, 14),
+		Tint = Color3.fromRGB(255, 186, 176),
+	},
+	King = {
+		Ambient = Color3.fromRGB(40, 68, 84),
+		Outdoor = Color3.fromRGB(56, 108, 126),
+		Brightness = 1.1,
+		Exposure = 0.72,
+		Density = 0.38,
+		Fog = Color3.fromRGB(8, 30, 38),
+		Tint = Color3.fromRGB(196, 240, 250),
+	},
+	Long = {
+		Ambient = Color3.fromRGB(50, 60, 80),
+		Outdoor = Color3.fromRGB(74, 94, 120),
+		Brightness = 0.8,
+		Exposure = 0.68,
+		Density = 0.46,
+		Fog = Color3.fromRGB(40, 50, 64),
+		Tint = Color3.fromRGB(214, 230, 255),
+	},
+}
+local dark = table.clone(NIGHT) -- the night that is shown now
+local function mixNight(dt, below)
+	local wanted = not below and SPECIAL[run:GetAttribute("Special")] or NIGHT
+	local share = math.min(dt * 0.8, 1)
+	for name, value in wanted do
+		dark[name] = type(value) == "number" and dark[name] + (value - dark[name]) * share or dark[name]:Lerp(value, share)
+	end
+end
 
 local nightAmount = 0
 local gloomAmount = 0
@@ -72,7 +112,7 @@ local function updateLight(dt)
 		clock = 7 + progress * 9.9 + dusk * 1.5
 		target = dusk ^ 1.3 * 0.85
 	elseif phase == "Night" then
-		local progress = 1 - math.clamp(left / Config.NightSeconds, 0, 1)
+		local progress = 1 - math.clamp(left / math.max(run:GetAttribute("PhaseFor") or 0, Config.NightSeconds), 0, 1)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
@@ -83,6 +123,7 @@ local function updateLight(dt)
 		clock, target = 0, 0.8
 	end
 	Lighting.ClockTime = clock
+	mixNight(dt, below)
 	nightAmount += (target - nightAmount) * math.min(dt * 1.2, 1)
 
 	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
@@ -104,16 +145,16 @@ local function updateLight(dt)
 	end
 	gloomAmount += (gloom - gloomAmount) * math.min(dt * 3, 1)
 
-	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(NIGHT.Ambient, nightAmount)
-	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(NIGHT.Outdoor, nightAmount)
-	Lighting.Brightness = DAY.Brightness + (NIGHT.Brightness - DAY.Brightness) * nightAmount
-	Lighting.ExposureCompensation = DAY.Exposure + (NIGHT.Exposure - DAY.Exposure) * nightAmount
+	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(dark.Ambient, nightAmount)
+	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(dark.Outdoor, nightAmount)
+	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
+	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
 	golden = phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
-	local fog = DAY.Fog:Lerp(NIGHT.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
+	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
-	atmosphere.Density = math.min(DAY.Density + (NIGHT.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
+	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
 	atmosphere.Haze = 1.5 + gloomAmount * 6
 end
 
@@ -331,7 +372,7 @@ local function updateScreen(dt)
 		frame.BackgroundColor3 = color
 		frame.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.8)
 	end
-	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount))
+	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount)):Lerp(dark.Tint, nightAmount)
 	grade.Brightness = whiteFlash * 0.5
 	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0) - gloomAmount * 0.4
 	grade.Contrast = 0.06 + 0.06 * nightAmount

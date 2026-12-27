@@ -1,9 +1,38 @@
-# Status: v0.24.1 (2026-12-27)
+# Status: v0.25.0 (2026-12-27)
 
-v0.24.1 is **public**: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.25.0 (special nights) is **not public yet**. v0.24.1 is **public**: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Special nights (v0.25.0)
+
+Every 50th night is a special one: the Blood Moon on 50, the King's Night on 100, the Long Night on 150, then the three again, harder. All numbers stand in `Config.Special`.
+
+- **The Blood Moon (100 s).** Red clouds and a red moon. Beasts come in three waves, walk into the light and break walls. With the third comes the **Red Alpha**; while it lives the pack is 15% faster. When it falls, the others run and dawn comes early. *Reward:* blows on beasts +15%, a red stone wolf by the fire.
+- **The King's Night (130 s).** The Hollow King walks into the light. While he stands, only 15% of a blow counts. A lantern, a big gun or a keg brings him to his knees for 5 s, then nothing stops him for 6 s. At half health he calls his guard. Whoever hides in the house is not safe: he strikes the house. *Reward:* he stays away for 15 nights, kneels 40% longer after that, and his broken crown hangs over the fire.
+- **The Long Night (155 s).** Frost on the ground, snow. The big fire warms only 34 steps, whatever its light. The dead climb out of the ground in seven waves; each one struck down warms you. *Reward* for whoever outlives it above the ground: the cold is 30% slower, two blue flames by the fire.
+
+Rules: a warning in the morning and one at dusk. No raid, no thieves and no sleep in these nights, and the bell stays silent. Beds, children and the bell make several nights pass at once, but **never past a special one** (`Specials.cap`). The rewards last for the run. More friends mean more enemies and more health, never more than 24 hunters at once.
+
+The rules are in `Specials.luau`, the King's part in `King.luau` (`King.duel`), the look in `SpecialView.client.luau`, the colours of the light in `Effects.client.luau`.
+
+**To try them:** admin panel, World, a ready-made moment: The Blood Moon, The King's Night, The Long Night. Or `/a test blood`, `king`, `long`. Only by day.
+
+Antigravity took part in the design ([task](tasks/ag-24-special-nights.md)), wrote the look ([task](tasks/ag-25-special-view.md)) and reviewed the rules ([task](tasks/ag-26-special-review.md)).
+
+![The Blood Moon falls, in Greek](images/blood-moon.jpg)
+
+**Checked in Studio:** a test fighter that walks up and strikes without stepping back, with the best gear, alone:
+
+| Night | Result | Health lost |
+| --- | --- | --- |
+| Blood Moon | Alpha down after 70 s | 84 |
+| King's Night | King beaten after 58 s, five times on his knees | 326 |
+| Long Night | outlived, 155 s | 208 |
+
+Two players at once through a whole day and the Blood Moon, one in Greek: warnings in the morning and at dusk, no jump past night 50, 60 frames per second. The boss bar on an iPhone 7. Musket and ballista against the King. The house holds him off for about half a minute. The three trophies.
+**Not checked:** a real phone. Three to five players. Nights 200 and later.
 
 ## Clear at a glance, and a reason to come back (v0.24.0)
 

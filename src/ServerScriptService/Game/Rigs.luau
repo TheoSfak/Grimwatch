@@ -102,8 +102,8 @@ local PERSON = {
 	["right arm"] = { "Arm", -1, 0.85 },
 }
 
--- size: 1 for a common wolf
-function Rigs.wolf(speed, name, size)
+-- size: 1 for a common wolf. tint: colours its fur
+function Rigs.wolf(speed, name, size, tint)
 	size = size or 1
 	local model = newRig(name or "Wolf", Vector3.new(2, 1.8, 3.6) * size, true)
 	dress(model, "Wolf", 1.3 * size, -2.25 * size, {
@@ -112,6 +112,11 @@ function Rigs.wolf(speed, name, size)
 		["back left leg"] = { "Leg", -1, 0.8 },
 		["back right leg"] = { "Leg", 1, 0.8 },
 	})
+	for _, skin in tint and model:GetDescendants() or {} do
+		if skin:IsA("SurfaceAppearance") then
+			skin.Color = tint
+		end
+	end
 	return model, addHumanoid(model, 1.35 * size, speed)
 end
 

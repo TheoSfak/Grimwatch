@@ -543,6 +543,9 @@ local function isActive(): (boolean, string?)
 	if typeof(goal) ~= "string" or goal == "" then
 		return false, nil
 	end
+	if RunState:GetAttribute("Phase") == "Night" and (RunState:GetAttribute("Special") or "") ~= "" then
+		return false, nil -- the special nights say themselves what to do
+	end
 	return true, goal
 end
 
@@ -653,6 +656,7 @@ local function onDataAttrChanged()
 end
 
 localPlayer:GetAttributeChangedSignal("Goal"):Connect(handleStateChange)
+RunState:GetAttributeChangedSignal("Phase"):Connect(handleStateChange)
 localPlayer:GetAttributeChangedSignal("Status"):Connect(handleStateChange)
 localPlayer:GetAttributeChangedSignal("Inv_Log"):Connect(onDataAttrChanged)
 localPlayer:GetAttributeChangedSignal("Inv_Coal"):Connect(onDataAttrChanged)

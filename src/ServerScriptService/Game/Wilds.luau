@@ -109,6 +109,15 @@ function Wilds.toggleRain()
 	return true
 end
 
+-- No rain for so many seconds
+function Wilds.dry(seconds)
+	if rainEnds then
+		rainEnds = 0
+	end
+	nextRain = math.max(nextRain, os.clock() + seconds + Config.Rain.Warning)
+	State.set("RainComing", false)
+end
+
 function Wilds.step(dt)
 	stepNoise(dt)
 	stepRain()

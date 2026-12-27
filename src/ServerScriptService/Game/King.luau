@@ -1,4 +1,5 @@
 -- The Hollow King. He cannot be killed. Walls do not stop him, only light does.
+-- On his own night (Config.Special) he walks into the light, and can be hurt while he is stunned.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Rigs = require(script.Parent.Rigs)
+local Enemies = require(script.Parent.Enemies)
 
 local King = {}
 
@@ -20,6 +22,10 @@ local king = nil
 local spawnAt = nil
 local watching = false
 local enraged = false
+local restUntil = 0 -- beaten on his night, he does not walk before this one
+local duel, callGuard = nil, nil -- the settings of his own night, and what calls his guard
+local health, fullHealth = 0, 0
+local guardCalled, beaten = false, false
 
 local function setHunted(target)
 	for _, player in Players:GetPlayers() do
@@ -57,7 +63,12 @@ local function create()
 	orientation.Parent = root
 
 	model:SetAttribute("Windup", stats.Windup)
-	model.Parent = workspace
+	if duel then -- among the enemies every weapon finds him
+		model:SetAttribute("Kind", "Enemy")
+		model:SetAttribute("Boss", true)
+		model:SetAttribute("Life", 1)
+	end
+	model.Parent = duel and Enemies.folder or workspace
 	root:SetNetworkOwner(nil)
 	king = {
 		Model = model,
@@ -71,13 +82,39 @@ local function create()
 		Orbit = angle,
 	}
 	State.fx("kingArrive", root.Position)
+	if duel then
+		return
+	end
 	State.notify(watching and "Something is watching from beyond the light..." or "The Hollow King walks", "danger")
 end
 
 function King.nightBegins(watchOnly, bellRung)
+	duel = nil
+	if State.get("Night") < restUntil then
+		return
+	end
 	watching = watchOnly
 	enraged = bellRung
 	spawnAt = os.clock() + 8
+end
+
+-- His own night
+function King.duel(settings, guards)
+	local friends = math.max(#State.playing() - 1, 0)
+	duel, callGuard = settings, guards
+	watching, enraged, guardCalled, beaten = false, false, false, false
+	fullHealth = (settings.Health[1] + settings.Health[2] * friends) * (1 + Config.Harder.Health * State.tier())
+	health = fullHealth
+	spawnAt = os.clock() + 4
+end
+
+function King.isBeaten()
+	return beaten
+end
+
+function King.newRun()
+	King.leave()
+	duel, restUntil, beaten = nil, 0, false
 end
 
 function King.isHere()
@@ -152,7 +189,16 @@ end
 
 local function stagger(from)
 	local now = os.clock()
-	king.StaggerUntil = now + stats.StaggerSeconds
+	if duel then -- he kneels where he is
+		king.StaggerUntil = now + duel.Weak
+		king.RetreatUntil = 0
+		king.ImmuneUntil = king.StaggerUntil + duel.Immune
+		king.Model:SetAttribute("Weak", true)
+		setHunted(nil)
+		State.fx("stagger", king.Root.Position)
+		return
+	end
+	king.StaggerUntil = now + stats.StaggerSeconds * State.mods.Stagger
 	king.RetreatUntil = king.StaggerUntil + 4
 	king.ImmuneUntil = king.RetreatUntil + 3
 	king.FleeFrom = Vector3.new(from.X, 0, from.Z)
@@ -161,13 +207,20 @@ local function stagger(from)
 end
 
 -- The big guns stop him too, for a moment. Nothing kills him
-function King.shot(from, way, range)
-	if not king or os.clock() < king.ImmuneUntil then
+-- damage: from a weapon that does not find him by itself
+function King.shot(from, way, range, damage, attacker)
+	if not king or os.clock() < king.ImmuneUntil and not (duel and damage) then
 		return
 	end
 	local offset = king.Root.Position - from
 	local along = offset:Dot(way)
 	if along > 0 and along < range and (offset - way * along).Magnitude < 4.5 then
+		if duel and damage then
+			King.hurt(damage, attacker)
+		end
+		if not king or os.clock() < king.ImmuneUntil then
+			return
+		end
 		stagger(from)
 		State.notify("The shot staggers him!", "good")
 	end
@@ -181,12 +234,114 @@ function King.blast(at, radius)
 	end
 end
 
+-- A blade, a shot or a bolt has hit him. Standing, he hardly feels it
+function King.hurt(amount, attacker)
+	if not king or not duel or beaten then
+		return
+	end
+	if attacker and State.brave() then
+		amount *= Config.Banner.Damage
+	end
+	local weak = os.clock() < king.StaggerUntil
+	health -= amount * (weak and 1 or duel.Chip)
+	king.Model:SetAttribute("Life", math.max(health / fullHealth, 0))
+	State.fx("hitMetal", king.Root.Position)
+	if not weak and attacker and not attacker:GetAttribute("KnowsKing") then
+		attacker:SetAttribute("KnowsKing", true)
+		State.notify("His armour holds. Raise your lantern at him first", "info", attacker)
+	end
+	if health <= 0 then
+		beaten = true
+		restUntil = State.get("Night") + 1 + duel.Rest
+		local at = king.Root.Position
+		State.fx("crownBreak", at)
+		local people = #State.playing()
+		for id, count in { Sigil = 3 + people, GoldBar = 2, Medkit = math.ceil(people / 2) } do
+			Items.drop(id, at + Vector3.new(math.random(-3, 3), 0, math.random(-3, 3)), count)
+		end
+		King.leave()
+	elseif health <= fullHealth / 2 and not guardCalled then
+		guardCalled = true
+		State.notify("The King calls his guard!", "danger")
+		callGuard(duel.Half)
+	end
+end
+
+Enemies.onOther = function(model, amount, attacker)
+	if king and king.Model == model then
+		King.hurt(amount, attacker)
+	end
+end
+
+-- On his night he walks up to whoever is nearest, light or not
+local function stepDuel()
+	local now = os.clock()
+	local at = king.Root.Position
+	if now < king.StaggerUntil then
+		glide(at, 1)
+		return
+	end
+	if king.Model:GetAttribute("Weak") then
+		king.Model:SetAttribute("Weak", nil)
+	end
+	local holder = lanternHits()
+	if holder then
+		stagger(at)
+		holder:SetAttribute("Lantern", math.max(holder:GetAttribute("Lantern") - Config.Player.LanternStaggerCost, 0))
+		State.notify("He kneels. Strike now!", "good")
+		return
+	end
+	local target, best = nil, math.huge
+	for _, player in State.alivePlayers() do
+		local spot = State.rootOf(player).Position
+		local distance = State.flatDistance(spot, at)
+		if distance < best and not State.isHidden(spot) then
+			target, best = player, distance
+		end
+	end
+	setHunted(target)
+	local house = not target and Enemies.refuge()
+	local goal = target and State.rootOf(target).Position or house and house:GetPivot().Position
+	if not goal then
+		king.Orbit += 0.02
+		glide(Vector3.new(math.cos(king.Orbit) * 24, 0, math.sin(king.Orbit) * 24), 11, Vector3.zero)
+		return
+	end
+	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+	local stand = house and 10 or stats.Stand
+	glide(away.Magnitude > 0.1 and goal + away.Unit * stand or goal, duel.Speed or stats.Speed, goal)
+	if away.Magnitude > stand + 2 or now < king.NextAttack then
+		return
+	end
+	king.NextAttack = now + stats.Cooldown
+	king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
+	local striker = king
+	task.delay(stats.Windup, function()
+		if king ~= striker or os.clock() < striker.StaggerUntil then
+			return
+		end
+		if house then
+			if house.Parent then
+				Enemies.hitWall(house, stats.Damage)
+			end
+			return
+		end
+		local root = State.isAlive(target) and State.rootOf(target)
+		if root and State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
+			PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "KingsNight")
+		end
+	end)
+end
+
 function King.step()
 	if spawnAt and os.clock() >= spawnAt then
 		spawnAt = nil
 		create()
 	end
 	if not king then
+		return
+	elseif duel then
+		stepDuel()
 		return
 	end
 	local now = os.clock()

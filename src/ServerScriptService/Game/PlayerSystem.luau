@@ -943,18 +943,20 @@ end
 local function stepCold(player, root, dt)
 	local cold = player:GetAttribute("Cold") or 0
 	local settings = Config.Cold
+	local long = State.isNight() and State.get("Special") == "Long" -- the light alone does not warm then
 	local change
 	if State.isBelow(root.Position) then
 		change = -1 -- no wind and no rain down there
-	elseif Beacon.isSafe(root.Position) then
+	elseif Beacon.isSafe(root.Position, long and Config.Special.Kinds.Long.Warm) then
 		change = -settings.Warm
 	else
 		local roof = PlayerSystem.underRoof(root.Position)
-		change = State.isNight() and settings.Night or 0
+		change = long and Config.Special.Kinds.Long.Cold or State.isNight() and settings.Night or 0
 		if State.get("Raining") and not roof then
 			change += settings.Rain
 		end
 		if change > 0 then
+			change *= State.mods.Cold
 			change *= player:GetAttribute("LanternOn") and settings.Lantern or 1
 			change *= player:GetAttribute("Own_Cloak") and settings.Cloak or 1
 			change *= select(2, Config.armourOf(player)) >= 1 and Config.Armour.Warm or 1

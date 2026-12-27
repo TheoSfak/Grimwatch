@@ -192,6 +192,9 @@ local NIGHT_LINES = {
 fx.OnClientEvent:Connect(function(name)
 	if name == "nightfall" then
 		local night = (run:GetAttribute("Night") or 0) + 1
+		if night % Config.Special.Every == 0 then
+			return -- SpecialView shows its own title
+		end
 		say("Night " .. night, NIGHT_LINES[(night - 1) % #NIGHT_LINES + 1], Color3.fromRGB(190, 208, 240))
 	elseif name == "dawn" then
 		local night = run:GetAttribute("Night") or 0

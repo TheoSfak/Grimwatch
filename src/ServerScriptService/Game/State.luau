@@ -35,12 +35,14 @@ end
 State.mods = {}
 
 function State.resetRun()
-	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
+	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1, Beast = 1, Stagger = 1, Cold = 1 }
 	local first = Config.Beacon.Levels[1]
 	local defaults = {
 		Phase = "Waiting",
 		Night = 0,
 		PhaseEndsAt = 0,
+		PhaseFor = 0, -- how long this day or night is
+		Special = "", -- Blood, King or Long, from the morning before that night until its dawn
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,

@@ -6,6 +6,77 @@ local Config = {}
 -- A run has no last night. It goes on until nobody stands
 -- After every so many nights everything that hunts gets a little stronger, and the keep gets a reward
 Config.Harder = { Every = 50, Health = 0.3, Damage = 0.12, Reward = { Sigil = 2, Powder = 3, Medkit = 1 } }
+-- Every 50th night is a special one. The nights before never jump over it.
+-- Waves: At = seconds after nightfall, then how many of each kind for one person and for every friend
+Config.Special = {
+	Every = 50,
+	Order = { "Blood", "King", "Long" },
+	Sequence = { "RedAlpha", "Sentinel", "Oathbroken", "Bear", "Wraith", "Wolf", "Goblin", "Swarmer" }, -- in this order they come
+	Most = 24, -- never more of them at once
+	Calm = 7, -- seconds from the fall of the leader to dawn
+	Kinds = {
+		Blood = {
+			Title = "The Blood Moon",
+			Line = "Bring down the Red Alpha",
+			Boss = "The Red Alpha",
+			Morning = "Tonight the moon turns red. Mend your walls and set traps",
+			Dusk = "The moon turns red. Beasts no longer fear the fire",
+			Sound = "redHowl",
+			Seconds = 100,
+			Tough = 1.25, -- health of all the others
+			PerFriend = 0.45, -- so much more health the Alpha has for every friend
+			Hurry = 1.15, -- the pack is this much faster while it lives
+			Mod = { "Beast", 1.15 }, -- blows on beasts, for the rest of the run
+			Waves = {
+				{ At = 5, Wolf = { 5, 2 }, Bear = { 1, 0.5 } },
+				{ At = 28, Wolf = { 7, 2 }, Bear = { 2, 0.5 } },
+				{ At = 52, RedAlpha = { 1, 0 }, Wolf = { 6, 2 } },
+			},
+		},
+		King = {
+			Title = "The King's Night",
+			Line = "Stop him with your lantern, then strike",
+			Boss = "The Hollow King",
+			Morning = "Tonight the Hollow King walks into the light. Fill your lanterns",
+			Dusk = "He is near. Only a lantern, a big gun or a keg stops him",
+			Sound = "kingDoom",
+			Seconds = 130,
+			Health = { 2800, 1800 },
+			Weak = 5, -- seconds he kneels
+			Immune = 6, -- seconds after that in which nothing stops him
+			Chip = 0.15, -- share of a blow that counts while he stands
+			Rest = 15, -- nights he stays away when he is beaten
+			Mod = { "Stagger", 1.4 }, -- how long he is stunned on other nights
+			Tough = 1,
+			Waves = { { At = 9, Oathbroken = { 1, 1 } } },
+			Half = { Oathbroken = { 1, 1 }, Goblin = { 2, 1 } }, -- when half of his health is gone
+		},
+		Long = {
+			Title = "The Long Night",
+			Line = "Stay close to the fire until dawn",
+			Morning = "Tonight is the Long Night. Build braziers and keep bandages",
+			Dusk = "Frost creeps into the light. Only near a fire it stays warm",
+			Sound = "longToll",
+			Seconds = 155,
+			Warm = 34, -- the big fire warms only this far
+			Cold = 3.4, -- per second, further out
+			Warmth = 15, -- cold that is taken from whoever strikes one of the dead down
+			Tough = 1.6,
+			Harm = 1.8, -- their blows
+			Graves = { 40, 60 }, -- where they climb out
+			Mod = { "Cold", 0.7 }, -- how fast people get cold, for the rest of the run
+			Waves = {
+				{ At = 5, Swarmer = { 5, 2 }, Sentinel = { 1, 0.5 } },
+				{ At = 25, Swarmer = { 4, 2 }, Wraith = { 2, 0.5 } },
+				{ At = 45, Swarmer = { 5, 2 }, Sentinel = { 2, 0.5 } },
+				{ At = 65, Swarmer = { 5, 2 }, Sentinel = { 1, 0.5 }, Wraith = { 2, 0.5 } },
+				{ At = 85, Swarmer = { 6, 2 }, Sentinel = { 2, 0.5 }, Wraith = { 1, 0.5 } },
+				{ At = 105, Swarmer = { 6, 2 }, Sentinel = { 2, 0.5 }, Wraith = { 3, 0.5 } },
+				{ At = 128, Swarmer = { 7, 2 }, Sentinel = { 3, 0.5 }, Wraith = { 3, 0.5 } },
+			},
+		},
+	},
+}
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
@@ -491,6 +562,7 @@ Config.Traps = {
 Config.Enemies = {
 	Wolf = { Health = 48, Speed = 15.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
 	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	RedAlpha = { Health = 1500, Speed = 15, Damage = 32, Range = 11.5, Stand = 9, Windup = 0.7, Cooldown = 2, Sight = 400, Hop = 0.9, Wall = 60, Push = 30, Bar = 6 },
 	Bear = { Health = 210, Speed = 11.5, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
 	-- Hop: jumps back after a blow. Flee: how fast it runs away. Bar: height of its health bar
 	Goblin = { Health = 30, Speed = 15.5, Damage = 6, Range = 5.4, Stand = 4, Windup = 0.32, Cooldown = 1.3, Sight = 42, Hop = 0.8, Flee = 15, Bar = 3 },
@@ -613,6 +685,9 @@ Config.Endings = {
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
 	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
 	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
+	RedAlpha = { "The Red Alpha got you", "It rests after every bite. Step aside, hit it then, and fight it beside a friend" },
+	KingsNight = { "The Hollow King got you", "Hold your lantern at him until he kneels. Strike then, and step back when he rises" },
+	Dead = { "The dead got you", "Keep your back to the fire. A shot makes a wraith jump behind you, so use a blade" },
 	Other = { "You fell in the dark", "Stay in the light at night and keep a bandage in your bag" },
 }
 

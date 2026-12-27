@@ -191,6 +191,9 @@ local function buildPickers()
 		{ Id = "crypt", Name = "Catacombs" },
 		{ Id = "boss", Name = "The Bellwarden" },
 		{ Id = "late", Name = "Night 51, best gear" },
+		{ Id = "blood", Name = "The Blood Moon" },
+		{ Id = "king", Name = "The King's Night" },
+		{ Id = "long", Name = "The Long Night" },
 	}
 
 	return {

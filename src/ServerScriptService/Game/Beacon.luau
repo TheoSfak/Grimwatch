@@ -19,8 +19,9 @@ local feeding = {} -- player -> true while they hold the button
 local model, flame, glow, fire
 
 -- Is this position inside protective light?
-function Beacon.isSafe(position)
-	if State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
+-- reach: how far the big fire counts, if not as far as its light
+function Beacon.isSafe(position, reach)
+	if State.flatDistance(position, Vector3.zero) <= math.min(State.get("SafeRadius"), reach or math.huge) then
 		return true
 	end
 	for _, light in lights do

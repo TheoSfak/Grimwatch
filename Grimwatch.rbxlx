@@ -139139,7 +139139,47 @@ local NIGHT = {
 	Exposure = 0.75,
 	Density = 0.36,
 	Fog = Color3.fromRGB(16, 22, 38),
+	Tint = Color3.new(1, 1, 1),
 }
+
+-- The colours of the special nights
+local SPECIAL = {
+	Blood = {
+		Ambient = Color3.fromRGB(98, 40, 44),
+		Outdoor = Color3.fromRGB(158, 58, 52),
+		Brightness = 1.3,
+		Exposure = 0.75,
+		Density = 0.36,
+		Fog = Color3.fromRGB(56, 12, 14),
+		Tint = Color3.fromRGB(255, 186, 176),
+	},
+	King = {
+		Ambient = Color3.fromRGB(40, 68, 84),
+		Outdoor = Color3.fromRGB(56, 108, 126),
+		Brightness = 1.1,
+		Exposure = 0.72,
+		Density = 0.38,
+		Fog = Color3.fromRGB(8, 30, 38),
+		Tint = Color3.fromRGB(196, 240, 250),
+	},
+	Long = {
+		Ambient = Color3.fromRGB(50, 60, 80),
+		Outdoor = Color3.fromRGB(74, 94, 120),
+		Brightness = 0.8,
+		Exposure = 0.68,
+		Density = 0.46,
+		Fog = Color3.fromRGB(40, 50, 64),
+		Tint = Color3.fromRGB(214, 230, 255),
+	},
+}
+local dark = table.clone(NIGHT) -- the night that is shown now
+local function mixNight(dt, below)
+	local wanted = not below and SPECIAL[run:GetAttribute("Special")] or NIGHT
+	local share = math.min(dt * 0.8, 1)
+	for name, value in wanted do
+		dark[name] = type(value) == "number" and dark[name] + (value - dark[name]) * share or dark[name]:Lerp(value, share)
+	end
+end
 
 local nightAmount = 0
 local gloomAmount = 0
@@ -139160,7 +139200,7 @@ local function updateLight(dt)
 		clock = 7 + progress * 9.9 + dusk * 1.5
 		target = dusk ^ 1.3 * 0.85
 	elseif phase == "Night" then
-		local progress = 1 - math.clamp(left / Config.NightSeconds, 0, 1)
+		local progress = 1 - math.clamp(left / math.max(run:GetAttribute("PhaseFor") or 0, Config.NightSeconds), 0, 1)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
@@ -139171,6 +139211,7 @@ local function updateLight(dt)
 		clock, target = 0, 0.8
 	end
 	Lighting.ClockTime = clock
+	mixNight(dt, below)
 	nightAmount += (target - nightAmount) * math.min(dt * 1.2, 1)
 
 	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
@@ -139192,16 +139233,16 @@ local function updateLight(dt)
 	end
 	gloomAmount += (gloom - gloomAmount) * math.min(dt * 3, 1)
 
-	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(NIGHT.Ambient, nightAmount)
-	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(NIGHT.Outdoor, nightAmount)
-	Lighting.Brightness = DAY.Brightness + (NIGHT.Brightness - DAY.Brightness) * nightAmount
-	Lighting.ExposureCompensation = DAY.Exposure + (NIGHT.Exposure - DAY.Exposure) * nightAmount
+	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(dark.Ambient, nightAmount)
+	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(dark.Outdoor, nightAmount)
+	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
+	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
 	golden = phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
-	local fog = DAY.Fog:Lerp(NIGHT.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
+	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
-	atmosphere.Density = math.min(DAY.Density + (NIGHT.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
+	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
 	atmosphere.Haze = 1.5 + gloomAmount * 6
 end
 
@@ -139419,7 +139460,7 @@ local function updateScreen(dt)
 		frame.BackgroundColor3 = color
 		frame.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.8)
 	end
-	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount))
+	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount)):Lerp(dark.Tint, nightAmount)
 	grade.Brightness = whiteFlash * 0.5
 	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0) - gloomAmount * 0.4
 	grade.Contrast = 0.06 + 0.06 * nightAmount
@@ -140310,7 +140351,7 @@ local function updateTop()
 	end
 	if getBoolAttr(RunState, "Sundial", false) then
 		local nights = Config.RaidEvery - night % Config.RaidEvery
-		if near or nights <= 2 then
+		if (near or nights <= 2) and not (nights == 1 and (night + 1) % Config.Special.Every == 0) then
 			table.insert(warnings, nights == 1 and "Raid in the next night" or "Raid in " .. nights .. " nights")
 		end
 	end
@@ -140331,6 +140372,7 @@ local function updateTop()
 	warnLabel.TextColor3 = color
 
 	fireCard.Visible = dayPill.Visible and getStringAttr(localPlayer, "Status", "Alive") == "Alive" and (near or os.clock() < fireShownUntil)
+		and not (RunState:GetAttribute("Phase") == "Night" and (RunState:GetAttribute("Special") or "") ~= "") -- the boss has his bar there
 		and not (Screen.phone(screenGui) and toasts:FindFirstChildOfClass("TextLabel"))
 	if not fireCard.Visible then
 		return
@@ -141336,7 +141378,7 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }
 local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing" }
 local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt" }
 local STEPS = { Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
@@ -145382,7 +145424,7 @@ end
 
 local function updateRig(rig, model, root, dt)
 	local isKing = rig.Kind == "HollowKing"
-	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf"
+	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf" or rig.Kind == "RedAlpha"
 	local isBear = rig.Kind == "Bear"
 	local isQuad = isWolf or isBear
 	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"
@@ -148584,6 +148626,9 @@ local NIGHT_LINES = {
 fx.OnClientEvent:Connect(function(name)
 	if name == "nightfall" then
 		local night = (run:GetAttribute("Night") or 0) + 1
+		if night % Config.Special.Every == 0 then
+			return -- SpecialView shows its own title
+		end
 		say("Night " .. night, NIGHT_LINES[(night - 1) % #NIGHT_LINES + 1], Color3.fromRGB(190, 208, 240))
 	elseif name == "dawn" then
 		local night = run:GetAttribute("Night") or 0
@@ -153998,6 +154043,9 @@ local function buildPickers()
 		{ Id = "crypt", Name = "Catacombs" },
 		{ Id = "boss", Name = "The Bellwarden" },
 		{ Id = "late", Name = "Night 51, best gear" },
+		{ Id = "blood", Name = "The Blood Moon" },
+		{ Id = "king", Name = "The King's Night" },
+		{ Id = "long", Name = "The Long Night" },
 	}
 
 	return {
@@ -157825,6 +157873,9 @@ local function isActive(): (boolean, string?)
 	if typeof(goal) ~= "string" or goal == "" then
 		return false, nil
 	end
+	if RunState:GetAttribute("Phase") == "Night" and (RunState:GetAttribute("Special") or "") ~= "" then
+		return false, nil -- the special nights say themselves what to do
+	end
 	return true, goal
 end
 
@@ -157935,6 +157986,7 @@ local function onDataAttrChanged()
 end
 
 localPlayer:GetAttributeChangedSignal("Goal"):Connect(handleStateChange)
+RunState:GetAttributeChangedSignal("Phase"):Connect(handleStateChange)
 localPlayer:GetAttributeChangedSignal("Status"):Connect(handleStateChange)
 localPlayer:GetAttributeChangedSignal("Inv_Log"):Connect(onDataAttrChanged)
 localPlayer:GetAttributeChangedSignal("Inv_Coal"):Connect(onDataAttrChanged)
@@ -160607,7 +160659,7 @@ local function isTipConditionMet(id)
 		return getRunState("Raining") == true
 	elseif id == "King" then
 		local pos = getOwnPos()
-		local king = workspace:FindFirstChild("HollowKing")
+		local king = workspace:FindFirstChild("HollowKing") or workspace.Enemies:FindFirstChild("HollowKing")
 		local kPos = getModelPosition(king)
 		return pos ~= nil and kPos ~= nil and (pos - kPos).Magnitude < 90
 	elseif id == "Fog" then
@@ -161859,6 +161911,1218 @@ apply()
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff8</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBXDFDC447AEB404661B2161C6BBF12597B">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- What the special nights look like: moon, snow and embers, frost on the ground, the title, the bar of
+-- the boss and his effects. The colours of the sky are in Effects, the rules in Specials.luau (server).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local run = ReplicatedStorage:WaitForChild("RunState")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+local topStack = playerGui:WaitForChild("GrimwatchHud"):WaitForChild("HudRoot"):WaitForChild("TopStack") -- under the pill with the night (Hud)
+local fxRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fx")
+
+local RENDER_KEY = "SpecialViewRender"
+local SPARKLES_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE_TEX = "rbxasset://textures/particles/smoke_main.dds"
+
+local MOON_ELEV = math.rad(24)
+local MOON_AZIM = math.rad(35)
+local MOON_DIR = Vector3.new(
+	math.cos(MOON_ELEV) * math.sin(MOON_AZIM),
+	math.sin(MOON_ELEV),
+	math.cos(MOON_ELEV) * math.cos(MOON_AZIM)
+).Unit
+local MOON_DIST = 900
+local ECLIPSE_OFFSET = 44
+
+local KIND_COLORS = {
+	Blood = Color3.fromRGB(255, 96, 76),
+	King = Color3.fromRGB(150, 236, 246),
+	Long = Color3.fromRGB(222, 236, 250),
+}
+
+-- The clouds that gather. The rest of the year there are none
+local CLOUDS = {
+	Blood = { Color = Color3.fromRGB(214, 30, 22), Cover = 0.72, Density = 0.5 },
+	King = { Color = Color3.fromRGB(64, 200, 222), Cover = 0.62, Density = 0.4 },
+	Long = { Color = Color3.fromRGB(104, 114, 130), Cover = 0.95, Density = 0.75 },
+}
+local clouds = nil
+
+local BOSS_BAR_COLORS = {
+	Blood = Color3.fromRGB(200, 48, 40),
+	King = Color3.fromRGB(96, 200, 216),
+}
+
+local GOLD_COLOR = Color3.fromRGB(255, 206, 96)
+local STROKE_COLOR = Color3.fromRGB(12, 10, 14)
+local FROST_TARGET_COLOR = Color3.fromRGB(206, 220, 232)
+
+local FROST_MATERIALS = {
+	Enum.Material.Grass,
+	Enum.Material.LeafyGrass,
+	Enum.Material.Ground,
+	Enum.Material.Mud,
+	Enum.Material.Rock,
+	Enum.Material.Cobblestone,
+	Enum.Material.Slate,
+}
+
+local AIR_PRESETS = {
+	Blood = {
+		Rate = 14,
+		Lifetime = NumberRange.new(3.5, 5.5),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(1, 0.04) }),
+		Color = ColorSequence.new(Color3.fromRGB(255, 92, 46), Color3.fromRGB(200, 32, 22)),
+		LightEmission = 0.8,
+		LightInfluence = 0.1,
+		Speed = NumberRange.new(1.5, 3.2),
+		Acceleration = Vector3.new(0.4, 1.4, 0.2),
+		Direction = Enum.NormalId.Top,
+		Spread = Vector2.new(28, 28),
+	},
+	Long = {
+		RatePC = 110,
+		RateTouch = 50,
+		Lifetime = NumberRange.new(3.5, 5),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.22, 0.08),
+			NumberSequenceKeypoint.new(1, 0.22, 0.08),
+		}),
+		Color = ColorSequence.new(Color3.fromRGB(242, 248, 255)),
+		LightEmission = 0.1,
+		LightInfluence = 0.4,
+		Speed = NumberRange.new(3, 5),
+		Acceleration = Vector3.new(1.8, -1.6, 0.7),
+		Direction = Enum.NormalId.Bottom,
+		Spread = Vector2.new(18, 18),
+	},
+	King = {
+		Rate = 8,
+		Lifetime = NumberRange.new(4, 6),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0.05) }),
+		Color = ColorSequence.new(Color3.fromRGB(150, 236, 246), Color3.fromRGB(96, 195, 220)),
+		LightEmission = 0.75,
+		LightInfluence = 0.2,
+		Speed = NumberRange.new(0.6, 1.4),
+		Acceleration = Vector3.new(0, 0.4, 0),
+		Direction = Enum.NormalId.Top,
+		Spread = Vector2.new(180, 180),
+	},
+}
+
+-- Runtime state
+local loopActive = false
+local duskToken = 0
+local titleToken = 0
+local prevPhase = run:GetAttribute("Phase")
+local showing = false
+local activeKind = ""
+local below = player:GetAttribute("Below") == true
+
+local alpha = 0
+local frostWeight = 0
+local lastFrostWeight = 0
+local lastFrostUpdate = 0
+local origTerrainColors = nil
+
+-- Moon objects (lazy)
+local moonCore = nil
+local moonHalo = nil
+local moonEclipse = nil
+local moonKind = ""
+local moonSeas = {}
+
+-- Air objects (lazy)
+local airPart = nil
+local airEmitter = nil
+local airKind = ""
+local airBaseRate = 0
+
+-- UI objects (lazy)
+local gui = nil
+local root = nil
+local isPhone = false
+
+local titleBox = nil
+local titleLabel = nil
+local titleLine = nil
+local subLabel = nil
+local titleTweens = {}
+
+local bossBox = nil
+local bossNameLabel = nil
+local barBack = nil
+local ghostFill = nil
+local realFill = nil
+local weakLabel = nil
+
+-- Boss tracking
+local kingModel = nil
+local alphaModel = nil
+local kingSparks = nil
+local kingSparkAttach = nil
+local kingLight = nil
+local alphaHighlight = nil
+local alphaEmitter = nil
+local alphaAttach = nil
+
+local currentBossKind = ""
+local bossLife = 1
+local ghostLife = 1
+local ghostWaitUntil = 0
+local bossWeak = false
+local bossVisible = false
+local bossGoneAt = nil
+
+-- Pool for graveRise
+local gravePool = nil
+local graveIndex = 0
+
+local function makeNoInteract(obj)
+	obj.Active = false
+	obj.Interactable = false
+end
+
+local function makeFxPart(name, shape, size)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape
+	p.Size = size
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	return p
+end
+
+local function ensureGui()
+	if gui then return end
+
+	gui = Instance.new("ScreenGui")
+	gui.Name = "SpecialView"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 1
+	gui.Parent = playerGui
+
+	root = Instance.new("Frame")
+	root.Name = "Root"
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundTransparency = 1
+	makeNoInteract(root)
+	root.Parent = gui
+
+	Screen.fit(gui, root)
+	isPhone = Screen.phone(gui)
+
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		isPhone = Screen.phone(gui)
+	end)
+
+	-- Title elements
+	titleBox = Instance.new("Frame")
+	titleBox.Name = "TitleBox"
+	titleBox.AnchorPoint = Vector2.new(0.5, 0.5)
+	titleBox.Position = UDim2.fromScale(0.5, isPhone and 0.33 or 0.25)
+	titleBox.Size = UDim2.new(0.9, 0, 0, 100)
+	titleBox.BackgroundTransparency = 1
+	titleBox.Visible = false
+	makeNoInteract(titleBox)
+	titleBox.Parent = root
+
+	titleLabel = Instance.new("TextLabel")
+	titleLabel.Name = "Title"
+	titleLabel.Size = UDim2.new(1, 0, 0, 52)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Font = Enum.Font.Fondamento
+	titleLabel.TextSize = isPhone and 30 or 44
+	titleLabel.TextStrokeColor3 = STROKE_COLOR
+	titleLabel.TextStrokeTransparency = 1
+	titleLabel.TextTransparency = 1
+	makeNoInteract(titleLabel)
+	titleLabel.Parent = titleBox
+
+	titleLine = Instance.new("Frame")
+	titleLine.Name = "Line"
+	titleLine.AnchorPoint = Vector2.new(0.5, 0.5)
+	titleLine.Position = UDim2.new(0.5, 0, 0, 58)
+	titleLine.Size = UDim2.fromOffset(0, 2)
+	titleLine.BorderSizePixel = 0
+	titleLine.BackgroundTransparency = 1
+	makeNoInteract(titleLine)
+	titleLine.Parent = titleBox
+
+	subLabel = Instance.new("TextLabel")
+	subLabel.Name = "Subtitle"
+	subLabel.Position = UDim2.fromOffset(0, 66)
+	subLabel.Size = UDim2.new(1, 0, 0, 26)
+	subLabel.BackgroundTransparency = 1
+	subLabel.Font = Enum.Font.GothamMedium
+	subLabel.TextSize = isPhone and 14 or 16
+	subLabel.TextStrokeColor3 = STROKE_COLOR
+	subLabel.TextStrokeTransparency = 1
+	subLabel.TextTransparency = 1
+	makeNoInteract(subLabel)
+	subLabel.Parent = titleBox
+
+	-- Boss bar elements
+	local barW = isPhone and 220 or 300
+
+	bossBox = Instance.new("Frame")
+	bossBox.Name = "BossBar"
+	bossBox.LayoutOrder = 0
+	bossBox.Size = UDim2.fromOffset(barW, 56)
+	bossBox.BackgroundTransparency = 1
+	bossBox.Visible = false
+	makeNoInteract(bossBox)
+	bossBox.Parent = topStack
+
+	bossNameLabel = Instance.new("TextLabel")
+	bossNameLabel.Name = "BossName"
+	bossNameLabel.Size = UDim2.new(1, 0, 0, 24)
+	bossNameLabel.BackgroundTransparency = 1
+	bossNameLabel.Font = Enum.Font.Fondamento
+	bossNameLabel.TextSize = isPhone and 16 or 20
+	bossNameLabel.TextColor3 = Color3.fromRGB(242, 238, 244)
+	bossNameLabel.TextStrokeColor3 = STROKE_COLOR
+	bossNameLabel.TextStrokeTransparency = 0.3
+	bossNameLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+	makeNoInteract(bossNameLabel)
+	bossNameLabel.Parent = bossBox
+
+	barBack = Instance.new("Frame")
+	barBack.Name = "Track"
+	barBack.AnchorPoint = Vector2.new(0.5, 0)
+	barBack.Position = UDim2.new(0.5, 0, 0, 28)
+	barBack.Size = UDim2.fromOffset(barW, 8)
+	barBack.BackgroundColor3 = Color3.fromRGB(16, 14, 18)
+	barBack.BackgroundTransparency = 0.25
+	barBack.BorderSizePixel = 0
+	barBack.ClipsDescendants = true
+	makeNoInteract(barBack)
+	barBack.Parent = bossBox
+
+	local backCorner = Instance.new("UICorner")
+	backCorner.CornerRadius = UDim.new(0, 4)
+	backCorner.Parent = barBack
+
+	ghostFill = Instance.new("Frame")
+	ghostFill.Name = "Ghost"
+	ghostFill.Size = UDim2.fromScale(1, 1)
+	ghostFill.BackgroundColor3 = Color3.new(1, 1, 1)
+	ghostFill.BackgroundTransparency = 0.2
+	ghostFill.BorderSizePixel = 0
+	ghostFill.ZIndex = 1
+	makeNoInteract(ghostFill)
+	ghostFill.Parent = barBack
+
+	local ghostCorner = Instance.new("UICorner")
+	ghostCorner.CornerRadius = UDim.new(0, 4)
+	ghostCorner.Parent = ghostFill
+
+	realFill = Instance.new("Frame")
+	realFill.Name = "Fill"
+	realFill.Size = UDim2.fromScale(1, 1)
+	realFill.BackgroundColor3 = BOSS_BAR_COLORS.Blood
+	realFill.BorderSizePixel = 0
+	realFill.ZIndex = 2
+	makeNoInteract(realFill)
+	realFill.Parent = barBack
+
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0, 4)
+	fillCorner.Parent = realFill
+
+	weakLabel = Instance.new("TextLabel")
+	weakLabel.Name = "WeakHint"
+	weakLabel.Position = UDim2.fromOffset(0, 39)
+	weakLabel.Size = UDim2.new(1, 0, 0, 18)
+	weakLabel.BackgroundTransparency = 1
+	weakLabel.Font = Enum.Font.GothamMedium
+	weakLabel.TextSize = 14
+	weakLabel.TextColor3 = GOLD_COLOR
+	weakLabel.TextStrokeColor3 = STROKE_COLOR
+	weakLabel.TextStrokeTransparency = 0.3
+	weakLabel.Text = "Strike now!"
+	weakLabel.Visible = false
+	makeNoInteract(weakLabel)
+	weakLabel.Parent = bossBox
+end
+
+local function cancelTitleTweens()
+	for _, tw in ipairs(titleTweens) do
+		tw:Cancel()
+	end
+	table.clear(titleTweens)
+end
+
+local function hideTitle()
+	titleToken += 1
+	cancelTitleTweens()
+	if titleBox then
+		titleBox.Visible = false
+	end
+end
+
+local function playTitle(kind)
+	local kindCfg = Config.Special and Config.Special.Kinds and Config.Special.Kinds[kind]
+	if not kindCfg or below then return end
+
+	ensureGui()
+	cancelTitleTweens()
+	titleToken += 1
+	local myToken = titleToken
+
+	local col = KIND_COLORS[kind] or KIND_COLORS.Long
+	local lineW = isPhone and 200 or 320
+
+	titleLabel.Text = kindCfg.Title or ""
+	titleLabel.TextSize = isPhone and 30 or 44
+	titleLabel.TextColor3 = col
+	titleLabel.TextTransparency = 1
+	titleLabel.TextStrokeTransparency = 1
+
+	subLabel.Text = kindCfg.Line or ""
+	subLabel.TextSize = isPhone and 14 or 16
+	subLabel.TextColor3 = col
+	subLabel.TextTransparency = 1
+	subLabel.TextStrokeTransparency = 1
+
+	titleLine.BackgroundColor3 = col
+	titleLine.BackgroundTransparency = 1
+	titleLine.Size = UDim2.fromOffset(0, 2)
+	titleBox.Visible = true
+
+	local inInfo = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local twTitle = TweenService:Create(titleLabel, inInfo, { TextTransparency = 0, TextStrokeTransparency = 0.3 })
+	local twSub = TweenService:Create(subLabel, inInfo, { TextTransparency = 0, TextStrokeTransparency = 0.3 })
+	local twLine = TweenService:Create(titleLine, inInfo, { BackgroundTransparency = 0, Size = UDim2.fromOffset(lineW, 2) })
+	titleTweens = { twTitle, twSub, twLine }
+	twTitle:Play()
+	twSub:Play()
+	twLine:Play()
+
+	task.delay(0.8 + 3.6, function()
+		if titleToken ~= myToken or not titleBox then return end
+		local outInfo = TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local twOut1 = TweenService:Create(titleLabel, outInfo, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		local twOut2 = TweenService:Create(subLabel, outInfo, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		local twOut3 = TweenService:Create(titleLine, outInfo, { BackgroundTransparency = 1 })
+		titleTweens = { twOut1, twOut2, twOut3 }
+		twOut1:Play()
+		twOut2:Play()
+		twOut3:Play()
+		twOut1.Completed:Once(function()
+			if titleToken == myToken and titleBox then
+				titleBox.Visible = false
+			end
+		end)
+	end)
+end
+
+-- Moon helpers
+local function ensureMoon()
+	if moonCore then return end
+	moonCore = makeFxPart("SpecialMoon", Enum.PartType.Ball, Vector3.new(90, 90, 90))
+	moonCore.Material = Enum.Material.Neon
+
+	moonHalo = makeFxPart("SpecialMoonHalo", Enum.PartType.Ball, Vector3.new(112, 112, 112))
+	moonHalo.Material = Enum.Material.Neon
+	moonHalo.Transparency = 0.86
+
+	moonEclipse = makeFxPart("SpecialMoonEclipse", Enum.PartType.Ball, Vector3.new(40, 40, 40))
+	moonEclipse.Material = Enum.Material.SmoothPlastic
+	moonEclipse.Color = Color3.new(0, 0, 0)
+
+	-- Dark seas on its face: small balls that come out of the big one towards the eye
+	local face = CFrame.lookAlong(Vector3.zero, -MOON_DIR)
+	for _, spot in { { -19, 17, 20 }, { 16, 23, 13 }, { 5, -5, 27 }, { -27, -12, 15 }, { 24, -23, 17 }, { -8, -33, 12 } } do
+		local sea = makeFxPart("SpecialMoonSea", Enum.PartType.Ball, Vector3.one * spot[3] * 1.3)
+		sea.Material = Enum.Material.Neon
+		sea.Color = Color3.fromRGB(176, 34, 22)
+		local depth = math.sqrt(60 * 60 - spot[1] * spot[1] - spot[2] * spot[2]) - spot[3] * 0.45
+		table.insert(moonSeas, { Part = sea, Offset = face:VectorToWorldSpace(Vector3.new(spot[1], spot[2], -depth)) })
+	end
+end
+
+-- The moon of every other night
+local sky = game:GetService("Lighting"):FindFirstChildOfClass("Sky")
+local moonSize = sky and sky.MoonAngularSize or 11
+local function shareSky(ours)
+	if sky then
+		sky.MoonAngularSize = ours and 0 or moonSize
+	end
+end
+
+local function hideMoon()
+	if not moonCore then return end
+	moonCore.Parent = nil
+	moonHalo.Parent = nil
+	moonEclipse.Parent = nil
+	for _, sea in moonSeas do
+		sea.Part.Parent = nil
+	end
+	shareSky(false)
+end
+
+local function updateMoon(kind, a, camPos)
+	if kind ~= "Blood" and kind ~= "King" then
+		hideMoon()
+		return
+	end
+
+	ensureMoon()
+
+	if moonKind ~= kind then
+		moonKind = kind
+		if kind == "Blood" then
+			local col = Color3.fromRGB(255, 74, 42)
+			moonCore.Size = Vector3.new(120, 120, 120)
+			moonCore.Color = col
+			moonHalo.Size = Vector3.new(160, 160, 160)
+			moonHalo.Color = col
+		else
+			local col = Color3.fromRGB(150, 226, 236)
+			moonCore.Size = Vector3.new(46, 46, 46)
+			moonCore.Color = col
+			moonHalo.Size = Vector3.new(58, 58, 58)
+			moonHalo.Color = col
+		end
+	end
+
+	local pos = camPos + MOON_DIR * MOON_DIST
+	moonCore.CFrame = CFrame.new(pos)
+	moonHalo.CFrame = CFrame.new(pos)
+	moonCore.Transparency = 1 - a
+	moonHalo.Transparency = 1 - (1 - 0.86) * a
+
+	shareSky(true)
+	for _, sea in moonSeas do
+		sea.Part.CFrame = CFrame.new(pos + sea.Offset)
+		sea.Part.Transparency = 1 - a
+		sea.Part.Parent = kind == "Blood" and workspace or nil
+	end
+	moonCore.Parent = workspace
+	moonHalo.Parent = workspace
+
+	if kind == "King" then
+		moonEclipse.CFrame = CFrame.new(camPos + MOON_DIR * (MOON_DIST - ECLIPSE_OFFSET))
+		moonEclipse.Transparency = 1 - a
+		moonEclipse.Parent = workspace
+	else
+		moonEclipse.Parent = nil
+	end
+end
+
+local function updateClouds(kind, a)
+	local look = CLOUDS[kind]
+	if not look or a <= 0 then
+		if clouds then
+			clouds:Destroy()
+			clouds = nil
+		end
+		return
+	end
+	if not clouds then
+		clouds = Instance.new("Clouds")
+		clouds.Name = "SpecialClouds"
+		clouds.Parent = workspace.Terrain
+	end
+	clouds.Color = look.Color
+	clouds.Density = look.Density
+	clouds.Cover = look.Cover * a
+end
+
+-- Air helpers
+local function ensureAir()
+	if airPart then return end
+	airPart = makeFxPart("SpecialAir", Enum.PartType.Block, Vector3.new(70, 1, 70))
+	airPart.Transparency = 1
+
+	airEmitter = Instance.new("ParticleEmitter")
+	airEmitter.Texture = SPARKLES_TEX
+	airEmitter.LockedToPart = false
+	airEmitter.Enabled = false
+	airEmitter.Parent = airPart
+end
+
+local function hideAir()
+	if not airPart then return end
+	airEmitter.Enabled = false
+	airPart.Parent = nil
+end
+
+local function configureAir(kind)
+	if airKind == kind then return end
+	airKind = kind
+	local preset = AIR_PRESETS[kind]
+	if not preset then
+		airBaseRate = 0
+		return
+	end
+
+	ensureAir()
+	airEmitter.Texture = SPARKLES_TEX
+	airEmitter.Lifetime = preset.Lifetime
+	airEmitter.Size = preset.Size
+	airEmitter.Color = preset.Color
+	airEmitter.LightEmission = preset.LightEmission
+	airEmitter.LightInfluence = preset.LightInfluence
+	airEmitter.Speed = preset.Speed
+	airEmitter.Acceleration = preset.Acceleration
+	airEmitter.EmissionDirection = preset.Direction
+	airEmitter.SpreadAngle = preset.Spread
+
+	if kind == "Long" then
+		airBaseRate = Screen.touch() and preset.RateTouch or preset.RatePC
+	else
+		airBaseRate = preset.Rate
+	end
+end
+
+local function updateAir(kind, a, cam)
+	if not AIR_PRESETS[kind] then
+		hideAir()
+		return
+	end
+
+	ensureAir()
+	configureAir(kind)
+
+	local look = cam.CFrame.LookVector
+	local horiz = Vector3.new(look.X, 0, look.Z)
+	if horiz.Magnitude < 0.01 then
+		horiz = Vector3.new(0, 0, -1)
+	else
+		horiz = horiz.Unit
+	end
+
+	airPart.CFrame = CFrame.new(cam.Focus.Position + horiz * 12 + Vector3.new(0, 18, 0))
+	airPart.Parent = workspace
+	airEmitter.Rate = airBaseRate * a
+	airEmitter.Enabled = a > 0.02
+end
+
+-- Frost helpers
+local function applyFrost(weight)
+	local terrain = workspace.Terrain
+	if not origTerrainColors then
+		origTerrainColors = {}
+		for _, mat in ipairs(FROST_MATERIALS) do
+			origTerrainColors[mat] = terrain:GetMaterialColor(mat)
+		end
+	end
+
+	local blend = 0.65 * weight
+	for _, mat in ipairs(FROST_MATERIALS) do
+		local orig = origTerrainColors[mat]
+		terrain:SetMaterialColor(mat, orig:Lerp(FROST_TARGET_COLOR, blend))
+	end
+	lastFrostWeight = weight
+end
+
+local function updateFrost(dt, targetWeight, now)
+	if targetWeight > frostWeight then
+		frostWeight = math.min(1, frostWeight + dt / 8)
+	elseif targetWeight < frostWeight then
+		frostWeight = math.max(0, frostWeight - dt / 8)
+	end
+
+	if frostWeight == lastFrostWeight then return end
+	if frostWeight == 0 or frostWeight == 1 or (now - lastFrostUpdate >= 0.1) then
+		lastFrostUpdate = now
+		applyFrost(frostWeight)
+	end
+end
+
+-- Boss visuals & UI
+local function syncKingWeakFx()
+	if not kingModel then return end
+	local isWeak = (kingModel:GetAttribute("Weak") == true) and not below
+	local primary = kingModel.PrimaryPart
+	local head = kingModel:FindFirstChild("helmet")
+	local sparkHost = (head and head:IsA("BasePart")) and head or primary
+
+	if isWeak and sparkHost then
+		if not kingSparkAttach then
+			kingSparkAttach = Instance.new("Attachment")
+			kingSparkAttach.Name = "KingWeakSparks"
+			kingSparks = Instance.new("ParticleEmitter")
+			kingSparks.Texture = SPARKLES_TEX
+			kingSparks.Color = ColorSequence.new(GOLD_COLOR, Color3.fromRGB(255, 240, 170))
+			kingSparks.LightEmission = 0.9
+			kingSparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.05) })
+			kingSparks.Lifetime = NumberRange.new(0.35, 0.65)
+			kingSparks.Speed = NumberRange.new(3, 6)
+			kingSparks.SpreadAngle = Vector2.new(180, 180)
+			kingSparks.Rate = 80
+			kingSparks.Parent = kingSparkAttach
+		end
+		kingSparkAttach.Position = (sparkHost == primary) and Vector3.new(0, 2.5, 0) or Vector3.new(0, 0.4, 0)
+		kingSparkAttach.Parent = sparkHost
+		kingSparks.Enabled = true
+	elseif kingSparks then
+		kingSparks.Enabled = false
+	end
+
+	if isWeak and primary then
+		if not kingLight then
+			kingLight = Instance.new("PointLight")
+			kingLight.Name = "KingWeakLight"
+			kingLight.Color = GOLD_COLOR
+			kingLight.Range = 22
+			kingLight.Brightness = 2
+		end
+		kingLight.Parent = primary
+		kingLight.Enabled = true
+	elseif kingLight then
+		kingLight.Enabled = false
+	end
+end
+
+local function syncAlphaFx()
+	if not alphaModel then return end
+	local active = not below
+	if active then
+		if not alphaHighlight then
+			alphaHighlight = Instance.new("Highlight")
+			alphaHighlight.Name = "RedAlphaHighlight"
+			alphaHighlight.FillColor = Color3.fromRGB(180, 20, 12)
+			alphaHighlight.FillTransparency = 0.55
+			alphaHighlight.OutlineColor = Color3.fromRGB(255, 70, 40)
+			alphaHighlight.OutlineTransparency = 0.2
+			alphaHighlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		end
+		alphaHighlight.Adornee = alphaModel
+		alphaHighlight.Enabled = true
+		alphaHighlight.Parent = alphaModel
+
+		local primary = alphaModel.PrimaryPart
+		if primary then
+			if not alphaAttach then
+				alphaAttach = Instance.new("Attachment")
+				alphaAttach.Name = "RedAlphaAura"
+				alphaEmitter = Instance.new("ParticleEmitter")
+				alphaEmitter.Texture = SPARKLES_TEX
+				alphaEmitter.Color = ColorSequence.new(Color3.fromRGB(220, 40, 28), Color3.fromRGB(140, 16, 12))
+				alphaEmitter.LightEmission = 0.7
+				alphaEmitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.24), NumberSequenceKeypoint.new(1, 0.05) })
+				alphaEmitter.Lifetime = NumberRange.new(1.2, 2.0)
+				alphaEmitter.Speed = NumberRange.new(0.8, 2.0)
+				alphaEmitter.SpreadAngle = Vector2.new(180, 180)
+				alphaEmitter.Rate = 12
+				alphaEmitter.Parent = alphaAttach
+			end
+			alphaAttach.Parent = primary
+			alphaEmitter.Enabled = true
+		elseif alphaEmitter then
+			alphaEmitter.Enabled = false
+		end
+	else
+		if alphaHighlight then alphaHighlight.Enabled = false end
+		if alphaEmitter then alphaEmitter.Enabled = false end
+	end
+end
+
+local startLoop
+
+local function refreshBossState()
+	local model = nil
+	local kind = ""
+
+	if kingModel and kingModel:GetAttribute("Boss") == true then
+		model = kingModel
+		kind = "King"
+	elseif alphaModel and alphaModel:GetAttribute("Boss") == true then
+		model = alphaModel
+		kind = "Blood"
+	end
+
+	if model then
+		bossVisible = true
+		bossGoneAt = nil
+		if currentBossKind ~= kind then
+			currentBossKind = kind
+			ghostLife = 1
+			ghostWaitUntil = 0
+		end
+		bossLife = math.clamp(tonumber(model:GetAttribute("Life")) or 1, 0, 1)
+		if bossLife > ghostLife then
+			ghostLife = bossLife
+		elseif bossLife < ghostLife and ghostWaitUntil == 0 then
+			ghostWaitUntil = os.clock() + 0.4
+		end
+		bossWeak = (kind == "King") and (model:GetAttribute("Weak") == true)
+		startLoop()
+	elseif bossVisible then
+		bossVisible = false
+		bossWeak = false
+		bossGoneAt = os.clock()
+		startLoop()
+	end
+end
+
+local function updateBossBar(dt, now)
+	if not bossVisible and not bossGoneAt then return end
+	if below then
+		if bossBox then bossBox.Visible = false end
+		return
+	end
+
+	if bossGoneAt and (now - bossGoneAt) >= 1.5 then
+		bossGoneAt = nil
+		if bossBox then bossBox.Visible = false end
+		return
+	end
+
+	ensureGui()
+
+	local barW = isPhone and 220 or 300
+	bossBox.Size = UDim2.fromOffset(barW, 56)
+	barBack.Size = UDim2.fromOffset(barW, 8)
+	bossNameLabel.TextSize = isPhone and 16 or 20
+
+	local kindCfg = Config.Special and Config.Special.Kinds and Config.Special.Kinds[currentBossKind]
+	bossNameLabel.Text = (kindCfg and kindCfg.Boss) or ""
+
+	if bossLife < ghostLife then
+		if ghostWaitUntil == 0 then
+			ghostWaitUntil = now + 0.4
+		elseif now >= ghostWaitUntil then
+			ghostLife = math.max(bossLife, ghostLife - dt * 0.65)
+			if ghostLife <= bossLife then
+				ghostWaitUntil = 0
+			end
+		end
+	else
+		ghostLife = bossLife
+		ghostWaitUntil = 0
+	end
+
+	realFill.Size = UDim2.fromScale(bossLife, 1)
+	ghostFill.Size = UDim2.fromScale(ghostLife, 1)
+
+	if bossWeak then
+		local pulse = 0.5 + 0.5 * math.sin(now * 8)
+		realFill.BackgroundColor3 = GOLD_COLOR:Lerp(Color3.fromRGB(255, 240, 180), pulse * 0.45)
+		realFill.BackgroundTransparency = 0.12 * (1 - pulse)
+		weakLabel.Visible = true
+	else
+		realFill.BackgroundColor3 = BOSS_BAR_COLORS[currentBossKind] or BOSS_BAR_COLORS.Blood
+		realFill.BackgroundTransparency = 0
+		weakLabel.Visible = false
+	end
+
+	bossBox.Visible = true
+end
+
+local function watchKing(model)
+	if kingModel == model then return end
+	kingModel = model
+	if not model then
+		kingSparks, kingSparkAttach, kingLight = nil, nil, nil -- they went with his body
+		refreshBossState()
+		return
+	end
+
+	model:GetAttributeChangedSignal("Boss"):Connect(refreshBossState)
+	model:GetAttributeChangedSignal("Life"):Connect(refreshBossState)
+	model:GetAttributeChangedSignal("Weak"):Connect(function()
+		syncKingWeakFx()
+		refreshBossState()
+	end)
+	model:GetPropertyChangedSignal("PrimaryPart"):Connect(syncKingWeakFx)
+	model.ChildAdded:Connect(function(child)
+		if child.Name == "helmet" then
+			syncKingWeakFx()
+		end
+	end)
+
+	syncKingWeakFx()
+	refreshBossState()
+end
+
+local function watchAlpha(model)
+	if alphaModel == model then return end
+	alphaModel = model
+	if not model then
+		alphaHighlight, alphaEmitter, alphaAttach = nil, nil, nil
+		refreshBossState()
+		return
+	end
+
+	model:GetAttributeChangedSignal("Boss"):Connect(refreshBossState)
+	model:GetAttributeChangedSignal("Life"):Connect(refreshBossState)
+	model:GetPropertyChangedSignal("PrimaryPart"):Connect(syncAlphaFx)
+
+	syncAlphaFx()
+	refreshBossState()
+end
+
+local function setupBossWatchers()
+	local function hookEnemies(folder)
+		local existingAlpha = folder:FindFirstChild("RedAlpha")
+		if existingAlpha and existingAlpha:IsA("Model") then
+			watchAlpha(existingAlpha)
+		end
+		local existingKing = folder:FindFirstChild("HollowKing") -- on other nights he is not in here
+		if existingKing and existingKing:IsA("Model") then
+			watchKing(existingKing)
+		end
+		folder.ChildAdded:Connect(function(child)
+			if child.Name == "RedAlpha" and child:IsA("Model") then
+				watchAlpha(child)
+			elseif child.Name == "HollowKing" and child:IsA("Model") then
+				watchKing(child)
+			end
+		end)
+		folder.ChildRemoved:Connect(function(child)
+			if child == alphaModel then
+				watchAlpha(nil)
+			elseif child == kingModel then
+				watchKing(nil)
+			end
+		end)
+	end
+
+	local enemies = workspace:FindFirstChild("Enemies")
+	if enemies then
+		hookEnemies(enemies)
+	end
+
+	workspace.ChildAdded:Connect(function(child)
+		if child.Name == "Enemies" then
+			hookEnemies(child)
+		end
+	end)
+end
+
+-- Effects
+local function ensureGravePool()
+	if gravePool then return end
+	gravePool = {}
+	for i = 1, 6 do
+		local part = makeFxPart("GraveRiseFx" .. i, Enum.PartType.Block, Vector3.new(2, 0.5, 2))
+		part.Transparency = 1
+
+		local clods = Instance.new("ParticleEmitter")
+		clods.Name = "Clods"
+		clods.Texture = SMOKE_TEX
+		clods.Color = ColorSequence.new(Color3.fromRGB(92, 68, 46), Color3.fromRGB(58, 42, 28))
+		clods.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.14) })
+		clods.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.4) })
+		clods.Lifetime = NumberRange.new(0.7, 1.2)
+		clods.Speed = NumberRange.new(10, 18)
+		clods.SpreadAngle = Vector2.new(38, 38)
+		clods.EmissionDirection = Enum.NormalId.Top
+		clods.Acceleration = Vector3.new(0, -35, 0)
+		clods.RotSpeed = NumberRange.new(-180, 180)
+		clods.Enabled = false
+		clods.Parent = part
+
+		local wisps = Instance.new("ParticleEmitter")
+		wisps.Name = "Wisps"
+		wisps.Texture = SPARKLES_TEX
+		wisps.Color = ColorSequence.new(Color3.fromRGB(165, 220, 255), Color3.fromRGB(95, 165, 235))
+		wisps.LightEmission = 0.85
+		wisps.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.05) })
+		wisps.Lifetime = NumberRange.new(0.8, 1.4)
+		wisps.Speed = NumberRange.new(4, 9)
+		wisps.SpreadAngle = Vector2.new(45, 45)
+		wisps.EmissionDirection = Enum.NormalId.Top
+		wisps.Acceleration = Vector3.new(0, 2, 0)
+		wisps.Enabled = false
+		wisps.Parent = part
+
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(130, 200, 255)
+		light.Range = 16
+		light.Brightness = 0
+		light.Enabled = false
+		light.Parent = part
+
+		gravePool[i] = {
+			part = part,
+			clods = clods,
+			wisps = wisps,
+			light = light,
+			token = 0,
+			tween = nil,
+		}
+	end
+end
+
+local function playGraveRise(pos)
+	ensureGravePool()
+	graveIndex = (graveIndex % 6) + 1
+	local slot = gravePool[graveIndex]
+	slot.token += 1
+	local myToken = slot.token
+
+	if slot.tween then
+		slot.tween:Cancel()
+	end
+
+	slot.part.CFrame = CFrame.new(pos + Vector3.new(0, 0.5, 0))
+	slot.part.Parent = workspace
+
+	slot.light.Brightness = 3
+	slot.light.Enabled = true
+	slot.tween = TweenService:Create(
+		slot.light,
+		TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Brightness = 0 }
+	)
+	slot.tween:Play()
+
+	slot.clods:Emit(24)
+	slot.wisps:Emit(14)
+
+	task.delay(1.6, function()
+		if slot.token ~= myToken then return end
+		slot.light.Enabled = false
+		slot.part.Parent = nil
+	end)
+end
+
+local function playCrownBreak(pos)
+	local ring = makeFxPart("CrownFlashRing", Enum.PartType.Cylinder, Vector3.new(0.16, 4, 4))
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(200, 246, 255)
+	ring.Transparency = 0.2
+	ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace
+
+	local ringTween = TweenService:Create(
+		ring,
+		TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.16, 36, 36), Transparency = 1 }
+	)
+	ringTween.Completed:Once(function()
+		ring:Destroy()
+	end)
+	ringTween:Play()
+
+	local target = Vector3.new(0, 30, 0) -- where the trophy hangs (Specials.luau)
+	local shards = {}
+	for i = 1, 6 do
+		local theta = (i / 6) * math.pi * 2
+		local shard = makeFxPart("CrownShard", Enum.PartType.Block, Vector3.new(0.24, 1.2, 0.16))
+		shard.Material = Enum.Material.Neon
+		shard.Color = Color3.fromRGB(150, 236, 246)
+		shard.CFrame = CFrame.new(pos)
+		shard.Parent = workspace
+		shards[i] = {
+			part = shard,
+			mid = pos + Vector3.new(math.cos(theta) * 9, 12, math.sin(theta) * 9),
+			spin = theta,
+		}
+	end
+
+	local startAt = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local elapsed = os.clock() - startAt
+		if elapsed < 2.4 then
+			local u = elapsed / 2.4
+			local e = u * u * (3 - 2 * u)
+			local inv = 1 - e
+			for _, item in ipairs(shards) do
+				local p = (inv * inv) * pos + (2 * inv * e) * item.mid + (e * e) * target
+				local angle = item.spin + elapsed * 3 * (1 - e)
+				item.part.CFrame = CFrame.new(p) * CFrame.Angles(0.5 * (1 - e), angle, 0.3 * (1 - e))
+			end
+		elseif elapsed < 3.2 then
+			local fade = (elapsed - 2.4) / 0.8
+			for _, item in ipairs(shards) do
+				item.part.CFrame = CFrame.new(target)
+				item.part.Transparency = fade
+			end
+		else
+			conn:Disconnect()
+			for _, item in ipairs(shards) do
+				item.part:Destroy()
+			end
+		end
+	end)
+end
+
+local function playAlphaFalls(pos)
+	local ring = makeFxPart("AlphaShockRing", Enum.PartType.Cylinder, Vector3.new(0.2, 2, 2))
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(220, 44, 34)
+	ring.Transparency = 0.4
+	ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace
+
+	local tw = TweenService:Create(
+		ring,
+		TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.2, 60, 60), Transparency = 1 }
+	)
+	tw.Completed:Once(function()
+		ring:Destroy()
+	end)
+	tw:Play()
+end
+
+-- Main loop and state evaluation
+local function stopLoop()
+	if not loopActive then return end
+	loopActive = false
+	RunService:UnbindFromRenderStep(RENDER_KEY)
+end
+
+local function onRenderStep(dt)
+	local now = os.clock()
+	local targetAlpha = (showing and not below) and 1 or 0
+	if targetAlpha > alpha then
+		alpha = math.min(1, alpha + dt / 6)
+	elseif targetAlpha < alpha then
+		alpha = math.max(0, alpha - dt / 4)
+	end
+
+	local frostTarget = (showing and not below and activeKind == "Long") and 1 or 0
+	updateFrost(dt, frostTarget, now)
+
+	if below or alpha <= 0 then
+		hideMoon()
+		hideAir()
+		updateClouds("", 0)
+	else
+		updateClouds(activeKind, alpha)
+		local cam = workspace.CurrentCamera
+		if cam then
+			updateMoon(activeKind, alpha, cam.CFrame.Position)
+			updateAir(activeKind, alpha, cam)
+		end
+	end
+
+	updateBossBar(dt, now)
+
+	local needsLoop = showing
+		or alpha > 0
+		or frostWeight > 0
+		or bossVisible
+		or bossGoneAt ~= nil
+
+	if not needsLoop then
+		stopLoop()
+	end
+end
+
+startLoop = function()
+	if loopActive then return end
+	loopActive = true
+	RunService:BindToRenderStep(RENDER_KEY, Enum.RenderPriority.Camera.Value + 1, onRenderStep)
+end
+
+local function computeShowing(special, phase, endsAt)
+	if special == "" then return false end
+	if phase == "Night" then return true end
+	if phase == "Day" then
+		local remaining = endsAt - workspace:GetServerTimeNow()
+		return remaining < (Config.DuskSeconds or 40)
+	end
+	return false
+end
+
+local function evaluateState()
+	duskToken += 1
+	local myDuskToken = duskToken
+
+	local special = run:GetAttribute("Special") or ""
+	local phase = run:GetAttribute("Phase") or "Waiting"
+	local endsAt = tonumber(run:GetAttribute("PhaseEndsAt")) or 0
+	below = player:GetAttribute("Below") == true
+
+	local prevShowing = showing
+	showing = computeShowing(special, phase, endsAt)
+	if special ~= "" then
+		activeKind = special
+	elseif not showing and alpha == 0 then
+		activeKind = ""
+	end
+
+	if phase == "Night" and prevPhase ~= "Night" and special ~= "" then
+		playTitle(special)
+	end
+	prevPhase = phase
+
+	if below then
+		hideTitle()
+		hideMoon()
+		hideAir()
+		if bossBox then bossBox.Visible = false end
+	end
+
+	syncKingWeakFx()
+	syncAlphaFx()
+
+	if showing or prevShowing or alpha > 0 or frostWeight > 0 or bossVisible or bossGoneAt then
+		startLoop()
+	end
+
+	-- Schedule exact wakeup for dusk when Special is set during Day
+	if not showing and special ~= "" and phase == "Day" then
+		local duskSecs = Config.DuskSeconds or 40
+		local waitSecs = (endsAt - workspace:GetServerTimeNow()) - duskSecs
+		if waitSecs > 0 then
+			task.delay(waitSecs + 0.05, function()
+				if duskToken == myDuskToken then
+					evaluateState()
+				end
+			end)
+		end
+	end
+end
+
+run:GetAttributeChangedSignal("Special"):Connect(evaluateState)
+run:GetAttributeChangedSignal("Phase"):Connect(evaluateState)
+run:GetAttributeChangedSignal("PhaseEndsAt"):Connect(evaluateState)
+player:GetAttributeChangedSignal("Below"):Connect(evaluateState)
+
+fxRemote.OnClientEvent:Connect(function(name, position)
+	if below or typeof(position) ~= "Vector3" then return end
+	if name == "graveRise" then
+		playGraveRise(position)
+	elseif name == "crownBreak" then
+		playCrownBreak(position)
+	elseif name == "alphaFalls" then
+		playAlphaFalls(position)
+	end
+end)
+
+setupBossWatchers()
+evaluateState()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{4F78B328-0B1F-463C-9834-4D18C7DEC3A7}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">SpecialView</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00097e48</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -162463,6 +163727,77 @@ local Config = {}
 -- A run has no last night. It goes on until nobody stands
 -- After every so many nights everything that hunts gets a little stronger, and the keep gets a reward
 Config.Harder = { Every = 50, Health = 0.3, Damage = 0.12, Reward = { Sigil = 2, Powder = 3, Medkit = 1 } }
+-- Every 50th night is a special one. The nights before never jump over it.
+-- Waves: At = seconds after nightfall, then how many of each kind for one person and for every friend
+Config.Special = {
+	Every = 50,
+	Order = { "Blood", "King", "Long" },
+	Sequence = { "RedAlpha", "Sentinel", "Oathbroken", "Bear", "Wraith", "Wolf", "Goblin", "Swarmer" }, -- in this order they come
+	Most = 24, -- never more of them at once
+	Calm = 7, -- seconds from the fall of the leader to dawn
+	Kinds = {
+		Blood = {
+			Title = "The Blood Moon",
+			Line = "Bring down the Red Alpha",
+			Boss = "The Red Alpha",
+			Morning = "Tonight the moon turns red. Mend your walls and set traps",
+			Dusk = "The moon turns red. Beasts no longer fear the fire",
+			Sound = "redHowl",
+			Seconds = 100,
+			Tough = 1.25, -- health of all the others
+			PerFriend = 0.45, -- so much more health the Alpha has for every friend
+			Hurry = 1.15, -- the pack is this much faster while it lives
+			Mod = { "Beast", 1.15 }, -- blows on beasts, for the rest of the run
+			Waves = {
+				{ At = 5, Wolf = { 5, 2 }, Bear = { 1, 0.5 } },
+				{ At = 28, Wolf = { 7, 2 }, Bear = { 2, 0.5 } },
+				{ At = 52, RedAlpha = { 1, 0 }, Wolf = { 6, 2 } },
+			},
+		},
+		King = {
+			Title = "The King's Night",
+			Line = "Stop him with your lantern, then strike",
+			Boss = "The Hollow King",
+			Morning = "Tonight the Hollow King walks into the light. Fill your lanterns",
+			Dusk = "He is near. Only a lantern, a big gun or a keg stops him",
+			Sound = "kingDoom",
+			Seconds = 130,
+			Health = { 2800, 1800 },
+			Weak = 5, -- seconds he kneels
+			Immune = 6, -- seconds after that in which nothing stops him
+			Chip = 0.15, -- share of a blow that counts while he stands
+			Rest = 15, -- nights he stays away when he is beaten
+			Mod = { "Stagger", 1.4 }, -- how long he is stunned on other nights
+			Tough = 1,
+			Waves = { { At = 9, Oathbroken = { 1, 1 } } },
+			Half = { Oathbroken = { 1, 1 }, Goblin = { 2, 1 } }, -- when half of his health is gone
+		},
+		Long = {
+			Title = "The Long Night",
+			Line = "Stay close to the fire until dawn",
+			Morning = "Tonight is the Long Night. Build braziers and keep bandages",
+			Dusk = "Frost creeps into the light. Only near a fire it stays warm",
+			Sound = "longToll",
+			Seconds = 155,
+			Warm = 34, -- the big fire warms only this far
+			Cold = 3.4, -- per second, further out
+			Warmth = 15, -- cold that is taken from whoever strikes one of the dead down
+			Tough = 1.6,
+			Harm = 1.8, -- their blows
+			Graves = { 40, 60 }, -- where they climb out
+			Mod = { "Cold", 0.7 }, -- how fast people get cold, for the rest of the run
+			Waves = {
+				{ At = 5, Swarmer = { 5, 2 }, Sentinel = { 1, 0.5 } },
+				{ At = 25, Swarmer = { 4, 2 }, Wraith = { 2, 0.5 } },
+				{ At = 45, Swarmer = { 5, 2 }, Sentinel = { 2, 0.5 } },
+				{ At = 65, Swarmer = { 5, 2 }, Sentinel = { 1, 0.5 }, Wraith = { 2, 0.5 } },
+				{ At = 85, Swarmer = { 6, 2 }, Sentinel = { 2, 0.5 }, Wraith = { 1, 0.5 } },
+				{ At = 105, Swarmer = { 6, 2 }, Sentinel = { 2, 0.5 }, Wraith = { 3, 0.5 } },
+				{ At = 128, Swarmer = { 7, 2 }, Sentinel = { 3, 0.5 }, Wraith = { 3, 0.5 } },
+			},
+		},
+	},
+}
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
@@ -162948,6 +164283,7 @@ Config.Traps = {
 Config.Enemies = {
 	Wolf = { Health = 48, Speed = 15.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
 	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	RedAlpha = { Health = 1500, Speed = 15, Damage = 32, Range = 11.5, Stand = 9, Windup = 0.7, Cooldown = 2, Sight = 400, Hop = 0.9, Wall = 60, Push = 30, Bar = 6 },
 	Bear = { Health = 210, Speed = 11.5, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
 	-- Hop: jumps back after a blow. Flee: how fast it runs away. Bar: height of its health bar
 	Goblin = { Health = 30, Speed = 15.5, Damage = 6, Range = 5.4, Stand = 4, Windup = 0.32, Cooldown = 1.3, Sight = 42, Hop = 0.8, Flee = 15, Bar = 3 },
@@ -163070,6 +164406,9 @@ Config.Endings = {
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
 	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
 	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
+	RedAlpha = { "The Red Alpha got you", "It rests after every bite. Step aside, hit it then, and fight it beside a friend" },
+	KingsNight = { "The Hollow King got you", "Hold your lantern at him until he kneels. Strike then, and step back when he rises" },
+	Dead = { "The dead got you", "Keep your back to the fire. A shot makes a wraith jump behind you, so use a blade" },
 	Other = { "You fell in the dark", "Stay in the light at night and keep a bandage in your bag" },
 }
 
@@ -163220,6 +164559,14 @@ return {
 		Reach = 90,
 	},
 	stagger = { Clips = { clip(9113985604, 0.06, 0.141) }, Loud = 0.3, Speed = 0.9, Length = 3.6, Reach = 260 },
+
+	-- The special nights
+	redHowl = { Clips = { clip(9120790529, 0.27, 0.449) }, Loud = 0.3, Speed = 0.62, Length = 5, Everywhere = true, Also = "pack" },
+	kingDoom = { Clips = { BELL }, Loud = 0.3, Speed = 0.4, Length = 8, Everywhere = true, Also = "kingArrive" },
+	longToll = { Clips = { BELL }, Loud = 0.26, Speed = 0.5, Length = 7, Everywhere = true, Again = 3.4 },
+	graveRise = { Clips = { ROCK_SCRAPE }, Loud = 0.2, Speed = 0.75, Length = 1.5, Reach = 110 },
+	alphaFalls = { Clips = { clip(9113952462, 0.58, 0.071) }, Loud = 0.3, Speed = 0.5, Length = 4, Everywhere = true, Also = "milestone" },
+	crownBreak = { Clips = { BELL }, Loud = 0.3, Speed = 1.5, Length = 5, Everywhere = true, Also = "milestone" },
 
 	-- Creatures
 	wolfGrowl = {
@@ -188092,6 +189439,33 @@ Greek.Texts = {
 	["Dawn. {1} nights have passed"] = "Αυγή. Πέρασαν {1} νύχτες",
 	["Dawn. The keep still stands"] = "Αυγή. Το κάστρο αντέχει ακόμα",
 	["{1} nights! What hunts you is stronger now. A reward lies by the fire"] = "{1} νύχτες! Οι εχθροί είναι πια πιο δυνατοί. Μια ανταμοιβή σε περιμένει στη φωτιά",
+	-- The special nights
+	["The Blood Moon"] = "Το Ματωμένο Φεγγάρι",
+	["Bring down the Red Alpha"] = "Ρίξτε κάτω τον Κόκκινο Αρχηγό",
+	["The Red Alpha"] = "Ο Κόκκινος Αρχηγός",
+	["Tonight the moon turns red. Mend your walls and set traps"] = "Απόψε το φεγγάρι γίνεται κόκκινο. Φτιάξε τείχη και στήσε παγίδες",
+	["The moon turns red. Beasts no longer fear the fire"] = "Το φεγγάρι κοκκινίζει. Τα θηρία δεν φοβούνται πια τη φωτιά",
+	["The Red Alpha howls. The pack runs faster while it lives"] = "Ο Κόκκινος Αρχηγός ουρλιάζει. Όσο ζει, η αγέλη τρέχει πιο γρήγορα",
+	["The Red Alpha falls and the pack runs! You hit beasts harder from now on"] = "Ο Κόκκινος Αρχηγός έπεσε και η αγέλη το βάζει στα πόδια! Από εδώ και πέρα χτυπάς πιο δυνατά τα θηρία",
+	["The King's Night"] = "Η Νύχτα του Βασιλιά",
+	["Stop him with your lantern, then strike"] = "Σταμάτησέ τον με το φανάρι και μετά χτύπα",
+	["Tonight the Hollow King walks into the light. Fill your lanterns"] = "Απόψε ο Κούφιος Βασιλιάς μπαίνει στο φως. Γέμισε το φανάρι σου",
+	["He is near. Only a lantern, a big gun or a keg stops him"] = "Πλησιάζει. Τον σταματά μόνο φανάρι, μεγάλο όπλο ή βαρέλι με μπαρούτι",
+	["His armour holds. Raise your lantern at him first"] = "Η πανοπλία του αντέχει. Σήκωσε πρώτα το φανάρι προς το μέρος του",
+	["He kneels. Strike now!"] = "Γονατίζει. Χτύπα τώρα!",
+	["Strike now!"] = "Χτύπα τώρα!",
+	["The King calls his guard!"] = "Ο Βασιλιάς καλεί τη φρουρά του!",
+	["The Hollow King is beaten! He stays away for {1} nights"] = "Ο Κούφιος Βασιλιάς νικήθηκε! Μένει μακριά για {1} νύχτες",
+	["The Long Night"] = "Η Μεγάλη Νύχτα",
+	["Stay close to the fire until dawn"] = "Μείνε κοντά στη φωτιά ως την αυγή",
+	["Tonight is the Long Night. Build braziers and keep bandages"] = "Απόψε είναι η Μεγάλη Νύχτα. Φτιάξε μαγκάλια και κράτα επιδέσμους",
+	["Frost creeps into the light. Only near a fire it stays warm"] = "Η παγωνιά μπαίνει στο φως. Ζέστη έχει μόνο κοντά σε φωτιά",
+	["You outlived the Long Night. The cold bites less from now on"] = "Άντεξες τη Μεγάλη Νύχτα. Από εδώ και πέρα το κρύο σε πειράζει λιγότερο",
+	["The Red Alpha got you"] = "Σε έφαγε ο Κόκκινος Αρχηγός",
+	["It rests after every bite. Step aside, hit it then, and fight it beside a friend"] = "Ξεκουράζεται μετά από κάθε δαγκωνιά. Κάνε στην άκρη, χτύπα τότε και πολέμα δίπλα σε φίλο",
+	["Hold your lantern at him until he kneels. Strike then, and step back when he rises"] = "Κράτα το φανάρι προς το μέρος του ώσπου να γονατίσει. Χτύπα τότε και κάνε πίσω όταν σηκωθεί",
+	["The dead got you"] = "Σε πήραν οι νεκροί",
+	["Keep your back to the fire. A shot makes a wraith jump behind you, so use a blade"] = "Έχε την πλάτη στη φωτιά. Αν πυροβολήσεις φάντασμα, πηδά πίσω σου, γι' αυτό χτύπα με λεπίδα",
 	["Keep Bell"] = "Καμπάνα του κάστρου",
 	["Ring: night falls now, 1 more night"] = "Χτύπα: νυχτώνει αμέσως, 1 νύχτα παραπάνω",
 	["The bell tolls. Night comes early, and he is angry"] = "Η καμπάνα χτυπά. Η νύχτα έρχεται νωρίς και εκείνος είναι θυμωμένος",
@@ -188845,8 +190219,9 @@ local feeding = {} -- player -> true while they hold the button
 local model, flame, glow, fire
 
 -- Is this position inside protective light?
-function Beacon.isSafe(position)
-	if State.flatDistance(position, Vector3.zero) <= State.get("SafeRadius") then
+-- reach: how far the big fire counts, if not as far as its light
+function Beacon.isSafe(position, reach)
+	if State.flatDistance(position, Vector3.zero) <= math.min(State.get("SafeRadius"), reach or math.huge) then
 		return true
 	end
 	for _, light in lights do
@@ -189431,6 +190806,9 @@ local makers = {
 	AlphaWolf = function(speed)
 		return Rigs.wolf(speed, "AlphaWolf", 1.4)
 	end,
+	RedAlpha = function(speed)
+		return Rigs.wolf(speed, "RedAlpha", 2, Color3.fromRGB(255, 70, 52))
+	end,
 	Bear = Rigs.bear,
 	Goblin = Rigs.goblin,
 	Orc = Rigs.orc,
@@ -189538,7 +190916,7 @@ local function die(enemy)
 end
 
 -- Meat and pelts from each animal
-local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
+local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, RedAlpha = { 5, 5 } }
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
@@ -189546,6 +190924,10 @@ local function dropLoot(enemy, at)
 	if animal then
 		Items.drop("RawMeat", at, animal[1])
 		Items.drop("Pelt", at, animal[2])
+		if enemy.Kind == "RedAlpha" then
+			Items.drop("Sigil", at, 3)
+			Items.drop("GoldBar", at, 1)
+		end
 	elseif enemy.Kind == "Goblin" then
 		if rng:NextNumber() < 0.08 then
 			Items.drop("Gold", at, 1)
@@ -189626,13 +191008,20 @@ end
 
 local HURT = { Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
 local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
-local WEIGHT = { Bear = 0.45, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+local WEIGHT = { Bear = 0.45, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+
+-- Something that is not on the list was struck: the King, on his night (King.luau)
+function Enemies.onOther() end
 
 -- force: how hard a shot throws it back
 function Enemies.damage(model, amount, attacker, force)
 	local enemy = active[model]
 	if not enemy then
+		Enemies.onOther(model, amount, attacker)
 		return
+	end
+	if attacker and LOOT[enemy.Kind] then
+		amount *= State.mods.Beast
 	end
 	if attacker and State.brave() then
 		amount *= Config.Banner.Damage
@@ -189654,12 +191043,12 @@ function Enemies.damage(model, amount, attacker, force)
 	end
 	amount *= enemy.Weak or 1
 	enemy.Health -= amount
-	if enemy.Boss then
+	if enemy.Boss or enemy.Named then
 		enemy.Model:SetAttribute("Life", math.max(enemy.Health / enemy.MaxHealth, 0))
 	end
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
-	enemy.Bar.Enabled = not enemy.Boss -- he has a bar of his own at the top of the screen
+	enemy.Bar.Enabled = not enemy.Boss and not enemy.Named -- he has a bar of his own at the top of the screen
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(HURT[enemy.Kind] or "hit", enemy.Root.Position)
 	-- Small knockback. A trap has no attacker
@@ -189684,6 +191073,9 @@ function Enemies.damage(model, amount, attacker, force)
 			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
 			if enemy.LastFoe:GetAttribute("Own_Charm") then
 				enemy.LastFoe:SetAttribute("Stamina", math.min((enemy.LastFoe:GetAttribute("Stamina") or 0) + Config.Charm.Stamina, 100))
+			end
+			if enemy.Warms then
+				enemy.LastFoe:SetAttribute("Cold", math.max((enemy.LastFoe:GetAttribute("Cold") or 0) - enemy.Warms, 0))
 			end
 		end
 		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
@@ -189756,7 +191148,7 @@ local function spotOf(target)
 	return target.Parent and target:GetPivot().Position + Vector3.new(0, 3, 0)
 end
 
-local function hitWall(wall, damage)
+function Enemies.hitWall(wall, damage)
 	local at = wall:GetPivot().Position
 	if wall:GetAttribute("Health") <= 0 then
 		return
@@ -189774,7 +191166,7 @@ end
 
 -- What the card at the end of a run says
 local function causeOf(enemy)
-	return Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
+	return enemy.Cause or Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
 end
 
 -- An orc's blow hits everyone in front of it
@@ -189809,7 +191201,7 @@ local function strike(enemy, target)
 		local spot = spotOf(target)
 		if spot and State.flatDistance(spot, enemy.Root.Position) <= stats.Range + 0.8 then
 			if target:IsA("Model") then
-				hitWall(target, stats.Wall or enemy.Damage)
+				Enemies.hitWall(target, stats.Wall or enemy.Damage)
 			elseif not stats.Sweep then
 				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position, nil, causeOf(enemy))
 				if stats.Douse and target:GetAttribute("LanternOn") then
@@ -189951,7 +191343,7 @@ local function nearbyWall(position)
 end
 
 -- The house, while people hide in it and its door still holds
-local function refuge()
+function Enemies.refuge()
 	local house = workspace.Built:FindFirstChild("Home")
 	if house and house:GetAttribute("Health") > 0 then
 		for _, player in State.alivePlayers() do
@@ -189964,6 +191356,10 @@ local function refuge()
 end
 
 local function stepRaider(enemy)
+	if enemy.Fled and isScared(enemy) then
+		runAway(enemy)
+		return
+	end
 	local at = enemy.Root.Position
 	-- They cannot smother the Beacon, so they come for the people, even into the light
 	local target = decoyNear(at, false) or nearestPlayer(at, math.huge, false)
@@ -189971,7 +191367,7 @@ local function stepRaider(enemy)
 		fight(enemy, target)
 	else
 		look(enemy, nil)
-		local house = refuge()
+		local house = Enemies.refuge()
 		local goal = house and house:GetPivot().Position or Vector3.zero
 		enemy.Humanoid.WalkSpeed = enemy.Speed
 		if State.flatDistance(at, goal) > (house and 9.5 or 14) then
@@ -189986,7 +191382,7 @@ local function stepRaider(enemy)
 		enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
 		task.delay(stats.Windup, function()
 			if active[enemy.Model] == enemy and wall.Parent and os.clock() >= (enemy.HeldUntil or 0) then
-				hitWall(wall, stats.Wall or 20)
+				Enemies.hitWall(wall, stats.Wall or 20)
 			end
 		end)
 	end
@@ -190229,6 +191625,46 @@ function Enemies.spawnRaid(amount, toughness, number)
 		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
 		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, math.max(112, State.get("SafeRadius") + 12))
 		Enemies.spawn(kind, Items.groundAt(at.X, at.Z), toughness).Raid = true
+	end
+end
+
+-- Special nights: it goes for the people like a raider, also into the light. named: with a bar at the top
+-- of the screen. Returns nil when there are enough of them
+function Enemies.spawnHunter(kind, position, toughness, named)
+	local count = 0
+	for _, enemy in active do
+		count += enemy.Raid and 1 or 0
+	end
+	if count >= Config.Special.Most and not named then
+		return nil
+	end
+	local enemy = Enemies.spawn(kind, position, toughness)
+	enemy.Raid = true
+	if named then
+		enemy.Named = true
+		enemy.Bar.Enabled = false
+		enemy.Model:SetAttribute("Life", 1)
+		enemy.Model:SetAttribute("Boss", true)
+	end
+	return enemy
+end
+
+-- The whole pack gets faster
+function Enemies.hurry(share)
+	for _, enemy in active do
+		if enemy.Raid and not enemy.Named then
+			enemy.Speed = enemy.Stats.Speed * share
+		end
+	end
+end
+
+-- Their leader has fallen, so they run
+function Enemies.rout()
+	for _, enemy in active do
+		if enemy.Raid then
+			enemy.Fled = true
+			scare(enemy, 60)
+		end
 	end
 end
 
@@ -190702,6 +192138,7 @@ return Items
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
 					<ProtectedString name="Source"><![CDATA[-- The Hollow King. He cannot be killed. Walls do not stop him, only light does.
+-- On his own night (Config.Special) he walks into the light, and can be hurt while he is stunned.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -190712,6 +192149,7 @@ local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Rigs = require(script.Parent.Rigs)
+local Enemies = require(script.Parent.Enemies)
 
 local King = {}
 
@@ -190723,6 +192161,10 @@ local king = nil
 local spawnAt = nil
 local watching = false
 local enraged = false
+local restUntil = 0 -- beaten on his night, he does not walk before this one
+local duel, callGuard = nil, nil -- the settings of his own night, and what calls his guard
+local health, fullHealth = 0, 0
+local guardCalled, beaten = false, false
 
 local function setHunted(target)
 	for _, player in Players:GetPlayers() do
@@ -190760,7 +192202,12 @@ local function create()
 	orientation.Parent = root
 
 	model:SetAttribute("Windup", stats.Windup)
-	model.Parent = workspace
+	if duel then -- among the enemies every weapon finds him
+		model:SetAttribute("Kind", "Enemy")
+		model:SetAttribute("Boss", true)
+		model:SetAttribute("Life", 1)
+	end
+	model.Parent = duel and Enemies.folder or workspace
 	root:SetNetworkOwner(nil)
 	king = {
 		Model = model,
@@ -190774,13 +192221,39 @@ local function create()
 		Orbit = angle,
 	}
 	State.fx("kingArrive", root.Position)
+	if duel then
+		return
+	end
 	State.notify(watching and "Something is watching from beyond the light..." or "The Hollow King walks", "danger")
 end
 
 function King.nightBegins(watchOnly, bellRung)
+	duel = nil
+	if State.get("Night") < restUntil then
+		return
+	end
 	watching = watchOnly
 	enraged = bellRung
 	spawnAt = os.clock() + 8
+end
+
+-- His own night
+function King.duel(settings, guards)
+	local friends = math.max(#State.playing() - 1, 0)
+	duel, callGuard = settings, guards
+	watching, enraged, guardCalled, beaten = false, false, false, false
+	fullHealth = (settings.Health[1] + settings.Health[2] * friends) * (1 + Config.Harder.Health * State.tier())
+	health = fullHealth
+	spawnAt = os.clock() + 4
+end
+
+function King.isBeaten()
+	return beaten
+end
+
+function King.newRun()
+	King.leave()
+	duel, restUntil, beaten = nil, 0, false
 end
 
 function King.isHere()
@@ -190855,7 +192328,16 @@ end
 
 local function stagger(from)
 	local now = os.clock()
-	king.StaggerUntil = now + stats.StaggerSeconds
+	if duel then -- he kneels where he is
+		king.StaggerUntil = now + duel.Weak
+		king.RetreatUntil = 0
+		king.ImmuneUntil = king.StaggerUntil + duel.Immune
+		king.Model:SetAttribute("Weak", true)
+		setHunted(nil)
+		State.fx("stagger", king.Root.Position)
+		return
+	end
+	king.StaggerUntil = now + stats.StaggerSeconds * State.mods.Stagger
 	king.RetreatUntil = king.StaggerUntil + 4
 	king.ImmuneUntil = king.RetreatUntil + 3
 	king.FleeFrom = Vector3.new(from.X, 0, from.Z)
@@ -190864,13 +192346,20 @@ local function stagger(from)
 end
 
 -- The big guns stop him too, for a moment. Nothing kills him
-function King.shot(from, way, range)
-	if not king or os.clock() < king.ImmuneUntil then
+-- damage: from a weapon that does not find him by itself
+function King.shot(from, way, range, damage, attacker)
+	if not king or os.clock() < king.ImmuneUntil and not (duel and damage) then
 		return
 	end
 	local offset = king.Root.Position - from
 	local along = offset:Dot(way)
 	if along > 0 and along < range and (offset - way * along).Magnitude < 4.5 then
+		if duel and damage then
+			King.hurt(damage, attacker)
+		end
+		if not king or os.clock() < king.ImmuneUntil then
+			return
+		end
 		stagger(from)
 		State.notify("The shot staggers him!", "good")
 	end
@@ -190884,12 +192373,114 @@ function King.blast(at, radius)
 	end
 end
 
+-- A blade, a shot or a bolt has hit him. Standing, he hardly feels it
+function King.hurt(amount, attacker)
+	if not king or not duel or beaten then
+		return
+	end
+	if attacker and State.brave() then
+		amount *= Config.Banner.Damage
+	end
+	local weak = os.clock() < king.StaggerUntil
+	health -= amount * (weak and 1 or duel.Chip)
+	king.Model:SetAttribute("Life", math.max(health / fullHealth, 0))
+	State.fx("hitMetal", king.Root.Position)
+	if not weak and attacker and not attacker:GetAttribute("KnowsKing") then
+		attacker:SetAttribute("KnowsKing", true)
+		State.notify("His armour holds. Raise your lantern at him first", "info", attacker)
+	end
+	if health <= 0 then
+		beaten = true
+		restUntil = State.get("Night") + 1 + duel.Rest
+		local at = king.Root.Position
+		State.fx("crownBreak", at)
+		local people = #State.playing()
+		for id, count in { Sigil = 3 + people, GoldBar = 2, Medkit = math.ceil(people / 2) } do
+			Items.drop(id, at + Vector3.new(math.random(-3, 3), 0, math.random(-3, 3)), count)
+		end
+		King.leave()
+	elseif health <= fullHealth / 2 and not guardCalled then
+		guardCalled = true
+		State.notify("The King calls his guard!", "danger")
+		callGuard(duel.Half)
+	end
+end
+
+Enemies.onOther = function(model, amount, attacker)
+	if king and king.Model == model then
+		King.hurt(amount, attacker)
+	end
+end
+
+-- On his night he walks up to whoever is nearest, light or not
+local function stepDuel()
+	local now = os.clock()
+	local at = king.Root.Position
+	if now < king.StaggerUntil then
+		glide(at, 1)
+		return
+	end
+	if king.Model:GetAttribute("Weak") then
+		king.Model:SetAttribute("Weak", nil)
+	end
+	local holder = lanternHits()
+	if holder then
+		stagger(at)
+		holder:SetAttribute("Lantern", math.max(holder:GetAttribute("Lantern") - Config.Player.LanternStaggerCost, 0))
+		State.notify("He kneels. Strike now!", "good")
+		return
+	end
+	local target, best = nil, math.huge
+	for _, player in State.alivePlayers() do
+		local spot = State.rootOf(player).Position
+		local distance = State.flatDistance(spot, at)
+		if distance < best and not State.isHidden(spot) then
+			target, best = player, distance
+		end
+	end
+	setHunted(target)
+	local house = not target and Enemies.refuge()
+	local goal = target and State.rootOf(target).Position or house and house:GetPivot().Position
+	if not goal then
+		king.Orbit += 0.02
+		glide(Vector3.new(math.cos(king.Orbit) * 24, 0, math.sin(king.Orbit) * 24), 11, Vector3.zero)
+		return
+	end
+	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
+	local stand = house and 10 or stats.Stand
+	glide(away.Magnitude > 0.1 and goal + away.Unit * stand or goal, duel.Speed or stats.Speed, goal)
+	if away.Magnitude > stand + 2 or now < king.NextAttack then
+		return
+	end
+	king.NextAttack = now + stats.Cooldown
+	king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
+	local striker = king
+	task.delay(stats.Windup, function()
+		if king ~= striker or os.clock() < striker.StaggerUntil then
+			return
+		end
+		if house then
+			if house.Parent then
+				Enemies.hitWall(house, stats.Damage)
+			end
+			return
+		end
+		local root = State.isAlive(target) and State.rootOf(target)
+		if root and State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
+			PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "KingsNight")
+		end
+	end)
+end
+
 function King.step()
 	if spawnAt and os.clock() >= spawnAt then
 		spawnAt = nil
 		create()
 	end
 	if not king then
+		return
+	elseif duel then
+		stepDuel()
 		return
 	end
 	local now = os.clock()
@@ -191918,18 +193509,20 @@ end
 local function stepCold(player, root, dt)
 	local cold = player:GetAttribute("Cold") or 0
 	local settings = Config.Cold
+	local long = State.isNight() and State.get("Special") == "Long" -- the light alone does not warm then
 	local change
 	if State.isBelow(root.Position) then
 		change = -1 -- no wind and no rain down there
-	elseif Beacon.isSafe(root.Position) then
+	elseif Beacon.isSafe(root.Position, long and Config.Special.Kinds.Long.Warm) then
 		change = -settings.Warm
 	else
 		local roof = PlayerSystem.underRoof(root.Position)
-		change = State.isNight() and settings.Night or 0
+		change = long and Config.Special.Kinds.Long.Cold or State.isNight() and settings.Night or 0
 		if State.get("Raining") and not roof then
 			change += settings.Rain
 		end
 		if change > 0 then
+			change *= State.mods.Cold
 			change *= player:GetAttribute("LanternOn") and settings.Lantern or 1
 			change *= player:GetAttribute("Own_Cloak") and settings.Cloak or 1
 			change *= select(2, Config.armourOf(player)) >= 1 and Config.Armour.Warm or 1
@@ -192603,8 +194196,8 @@ local PERSON = {
 	["right arm"] = { "Arm", -1, 0.85 },
 }
 
--- size: 1 for a common wolf
-function Rigs.wolf(speed, name, size)
+-- size: 1 for a common wolf. tint: colours its fur
+function Rigs.wolf(speed, name, size, tint)
 	size = size or 1
 	local model = newRig(name or "Wolf", Vector3.new(2, 1.8, 3.6) * size, true)
 	dress(model, "Wolf", 1.3 * size, -2.25 * size, {
@@ -192613,6 +194206,11 @@ function Rigs.wolf(speed, name, size)
 		["back left leg"] = { "Leg", -1, 0.8 },
 		["back right leg"] = { "Leg", 1, 0.8 },
 	})
+	for _, skin in tint and model:GetDescendants() or {} do
+		if skin:IsA("SurfaceAppearance") then
+			skin.Color = tint
+		end
+	end
 	return model, addHumanoid(model, 1.35 * size, speed)
 end
 
@@ -192864,12 +194462,14 @@ end
 State.mods = {}
 
 function State.resetRun()
-	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1 }
+	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1, Beast = 1, Stagger = 1, Cold = 1 }
 	local first = Config.Beacon.Levels[1]
 	local defaults = {
 		Phase = "Waiting",
 		Night = 0,
 		PhaseEndsAt = 0,
+		PhaseFor = 0, -- how long this day or night is
+		Special = "", -- Blood, King or Long, from the morning before that night until its dawn
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,
@@ -196623,6 +198223,15 @@ function Wilds.toggleRain()
 	return true
 end
 
+-- No rain for so many seconds
+function Wilds.dry(seconds)
+	if rainEnds then
+		rainEnds = 0
+	end
+	nextRain = math.max(nextRain, os.clock() + seconds + Config.Rain.Warning)
+	State.set("RainComing", false)
+end
+
 function Wilds.step(dt)
 	stepNoise(dt)
 	stepRain()
@@ -200121,7 +201730,7 @@ local function loose(piece, aim, damage, player)
 	end
 	Structures.shot(from, way, reach)
 	if player then
-		King.shot(from, way, reach)
+		King.shot(from, way, reach, damage, player)
 	end
 end
 
@@ -202859,6 +204468,7 @@ local Wilds = require(script.Parent.Wilds)
 local Records = require(script.Parent.Records)
 local Catacombs = require(script.Parent.Catacombs)
 local Home = require(script.Parent.Home)
+local Specials = require(script.Parent.Specials)
 
 local AdminRun = {}
 
@@ -203009,6 +204619,11 @@ local SCENES = {
 		Gear = { "Sword3", "Axe4", "Hammer2", "Lantern2", "Satchel3", "Shield", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
 	},
 }
+-- The special nights: the same gear, the night before
+for name, night in { blood = 49, king = 99, long = 149 } do
+	SCENES[name] = table.clone(SCENES.late)
+	SCENES[name].Night = night
+end
 local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
 
 local function setNight(number)
@@ -203016,6 +204631,9 @@ local function setNight(number)
 	State.set("Night", number)
 	if State.tier() > before then
 		Enemies.harden()
+	end
+	if not State.isNight() then
+		Specials.announce()
 	end
 end
 
@@ -203169,7 +204787,9 @@ function AdminRun.addCommands(add)
 		name = string.lower(name)
 		local scene = SCENES[name]
 		if not scene then
-			return false, "raid, crypt, boss or late"
+			return false, "raid, crypt, boss, late, blood, king or long"
+		elseif scene.Night and State.isNight() then
+			return false, "Wait for the morning"
 		end
 		local why = AdminRun.busy(player)
 		if why then
@@ -203224,6 +204844,11 @@ function AdminRun.addCommands(add)
 				hooks.skipPhase()
 			end
 			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		if scene.Night then
+			setNight(scene.Night)
+			hooks.skipPhase()
+			return true, "Night " .. scene.Night + 1 .. " falls"
 		end
 		return true, name == "boss" and "Walk through the door and he wakes" or "Down you go"
 	end)
@@ -206127,6 +207752,286 @@ return Profile
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff2</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXB09D1883DAF44869A6A277293FF914B0">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The special nights: the Blood Moon on night 50, the King's Night on 100, the Long Night on 150,
+-- then the three again. Numbers and words: Config.Special. What they look like: SpecialView.client.luau.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Enemies = require(script.Parent.Enemies)
+local King = require(script.Parent.King)
+local Wilds = require(script.Parent.Wilds)
+local Models = require(script.Parent.Models)
+
+local Specials = {}
+
+local EVERY = Config.Special.Every
+local rng = Random.new()
+
+local kind, info = nil, nil -- the special night that runs now
+local nextWave = 1
+local alpha = nil -- the model of the Red Alpha
+local won = nil -- how much of the night was left when its leader fell
+
+local trophies = Instance.new("Folder")
+trophies.Name = "Trophies"
+trophies.Parent = workspace
+
+-- Which one night `number` is, or nil
+function Specials.of(number)
+	if number <= 0 or number % EVERY ~= 0 then
+		return nil
+	end
+	local order = Config.Special.Order
+	return order[(number // EVERY - 1) % #order + 1]
+end
+
+-- Beds, children and the bell make several nights pass at once, but never past a special one.
+-- number: the night that falls now
+function Specials.cap(number, passing)
+	if Specials.of(number) then
+		return 1
+	end
+	return math.clamp(EVERY - 1 - (number - 1) % EVERY, 1, passing)
+end
+
+-- Tells the players which night comes next
+function Specials.announce()
+	State.set("Special", Specials.of(State.get("Night") + 1) or "")
+end
+
+-- Places -----------------------------------------------------------------------------
+
+-- Far out on two or four sides, like a raid
+local function outside(count, friends)
+	local places = {}
+	local sides = friends >= 2 and 4 or 2
+	local turn = rng:NextNumber(0, math.pi * 2)
+	local radius = math.min(math.max(105, State.get("SafeRadius") + 12), State.get("WorldRadius") - 14)
+	for i = 1, count do
+		local row = math.ceil(i / sides) - 1
+		local angle = turn + (i % sides) * math.pi * 2 / sides + (row % 2 == 0 and 1 or -1) * math.ceil(row / 2) * 8 / radius
+		table.insert(places, Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius))
+	end
+	return places
+end
+
+local function isFree(spot)
+	for _, player in State.alivePlayers() do
+		if State.flatDistance(State.rootOf(player).Position, spot) < 13 then
+			return false
+		end
+	end
+	for _, piece in workspace.Built:GetChildren() do
+		if State.flatDistance(piece:GetPivot().Position, spot) < (piece:GetAttribute("Piece") == "Home" and 15 or 5) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Out of the ground, just beyond the warmth of the fire
+local function graves(count)
+	local places = {}
+	for _ = 1, count do
+		local spot
+		for _ = 1, 14 do
+			local angle, radius = rng:NextNumber(0, math.pi * 2), rng:NextNumber(info.Graves[1], info.Graves[2])
+			local found = Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
+			if isFree(found) then
+				spot = found
+				break
+			end
+		end
+		table.insert(places, spot or outside(1, 0)[1])
+	end
+	return places
+end
+
+-- Waves ------------------------------------------------------------------------------
+
+local function sendWave(wave)
+	local friends = math.max(#State.playing() - 1, 0)
+	local list = {}
+	for _, id in Config.Special.Sequence do
+		local amount = wave[id]
+		for _ = 1, amount and math.floor(amount[1] + amount[2] * friends) or 0 do
+			table.insert(list, id)
+		end
+	end
+	local places = info.Graves and graves(#list) or outside(#list, friends)
+	for i, id in list do
+		local leader = id == "RedAlpha"
+		local enemy = Enemies.spawnHunter(id, places[i], leader and 1 + info.PerFriend * friends or info.Tough, leader)
+		if enemy and leader then
+			alpha = enemy.Model
+			Enemies.hurry(info.Hurry)
+			State.fx("redHowl", places[i])
+			State.notify("The Red Alpha howls. The pack runs faster while it lives", "danger")
+		elseif enemy and info.Graves then
+			enemy.Cause = "Dead"
+			enemy.Warms = info.Warmth
+			enemy.Damage *= info.Harm
+			enemy.HeldUntil = os.clock() + 1.1 -- it has to climb out first
+			State.fx("graveRise", places[i])
+		end
+	end
+end
+
+-- Trophies ---------------------------------------------------------------------------
+
+local function stone(size, cframe)
+	local part = Instance.new("Part")
+	part.Size = size
+	part.CFrame = cframe
+	part.Anchored = true
+	part.Material = Enum.Material.Slate
+	part.Color = Color3.fromRGB(96, 92, 96)
+	return part
+end
+
+local show = {}
+
+-- The wolf in red stone, beside the fire
+function show.Blood(folder)
+	local foot = CFrame.lookAt(Items.groundAt(-14, 1), Items.groundAt(-14, 1) + Vector3.new(-3, 0, 1))
+	stone(Vector3.new(3, 1.6, 4.6), foot * CFrame.new(0, 0.8, 0)).Parent = folder
+	for _, piece in Models.pieces("Wolf", 0.95) do
+		piece.Part.CFrame = foot * CFrame.new(0, 1.6, 0) * piece.Offset
+		piece.Part.Anchored = true
+		local skin = piece.Part:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin.Color = Color3.fromRGB(255, 70, 52)
+		end
+		piece.Part.Parent = folder
+	end
+end
+
+-- His broken crown over the fire
+function show.King(folder)
+	local middle = CFrame.new(0, 30, 0)
+	for i = 0, 5 do
+		local angle = i * math.pi / 3
+		local shard = Instance.new("Part")
+		shard.Size = Vector3.new(0.8, 2.6 + (i % 3) * 1.2, 0.5)
+		shard.CFrame = middle * CFrame.new(math.cos(angle) * 3, (i % 2) * 0.4, math.sin(angle) * 3) * CFrame.Angles(0, -angle, 0.18)
+		shard.Color = Color3.fromRGB(120, 235, 245)
+		shard.Material = Enum.Material.Neon
+		shard.Anchored = true
+		shard.CastShadow = false
+		shard.Parent = folder
+	end
+end
+
+-- Blue flames that no wind puts out
+function show.Long(folder)
+	for _, spot in { { -14, -9 }, { 1, -17 } } do
+		local foot = CFrame.new(Items.groundAt(spot[1], spot[2]))
+		local basket = Models.place(folder, "FireBasket", foot, 0.9)
+		local flame = Models.flame(folder, "FrostFlame", foot * CFrame.new(0, basket.Size.Y + 0.2, 0), 16, 1.1)
+		flame.Color = Color3.fromRGB(130, 200, 255)
+		flame.Fire.Color = Color3.fromRGB(110, 190, 255)
+		flame.Fire.SecondaryColor = Color3.fromRGB(40, 80, 220)
+		flame.PointLight.Color = Color3.fromRGB(130, 190, 255)
+	end
+end
+
+local function reward(which)
+	State.mods[Config.Special.Kinds[which].Mod[1]] = Config.Special.Kinds[which].Mod[2]
+	if trophies:FindFirstChild(which) then
+		return
+	end
+	local folder = Instance.new("Model")
+	folder.Name = which
+	show[which](folder)
+	for _, part in folder:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		end
+	end
+	folder.Parent = trophies
+end
+
+-- The night --------------------------------------------------------------------------
+
+function Specials.begins(which)
+	kind, info = which, Config.Special.Kinds[which]
+	nextWave, alpha, won = 1, nil, nil
+	State.set("Special", which)
+	State.fx(info.Sound, Vector3.zero)
+	if kind == "King" then
+		King.duel(info, sendWave)
+	end
+	Wilds.dry(info.Seconds + 40) -- rain would hide the sky
+end
+
+-- Every step. left: seconds until dawn. Returns true when the night is over early
+function Specials.step(left)
+	local passed = info.Seconds - left
+	if won then
+		return won - left >= Config.Special.Calm
+	end
+	local wave = info.Waves[nextWave]
+	if wave and passed >= wave.At then
+		nextWave += 1
+		sendWave(wave)
+	end
+	if kind == "Blood" and alpha and not Enemies.stands(alpha) then
+		won = left
+		Enemies.rout()
+		State.fx("alphaFalls", Vector3.new(0, 4, 0))
+		State.notify("The Red Alpha falls and the pack runs! You hit beasts harder from now on", "good")
+		reward(kind)
+	elseif kind == "King" and King.isBeaten() then
+		won = left
+		Enemies.rout()
+		State.notify("The Hollow King is beaten! He stays away for " .. info.Rest .. " nights", "good")
+		reward(kind)
+	end
+	return false
+end
+
+-- At dawn, or when nobody stands any more
+function Specials.ends(survived)
+	local outlived = false -- it does not count for those who sat it out in the catacombs
+	for _, player in survived and kind == "Long" and State.alivePlayers() or {} do
+		outlived = outlived or not State.isBelow(State.rootOf(player).Position)
+	end
+	if outlived then
+		State.notify("You outlived the Long Night. The cold bites less from now on", "good")
+		reward(kind)
+	end
+	kind, info, alpha, won = nil, nil, nil, nil
+	State.set("Special", "")
+end
+
+function Specials.reset()
+	kind, info, alpha, won = nil, nil, nil, nil
+	trophies:ClearAllChildren()
+	State.set("Special", "")
+end
+
+return Specials
+]]></ProtectedString>
+					<string name="ScriptGuid">{C667DA11-3EF9-4CBF-9DC7-670ED969EB4D}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Specials</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00097e46</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -206169,6 +208074,7 @@ local Crafting = require(modules.Crafting)
 local Children = require(modules.Children)
 local Houses = require(modules.Houses)
 local Wilds = require(modules.Wilds)
+local Specials = require(modules.Specials)
 local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
 local Ring = require(modules.Ring)
@@ -206211,7 +208117,7 @@ end
 local function joinRecords(player)
 	local night = State.get("Night")
 	if State.isNight() then
-		night += State.get("NightsPerDawn") + (bellRung and 1 or 0)
+		night += Specials.cap(night + 1, State.get("NightsPerDawn") + (bellRung and 1 or 0))
 	end
 	Records.begin(player, night)
 end
@@ -206434,6 +208340,7 @@ local skip = false -- an admin wants the next phase now
 -- Runs one phase. Returns false when the run is over.
 local function runPhase(name, seconds, onStep)
 	local endsAt = workspace:GetServerTimeNow() + seconds
+	State.set("PhaseFor", seconds)
 	State.set("PhaseEndsAt", endsAt)
 	State.set("Phase", name)
 	skip = false
@@ -206468,15 +208375,21 @@ end
 
 local function day()
 	bellRung = false
-	local dusk = false
+	local dusk, told = false, false
+	Specials.announce()
 	return runPhase("Day", Config.DaySeconds, function(left)
-		if left <= Config.BellWindow and not bellRung and not State.get("BellOpen") then
+		local special = Config.Special.Kinds[State.get("Special")]
+		if special and not told and left <= Config.DaySeconds - 5 then
+			told = true
+			State.notify(special.Morning, "danger")
+		end
+		if left <= Config.BellWindow and not special and not bellRung and not State.get("BellOpen") then
 			setBell(true)
 		end
 		if left <= Config.DuskSeconds and not dusk and not bellRung then
 			dusk = true
 			State.fx("duskHorn", Vector3.zero)
-			State.notify("The sun is setting. Go back to the fire", "info")
+			State.notify(special and special.Dusk or "The sun is setting. Go back to the fire", special and "danger" or "info")
 		end
 		if State.get("BellOpen") then
 			checkBell()
@@ -206507,22 +208420,37 @@ local raidHeld = false -- this night had a raid, and somebody still stands
 local function night()
 	setBell(false)
 	local number = State.get("Night") + 1
-	passing = State.get("NightsPerDawn") + (bellRung and 1 or 0)
-	State.notify("Night " .. number .. " falls", "danger")
+	passing = Specials.cap(number, State.get("NightsPerDawn") + (bellRung and 1 or 0))
+	local special = Specials.of(number)
+	local seconds = special and Config.Special.Kinds[special].Seconds or Config.NightSeconds
+	if not special then
+		State.notify("Night " .. number .. " falls", "danger")
+	end
 	State.fx("nightfall", Vector3.zero)
-	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
+	if special then
+		guard("Specials", Specials.begins, special)
+	else
+		guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
+	end
 	guard("Enemies", Enemies.fillWilds)
 	guard("Houses", Houses.nightfall)
 
 	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
-	local raid = raidNumber > math.floor((number - 1) / Config.RaidEvery)
+	local raid = not special and raidNumber > math.floor((number - 1) / Config.RaidEvery)
 	local raidAt = Config.NightSeconds - 25
-	if not raid then
+	if not raid and not special then
 		guard("Enemies", Enemies.sendThieves)
 	end
-	Home.restless = raid -- nobody can sleep through a raid
+	Home.restless = raid or special ~= nil -- nobody can sleep through a raid
 	local warned, raided = false, false
-	local survived = runPhase("Night", Config.NightSeconds, function(left)
+	local survived = runPhase("Night", seconds, function(left)
+		if special then
+			local ok, over = pcall(Specials.step, left)
+			if not ok then
+				warn("[Grimwatch] Specials: " .. tostring(over))
+			end
+			return ok and over
+		end
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
 			warned = true
 			if State.isHome(1) then
@@ -206543,6 +208471,9 @@ local function night()
 		return false
 	end)
 	State.set("RaidWarning", false)
+	if special then
+		guard("Specials", Specials.ends, survived)
+	end
 	guard("King", King.leave)
 	raidHeld = raided and survived
 	return survived
@@ -206601,7 +208532,8 @@ local function startRun()
 	Stashes.reset()
 	Camp.reset()
 	Beacon.reset()
-	King.leave()
+	King.newRun()
+	Specials.reset()
 	Children.reset() -- first the caves, then the trees around them
 	Enemies.reset() -- before the houses, because some of them are lived in
 	Houses.reset()

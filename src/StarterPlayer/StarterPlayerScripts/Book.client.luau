@@ -984,7 +984,7 @@ local function isTipConditionMet(id)
 		return getRunState("Raining") == true
 	elseif id == "King" then
 		local pos = getOwnPos()
-		local king = workspace:FindFirstChild("HollowKing")
+		local king = workspace:FindFirstChild("HollowKing") or workspace.Enemies:FindFirstChild("HollowKing")
 		local kPos = getModelPosition(king)
 		return pos ~= nil and kPos ~= nil and (pos - kPos).Magnitude < 90
 	elseif id == "Fog" then

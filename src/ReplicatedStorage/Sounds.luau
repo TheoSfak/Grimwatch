@@ -129,6 +129,14 @@ return {
 	},
 	stagger = { Clips = { clip(9113985604, 0.06, 0.141) }, Loud = 0.3, Speed = 0.9, Length = 3.6, Reach = 260 },
 
+	-- The special nights
+	redHowl = { Clips = { clip(9120790529, 0.27, 0.449) }, Loud = 0.3, Speed = 0.62, Length = 5, Everywhere = true, Also = "pack" },
+	kingDoom = { Clips = { BELL }, Loud = 0.3, Speed = 0.4, Length = 8, Everywhere = true, Also = "kingArrive" },
+	longToll = { Clips = { BELL }, Loud = 0.26, Speed = 0.5, Length = 7, Everywhere = true, Again = 3.4 },
+	graveRise = { Clips = { ROCK_SCRAPE }, Loud = 0.2, Speed = 0.75, Length = 1.5, Reach = 110 },
+	alphaFalls = { Clips = { clip(9113952462, 0.58, 0.071) }, Loud = 0.3, Speed = 0.5, Length = 4, Everywhere = true, Also = "milestone" },
+	crownBreak = { Clips = { BELL }, Loud = 0.3, Speed = 1.5, Length = 5, Everywhere = true, Also = "milestone" },
+
 	-- Creatures
 	wolfGrowl = {
 		Clips = { clip(9120788137, 0.17, 0.208), clip(9120788662, 0.33, 0.164), clip(9120788992, 0.15, 0.203) },

@@ -249,7 +249,7 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }
 local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing" }
 local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt" }
 local STEPS = { Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs

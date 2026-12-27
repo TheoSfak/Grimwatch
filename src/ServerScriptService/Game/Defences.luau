@@ -113,7 +113,7 @@ local function loose(piece, aim, damage, player)
 	end
 	Structures.shot(from, way, reach)
 	if player then
-		King.shot(from, way, reach)
+		King.shot(from, way, reach, damage, player)
 	end
 end
 

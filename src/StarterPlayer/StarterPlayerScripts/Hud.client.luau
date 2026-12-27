@@ -696,7 +696,7 @@ local function updateTop()
 	end
 	if getBoolAttr(RunState, "Sundial", false) then
 		local nights = Config.RaidEvery - night % Config.RaidEvery
-		if near or nights <= 2 then
+		if (near or nights <= 2) and not (nights == 1 and (night + 1) % Config.Special.Every == 0) then
 			table.insert(warnings, nights == 1 and "Raid in the next night" or "Raid in " .. nights .. " nights")
 		end
 	end
@@ -717,6 +717,7 @@ local function updateTop()
 	warnLabel.TextColor3 = color
 
 	fireCard.Visible = dayPill.Visible and getStringAttr(localPlayer, "Status", "Alive") == "Alive" and (near or os.clock() < fireShownUntil)
+		and not (RunState:GetAttribute("Phase") == "Night" and (RunState:GetAttribute("Special") or "") ~= "") -- the boss has his bar there
 		and not (Screen.phone(screenGui) and toasts:FindFirstChildOfClass("TextLabel"))
 	if not fireCard.Visible then
 		return

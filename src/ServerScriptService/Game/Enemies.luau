@@ -112,6 +112,9 @@ local makers = {
 	AlphaWolf = function(speed)
 		return Rigs.wolf(speed, "AlphaWolf", 1.4)
 	end,
+	RedAlpha = function(speed)
+		return Rigs.wolf(speed, "RedAlpha", 2, Color3.fromRGB(255, 70, 52))
+	end,
 	Bear = Rigs.bear,
 	Goblin = Rigs.goblin,
 	Orc = Rigs.orc,
@@ -219,7 +222,7 @@ local function die(enemy)
 end
 
 -- Meat and pelts from each animal
-local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
+local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, RedAlpha = { 5, 5 } }
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
@@ -227,6 +230,10 @@ local function dropLoot(enemy, at)
 	if animal then
 		Items.drop("RawMeat", at, animal[1])
 		Items.drop("Pelt", at, animal[2])
+		if enemy.Kind == "RedAlpha" then
+			Items.drop("Sigil", at, 3)
+			Items.drop("GoldBar", at, 1)
+		end
 	elseif enemy.Kind == "Goblin" then
 		if rng:NextNumber() < 0.08 then
 			Items.drop("Gold", at, 1)
@@ -307,13 +314,20 @@ end
 
 local HURT = { Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
 local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
-local WEIGHT = { Bear = 0.45, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+local WEIGHT = { Bear = 0.45, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+
+-- Something that is not on the list was struck: the King, on his night (King.luau)
+function Enemies.onOther() end
 
 -- force: how hard a shot throws it back
 function Enemies.damage(model, amount, attacker, force)
 	local enemy = active[model]
 	if not enemy then
+		Enemies.onOther(model, amount, attacker)
 		return
+	end
+	if attacker and LOOT[enemy.Kind] then
+		amount *= State.mods.Beast
 	end
 	if attacker and State.brave() then
 		amount *= Config.Banner.Damage
@@ -335,12 +349,12 @@ function Enemies.damage(model, amount, attacker, force)
 	end
 	amount *= enemy.Weak or 1
 	enemy.Health -= amount
-	if enemy.Boss then
+	if enemy.Boss or enemy.Named then
 		enemy.Model:SetAttribute("Life", math.max(enemy.Health / enemy.MaxHealth, 0))
 	end
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
-	enemy.Bar.Enabled = not enemy.Boss -- he has a bar of his own at the top of the screen
+	enemy.Bar.Enabled = not enemy.Boss and not enemy.Named -- he has a bar of his own at the top of the screen
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(HURT[enemy.Kind] or "hit", enemy.Root.Position)
 	-- Small knockback. A trap has no attacker
@@ -365,6 +379,9 @@ function Enemies.damage(model, amount, attacker, force)
 			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
 			if enemy.LastFoe:GetAttribute("Own_Charm") then
 				enemy.LastFoe:SetAttribute("Stamina", math.min((enemy.LastFoe:GetAttribute("Stamina") or 0) + Config.Charm.Stamina, 100))
+			end
+			if enemy.Warms then
+				enemy.LastFoe:SetAttribute("Cold", math.max((enemy.LastFoe:GetAttribute("Cold") or 0) - enemy.Warms, 0))
 			end
 		end
 		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
@@ -437,7 +454,7 @@ local function spotOf(target)
 	return target.Parent and target:GetPivot().Position + Vector3.new(0, 3, 0)
 end
 
-local function hitWall(wall, damage)
+function Enemies.hitWall(wall, damage)
 	local at = wall:GetPivot().Position
 	if wall:GetAttribute("Health") <= 0 then
 		return
@@ -455,7 +472,7 @@ end
 
 -- What the card at the end of a run says
 local function causeOf(enemy)
-	return Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
+	return enemy.Cause or Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
 end
 
 -- An orc's blow hits everyone in front of it
@@ -490,7 +507,7 @@ local function strike(enemy, target)
 		local spot = spotOf(target)
 		if spot and State.flatDistance(spot, enemy.Root.Position) <= stats.Range + 0.8 then
 			if target:IsA("Model") then
-				hitWall(target, stats.Wall or enemy.Damage)
+				Enemies.hitWall(target, stats.Wall or enemy.Damage)
 			elseif not stats.Sweep then
 				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position, nil, causeOf(enemy))
 				if stats.Douse and target:GetAttribute("LanternOn") then
@@ -632,7 +649,7 @@ local function nearbyWall(position)
 end
 
 -- The house, while people hide in it and its door still holds
-local function refuge()
+function Enemies.refuge()
 	local house = workspace.Built:FindFirstChild("Home")
 	if house and house:GetAttribute("Health") > 0 then
 		for _, player in State.alivePlayers() do
@@ -645,6 +662,10 @@ local function refuge()
 end
 
 local function stepRaider(enemy)
+	if enemy.Fled and isScared(enemy) then
+		runAway(enemy)
+		return
+	end
 	local at = enemy.Root.Position
 	-- They cannot smother the Beacon, so they come for the people, even into the light
 	local target = decoyNear(at, false) or nearestPlayer(at, math.huge, false)
@@ -652,7 +673,7 @@ local function stepRaider(enemy)
 		fight(enemy, target)
 	else
 		look(enemy, nil)
-		local house = refuge()
+		local house = Enemies.refuge()
 		local goal = house and house:GetPivot().Position or Vector3.zero
 		enemy.Humanoid.WalkSpeed = enemy.Speed
 		if State.flatDistance(at, goal) > (house and 9.5 or 14) then
@@ -667,7 +688,7 @@ local function stepRaider(enemy)
 		enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
 		task.delay(stats.Windup, function()
 			if active[enemy.Model] == enemy and wall.Parent and os.clock() >= (enemy.HeldUntil or 0) then
-				hitWall(wall, stats.Wall or 20)
+				Enemies.hitWall(wall, stats.Wall or 20)
 			end
 		end)
 	end
@@ -910,6 +931,46 @@ function Enemies.spawnRaid(amount, toughness, number)
 		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
 		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, math.max(112, State.get("SafeRadius") + 12))
 		Enemies.spawn(kind, Items.groundAt(at.X, at.Z), toughness).Raid = true
+	end
+end
+
+-- Special nights: it goes for the people like a raider, also into the light. named: with a bar at the top
+-- of the screen. Returns nil when there are enough of them
+function Enemies.spawnHunter(kind, position, toughness, named)
+	local count = 0
+	for _, enemy in active do
+		count += enemy.Raid and 1 or 0
+	end
+	if count >= Config.Special.Most and not named then
+		return nil
+	end
+	local enemy = Enemies.spawn(kind, position, toughness)
+	enemy.Raid = true
+	if named then
+		enemy.Named = true
+		enemy.Bar.Enabled = false
+		enemy.Model:SetAttribute("Life", 1)
+		enemy.Model:SetAttribute("Boss", true)
+	end
+	return enemy
+end
+
+-- The whole pack gets faster
+function Enemies.hurry(share)
+	for _, enemy in active do
+		if enemy.Raid and not enemy.Named then
+			enemy.Speed = enemy.Stats.Speed * share
+		end
+	end
+end
+
+-- Their leader has fallen, so they run
+function Enemies.rout()
+	for _, enemy in active do
+		if enemy.Raid then
+			enemy.Fled = true
+			scare(enemy, 60)
+		end
 	end
 end
 

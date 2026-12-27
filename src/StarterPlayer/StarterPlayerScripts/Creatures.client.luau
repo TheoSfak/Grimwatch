@@ -338,7 +338,7 @@ end
 
 local function updateRig(rig, model, root, dt)
 	local isKing = rig.Kind == "HollowKing"
-	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf"
+	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf" or rig.Kind == "RedAlpha"
 	local isBear = rig.Kind == "Bear"
 	local isQuad = isWolf or isBear
 	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"

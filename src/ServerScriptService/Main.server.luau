@@ -37,6 +37,7 @@ local Crafting = require(modules.Crafting)
 local Children = require(modules.Children)
 local Houses = require(modules.Houses)
 local Wilds = require(modules.Wilds)
+local Specials = require(modules.Specials)
 local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
 local Ring = require(modules.Ring)
@@ -79,7 +80,7 @@ end
 local function joinRecords(player)
 	local night = State.get("Night")
 	if State.isNight() then
-		night += State.get("NightsPerDawn") + (bellRung and 1 or 0)
+		night += Specials.cap(night + 1, State.get("NightsPerDawn") + (bellRung and 1 or 0))
 	end
 	Records.begin(player, night)
 end
@@ -302,6 +303,7 @@ local skip = false -- an admin wants the next phase now
 -- Runs one phase. Returns false when the run is over.
 local function runPhase(name, seconds, onStep)
 	local endsAt = workspace:GetServerTimeNow() + seconds
+	State.set("PhaseFor", seconds)
 	State.set("PhaseEndsAt", endsAt)
 	State.set("Phase", name)
 	skip = false
@@ -336,15 +338,21 @@ end
 
 local function day()
 	bellRung = false
-	local dusk = false
+	local dusk, told = false, false
+	Specials.announce()
 	return runPhase("Day", Config.DaySeconds, function(left)
-		if left <= Config.BellWindow and not bellRung and not State.get("BellOpen") then
+		local special = Config.Special.Kinds[State.get("Special")]
+		if special and not told and left <= Config.DaySeconds - 5 then
+			told = true
+			State.notify(special.Morning, "danger")
+		end
+		if left <= Config.BellWindow and not special and not bellRung and not State.get("BellOpen") then
 			setBell(true)
 		end
 		if left <= Config.DuskSeconds and not dusk and not bellRung then
 			dusk = true
 			State.fx("duskHorn", Vector3.zero)
-			State.notify("The sun is setting. Go back to the fire", "info")
+			State.notify(special and special.Dusk or "The sun is setting. Go back to the fire", special and "danger" or "info")
 		end
 		if State.get("BellOpen") then
 			checkBell()
@@ -375,22 +383,37 @@ local raidHeld = false -- this night had a raid, and somebody still stands
 local function night()
 	setBell(false)
 	local number = State.get("Night") + 1
-	passing = State.get("NightsPerDawn") + (bellRung and 1 or 0)
-	State.notify("Night " .. number .. " falls", "danger")
+	passing = Specials.cap(number, State.get("NightsPerDawn") + (bellRung and 1 or 0))
+	local special = Specials.of(number)
+	local seconds = special and Config.Special.Kinds[special].Seconds or Config.NightSeconds
+	if not special then
+		State.notify("Night " .. number .. " falls", "danger")
+	end
 	State.fx("nightfall", Vector3.zero)
-	guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
+	if special then
+		guard("Specials", Specials.begins, special)
+	else
+		guard("King", King.nightBegins, number == 1 and not bellRung, bellRung)
+	end
 	guard("Enemies", Enemies.fillWilds)
 	guard("Houses", Houses.nightfall)
 
 	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
-	local raid = raidNumber > math.floor((number - 1) / Config.RaidEvery)
+	local raid = not special and raidNumber > math.floor((number - 1) / Config.RaidEvery)
 	local raidAt = Config.NightSeconds - 25
-	if not raid then
+	if not raid and not special then
 		guard("Enemies", Enemies.sendThieves)
 	end
-	Home.restless = raid -- nobody can sleep through a raid
+	Home.restless = raid or special ~= nil -- nobody can sleep through a raid
 	local warned, raided = false, false
-	local survived = runPhase("Night", Config.NightSeconds, function(left)
+	local survived = runPhase("Night", seconds, function(left)
+		if special then
+			local ok, over = pcall(Specials.step, left)
+			if not ok then
+				warn("[Grimwatch] Specials: " .. tostring(over))
+			end
+			return ok and over
+		end
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
 			warned = true
 			if State.isHome(1) then
@@ -411,6 +434,9 @@ local function night()
 		return false
 	end)
 	State.set("RaidWarning", false)
+	if special then
+		guard("Specials", Specials.ends, survived)
+	end
 	guard("King", King.leave)
 	raidHeld = raided and survived
 	return survived
@@ -469,7 +495,8 @@ local function startRun()
 	Stashes.reset()
 	Camp.reset()
 	Beacon.reset()
-	King.leave()
+	King.newRun()
+	Specials.reset()
 	Children.reset() -- first the caves, then the trees around them
 	Enemies.reset() -- before the houses, because some of them are lived in
 	Houses.reset()

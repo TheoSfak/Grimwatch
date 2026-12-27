@@ -16,6 +16,7 @@ local Wilds = require(script.Parent.Wilds)
 local Records = require(script.Parent.Records)
 local Catacombs = require(script.Parent.Catacombs)
 local Home = require(script.Parent.Home)
+local Specials = require(script.Parent.Specials)
 
 local AdminRun = {}
 
@@ -166,6 +167,11 @@ local SCENES = {
 		Gear = { "Sword3", "Axe4", "Hammer2", "Lantern2", "Satchel3", "Shield", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
 	},
 }
+-- The special nights: the same gear, the night before
+for name, night in { blood = 49, king = 99, long = 149 } do
+	SCENES[name] = table.clone(SCENES.late)
+	SCENES[name].Night = night
+end
 local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
 
 local function setNight(number)
@@ -173,6 +179,9 @@ local function setNight(number)
 	State.set("Night", number)
 	if State.tier() > before then
 		Enemies.harden()
+	end
+	if not State.isNight() then
+		Specials.announce()
 	end
 end
 
@@ -326,7 +335,9 @@ function AdminRun.addCommands(add)
 		name = string.lower(name)
 		local scene = SCENES[name]
 		if not scene then
-			return false, "raid, crypt, boss or late"
+			return false, "raid, crypt, boss, late, blood, king or long"
+		elseif scene.Night and State.isNight() then
+			return false, "Wait for the morning"
 		end
 		local why = AdminRun.busy(player)
 		if why then
@@ -381,6 +392,11 @@ function AdminRun.addCommands(add)
 				hooks.skipPhase()
 			end
 			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		if scene.Night then
+			setNight(scene.Night)
+			hooks.skipPhase()
+			return true, "Night " .. scene.Night + 1 .. " falls"
 		end
 		return true, name == "boss" and "Walk through the door and he wakes" or "Down you go"
 	end)
