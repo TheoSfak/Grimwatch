@@ -1,6 +1,6 @@
-# Status: v0.21.1 (2026-12-27)
+# Status: v0.21.2 (2026-12-27)
 
-v0.21.1 is **public since 2026-12-27** (two fixes, see below). v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.21.2 is **public since 2026-12-27** (a global message every 5 s). v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
@@ -103,7 +103,7 @@ In the lobby only the ones that make sense there: no give, god, heal, revive or 
 - Only the owner can make or remove an admin. An admin can send a global message (since v0.21.0).
 - An admin cannot kick, ban, silence or freeze the owner or another admin.
 - Whoever changes a run (all but freeze, silence, kick, ban, hide, unstuck, spectate, film and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
-- `say` and `global` go through Roblox's text filter, at most 150 letters. Each admin may send one `say` a minute and one `global` every 5 s (was a minute; not published yet). Roblox advises 60 s for any text others see, and may limit text in the whole game for at least 24 hours if messages look like a conversation outside its chat ([page](https://create.roblox.com/docs/en-us/ui/temporary-limits)). Then put `GLOBAL_PAUSE` in Admin.luau back to 60. Anything the filter changes is not sent.
+- `say` and `global` go through Roblox's text filter, at most 150 letters. Each admin may send one `say` a minute and one `global` every 5 s (was a minute; since v0.21.2). Roblox advises 60 s for any text others see, and may limit text in the whole game for at least 24 hours if messages look like a conversation outside its chat ([page](https://create.roblox.com/docs/en-us/ui/temporary-limits)). Then put `GLOBAL_PAUSE` in Admin.luau back to 60. Anything the filter changes is not sent.
 - Left out on purpose: changing the numbers on the boards, free paid revives, secret messages, closing all servers.
 
 Code: `Game/Admin.luau` (roles, reading, words), `Game/AdminRun.luau` (what changes a run), `AdminPanel.client.luau`, `AdminPowers.client.luau` (flying, hiding, words on the screen), `AdminCamera.client.luau` (spectate and film). Data stores: `Admins` and `AdminLog`, key `User_<id>`.
