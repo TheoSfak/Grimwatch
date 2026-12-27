@@ -141,7 +141,7 @@ end
 
 UserInputService.TouchTapInWorld:Connect(function(position, taken)
 	if not taken then
-		touchStash(workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y))
+		touchStash(workspace.CurrentCamera:ViewportPointToRay(position.X, position.Y)) -- a tap counts the top bar in
 	end
 end)
 

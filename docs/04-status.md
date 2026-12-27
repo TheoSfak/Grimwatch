@@ -31,9 +31,9 @@ Code: `Armour` (how each piece is drawn, on a body and as a picture). Numbers: `
 
 **10 villagers instead of 27:** a dancing couple, a lute player, a couple with a flower, a merchant, a cook, two guards and one on a walk.
 
-**Checked in Studio:** 66 containers opened one by one, wrong requests to the server, every store, kiln, farm plot, snare and mine at dawn, healer's shelf, clicks and keys, the damage of all three sets, the order of the upgrades, a lost run and a clean restart, the lobby at 60 frames per second. Two players: the armour on the other one, the bag of the fallen one. On a simulated Galaxy A16: both windows, the bag, the craft table. No script errors.
+**Checked in Studio:** 66 containers opened one by one, wrong requests to the server, every store, kiln, farm plot, snare and mine at dawn, healer's shelf, clicks and keys, the damage of all three sets, the order of the upgrades, a lost run and a clean restart, the lobby at 60 frames per second. Two players: the armour on the other one, the bag of the fallen one. On a simulated Galaxy A16: both windows, the bag, the craft table, a tap on the stockpile. No script errors.
 
-**Not checked:** a tap on a chest with a real finger, gamepad, a full run with the new armour prices.
+**Not checked:** a real phone, gamepad, a full run with the new armour prices.
 
 ## The smithy, the boards and a livelier camp (v0.16.0)
 **The smithy works.** Bring ore and coal to the stockpile, open the furnace (E), choose a bar. One bar takes 2 ore, 1 coal and 9 seconds, and up to 12 can wait. Pushing the bellows makes it faster. A new bar glows on the anvil for 7 seconds: strike it (T), and every 4th strike gives a free bar. Everybody can help.
