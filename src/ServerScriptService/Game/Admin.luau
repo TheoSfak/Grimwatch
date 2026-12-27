@@ -16,7 +16,10 @@ local Admin = {}
 
 local TOPIC = "GrimwatchAdmin"
 local PAUSE = 0.2 -- seconds between two commands of one admin
-local TEXT_PAUSE = 60 -- Roblox: text that others see at most once a minute for each writer
+-- Seconds between two messages of one writer. Roblox advises 60 for any text that others see. If it takes
+-- the messages for a conversation, it limits text in the whole game: docs/en-us/ui/temporary-limits
+local SAY_PAUSE = 60
+local GLOBAL_PAUSE = 5 -- as the owner of the game asked
 local TEXT_MOST = 150
 local LOG_MOST = 50
 
@@ -25,7 +28,8 @@ local run_ = nil -- only in a run: what changes the run (AdminRun.luau)
 local commands = {} -- in the order of the panel
 local byName = {}
 local roles = {} -- player -> "Owner", "Admin" or ""
-local lastCommand, lastText = {}, {}
+local lastCommand = {}
+local lastSay, lastGlobal = {}, {} -- UserId -> when
 local serverLog = {}
 local unsaved = {} -- userId -> lines of the log that are not written yet
 local silenced = {} -- userId -> until when
@@ -208,7 +212,7 @@ local function hear(packet)
 end
 
 -- Roblox's filter first. Returns nil and why when it cannot be shown
-local function cleanText(player, text)
+local function cleanText(player, text, lastText, pause)
 	text = string.gsub(text, "%s+", " ")
 	if text == "" or text == " " then
 		return nil, "Write something first"
@@ -216,9 +220,9 @@ local function cleanText(player, text)
 	if (utf8.len(text) or math.huge) > TEXT_MOST then
 		return nil, "At most " .. TEXT_MOST .. " letters"
 	end
-	local wait = (lastText[player.UserId] or -math.huge) + TEXT_PAUSE - os.clock()
+	local wait = (lastText[player.UserId] or -math.huge) + pause - os.clock()
 	if wait > 0 then
-		return nil, "One message a minute. Wait " .. math.ceil(wait) .. " s"
+		return nil, "One message every " .. pause .. " s. Wait " .. math.ceil(wait) .. " s"
 	end
 	lastText[player.UserId] = os.clock()
 	local ok, clean = pcall(function()
@@ -229,7 +233,7 @@ local function cleanText(player, text)
 		return nil, "Roblox's text filter does not answer. Try again"
 	end
 	if clean ~= text then
-		lastText[player.UserId] = os.clock() - TEXT_PAUSE + 5
+		lastText[player.UserId] = os.clock() - pause + 5
 		return nil, "Roblox's text filter does not allow that. Nothing was sent"
 	end
 	return clean
@@ -760,7 +764,7 @@ local function addCommands()
 
 	-- Words
 	Admin.add({ Name = "say", Args = { "text" }, Info = "To this server", Tab = "Talk", Do = function(player, text)
-		local clean, why = cleanText(player, text)
+		local clean, why = cleanText(player, text, lastSay, SAY_PAUSE)
 		if not clean then
 			return false, why
 		end
@@ -768,7 +772,7 @@ local function addCommands()
 		return true, "Said"
 	end })
 	Admin.add({ Name = "global", Args = { "text" }, Info = "To every server", Tab = "Talk", Do = function(player, text)
-		local clean, why = cleanText(player, text)
+		local clean, why = cleanText(player, text, lastGlobal, GLOBAL_PAUSE)
 		if not clean then
 			return false, why
 		end

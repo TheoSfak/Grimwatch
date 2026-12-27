@@ -13,6 +13,7 @@ local player = Players.LocalPlayer
 local FLY_SPEED = 46
 local HIGHEST = 170 -- far below the rooms of the house
 local WORDS_FOR = 9
+local WORDS_LEAST = 4 -- when the next message waits already
 
 -- Flying: walk controls move along the view, jump goes up ------------------------------------
 
@@ -181,7 +182,11 @@ local function showNext()
 		panel.Position = UDim2.new(0.5, 0, 0, 58 * scale.Scale)
 		panel.Visible = true
 		TweenService:Create(panel, TweenInfo.new(0.35), { GroupTransparency = 0 }):Play()
-		task.wait(WORDS_FOR)
+		local since = os.clock()
+		repeat
+			task.wait(0.1)
+			local shown = os.clock() - since
+		until shown >= WORDS_FOR or shown >= WORDS_LEAST and #waiting > 0
 		TweenService:Create(panel, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play()
 		task.wait(0.4)
 		panel.Visible = false

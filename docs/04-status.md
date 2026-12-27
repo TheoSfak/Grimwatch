@@ -103,7 +103,7 @@ In the lobby only the ones that make sense there: no give, god, heal, revive or 
 - Only the owner can make or remove an admin. An admin can send a global message (since v0.21.0).
 - An admin cannot kick, ban, silence or freeze the owner or another admin.
 - Whoever changes a run (all but freeze, silence, kick, ban, hide, unstuck, spectate, film and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
-- `say` and `global` go through Roblox's text filter, at most 150 letters and one a minute for each admin. Anything the filter changes is not sent.
+- `say` and `global` go through Roblox's text filter, at most 150 letters. Each admin may send one `say` a minute and one `global` every 5 s (was a minute; not published yet). Roblox advises 60 s for any text others see, and may limit text in the whole game for at least 24 hours if messages look like a conversation outside its chat ([page](https://create.roblox.com/docs/en-us/ui/temporary-limits)). Then put `GLOBAL_PAUSE` in Admin.luau back to 60. Anything the filter changes is not sent.
 - Left out on purpose: changing the numbers on the boards, free paid revives, secret messages, closing all servers.
 
 Code: `Game/Admin.luau` (roles, reading, words), `Game/AdminRun.luau` (what changes a run), `AdminPanel.client.luau`, `AdminPowers.client.luau` (flying, hiding, words on the screen), `AdminCamera.client.luau` (spectate and film). Data stores: `Admins` and `AdminLog`, key `User_<id>`.
