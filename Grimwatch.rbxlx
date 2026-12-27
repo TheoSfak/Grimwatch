@@ -154577,6 +154577,9 @@ AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 		setOpen(true)
 	end
 end)
+
+-- The role may have come before this script listened. Admin.luau answers with it, and stays silent to others
+AdminRemote:FireServer("panel ready")
 ]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
@@ -157621,6 +157624,21 @@ syncMode(nil)
 			<int64 name="SourceAssetId">-1</int64>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003b8</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ServiceVisibilityService" referent="RBX666BF30E81294197BC73C6DEB10C7D20">
+		<Properties>
+			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
+			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServiceVisibilityService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003bf</UniqueId>
 		</Properties>
 	</Item>
 	<Item class="LuaWebService" referent="RBXB09E967E6D7D4C60A8D2C35AD947E27D">
@@ -185312,6 +185330,35 @@ local function dropAll(player, position)
 end
 
 local lastSeen = {} -- the character is already gone when a player leaves
+
+-- A body can come before the ground does on a slow device, and then it falls through the world.
+-- So it stands still on the ground until the land around it is there
+local settling = {}
+local function settle(player, spot)
+	local character, root = player.Character, State.rootOf(player)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or settling[player] == character then
+		return
+	end
+	settling[player] = character
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(CFrame.new(spot + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 + 0.3, 0)) * character:GetPivot().Rotation)
+	lastSeen[player] = root.Position
+	task.spawn(function()
+		if workspace.StreamingEnabled then
+			pcall(player.RequestStreamAroundAsync, player, spot, 5)
+		end
+		task.wait(0.4)
+		if settling[player] ~= character then
+			return
+		end
+		settling[player] = nil
+		if root.Parent and State.isAlive(player) and not player:GetAttribute("Frozen") and not player:GetAttribute("Mount") and not player:GetAttribute("Sleeping") then
+			root.Anchored = false
+		end
+	end)
+end
 local fellInRun = {} -- UserId of everyone who lies somewhere, so that rejoining does not heal them
 
 -- Is there something solid above this place?
@@ -185532,6 +185579,7 @@ end
 function PlayerSystem.leave(player)
 	local position = lastSeen[player]
 	lastSeen[player] = nil
+	settling[player] = nil
 	shielded[player] = nil
 	removeSpirit(player)
 	if position and State.isRunning() then
@@ -185720,6 +185768,10 @@ function PlayerSystem.spawn(player, at)
 	if fellInRun[player.UserId] then
 		down(player)
 	else
+		if not at then
+			local here = character:GetPivot().Position
+			settle(player, Items.groundAt(here.X, here.Z))
+		end
 		updateHeld(player)
 	end
 end
@@ -185944,6 +185996,9 @@ function PlayerSystem.step(dt)
 		local root = State.rootOf(player)
 		if root and root.Position.Y > -20 then
 			lastSeen[player] = root.Position
+		elseif root and State.isAlive(player) then -- through the ground: nobody's fault, so back up without harm
+			local spot = lastSeen[player] or Vector3.new(0, 4, 12)
+			settle(player, Items.groundAt(spot.X, spot.Z))
 		end
 		if root and State.isBelow(root.Position) ~= (player:GetAttribute("Below") == true) and not player:GetAttribute("Passing") then
 			player:SetAttribute("Below", State.isBelow(root.Position))
@@ -196165,8 +196220,19 @@ local function reply(player, ok, text)
 	end
 end
 
+-- The panel says this once when it listens. A role sent before that went to another script and is lost
+local READY = "panel ready"
+local greeted = setmetatable({}, { __mode = "k" })
+
 local function execute(player, line)
 	if rank(player) == 0 or type(line) ~= "string" or #line > 600 or not utf8.len(line) then
+		return
+	end
+	if line == READY then
+		if not greeted[player] then
+			greeted[player] = true
+			sendRole(player)
+		end
 		return
 	end
 	if os.clock() - (lastCommand[player] or -1) < PAUSE then
@@ -199995,21 +200061,6 @@ end
 			<int64 name="SourceAssetId">-1</int64>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003d1</UniqueId>
-		</Properties>
-	</Item>
-	<Item class="ServiceVisibilityService" referent="RBX666BF30E81294197BC73C6DEB10C7D20">
-		<Properties>
-			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
-			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
-			<BinaryString name="AttributesSerialize"></BinaryString>
-			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-			<bool name="DefinesCapabilities">false</bool>
-			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-			<string name="Name">ServiceVisibilityService</string>
-			<BinaryString name="SerializedOverrides"></BinaryString>
-			<int64 name="SourceAssetId">-1</int64>
-			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003bf</UniqueId>
 		</Properties>
 	</Item>
 	<Item class="VideoService" referent="RBX8CD55A9822F34408B42F6693626790A3">

@@ -377,8 +377,19 @@ local function reply(player, ok, text)
 	end
 end
 
+-- The panel says this once when it listens. A role sent before that went to another script and is lost
+local READY = "panel ready"
+local greeted = setmetatable({}, { __mode = "k" })
+
 local function execute(player, line)
 	if rank(player) == 0 or type(line) ~= "string" or #line > 600 or not utf8.len(line) then
+		return
+	end
+	if line == READY then
+		if not greeted[player] then
+			greeted[player] = true
+			sendRole(player)
+		end
 		return
 	end
 	if os.clock() - (lastCommand[player] or -1) < PAUSE then

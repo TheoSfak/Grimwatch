@@ -300,6 +300,35 @@ local function dropAll(player, position)
 end
 
 local lastSeen = {} -- the character is already gone when a player leaves
+
+-- A body can come before the ground does on a slow device, and then it falls through the world.
+-- So it stands still on the ground until the land around it is there
+local settling = {}
+local function settle(player, spot)
+	local character, root = player.Character, State.rootOf(player)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or settling[player] == character then
+		return
+	end
+	settling[player] = character
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(CFrame.new(spot + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 + 0.3, 0)) * character:GetPivot().Rotation)
+	lastSeen[player] = root.Position
+	task.spawn(function()
+		if workspace.StreamingEnabled then
+			pcall(player.RequestStreamAroundAsync, player, spot, 5)
+		end
+		task.wait(0.4)
+		if settling[player] ~= character then
+			return
+		end
+		settling[player] = nil
+		if root.Parent and State.isAlive(player) and not player:GetAttribute("Frozen") and not player:GetAttribute("Mount") and not player:GetAttribute("Sleeping") then
+			root.Anchored = false
+		end
+	end)
+end
 local fellInRun = {} -- UserId of everyone who lies somewhere, so that rejoining does not heal them
 
 -- Is there something solid above this place?
@@ -520,6 +549,7 @@ end
 function PlayerSystem.leave(player)
 	local position = lastSeen[player]
 	lastSeen[player] = nil
+	settling[player] = nil
 	shielded[player] = nil
 	removeSpirit(player)
 	if position and State.isRunning() then
@@ -708,6 +738,10 @@ function PlayerSystem.spawn(player, at)
 	if fellInRun[player.UserId] then
 		down(player)
 	else
+		if not at then
+			local here = character:GetPivot().Position
+			settle(player, Items.groundAt(here.X, here.Z))
+		end
 		updateHeld(player)
 	end
 end
@@ -932,6 +966,9 @@ function PlayerSystem.step(dt)
 		local root = State.rootOf(player)
 		if root and root.Position.Y > -20 then
 			lastSeen[player] = root.Position
+		elseif root and State.isAlive(player) then -- through the ground: nobody's fault, so back up without harm
+			local spot = lastSeen[player] or Vector3.new(0, 4, 12)
+			settle(player, Items.groundAt(spot.X, spot.Z))
 		end
 		if root and State.isBelow(root.Position) ~= (player:GetAttribute("Below") == true) and not player:GetAttribute("Passing") then
 			player:SetAttribute("Below", State.isBelow(root.Position))

@@ -968,3 +968,6 @@ AdminRemote.OnClientEvent:Connect(function(kind, a, b)
 		setOpen(true)
 	end
 end)
+
+-- The role may have come before this script listened. Admin.luau answers with it, and stays silent to others
+AdminRemote:FireServer("panel ready")

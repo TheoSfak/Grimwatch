@@ -1,9 +1,14 @@
-# Status: v0.20.0 (2026-12-27)
+# Status: v0.21.0 (2026-12-27)
 
-v0.20.0 is **public since 2026-12-27** (with v0.18.0, v0.18.1 and v0.19.0). The server size is 50.
+v0.21.0 is **public since 2026-12-27** (more admin commands, and a revive button for admins). v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Fixes after v0.21.0 (v0.21.1, not published yet)
+
+- **Falling through the ground at the start.** On a slow device the body could come before the ground, fall out of the world and lie there "fallen" with nobody to blame. Now the body stands still until the land around it is there, and whoever still gets under the ground is put back without harm. Tested with two players, also with the ground missing on one of them for 8 seconds.
+- **The Admin button could be missing.** The role was sent before the panel listened. The panel now asks for it once. Tested with a panel that starts 5 seconds late.
 
 ## The catacombs (v0.20.0)
 ![The Bellwarden](images/bellwarden.jpg)
@@ -80,7 +85,7 @@ The list was worked out with Antigravity, which also wrote the panel ([task](tas
 | Talk | say (this server), global (every server) |
 | Admins | **admin**, **unadmin**, **admins**, **history** (what an admin did lately), log (this server) |
 
-**Five more (not published yet)**
+**Five more (v0.21.0)**
 - `unstuck`: to free ground a few steps away, out of the house, or back to the stairs in the catacombs. It never carries anyone far, so the run still counts.
 - `spectate Name`: you see through their camera, they are not told. Your body stays where it is and can be hurt. Again, `spectate off` or Stop ends it.
 - `film`: free camera within 150 studs of your body, nothing on the screen after 5 seconds. WASD, E and Q, right mouse, wheel for speed, Z and C to zoom, H shows the help, X stops. All keys of the game are off meanwhile. Falling ends it.
@@ -95,7 +100,7 @@ In the lobby only the ones that make sense there: no give, god, heal, revive or 
 
 **Rules**
 - The server checks everything. Who is no admin gets no answer at all, and sees no button.
-- Only the owner can make or remove an admin. An admin can send a global message (since 2026-12-27, not published yet).
+- Only the owner can make or remove an admin. An admin can send a global message (since v0.21.0).
 - An admin cannot kick, ban, silence or freeze the owner or another admin.
 - Whoever changes a run (all but freeze, silence, kick, ban, hide, unstuck, spectate, film and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
 - `say` and `global` go through Roblox's text filter, at most 150 letters and one a minute for each admin. Anything the filter changes is not sent.
