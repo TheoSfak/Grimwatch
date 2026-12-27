@@ -40,11 +40,10 @@ Endless nights. One fire.
 > 📱 Phone, tablet and computer. Early version: tell us what to add next!
 
 ## Pictures (in `docs/store`)
-- Icon: `icon.png` (on the page now)
-- New icon, **not on the page yet**: `poster-blood-moon.png`, the Red Alpha and a hero under the blood moon, with the words "Best survival game"
+- Icon: `icon.png`, the Red Alpha and a hero under the blood moon, with the words "Best survival game". Uploaded on 2026-12-28
 - Pictures, in this order: `action-1-raid-night.jpg`, `action-2-feed-the-fire.jpg`, `action-3-save-your-friends.jpg`
 - The same three are active under **Thumbnails > Home Page**, for the lists of Roblox. Roblox takes turns showing them.
-- `old/`: the first icon and pictures. Taken off the Roblox page on 2026-12-27.
+- `old/`: the first icon and pictures, taken off the Roblox page on 2026-12-27, and the Hollow King icon (`icon-hollow-king.png`), replaced on 2026-12-28
 - `badges/`: the pictures of the four badges, uploaded on 2026-12-27 (`all-four.png` shows them together)
 - `mockups/`: the two posters that were not chosen
 
