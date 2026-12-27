@@ -66,6 +66,10 @@ for _, recipe in Config.Recipes do
 	end
 end
 
+for _, relic in Config.Relics do
+	things[string.lower(relic.Id)] = { Id = relic.Id, Gear = true }
+end
+
 local function give(player, thing, amount)
 	if thing.Gear then
 		if not player:GetAttribute("Own_" .. thing.Id) or Config.Guns[thing.Id] then

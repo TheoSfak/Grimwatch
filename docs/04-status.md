@@ -22,9 +22,9 @@ Rules in `Catacombs.luau`, numbers in `Config.Catacombs`. Antigravity wrote the 
 
 ![The creatures](images/crypt-creatures.jpg)
 
-**Checked in Studio:** door, seal, every room, all attacks standing and jumping, braziers, second stage, loot, the way out in time. All 3 versions of the rooms: no gaps, no blocked way, no creature inside a wall. With two simulated players: one falls inside and is brought out and revived, a friend in the corridors is pulled in when the door shuts, one leaves and one stays under the roof. Picture on a small phone.
+**Checked in Studio:** door, seal, every room, all attacks standing and jumping, braziers, second stage, loot, the way out in time. All 3 versions of the rooms: no gaps, no blocked way, no creature inside a wall. With two simulated players: one falls inside and is brought out and revived, a friend in the corridors is pulled in when the door shuts, one leaves and one stays under the roof. Picture on a small phone. The wraith appears behind a shooter, the slab takes 80% of a shot, the Buckler and the Warden's Lantern do what they say. Alone nobody gets behind a sentinel, it turns too fast: strike it by hand, or let a friend draw it.
 **First number was too low:** 900 health fell in 14 seconds to a Knight's Blade that never stopped striking.
-**Not checked:** a fair fight by a real person, so 1,500 is a guess. Shots at the wraith and the sentinel, Buckler, Charm and Warden's Lantern in a fight. More than two players. A real phone.
+**Not checked:** a fair fight by a real person, so 1,500 is a guess. What the Crypt Charm does. More than two players. A real phone.
 
 ## Three times the land (v0.19.0)
 ![The land from above](images/land.jpg)
