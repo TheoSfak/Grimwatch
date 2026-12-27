@@ -23,7 +23,7 @@ Packages B and C of the [new player audit](08-new-player-audit.md).
 Antigravity wrote the craft table ([task](tasks/ag-21-craft-pages.md)), the book ([task](tasks/ag-22-book.md)) and the names ([task](tasks/ag-23-names.md)), and reviewed the profile, language, names and most of the book.
 
 **Checked in Studio:** two players at once, one in Greek and one in English, with a raid survived and three deeds earned by both. All 24 tips fit in both languages on a small phone. The craft table on PC, iPhone 7, iPad and with gamepad buttons. Smithy, bag, end card and lobby in Greek.
-**Not checked:** a real phone. Saving the book, deeds and language between visits, because Studio writes nothing. That a badge really reaches a player: Studio gives none. The four badges exist since v0.24.1, with Roblox's default picture, and their numbers stand in `Config.Deeds`. Other languages need Roblox's automatic translation, a switch in the Creator Hub.
+**Not checked:** a real phone. Saving the book, deeds and language between visits, because Studio writes nothing. That a badge really reaches a player: Studio gives none. The four badges exist since v0.24.1, with their own pictures (`docs/store/badges/`), and their numbers stand in `Config.Deeds`. Other languages need Roblox's automatic translation, a switch in the Creator Hub.
 
 ## The first night (v0.23.0)
 
