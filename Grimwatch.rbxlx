@@ -191756,14 +191756,35 @@ end
 function Travel.toKeep(players, size)
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
-	options:SetTeleportData({ Keep = true, Size = size, Riders = #players })
+	local home = game.PrivateServerOwnerId ~= 0 and game.PrivateServerId or nil -- somebody's private lobby
+	options:SetTeleportData({ Keep = true, Size = size, Riders = #players, Home = home })
 	return send(players, options)
 end
 
-function Travel.toLobby(player)
+local function publicLobby()
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData({ Lobby = true })
-	return send({ player }, options)
+	return options
+end
+
+-- The private lobby this player came from, if any
+function Travel.homeOf(player)
+	local ticket = player:GetJoinData().TeleportData
+	local home = type(ticket) == "table" and ticket.Home
+	return type(home) == "string" and home ~= "" and home or nil
+end
+
+-- Back to where the wagon left from. A private lobby may be closed by now, then to a public one
+function Travel.toLobby(player)
+	local home = Travel.homeOf(player)
+	if home then
+		local options = publicLobby()
+		options.VipServerId = home
+		if send({ player }, options) then
+			return true
+		end
+	end
+	return send({ player }, publicLobby())
 end
 
 -- callback(player): Roblox gave up on this player, who is still here
@@ -191779,6 +191800,9 @@ function Travel.setup(callback)
 			end
 		end
 		lost[player] = nil
+		if options and options.VipServerId ~= "" and player.Parent and send({ player }, publicLobby()) then
+			return
+		end
 		if player.Parent and onStranded then
 			onStranded(player)
 		end
