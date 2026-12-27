@@ -180,6 +180,62 @@ local function updateLoops(dt)
 	end
 end
 
+-- The Gloom: a bell and a voice, so that nobody loses health there without knowing why -----------
+
+local lines = {}
+-- Made early, so that it speaks at once. One after the other: Roblox takes only a few a second
+local function say(name, words, after)
+	task.delay(after, function()
+		local voice = Instance.new("AudioTextToSpeech")
+		voice.Name = name
+		voice.VoiceId = "1"
+		voice.Pitch = -3
+		voice.Volume = 1.2
+		voice.Text = words
+		wire(voice, output)
+		voice.Parent = SoundService
+		lines[name] = voice
+		pcall(voice.LoadAsync, voice)
+	end)
+end
+if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	say("GloomIn", "Turn back! The Gloom is draining your life.", 3)
+	say("GloomNear", "Careful. The Gloom is near.", 6)
+
+	local spoken = {}
+	local function speak(name, pause)
+		if not lines[name] or os.clock() - (spoken[name] or -1000) < pause then
+			return
+		end
+		spoken[name] = os.clock()
+		for other, voice in lines do
+			if other ~= name then
+				voice:Pause()
+			end
+		end
+		lines[name].TimePosition = 0
+		lines[name]:Play()
+	end
+	local before, bell = 0, 0
+	player:GetAttributeChangedSignal("Gloom"):Connect(function()
+		local zone = player:GetAttribute("Gloom")
+		if zone == 1 and before == 0 and os.clock() - (spoken.GloomNear or -1000) >= 25 then
+			play("gloomNear")
+			speak("GloomNear", 25)
+		elseif zone == 2 then
+			speak("GloomIn", 4)
+		end
+		before = zone
+	end)
+	RunService.Heartbeat:Connect(function()
+		if player:GetAttribute("Gloom") == 2 and os.clock() - bell > 2 then
+			bell = os.clock()
+			play("gloomHurt")
+			speak("GloomIn", 9)
+		end
+	end)
+end
+
 -- Creatures -------------------------------------------------------------------
 
 local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", Bear = "Wolf", Goblin = "Goblin", Orc = "Orc" }

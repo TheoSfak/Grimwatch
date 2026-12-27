@@ -1,9 +1,26 @@
-# Status: v0.18.0 (2026-12-27)
+# Status: v0.18.1 (2026-12-27)
 
-v0.17.1 is **public since 2026-12-27**. v0.18.0 is not published yet. The server size is 50.
+v0.17.1 is **public since 2026-12-27**. v0.18.0 and v0.18.1 are not published yet. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Wall around the land, and a warning in the Gloom (v0.18.1)
+**The Gloom** lies around the open land and takes 6 health a second (17 seconds from full to fallen). Before, only the colours faded and nothing told why.
+
+| Fire level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Open land, from the fire | 140 | 195 | 240 | 300 | 335 | 390, all of it (was 370) |
+
+- **28 steps before it:** orange message "The Gloom is near", a soft bell and a voice (at most every 25 seconds).
+- **In it:** red message "The Gloom drains your health!" with the steps back, red edges that pulse, a bell every two seconds and a voice every nine. The voice is Roblox's own text to speech, translated by Roblox where it can (not into Greek).
+- By day the Gloom is a grey mist now, not black.
+- At fire level 6 there is no Gloom any more.
+- An empty food bar also took health without a word: now "You are starving! Eat something".
+
+**The wall:** grey, 46 high, with battlements, towers and embers, at 392 from the fire. An unseen one stands on top of it, up to about 300, so nobody flies over. `buildBorder` in `WorldBuilder.luau`; it is saved in the place.
+
+Checked in Studio on PC and a small phone: walking, jumping and flying against the wall, day and night, all messages, bells and that the voice plays, the lobby unchanged. How the voice sounds was not heard.
 
 ## Admin commands (v0.18.0)
 There were none before. Now 31, from a panel (button "Admin" at the top, or F2) or from the chat: `/a give me Log 5`.

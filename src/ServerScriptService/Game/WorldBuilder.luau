@@ -316,6 +316,42 @@ local function buildLandmarks(root, rng)
 	chestSpot(camp, marks.Camp + Vector3.new(4, 0, 0))
 end
 
+-- The end of the land: a high grey wall all around it, with battlements and towers. Above it stands
+-- an unseen one, so that nobody gets over it by flying or climbing
+local BORDER = { Radius = 392, Sides = 40, Height = 46, Thick = 8, Deep = 8, Unseen = 260 }
+
+local function buildBorder(root)
+	local border = group(root, "Border")
+	local grey, light, dark = Color3.fromRGB(172, 172, 178), Color3.fromRGB(196, 196, 202), Color3.fromRGB(146, 146, 154)
+	local cobble, brick = Enum.Material.Cobblestone, Enum.Material.Slate
+	local flat = { CastShadow = false }
+	local width = 2 * BORDER.Radius * math.tan(math.pi / BORDER.Sides) + 1
+	local tall = BORDER.Height + BORDER.Deep
+	local middle = (BORDER.Height - BORDER.Deep) / 2
+	local side = group(border, "Side")
+	for i = 1, BORDER.Sides do
+		local turn = CFrame.Angles(0, i / BORDER.Sides * math.pi * 2, 0)
+		local face = turn * CFrame.new(0, 0, BORDER.Radius)
+		block(side, "Wall", Vector3.new(width, tall, BORDER.Thick), face * CFrame.new(0, middle, 0), grey, cobble, flat)
+		block(side, "Foot", Vector3.new(width, 5 + BORDER.Deep, BORDER.Thick + 3), face * CFrame.new(0, (5 - BORDER.Deep) / 2, 0), dark, cobble, flat)
+		block(side, "Ledge", Vector3.new(width, 2, BORDER.Thick + 3), face * CFrame.new(0, BORDER.Height, 0), light, brick, flat)
+		for k = -2, 2 do
+			block(side, "Merlon", Vector3.new(6.5, 6, 3), face * CFrame.new(k * 11, BORDER.Height + 4, -4), grey, cobble, flat)
+		end
+		block(side, "Unseen", Vector3.new(width, BORDER.Unseen, BORDER.Thick), face * CFrame.new(0, BORDER.Height + BORDER.Unseen / 2, 0), grey, brick, {
+			Transparency = 1,
+			CanQuery = false,
+			CastShadow = false,
+		})
+
+		local corner = turn * CFrame.Angles(0, math.pi / BORDER.Sides, 0) * CFrame.new(0, 0, BORDER.Radius / math.cos(math.pi / BORDER.Sides))
+		block(side, "Tower", Vector3.new(14, tall + 10, 14), corner * CFrame.new(0, middle + 5, 0), dark, cobble, flat)
+		block(side, "TowerTop", Vector3.new(17, 4, 17), corner * CFrame.new(0, BORDER.Height + 12, 0), light, brick, flat)
+		-- Glows through the dark, without a light of its own: there are forty of them
+		block(side, "Ember", Vector3.new(6, 5, 6), corner * CFrame.new(0, BORDER.Height + 16, 0) * CFrame.Angles(0, math.pi / 4, 0), Color3.fromRGB(214, 82, 22), Enum.Material.Neon, flat)
+	end
+end
+
 function WorldBuilder.build()
 	local old = workspace:FindFirstChild("World")
 	if old then
@@ -333,6 +369,7 @@ function WorldBuilder.build()
 	root.Name = "World"
 	buildKeep(root)
 	buildLandmarks(root, rng)
+	buildBorder(root)
 	for _, part in root:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CFrame += Vector3.new(0, GROUND, 0)
@@ -343,7 +380,11 @@ function WorldBuilder.build()
 end
 
 function WorldBuilder.ensure()
-	return workspace:FindFirstChild("World") or WorldBuilder.build()
+	local root = workspace:FindFirstChild("World") or WorldBuilder.build()
+	if not root:FindFirstChild("Border") then
+		buildBorder(root)
+	end
+	return root
 end
 
 return WorldBuilder

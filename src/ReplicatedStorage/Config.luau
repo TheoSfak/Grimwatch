@@ -35,7 +35,7 @@ Config.Beacon = {
 		{ Fed = 300, SafeRadius = 72, WorldRadius = 240 },
 		{ Fed = 750, SafeRadius = 90, WorldRadius = 300 },
 		{ Fed = 1500, SafeRadius = 108, WorldRadius = 335 },
-		{ Fed = 2700, SafeRadius = 126, WorldRadius = 370 },
+		{ Fed = 2700, SafeRadius = 126, WorldRadius = 390 }, -- all of it, up to the wall (WorldBuilder)
 	},
 	GloomDamage = 6, -- per second outside WorldRadius
 }

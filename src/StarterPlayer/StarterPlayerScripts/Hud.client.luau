@@ -296,6 +296,33 @@ local warnLabel = outlined(makeLabel(topStack, {
 	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false,
 }))
 
+-- Close to the Gloom, and in it: what takes the health, how far back, and how to push it away
+local gloomCard, gloomStroke = makePanel(topStack, {
+	Size = UDim2.fromOffset(300, 46), LayoutOrder = 0, Transparency = 0.15, StrokeColor = C_DANGER_BRIGHT, StrokeThickness = 2, Visible = false,
+})
+addPadding(gloomCard, 4, 10, 4, 10)
+local gloomTitle = makeLabel(gloomCard, {
+	Font = FONT_HEAD, TextSize = 18, XAlign = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 20),
+})
+local gloomHint = makeLabel(gloomCard, {
+	TextSize = 13, XAlign = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 21), Size = UDim2.new(1, 0, 0, 16),
+})
+local function updateGloom()
+	local zone = getNumberAttr(localPlayer, "Gloom", 0)
+	gloomCard.Visible = zone > 0
+	if zone == 2 then
+		gloomTitle.Text = "The Gloom drains your health!"
+		gloomTitle.TextColor3 = C_DANGER_BRIGHT
+		gloomStroke.Color = C_DANGER_BRIGHT
+		gloomHint.Text = string.format("Turn back to the fire: %d steps", getNumberAttr(localPlayer, "GloomDepth", 0) + 1)
+	elseif zone == 1 then
+		gloomTitle.Text = "The Gloom is near"
+		gloomTitle.TextColor3 = C_EMBER
+		gloomStroke.Color = C_EMBER
+		gloomHint.Text = "It takes your health. Feed the fire to push it back"
+	end
+end
+
 local fireCard = makePanel(topStack, {
 	Size = UDim2.fromOffset(230, 40), LayoutOrder = 2, Transparency = 0.35, StrokeTransparency = 1, Visible = false,
 })
@@ -751,6 +778,10 @@ local function updateTop()
 		table.insert(warnings, "You are hunted")
 		color = C_CYAN
 	end
+	if getNumberAttr(localPlayer, "Hunger", 100) <= 0 and getStringAttr(localPlayer, "Status", "Alive") == "Alive" then
+		table.insert(warnings, 1, "You are starving! Eat something")
+		color = C_DANGER_BRIGHT
+	end
 	if getBoolAttr(RunState, "RaidWarning", false) then
 		table.insert(warnings, 1, "Raid!")
 		color = C_DANGER_BRIGHT
@@ -1123,6 +1154,9 @@ RunState:GetAttributeChangedSignal("BeaconFed"):Connect(function()
 end)
 RunState.AttributeChanged:Connect(drawRun)
 localPlayer.AttributeChanged:Connect(drawPlayer)
+for _, name in { "Gloom", "GloomDepth" } do
+	localPlayer:GetAttributeChangedSignal(name):Connect(updateGloom)
+end
 for _, name in { "Status", "Watching" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateStatusOverlay)
 end
