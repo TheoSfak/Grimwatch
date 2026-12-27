@@ -67,18 +67,27 @@ Rules in `Catacombs.luau`, numbers in `Config.Catacombs`. Antigravity wrote the 
 Checked in Studio on PC and a small phone: walking, jumping and flying against the wall, day and night, all messages, bells and that the voice plays, the lobby unchanged. How the voice sounds was not heard.
 
 ## Admin commands (v0.18.0)
-There were none before. Now 31, from a panel (button "Admin" at the top, or F2) or from the chat: `/a give me Log 5`.
-The list was worked out with Antigravity, which also wrote the panel ([task](tasks/ag-09-admin-panel.md)).
+There were none before. Now 36, from a panel (button "Admin" at the top, or F2) or from the chat: `/a give me Log 5`.
+The list was worked out with Antigravity, which also wrote the panel ([task](tasks/ag-09-admin-panel.md)) and the two cameras ([task](tasks/ag-12-admin-camera.md)).
 
 **Owner:** the account that owns the game on Roblox, always. **Admin:** any account the owner adds with `/a admin Username` or in the panel under Admins. It is saved and holds in every server at once. `/a unadmin Username` takes it away, with all powers.
 
 | Tab | Commands (**bold**: owner only) |
 |---|---|
-| People | bring, goto, freeze, silence (minutes), kick, **ban** (days, 0 for good), **unban**, give (item, gear or thing to build), heal, revive |
-| Me | fly, speed (1 to 5), hide, god |
-| World | spawn (creature, up to 10), clear, king, raid, time (day, night), night (number), fire (level), table (level), stock (item or all), rain |
+| People | bring, goto, freeze, spectate, unstuck, silence (minutes), kick, **ban** (days, 0 for good), **unban**, give (item, gear or thing to build), heal, revive |
+| Me | fly, speed (1 to 5), hide, god, film |
+| World | spawn (creature, up to 10), clear, king, raid, time (day, night), night (number), fire (level), table (level), stock (item or all), crypt (open, enter, boss, reset), test (raid, crypt, boss, late), rain |
 | Talk | say (this server), global (every server) |
 | Admins | **admin**, **unadmin**, **admins**, **history** (what an admin did lately), log (this server) |
+
+**Five more (not published yet)**
+- `unstuck`: to free ground a few steps away, out of the house, or back to the stairs in the catacombs. It never carries anyone far, so the run still counts.
+- `spectate Name`: you see through their camera, they are not told. Your body stays where it is and can be hurt. Again, `spectate off` or Stop ends it.
+- `film`: free camera within 150 studs of your body, nothing on the screen after 5 seconds. WASD, E and Q, right mouse, wheel for speed, Z and C to zoom, H shows the help, X stops. All keys of the game are off meanwhile. Falling ends it.
+- `crypt`: opens the catacombs at any fire level, takes you in or to the last door, or makes them new.
+- `test`: sets night, fire, table and gear for everyone and starts the moment. Raid and late night begin at the fire.
+
+**Everyone:** in the panel pick Everyone as target, in the chat write `all`. Works for give, heal, revive, unstuck and (without yourself) bring, freeze, silence, kick. `freeze all` again lets all go. Only the owner can kick everyone. goto, spectate and ban take one player.
 
 In the lobby only the ones that make sense there: no give, god, heal, revive or World.
 
@@ -86,15 +95,16 @@ In the lobby only the ones that make sense there: no give, god, heal, revive or 
 - The server checks everything. Who is no admin gets no answer at all, and sees no button.
 - Only the owner can make or remove an admin. An admin can send a global message (since 2026-12-27, not published yet).
 - An admin cannot kick, ban, silence or freeze the owner or another admin.
-- Whoever changes a run (all but freeze, silence, kick, ban, hide and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
+- Whoever changes a run (all but freeze, silence, kick, ban, hide, unstuck, spectate, film and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
 - `say` and `global` go through Roblox's text filter, at most 150 letters and one a minute for each admin. Anything the filter changes is not sent.
 - Left out on purpose: changing the numbers on the boards, free paid revives, secret messages, closing all servers.
 
-Code: `Game/Admin.luau` (roles, reading, words), `Game/AdminRun.luau` (what changes a run), `AdminPanel.client.luau`, `AdminPowers.client.luau` (flying, hiding, words on the screen). Data stores: `Admins` and `AdminLog`, key `User_<id>`.
+Code: `Game/Admin.luau` (roles, reading, words), `Game/AdminRun.luau` (what changes a run), `AdminPanel.client.luau`, `AdminPowers.client.luau` (flying, hiding, words on the screen), `AdminCamera.client.luau` (spectate and film). Data stores: `Admins` and `AdminLog`, key `User_<id>`.
 
 **Chat setting:** the place was still set to Roblox's old chat (`TextChatService.ChatVersion`). It is now the current one, which the chat commands and `silence` need.
 
 **Checked in Studio:** every command except ban and unban with a real account; wrong input; a player without the role trying everything, also with broken messages; two players with the roles changing; falling, revive, a lost run and the next one; the lobby; flying with real keys; the panel on two small phones and a PC.
+**The five new ones and Everyone, checked in Studio:** one to three players in the lobby and in runs; an admin, the owner and a player without the role; stuck in a tree, the house, the catacombs and fallen; every step of `crypt` and every scene of `test`; watching someone in the catacombs; falling while filming; filming with real keys, no blow on a click; rain under a roof; the panel with its new lists. That an admin cannot kick everyone was checked on the code of the command alone. Both cameras on a small phone, with a pretended finger.
 **Not checked, only possible in the live game:** a global message and a new admin reaching other servers, ban and unban, the saved list of admins.
 
 ## Balance with the armour prices (v0.17.1)

@@ -20,8 +20,8 @@ local PANEL_W = 330
 local PANEL_H = 280
 local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
 local CREATURES = { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" }
-local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true }
-local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true }
+local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true, test = true }
+local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true }
 local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }
 
 local COL_PANEL = Color3.fromRGB(16, 14, 18)
@@ -180,11 +180,26 @@ local function buildPickers()
 		{ Id = "night", Name = "Night" },
 	}
 
+	local crypt = {
+		{ Id = "open", Name = "Open the door" },
+		{ Id = "enter", Name = "Go down" },
+		{ Id = "boss", Name = "To the Bellwarden" },
+		{ Id = "reset", Name = "All new again" },
+	}
+	local scene = {
+		{ Id = "raid", Name = "Raid night" },
+		{ Id = "crypt", Name = "Catacombs" },
+		{ Id = "boss", Name = "The Bellwarden" },
+		{ Id = "late", Name = "Night 51, best gear" },
+	}
+
 	return {
 		item = items,
 		creature = creatures,
 		stock = stock,
 		phase = phase,
+		crypt = crypt,
+		scene = scene,
 	}
 end
 
@@ -476,7 +491,11 @@ local function buildLine(cmd, values)
 			else
 				table.insert(parts, "id:" .. tostring(target.userId))
 			end
-		elseif argKind == "other" then
+		elseif argKind == "others" and target.mode == "all" then
+			table.insert(parts, "all")
+		elseif argKind == "other" and target.mode == "all" then
+			return nil, "One player at a time for this"
+		elseif argKind == "other" or argKind == "others" then
 			if target.mode ~= "player" or not target.userId then
 				return nil, "Pick a player first"
 			end
@@ -621,7 +640,7 @@ local function openForm(cmd)
 	local values = {}
 	local order = 0
 	for i, argKind in ipairs(cmd.Args or {}) do
-		if argKind ~= "player" and argKind ~= "other" then
+		if argKind ~= "player" and argKind ~= "other" and argKind ~= "others" then
 			order += 1
 			if PICKER_ARGS[argKind] then
 				local btn = makeButton(formFields, "Pick " .. argKind, 12)
@@ -693,7 +712,7 @@ end)
 -- Grid and tabs rebuilding
 local function needsForm(cmd)
 	for _, argKind in ipairs(cmd.Args or {}) do
-		if argKind ~= "player" and argKind ~= "other" then
+		if argKind ~= "player" and argKind ~= "other" and argKind ~= "others" then
 			return true
 		end
 	end

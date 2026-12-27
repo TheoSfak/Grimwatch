@@ -34,6 +34,7 @@ local door -- the prompt at the graveyard
 local visit -- everything about the rooms that stand right now
 local paid = false -- the seal is broken once in a run
 local opensAt = 0 -- night
+local forced = false -- an admin opened them, so the level of the fire does not matter
 
 local function fx(name, data)
 	State.remotes.CryptFx:FireAllClients(name, data)
@@ -783,7 +784,7 @@ local function label()
 	end
 	local state = State.get("CryptState")
 	local action, object
-	if State.get("BeaconLevel") < C.FireLevel then
+	if State.get("BeaconLevel") < C.FireLevel and not forced then
 		action, object = "Sealed until the fire is level " .. C.FireLevel, "Catacombs"
 	elseif not paid then
 		action, object = "Break the seal: " .. C.Sigils .. " Oath Sigils", "Catacombs"
@@ -803,7 +804,7 @@ local function enter(player)
 		return
 	end
 	local state = State.get("CryptState")
-	if State.get("BeaconLevel") < C.FireLevel then
+	if State.get("BeaconLevel") < C.FireLevel and not forced then
 		State.notify("The seal holds until the fire is level " .. C.FireLevel, "info", player)
 		return
 	elseif (player:GetAttribute("Carrying") or 0) > 0 then
@@ -833,6 +834,65 @@ local function enter(player)
 	pass(player, world(visit.Spots.Entry), "The Catacombs")
 end
 
+-- For admins ----------------------------------------------------------------------------
+
+-- step: open, enter, boss or reset. Returns whether it worked, and a text
+function Catacombs.admin(step, player)
+	local state = State.get("CryptState")
+	if step == "reset" then
+		if visit then
+			carryOut()
+			clearVisit()
+		end
+		paid, opensAt, forced = true, 0, true
+		State.set("CryptOpens", 0)
+		State.set("CryptState", "Ready")
+		label()
+		return true, "The catacombs are new again, and open"
+	end
+	if state == "Boss" or state == "Collapse" then
+		return false, "Someone fights down there. Use crypt reset first"
+	elseif (step == "enter" or step == "boss") and (player:GetAttribute("Carrying") or 0) > 0 then
+		return false, "Bring the child to the fire first"
+	end
+	paid, opensAt, forced = true, 0, true
+	State.set("CryptOpens", 0)
+	if not visit then
+		State.set("CryptState", "Ready")
+	end
+	label()
+	if step == "open" then
+		return true, "The catacombs are open"
+	end
+	if not visit then
+		build()
+	end
+	if step == "enter" then
+		pass(player, world(visit.Spots.Entry), "The Catacombs")
+		return true, "Down you go"
+	end
+	-- Straight to the last door. A few steps further it closes, and he wakes
+	for _, enemy in visit.Foes do
+		Enemies.vanish(enemy.Model)
+	end
+	table.clear(visit.Foes)
+	for _, name in ORDER do
+		openGate(name)
+	end
+	visit.Step = #ORDER + 1
+	State.set("CryptRoom", NAMES.Choir)
+	pass(player, world(visit.Spots.Door * CFrame.new(0, -3.5, 7)), "The Sanctum")
+	return true, "Walk through the door and he wakes"
+end
+
+-- Someone is stuck down there: back to the stairs
+function Catacombs.toStairs(player)
+	if visit then
+		PlayerSystem.carryBody(player, world(visit.Spots.Entry).Position)
+	end
+	return visit ~= nil
+end
+
 -- Run ---------------------------------------------------------------------------------
 
 function Catacombs.setup()
@@ -849,7 +909,7 @@ end
 
 function Catacombs.reset()
 	clearVisit()
-	paid, opensAt = false, 0
+	paid, opensAt, forced = false, 0, false
 	State.set("CryptState", "Locked")
 	State.set("CryptOpens", 0)
 	for _, player in Players:GetPlayers() do

@@ -248,9 +248,15 @@ local function updateRain(dt, camera, root)
 	end
 	-- Under a roof it stays dry
 	local covered = false
-	if root then
+	local from = root and root.Position
+	if player:GetAttribute("Filming") then -- the cameras of admins are somewhere else
+		from = camera.CFrame.Position
+	elseif player:GetAttribute("Spectating") then
+		from = camera.Focus.Position
+	end
+	if from then
 		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Indoors"), workspace:FindFirstChild("Catacombs") }
-		covered = workspace:Raycast(root.Position, Vector3.new(0, 34, 0), roofParams) ~= nil
+		covered = workspace:Raycast(from, Vector3.new(0, 34, 0), roofParams) ~= nil
 	end
 	drops.Rate = covered and 0 or 1500
 	cloud.CFrame = CFrame.new(camera.CFrame.Position + camera.CFrame.LookVector * Vector3.new(24, 0, 24) + Vector3.new(0, 24, 0))

@@ -140,7 +140,7 @@ local function touchStash(ray)
 end
 
 UserInputService.TouchTapInWorld:Connect(function(position, taken)
-	if not taken then
+	if not taken and not player:GetAttribute("Filming") and not player:GetAttribute("Spectating") then
 		touchStash(workspace.CurrentCamera:ViewportPointToRay(position.X, position.Y)) -- a tap counts the top bar in
 	end
 end)

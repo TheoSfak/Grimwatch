@@ -286,8 +286,15 @@ local function clearBossWatch()
 	currentBoss = nil
 end
 
+-- An admin who watches a friend sees what the friend sees
+local function seesBelow(): boolean
+	local id = localPlayer:GetAttribute("Spectating")
+	local seen = id and Players:GetPlayerByUserId(id) or localPlayer
+	return seen:GetAttribute("Below") == true
+end
+
 local function refreshUiVisibility()
-	local isBelow = localPlayer:GetAttribute("Below") == true
+	local isBelow = seesBelow()
 	if not isBelow then
 		roomCard.Visible = false
 		bossCard.Visible = false
@@ -446,6 +453,11 @@ else
 end
 
 localPlayer:GetAttributeChangedSignal("Below"):Connect(function()
+	lastRoomChange = os.clock()
+	roomFadeAlpha = 0
+	refreshUiVisibility()
+end)
+localPlayer:GetAttributeChangedSignal("Spectating"):Connect(function()
 	lastRoomChange = os.clock()
 	roomFadeAlpha = 0
 	refreshUiVisibility()
@@ -955,7 +967,7 @@ end)
 -- Single PreRender loop for all motion, shakes, fades, and timers
 RunService.PreRender:Connect(function(dt: number)
 	local now = os.clock()
-	local isBelow = localPlayer:GetAttribute("Below") == true
+	local isBelow = seesBelow()
 	local cryptState = runState and runState:GetAttribute("CryptState")
 	local isCollapsing = isBelow and cryptState == "Collapse"
 

@@ -14,6 +14,8 @@ local King = require(script.Parent.King)
 local Crafting = require(script.Parent.Crafting)
 local Wilds = require(script.Parent.Wilds)
 local Records = require(script.Parent.Records)
+local Catacombs = require(script.Parent.Catacombs)
+local Home = require(script.Parent.Home)
 
 local AdminRun = {}
 
@@ -37,7 +39,7 @@ end
 function AdminRun.newRun()
 	Records.fresh()
 	for _, player in Players:GetPlayers() do
-		for _, name in { "Flying", "God", "AdminSpeed" } do
+		for _, name in { "Flying", "God", "AdminSpeed", "Filming", "Spectating" } do
 			player:SetAttribute(name, nil)
 		end
 	end
@@ -54,6 +56,13 @@ function AdminRun.busy(player)
 		return player.DisplayName .. " is in the house"
 	end
 	return nil
+end
+
+-- After a jump: the land there is loaded, and the game knows who is in the catacombs
+function AdminRun.placed(player)
+	local at = State.rootOf(player).Position
+	player:SetAttribute("Below", State.isBelow(at))
+	State.load(player, at)
 end
 
 local things = {} -- what can be given, by its name in small letters
@@ -83,6 +92,87 @@ local function give(player, thing, amount)
 	else
 		local kit = "Kit_" .. thing.Id
 		player:SetAttribute(kit, (player:GetAttribute(kit) or 0) + amount)
+	end
+end
+
+-- Stuck -----------------------------------------------------------------------------------
+
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+bodyParams.RespectCanCollide = true
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
+
+-- The nearest ground with room for a body and a way out of it
+local function freeSpot(from)
+	local others = { Items.folder }
+	for _, player in Players:GetPlayers() do
+		table.insert(others, player.Character)
+	end
+	bodyParams.FilterDescendantsInstances = others
+	wallParams.FilterDescendantsInstances = others
+	for _, reach in { 7, 11, 16, 22, 30 } do
+		for i = 1, 12 do
+			local angle = i / 12 * math.pi * 2
+			local spot = Items.groundAt(from.X + math.cos(angle) * reach, from.Z + math.sin(angle) * reach)
+			local chest = spot + Vector3.new(0, 3.4, 0)
+			if #workspace:GetPartBoundsInBox(CFrame.new(chest), Vector3.new(4, 5, 4), bodyParams) == 0 then
+				local ways = 0
+				for turn = 1, 8 do
+					local way = Vector3.new(math.cos(turn / 4 * math.pi), 0, math.sin(turn / 4 * math.pi)) * 8
+					ways += workspace:Raycast(chest, way, wallParams) and 0 or 1
+				end
+				if ways >= 5 then
+					return spot
+				end
+			end
+		end
+	end
+	return Items.groundAt(0, 14) -- by the fire
+end
+
+-- A few steps only, so it helps nobody on the way and the run still counts
+function AdminRun.unstuck(player)
+	local root = State.rootOf(player)
+	if not State.isRunning() or not root or player:GetAttribute("Status") == "Dead" then
+		return false, player.DisplayName .. " is not in the world"
+	elseif player:GetAttribute("Passing") then
+		return false, player.DisplayName .. " is on the way through a door"
+	elseif player:GetAttribute("Mount") then
+		return false, player.DisplayName .. " mans the ballista"
+	end
+	if State.isInside(root.Position) then
+		Home.putOut(player)
+	elseif not State.isBelow(root.Position) then
+		PlayerSystem.carryBody(player, freeSpot(root.Position) + Vector3.new(0, 3.2, 0))
+	elseif not Catacombs.toStairs(player) then
+		return false, "The catacombs are gone"
+	end
+	root.Anchored = player:GetAttribute("Frozen") == true
+	root.AssemblyLinearVelocity = Vector3.zero
+	return true
+end
+
+-- Ready-made moments, for testing and filming -----------------------------------------------
+
+local IRON = { "Shield", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Satchel2" }
+local SCENES = {
+	raid = { Fire = 4, Table = 3, Stock = 60, Gun = "Crossbow", Gear = { "Sword", "Axe2", "Hammer", table.unpack(IRON) } },
+	crypt = { Fire = 3, Table = 3, Stock = 0, Gun = "Crossbow", Gear = { "Sword2", table.unpack(IRON) }, Crypt = "enter" },
+	boss = { Fire = 3, Table = 3, Stock = 0, Gun = "Crossbow", Gear = { "Sword2", table.unpack(IRON) }, Crypt = "boss" },
+	late = {
+		Fire = 6, Table = 5, Stock = 300, Gun = "Musket",
+		Gear = { "Sword3", "Axe4", "Hammer2", "Lantern2", "Satchel3", "Shield", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+	},
+}
+local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
+
+local function setNight(number)
+	local before = State.tier()
+	State.set("Night", number)
+	if State.tier() > before then
+		Enemies.harden()
 	end
 end
 
@@ -197,11 +287,7 @@ function AdminRun.addCommands(add)
 		return true
 	end)
 	command("World", "night", { "night" }, "Set the number of nights", function(_, number)
-		local before = State.tier()
-		State.set("Night", number)
-		if State.tier() > before then
-			Enemies.harden()
-		end
+		setNight(number)
 		return true, "Nights: " .. number
 	end)
 	command("World", "fire", { "level" }, "Grow the fire, 2 to 6", function(_, level)
@@ -224,6 +310,79 @@ function AdminRun.addCommands(add)
 			end
 		end
 		return found, not found and "The stockpile holds no " .. name or nil
+	end)
+	command("World", "crypt", { "crypt" }, "Open, enter, boss, reset", function(player, step)
+		step = string.lower(step)
+		if step ~= "open" and step ~= "enter" and step ~= "boss" and step ~= "reset" then
+			return false, "open, enter, boss or reset"
+		end
+		local why = (step == "enter" or step == "boss") and AdminRun.busy(player)
+		if why then
+			return false, why
+		end
+		return Catacombs.admin(step, player)
+	end)
+	command("World", "test", { "scene" }, "A ready-made moment", function(player, name)
+		name = string.lower(name)
+		local scene = SCENES[name]
+		if not scene then
+			return false, "raid, crypt, boss or late"
+		end
+		local why = AdminRun.busy(player)
+		if why then
+			return false, why
+		end
+		if scene.Crypt then -- first, because it can say no
+			local ok, text = Catacombs.admin(scene.Crypt, player)
+			if not ok then
+				return false, text
+			end
+		end
+		if not scene.Crypt then -- it happens at the keep
+			PlayerSystem.carryBody(player, Items.groundAt(0, 14) + Vector3.new(0, 3.2, 0))
+			AdminRun.placed(player)
+		end
+		if State.get("BeaconLevel") < scene.Fire then
+			Beacon.raise(scene.Fire)
+		end
+		Crafting.setLevel(math.max(State.get("TableLevel"), scene.Table))
+		for _, id in Config.StockItems do
+			State.set("Stock_" .. id, math.min(math.max(State.get("Stock_" .. id), scene.Stock), STOCK_MOST))
+		end
+		for _, friend in State.alivePlayers() do
+			PlayerSystem.giveGear(friend, scene.Gun)
+			friend:SetAttribute("HasSword", true)
+			friend:SetAttribute("Equipped", "Sword")
+			for _, id in scene.Gear do
+				PlayerSystem.giveGear(friend, id)
+			end
+			for id, amount in SCENE_BAG do
+				Items.give(friend, id, amount)
+			end
+			friend:SetAttribute("Health", Config.Player.MaxHealth)
+			friend:SetAttribute("Hunger", Config.Player.MaxHunger)
+			friend:SetAttribute("Cold", 0)
+			State.updateSpeed(friend)
+		end
+		if name == "raid" then
+			-- The night before the next raid
+			local raid = State.get("Night") // Config.RaidEvery + 1
+			setNight(raid * Config.RaidEvery - 1)
+			if State.isNight() then
+				State.notify("The Oathbroken attack the keep!", "danger")
+				hooks.raid(raid)
+				return true, "Raid " .. raid .. " is here"
+			end
+			hooks.skipPhase()
+			return true, "Night falls. Raid " .. raid .. " comes 25 seconds later"
+		elseif name == "late" then
+			setNight(math.max(State.get("Night"), Config.Harder.Every))
+			if not State.isNight() then
+				hooks.skipPhase()
+			end
+			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		return true, name == "boss" and "Walk through the door and he wakes" or "Down you go"
 	end)
 	command("World", "rain", {}, "Begin or stop", function()
 		return true, Wilds.toggleRain() and "It rains" or "It stops"

@@ -458,6 +458,8 @@ end
 
 local function down(player)
 	fellInRun[player.UserId] = true
+	player:SetAttribute("Filming", nil) -- first, so that an admin sees the scene of the fall
+	player:SetAttribute("Spectating", nil)
 	player:SetAttribute("Health", 0)
 	player:SetAttribute("DownedAt", workspace:GetServerTimeNow())
 	player:SetAttribute("Status", "Downed")

@@ -139162,7 +139162,9 @@ local function updateLight(dt)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
-	local below = player:GetAttribute("Below") == true
+	local watchedId = player:GetAttribute("Spectating") -- an admin sees the light of whoever is watched
+	local seen = watchedId and Players:GetPlayerByUserId(watchedId) or player
+	local below = seen:GetAttribute("Below") == true
 	if below then -- the catacombs know no day
 		clock, target = 0, 0.8
 	end
@@ -139174,7 +139176,7 @@ local function updateLight(dt)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	-- The last fire level opens all the land, up to the wall
 	local gloom, zone = 0, 0
-	if root and not below and not player:GetAttribute("ByCandle") and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
+	if root and not player:GetAttribute("Below") and not player:GetAttribute("ByCandle") and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
 		local edge = run:GetAttribute("WorldRadius") or 140
 		local distance = Vector2.new(root.Position.X, root.Position.Z).Magnitude
 		gloom = math.clamp((distance - edge + 28) / 40, 0, 1)
@@ -140959,7 +140961,7 @@ local function touchStash(ray)
 end
 
 UserInputService.TouchTapInWorld:Connect(function(position, taken)
-	if not taken then
+	if not taken and not player:GetAttribute("Filming") and not player:GetAttribute("Spectating") then
 		touchStash(workspace.CurrentCamera:ViewportPointToRay(position.X, position.Y)) -- a tap counts the top bar in
 	end
 end)
@@ -148450,9 +148452,15 @@ local function updateRain(dt, camera, root)
 	end
 	-- Under a roof it stays dry
 	local covered = false
-	if root then
+	local from = root and root.Position
+	if player:GetAttribute("Filming") then -- the cameras of admins are somewhere else
+		from = camera.CFrame.Position
+	elseif player:GetAttribute("Spectating") then
+		from = camera.Focus.Position
+	end
+	if from then
 		roofParams.FilterDescendantsInstances = { workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Indoors"), workspace:FindFirstChild("Catacombs") }
-		covered = workspace:Raycast(root.Position, Vector3.new(0, 34, 0), roofParams) ~= nil
+		covered = workspace:Raycast(from, Vector3.new(0, 34, 0), roofParams) ~= nil
 	end
 	drops.Rate = covered and 0 or 1500
 	cloud.CFrame = CFrame.new(camera.CFrame.Position + camera.CFrame.LookVector * Vector3.new(24, 0, 24) + Vector3.new(0, 24, 0))
@@ -153621,8 +153629,8 @@ local PANEL_W = 330
 local PANEL_H = 280
 local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
 local CREATURES = { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" }
-local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true }
-local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true }
+local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true, test = true }
+local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true }
 local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }
 
 local COL_PANEL = Color3.fromRGB(16, 14, 18)
@@ -153781,11 +153789,26 @@ local function buildPickers()
 		{ Id = "night", Name = "Night" },
 	}
 
+	local crypt = {
+		{ Id = "open", Name = "Open the door" },
+		{ Id = "enter", Name = "Go down" },
+		{ Id = "boss", Name = "To the Bellwarden" },
+		{ Id = "reset", Name = "All new again" },
+	}
+	local scene = {
+		{ Id = "raid", Name = "Raid night" },
+		{ Id = "crypt", Name = "Catacombs" },
+		{ Id = "boss", Name = "The Bellwarden" },
+		{ Id = "late", Name = "Night 51, best gear" },
+	}
+
 	return {
 		item = items,
 		creature = creatures,
 		stock = stock,
 		phase = phase,
+		crypt = crypt,
+		scene = scene,
 	}
 end
 
@@ -154077,7 +154100,11 @@ local function buildLine(cmd, values)
 			else
 				table.insert(parts, "id:" .. tostring(target.userId))
 			end
-		elseif argKind == "other" then
+		elseif argKind == "others" and target.mode == "all" then
+			table.insert(parts, "all")
+		elseif argKind == "other" and target.mode == "all" then
+			return nil, "One player at a time for this"
+		elseif argKind == "other" or argKind == "others" then
 			if target.mode ~= "player" or not target.userId then
 				return nil, "Pick a player first"
 			end
@@ -154222,7 +154249,7 @@ local function openForm(cmd)
 	local values = {}
 	local order = 0
 	for i, argKind in ipairs(cmd.Args or {}) do
-		if argKind ~= "player" and argKind ~= "other" then
+		if argKind ~= "player" and argKind ~= "other" and argKind ~= "others" then
 			order += 1
 			if PICKER_ARGS[argKind] then
 				local btn = makeButton(formFields, "Pick " .. argKind, 12)
@@ -154294,7 +154321,7 @@ end)
 -- Grid and tabs rebuilding
 local function needsForm(cmd)
 	for _, argKind in ipairs(cmd.Args or {}) do
-		if argKind ~= "player" and argKind ~= "other" then
+		if argKind ~= "player" and argKind ~= "other" and argKind ~= "others" then
 			return true
 		end
 	end
@@ -155118,8 +155145,15 @@ local function clearBossWatch()
 	currentBoss = nil
 end
 
+-- An admin who watches a friend sees what the friend sees
+local function seesBelow(): boolean
+	local id = localPlayer:GetAttribute("Spectating")
+	local seen = id and Players:GetPlayerByUserId(id) or localPlayer
+	return seen:GetAttribute("Below") == true
+end
+
 local function refreshUiVisibility()
-	local isBelow = localPlayer:GetAttribute("Below") == true
+	local isBelow = seesBelow()
 	if not isBelow then
 		roomCard.Visible = false
 		bossCard.Visible = false
@@ -155278,6 +155312,11 @@ else
 end
 
 localPlayer:GetAttributeChangedSignal("Below"):Connect(function()
+	lastRoomChange = os.clock()
+	roomFadeAlpha = 0
+	refreshUiVisibility()
+end)
+localPlayer:GetAttributeChangedSignal("Spectating"):Connect(function()
 	lastRoomChange = os.clock()
 	roomFadeAlpha = 0
 	refreshUiVisibility()
@@ -155787,7 +155826,7 @@ end)
 -- Single PreRender loop for all motion, shakes, fades, and timers
 RunService.PreRender:Connect(function(dt: number)
 	local now = os.clock()
-	local isBelow = localPlayer:GetAttribute("Below") == true
+	local isBelow = seesBelow()
 	local cryptState = runState and runState:GetAttribute("CryptState")
 	local isCollapsing = isBelow and cryptState == "Collapse"
 
@@ -155923,6 +155962,1057 @@ end)
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">1817554709a4bb450b429d6100000980</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXAB76F5C3D8974894A650BD8635D6A54E">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The cameras of admins: watching a player, and a free camera with a clean screen for films.
+-- The server decides who may (Admin.luau) and sets the attributes "Spectating" and "Filming".
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local TextChatService = game:GetService("TextChatService")
+
+local localPlayer = Players.LocalPlayer
+if not localPlayer then
+	return
+end
+
+local adminRemote = ReplicatedStorage:WaitForChild("AdminRemote")
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
+local RENDER_STEP_NAME = "AdminCamera"
+local RENDER_PRIORITY = Enum.RenderPriority.Camera.Value + 2
+
+local PANEL_COLOR = Color3.fromRGB(16, 14, 18)
+local PANEL_TRANSPARENCY = 0.2
+local BUTTON_COLOR = Color3.fromRGB(26, 22, 28)
+local STROKE_COLOR = Color3.fromRGB(92, 74, 50)
+local TEXT_COLOR = Color3.fromRGB(232, 220, 196)
+local UI_FONT = Font.fromEnum(Enum.Font.Montserrat)
+
+local PC_HELP_TEXT = "WASD move   E Q up, down   right mouse turn   wheel speed   Z C zoom   H help   X stop"
+local TOUCH_HELP_TEXT = "Left thumb moves, right thumb turns. Tap twice for this"
+
+local POS_DAMP_RATE = 5
+local ROT_DAMP_RATE = 9
+local MAX_DT = 0.1
+local MAX_PITCH = math.rad(85)
+local MAX_DISTANCE = 150
+
+local START_SPEED = 16
+local MIN_SPEED = 3
+local MAX_SPEED = 80
+local SPEED_STEP = 1.2
+local SHIFT_MULTIPLIER = 2.5
+
+local MIN_FOV = 20
+local MAX_FOV = 90
+local FOV_RATE = 25
+
+local MOUSE_SENSITIVITY = 0.003
+local GAMEPAD_DEADZONE = 0.12
+local GAMEPAD_TURN_SPEED = 2.4
+local TOUCH_FULL_PIXELS = 60
+local TOUCH_RAD_PER_PIXEL = math.rad(0.35)
+local DOUBLE_TAP_WINDOW = 0.35
+local TAP_MAX_DURATION = 0.2
+local TAP_MAX_MOVE = 12
+
+local HELP_START_TIME = 5
+local HELP_SHOW_TIME = 4
+local HELP_FADE_TIME = 0.5
+
+local CORE_GUI_TYPES = {
+	Enum.CoreGuiType.PlayerList,
+	Enum.CoreGuiType.Health,
+	Enum.CoreGuiType.Backpack,
+	Enum.CoreGuiType.Chat,
+	Enum.CoreGuiType.EmotesMenu,
+	Enum.CoreGuiType.SelfView,
+}
+
+local controls = nil
+local activeMode: string? = nil
+local spectateUserId: number? = nil
+local lastStopSent = 0
+local renderBound = false
+local stopModeFn: (() -> ())? = nil
+
+-- UI references created once when PlayerGui is ready
+local gui: ScreenGui? = nil
+local rootFrame: Frame? = nil
+local spectateBar: Frame? = nil
+local spectateLabel: TextLabel? = nil
+local helpBar: Frame? = nil
+local helpBarStroke: UIStroke? = nil
+local helpLabel: TextLabel? = nil
+local helpSizeConstraint: UISizeConstraint? = nil
+local helpStopButton: TextButton? = nil
+local helpStopStroke: UIStroke? = nil
+local helpVisible = false
+local helpFadeProgress = 1
+
+-- Load player controls asynchronously so startup never blocks
+task.spawn(function()
+	local playerScripts = localPlayer:FindFirstChild("PlayerScripts") or localPlayer:WaitForChild("PlayerScripts", 15)
+	if not playerScripts then
+		return
+	end
+	local playerModule = playerScripts:FindFirstChild("PlayerModule") or playerScripts:WaitForChild("PlayerModule", 15)
+	if not playerModule or not playerModule:IsA("ModuleScript") then
+		return
+	end
+	local ok, mod = pcall(require, playerModule)
+	if ok and mod and type(mod.GetControls) == "function" then
+		controls = mod:GetControls()
+		if activeMode ~= nil and controls then
+			controls:Disable()
+		end
+	end
+end)
+
+local function requestStop(command: string)
+	local now = os.clock()
+	if now - lastStopSent < 1 then
+		return
+	end
+	lastStopSent = now
+	if adminRemote and adminRemote:IsA("RemoteEvent") then
+		adminRemote:FireServer(command)
+	end
+end
+
+-- While a camera is on, the keys of the game (attack, lantern, map...) do nothing
+local keyWall: InputContext? = nil
+
+local function raiseKeyWall()
+	local wall = Instance.new("InputContext")
+	wall.Name = "AdminCameraKeys"
+	wall.Priority = 100000
+	wall.Sink = true
+	local action = Instance.new("InputAction")
+	action.Type = Enum.InputActionType.Bool
+	action.Parent = wall
+	local seen = {}
+	-- The keys of the game hang in ReplicatedStorage or under their scripts
+	for _, place in ipairs({ ReplicatedStorage, localPlayer }) do
+		for _, binding in ipairs(place:QueryDescendants("InputBinding")) do
+			if binding.KeyCode ~= Enum.KeyCode.Unknown and not seen[binding.KeyCode] then
+				seen[binding.KeyCode] = true
+				local copy = Instance.new("InputBinding")
+				copy.KeyCode = binding.KeyCode
+				copy.Parent = action
+			end
+		end
+	end
+	wall.Parent = ReplicatedStorage
+	keyWall = wall
+end
+
+local function setControlsActive(enabled: boolean)
+	if keyWall then
+		keyWall:Destroy()
+		keyWall = nil
+	end
+	if not enabled then
+		raiseKeyWall()
+	end
+	if not controls then
+		return
+	end
+	if enabled then
+		if localPlayer:GetAttribute("Status") ~= "Downed" then
+			controls:Enable()
+		end
+	else
+		controls:Disable()
+	end
+end
+
+local function restoreOwnCamera(savedFov: number?)
+	local cam = workspace.CurrentCamera
+	if not cam or localPlayer:GetAttribute("Status") == "Downed" then
+		return -- the scene of the fall has the camera
+	end
+	cam.CameraType = Enum.CameraType.Custom
+	if savedFov then
+		cam.FieldOfView = savedFov
+	end
+	local char = localPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		cam.CameraSubject = hum
+	end
+end
+
+local function findPlayerByUserId(userId: number): Player?
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		return player
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.UserId == userId then
+			return p
+		end
+	end
+	return nil
+end
+
+local function applyHelpFade(t: number)
+	if not helpBar or not helpBarStroke or not helpLabel or not helpStopButton or not helpStopStroke then
+		return
+	end
+	helpBar.BackgroundTransparency = PANEL_TRANSPARENCY + (1 - PANEL_TRANSPARENCY) * t
+	helpBarStroke.Transparency = t
+	helpLabel.TextTransparency = t
+	helpStopButton.BackgroundTransparency = t
+	helpStopButton.TextTransparency = t
+	helpStopStroke.Transparency = t
+end
+
+local function styleBox(parent: Instance, strokeThickness: number): (UICorner, UIStroke)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = parent
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = STROKE_COLOR
+	stroke.Thickness = strokeThickness
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+
+	return corner, stroke
+end
+
+local function ensureGui(): boolean
+	if gui and gui.Parent then
+		return true
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 10)
+	if not playerGui then
+		return false
+	end
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "AdminCamera"
+	screenGui.ResetOnSpawn = false
+	screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	screenGui.DisplayOrder = 58
+	screenGui.Parent = playerGui
+
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundTransparency = 1
+	root.BorderSizePixel = 0
+	root.Parent = screenGui
+
+	if Screen and type(Screen.fit) == "function" then
+		Screen.fit(screenGui, root)
+	end
+
+	-- Spectate bar above the slots. At the top stand the clock and the rooms of the catacombs
+	local sBar = Instance.new("Frame")
+	sBar.Name = "SpectateBar"
+	sBar.AnchorPoint = Vector2.new(0.5, 1)
+	sBar.Position = UDim2.new(0.5, 0, 1, -84)
+	sBar.AutomaticSize = Enum.AutomaticSize.X
+	sBar.Size = UDim2.fromOffset(0, 44)
+	sBar.BackgroundColor3 = PANEL_COLOR
+	sBar.BackgroundTransparency = PANEL_TRANSPARENCY
+	sBar.BorderSizePixel = 0
+	sBar.Visible = false
+	sBar.Parent = root
+	styleBox(sBar, 1)
+
+	local sPad = Instance.new("UIPadding")
+	sPad.PaddingLeft = UDim.new(0, 12)
+	sPad.PaddingRight = UDim.new(0, 6)
+	sPad.PaddingTop = UDim.new(0, 6)
+	sPad.PaddingBottom = UDim.new(0, 6)
+	sPad.Parent = sBar
+
+	local sLayout = Instance.new("UIListLayout")
+	sLayout.FillDirection = Enum.FillDirection.Horizontal
+	sLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	sLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	sLayout.Padding = UDim.new(0, 10)
+	sLayout.Parent = sBar
+
+	local sLabel = Instance.new("TextLabel")
+	sLabel.Name = "WatchingLabel"
+	sLabel.LayoutOrder = 1
+	sLabel.AutomaticSize = Enum.AutomaticSize.X
+	sLabel.Size = UDim2.fromOffset(0, 32)
+	sLabel.BackgroundTransparency = 1
+	sLabel.FontFace = UI_FONT
+	sLabel.TextSize = 14
+	sLabel.TextColor3 = TEXT_COLOR
+	sLabel.TextXAlignment = Enum.TextXAlignment.Left
+	sLabel.TextYAlignment = Enum.TextYAlignment.Center
+	sLabel.Text = "Watching"
+	sLabel.Parent = sBar
+
+	local sStop = Instance.new("TextButton")
+	sStop.Name = "StopButton"
+	sStop.LayoutOrder = 2
+	sStop.Size = UDim2.fromOffset(56, 32)
+	sStop.BackgroundColor3 = BUTTON_COLOR
+	sStop.BorderSizePixel = 0
+	sStop.FontFace = UI_FONT
+	sStop.TextSize = 14
+	sStop.TextColor3 = TEXT_COLOR
+	sStop.Text = "Stop"
+	sStop.AutoButtonColor = true
+	sStop.Parent = sBar
+	styleBox(sStop, 1)
+
+	sStop.Activated:Connect(function()
+		if activeMode == "Spectate" then
+			requestStop("spectate off")
+		end
+	end)
+
+	-- Film help bar at bottom middle
+	local hBar = Instance.new("Frame")
+	hBar.Name = "HelpBar"
+	hBar.AnchorPoint = Vector2.new(0.5, 1)
+	hBar.Position = UDim2.new(0.5, 0, 1, -18)
+	hBar.AutomaticSize = Enum.AutomaticSize.XY
+	hBar.Size = UDim2.fromOffset(0, 0)
+	hBar.BackgroundColor3 = PANEL_COLOR
+	hBar.BackgroundTransparency = PANEL_TRANSPARENCY
+	hBar.BorderSizePixel = 0
+	hBar.Visible = false
+	hBar.Parent = root
+	local _, hStroke = styleBox(hBar, 1)
+
+	local hConstraint = Instance.new("UISizeConstraint")
+	hConstraint.MaxSize = Vector2.new(1000, 160)
+	hConstraint.Parent = hBar
+
+	local hPad = Instance.new("UIPadding")
+	hPad.PaddingLeft = UDim.new(0, 12)
+	hPad.PaddingRight = UDim.new(0, 8)
+	hPad.PaddingTop = UDim.new(0, 6)
+	hPad.PaddingBottom = UDim.new(0, 6)
+	hPad.Parent = hBar
+
+	local hLayout = Instance.new("UIListLayout")
+	hLayout.FillDirection = Enum.FillDirection.Horizontal
+	hLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	hLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	hLayout.Padding = UDim.new(0, 10)
+	hLayout.Parent = hBar
+
+	local hLabel = Instance.new("TextLabel")
+	hLabel.Name = "HelpLabel"
+	hLabel.LayoutOrder = 1
+	hLabel.AutomaticSize = Enum.AutomaticSize.XY
+	hLabel.Size = UDim2.fromOffset(0, 0)
+	hLabel.BackgroundTransparency = 1
+	hLabel.FontFace = UI_FONT
+	hLabel.TextSize = 14
+	hLabel.TextColor3 = TEXT_COLOR
+	hLabel.TextWrapped = true
+	hLabel.TextXAlignment = Enum.TextXAlignment.Left
+	hLabel.TextYAlignment = Enum.TextYAlignment.Center
+	hLabel.Text = PC_HELP_TEXT
+	hLabel.Parent = hBar
+
+	local hFlex = Instance.new("UIFlexItem")
+	hFlex.FlexMode = Enum.UIFlexMode.Shrink
+	hFlex.Parent = hLabel
+
+	local hStop = Instance.new("TextButton")
+	hStop.Name = "StopButton"
+	hStop.LayoutOrder = 2
+	hStop.Size = UDim2.fromOffset(64, 40)
+	hStop.BackgroundColor3 = BUTTON_COLOR
+	hStop.BorderSizePixel = 0
+	hStop.FontFace = UI_FONT
+	hStop.TextSize = 14
+	hStop.TextColor3 = TEXT_COLOR
+	hStop.Text = "Stop"
+	hStop.AutoButtonColor = true
+	hStop.Parent = hBar
+	local _, hBtnStroke = styleBox(hStop, 1)
+
+	hStop.Activated:Connect(function()
+		if activeMode == "Film" and helpVisible and hBar.Visible and helpFadeProgress < 1 then
+			requestStop("film")
+		end
+	end)
+
+	gui = screenGui
+	rootFrame = root
+	spectateBar = sBar
+	spectateLabel = sLabel
+	helpBar = hBar
+	helpBarStroke = hStroke
+	helpLabel = hLabel
+	helpSizeConstraint = hConstraint
+	helpStopButton = hStop
+	helpStopStroke = hBtnStroke
+
+	return true
+end
+
+local function unbindRenderStep()
+	if renderBound then
+		renderBound = false
+		pcall(function()
+			RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
+		end)
+	end
+end
+
+local function stopCurrentMode()
+	if stopModeFn then
+		local fn = stopModeFn
+		stopModeFn = nil
+		fn()
+	end
+	activeMode = nil
+	spectateUserId = nil
+end
+
+local function startSpectate(targetUserId: number)
+	activeMode = "Spectate"
+	spectateUserId = targetUserId
+	setControlsActive(false)
+
+	if ensureGui() and spectateBar and spectateLabel then
+		local initialPlayer = findPlayerByUserId(targetUserId)
+		spectateLabel.Text = "Watching " .. (initialPlayer and initialPlayer.DisplayName or "...")
+		spectateBar.Visible = true
+	end
+
+	unbindRenderStep()
+	renderBound = true
+	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, function()
+		if activeMode ~= "Spectate" then
+			return
+		end
+		local target = findPlayerByUserId(targetUserId)
+		if not target then
+			requestStop("spectate off")
+			return
+		end
+		if spectateLabel then
+			local expectedText = "Watching " .. target.DisplayName
+			if spectateLabel.Text ~= expectedText then
+				spectateLabel.Text = expectedText
+			end
+		end
+		local char = target.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local cam = workspace.CurrentCamera
+		if cam and hum and (cam.CameraSubject ~= hum or cam.CameraType ~= Enum.CameraType.Custom) then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = hum
+		end
+	end)
+
+	stopModeFn = function()
+		unbindRenderStep()
+		if spectateBar then
+			spectateBar.Visible = false
+		end
+		setControlsActive(true)
+		restoreOwnCamera(nil)
+	end
+end
+
+local function getFilmStore(): Folder
+	local existing = ReplicatedStorage:FindFirstChild("FilmStore")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "FilmStore"
+	folder.Parent = ReplicatedStorage
+	return folder
+end
+
+local function startFilm()
+	activeMode = "Film"
+	setControlsActive(false)
+
+	local filmActive = true
+	local connections: { RBXScriptConnection } = {}
+
+	-- Camera state initialized from current camera
+	local cam = workspace.CurrentCamera
+	local startCFrame = cam and cam.CFrame or CFrame.new(0, 10, 0)
+	local startFov = cam and cam.FieldOfView or 70
+	local savedFov = startFov
+
+	local rx, ry, _ = startCFrame:ToEulerAnglesYXZ()
+	local targetYaw = ry
+	local targetPitch = math.clamp(rx, -MAX_PITCH, MAX_PITCH)
+	local currentYaw = targetYaw
+	local currentPitch = targetPitch
+	local targetPos = startCFrame.Position
+	local currentPos = targetPos
+	local targetFov = math.clamp(startFov, MIN_FOV, MAX_FOV)
+	local currentFov = targetFov
+	local moveSpeed = START_SPEED
+
+	if cam then
+		cam.CameraType = Enum.CameraType.Scriptable
+	end
+
+	-- Save and hide PlayerGui ScreenGuis and BillboardGuis
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local filmStore = getFilmStore()
+	local movedGuis: { Instance } = {}
+	local movedSet: { [Instance]: boolean } = {}
+
+	local function moveGuiToStore(child: Instance)
+		if child == gui or movedSet[child] then
+			return
+		end
+		if child:IsA("ScreenGui") or child:IsA("BillboardGui") then
+			movedSet[child] = true
+			pcall(function()
+				child.Parent = filmStore
+			end)
+			table.insert(movedGuis, child)
+		end
+	end
+
+	if playerGui then
+		for _, child in ipairs(playerGui:GetChildren()) do
+			moveGuiToStore(child)
+		end
+		table.insert(connections, playerGui.ChildAdded:Connect(function(child)
+			task.defer(function()
+				if not filmActive or not playerGui then
+					return
+				end
+				if child.Parent == playerGui then
+					moveGuiToStore(child)
+				end
+			end)
+		end))
+	end
+
+	-- Save and hide workspace BillboardGuis
+	local savedBillboards: { { gui: BillboardGui, prev: Player? } } = {}
+	local seenBillboards: { [BillboardGui]: boolean } = {}
+
+	local function hideBillboard(inst: Instance)
+		if not inst:IsA("BillboardGui") or seenBillboards[inst] then
+			return
+		end
+		seenBillboards[inst] = true
+		local prev = inst.PlayerToHideFrom
+		table.insert(savedBillboards, { gui = inst, prev = prev })
+		pcall(function()
+			inst.PlayerToHideFrom = localPlayer
+		end)
+	end
+
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		hideBillboard(desc)
+	end
+	table.insert(connections, workspace.DescendantAdded:Connect(function(desc)
+		if filmActive then
+			hideBillboard(desc)
+		end
+	end))
+
+	-- Save and hide player overhead names and health bars
+	local savedHumanoids: { [Humanoid]: { nameDist: number, healthDist: number } } = {}
+
+	local function hideAllPlayerNames()
+		for _, player in ipairs(Players:GetPlayers()) do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum and not savedHumanoids[hum] then
+				savedHumanoids[hum] = {
+					nameDist = hum.NameDisplayDistance,
+					healthDist = hum.HealthDisplayDistance,
+				}
+				pcall(function()
+					hum.NameDisplayDistance = 0
+					hum.HealthDisplayDistance = 0
+				end)
+			end
+		end
+	end
+	hideAllPlayerNames()
+
+	-- Save and disable ProximityPromptService
+	local savedPromptEnabled = ProximityPromptService.Enabled
+	ProximityPromptService.Enabled = false
+
+	-- Save and disable CoreGui elements and Topbar
+	local savedCoreGui: { [Enum.CoreGuiType]: boolean } = {}
+	for _, coreType in ipairs(CORE_GUI_TYPES) do
+		local ok, wasEnabled = pcall(function()
+			return StarterGui:GetCoreGuiEnabled(coreType)
+		end)
+		if ok then
+			savedCoreGui[coreType] = wasEnabled
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(coreType, false)
+			end)
+		end
+	end
+	pcall(function()
+		StarterGui:SetCore("TopbarEnabled", false)
+	end)
+
+	-- Save and disable BubbleChat
+	local bubbleConfig = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+	local savedBubbleEnabled: boolean? = nil
+	if bubbleConfig then
+		savedBubbleEnabled = bubbleConfig.Enabled
+		pcall(function()
+			bubbleConfig.Enabled = false
+		end)
+	end
+
+	-- Help bar visibility timer
+	local helpHoldTimer = 0
+	local function showHelp(duration: number)
+		if not ensureGui() or not helpBar or not helpLabel then
+			return
+		end
+		local isTouch = Screen and type(Screen.touch) == "function" and Screen.touch() == true
+		helpLabel.Text = isTouch and TOUCH_HELP_TEXT or PC_HELP_TEXT
+		if helpSizeConstraint then
+			helpSizeConstraint.MaxSize = Vector2.new(isTouch and 640 or 1000, 160)
+		end
+		helpHoldTimer = duration
+		helpFadeProgress = 0
+		helpVisible = true
+		applyHelpFade(0)
+		helpBar.Visible = true
+	end
+	showHelp(HELP_START_TIME)
+
+	-- Input state
+	local rmbHeld = false
+	local gamepadLeft = Vector2.zero
+	local gamepadRight = Vector2.zero
+	local gamepadR2 = 0
+	local gamepadL2 = 0
+
+	local moveTouch: { input: InputObject, origin: Vector2, vector: Vector2 }? = nil
+	local turnTouch: { input: InputObject, lastPos: Vector2 }? = nil
+	local activeTaps: { [InputObject]: { startTime: number, startPos: Vector2, maxDist: number } } = {}
+	local lastTapTime: number? = nil
+
+	local function releaseMouseLook()
+		if rmbHeld then
+			rmbHeld = false
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+	end
+
+	table.insert(connections, UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if not filmActive then
+			return
+		end
+
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			if UserInputService:GetFocusedTextBox() then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.X then
+				requestStop("film")
+			elseif input.KeyCode == Enum.KeyCode.H then
+				showHelp(HELP_SHOW_TIME)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			if not gameProcessed and not UserInputService:GetFocusedTextBox() then
+				rmbHeld = true
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			end
+		elseif input.KeyCode == Enum.KeyCode.ButtonB then
+			if not UserInputService:GetFocusedTextBox() then
+				requestStop("film")
+			end
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			if gameProcessed then
+				return
+			end
+			local pos = Vector2.new(input.Position.X, input.Position.Y)
+			activeTaps[input] = {
+				startTime = os.clock(),
+				startPos = pos,
+				maxDist = 0,
+			}
+			local viewportWidth = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X) or 666
+			if pos.X <= viewportWidth * 0.45 and not moveTouch then
+				moveTouch = {
+					input = input,
+					origin = pos,
+					vector = Vector2.zero,
+				}
+			elseif pos.X > viewportWidth * 0.45 and not turnTouch then
+				turnTouch = {
+					input = input,
+					lastPos = pos,
+				}
+			end
+		end
+	end))
+
+	table.insert(connections, UserInputService.InputChanged:Connect(function(input, _gameProcessed)
+		if not filmActive then
+			return
+		end
+
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			if rmbHeld and not UserInputService:GetFocusedTextBox() then
+				targetYaw -= input.Delta.X * MOUSE_SENSITIVITY
+				targetPitch = math.clamp(targetPitch - input.Delta.Y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseWheel then
+			if not UserInputService:GetFocusedTextBox() then
+				if input.Position.Z > 0 then
+					moveSpeed = math.clamp(moveSpeed * SPEED_STEP, MIN_SPEED, MAX_SPEED)
+				elseif input.Position.Z < 0 then
+					moveSpeed = math.clamp(moveSpeed / SPEED_STEP, MIN_SPEED, MAX_SPEED)
+				end
+			end
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			local pos = Vector2.new(input.Position.X, input.Position.Y)
+			local tap = activeTaps[input]
+			if tap then
+				local dist = (pos - tap.startPos).Magnitude
+				if dist > tap.maxDist then
+					tap.maxDist = dist
+				end
+			end
+			if moveTouch and moveTouch.input == input then
+				local offset = pos - moveTouch.origin
+				local vec = Vector2.new(offset.X / TOUCH_FULL_PIXELS, -offset.Y / TOUCH_FULL_PIXELS)
+				if vec.Magnitude > 1 then
+					vec = vec.Unit
+				end
+				moveTouch.vector = vec
+			elseif turnTouch and turnTouch.input == input then
+				local delta = pos - turnTouch.lastPos
+				turnTouch.lastPos = pos
+				targetYaw -= delta.X * TOUCH_RAD_PER_PIXEL
+				targetPitch = math.clamp(targetPitch - delta.Y * TOUCH_RAD_PER_PIXEL, -MAX_PITCH, MAX_PITCH)
+			end
+		elseif string.sub(input.UserInputType.Name, 1, 7) == "Gamepad" then
+			if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+				local v = Vector2.new(input.Position.X, input.Position.Y)
+				gamepadLeft = v.Magnitude >= GAMEPAD_DEADZONE and v or Vector2.zero
+			elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+				local v = Vector2.new(input.Position.X, input.Position.Y)
+				gamepadRight = v.Magnitude >= GAMEPAD_DEADZONE and v or Vector2.zero
+			elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
+				gamepadR2 = math.clamp(input.Position.Z, 0, 1)
+			elseif input.KeyCode == Enum.KeyCode.ButtonL2 then
+				gamepadL2 = math.clamp(input.Position.Z, 0, 1)
+			end
+		end
+	end))
+
+	table.insert(connections, UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			releaseMouseLook()
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			if moveTouch and moveTouch.input == input then
+				moveTouch = nil
+			end
+			if turnTouch and turnTouch.input == input then
+				turnTouch = nil
+			end
+			local tap = activeTaps[input]
+			activeTaps[input] = nil
+			if filmActive and tap then
+				local now = os.clock()
+				if (now - tap.startTime) < TAP_MAX_DURATION and tap.maxDist < TAP_MAX_MOVE then
+					if lastTapTime and (now - lastTapTime) <= DOUBLE_TAP_WINDOW then
+						lastTapTime = nil
+						showHelp(HELP_SHOW_TIME)
+					else
+						lastTapTime = now
+					end
+				end
+			end
+		elseif string.sub(input.UserInputType.Name, 1, 7) == "Gamepad" then
+			if input.KeyCode == Enum.KeyCode.ButtonR2 then
+				gamepadR2 = 0
+			elseif input.KeyCode == Enum.KeyCode.ButtonL2 then
+				gamepadL2 = 0
+			end
+		end
+	end))
+
+	table.insert(connections, UserInputService.WindowFocusReleased:Connect(function()
+		releaseMouseLook()
+	end))
+
+	table.insert(connections, UserInputService.GamepadDisconnected:Connect(function()
+		gamepadLeft = Vector2.zero
+		gamepadRight = Vector2.zero
+		gamepadR2 = 0
+		gamepadL2 = 0
+	end))
+
+	local nameCheckTimer = 0
+
+	unbindRenderStep()
+	renderBound = true
+	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, function(rawDt: number)
+		if activeMode ~= "Film" or not filmActive then
+			return
+		end
+
+		local dt = math.min(rawDt, MAX_DT)
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+
+		-- Refresh overhead name hiding once a second for late-spawning characters
+		nameCheckTimer += dt
+		if nameCheckTimer >= 1 then
+			nameCheckTimer = 0
+			hideAllPlayerNames()
+		end
+
+		-- Update help line timer and fade
+		if helpVisible and helpBar then
+			if helpHoldTimer > 0 then
+				helpHoldTimer -= dt
+			elseif helpFadeProgress < 1 then
+				helpFadeProgress = math.min(1, helpFadeProgress + dt / HELP_FADE_TIME)
+				applyHelpFade(helpFadeProgress)
+				if helpFadeProgress >= 1 then
+					helpVisible = false
+					helpBar.Visible = false
+				end
+			end
+		end
+
+		local textFocused = UserInputService:GetFocusedTextBox() ~= nil
+		if rmbHeld then
+			if textFocused then
+				releaseMouseLook()
+			else
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			end
+		end
+
+		-- Gamepad turning
+		if gamepadRight.Magnitude > 0 then
+			targetYaw -= gamepadRight.X * GAMEPAD_TURN_SPEED * dt
+			targetPitch = math.clamp(targetPitch + gamepadRight.Y * GAMEPAD_TURN_SPEED * dt, -MAX_PITCH, MAX_PITCH)
+		end
+
+		-- Build movement along view plus vertical E/Q/triggers
+		local forwardInput = gamepadLeft.Y + (moveTouch and moveTouch.vector.Y or 0)
+		local rightInput = gamepadLeft.X + (moveTouch and moveTouch.vector.X or 0)
+		local verticalInput = gamepadR2 - gamepadL2
+		local zoomInput = 0
+		local speedMult = 1
+
+		if not textFocused then
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+				forwardInput += 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+				forwardInput -= 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+				rightInput += 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+				rightInput -= 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.E) then
+				verticalInput += 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+				verticalInput -= 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Z) then
+				zoomInput -= 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.C) then
+				zoomInput += 1
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then
+				speedMult = SHIFT_MULTIPLIER
+			end
+		end
+
+		if zoomInput ~= 0 then
+			targetFov = math.clamp(targetFov + zoomInput * FOV_RATE * dt, MIN_FOV, MAX_FOV)
+		end
+
+		local targetRot = CFrame.Angles(0, targetYaw, 0) * CFrame.Angles(targetPitch, 0, 0)
+		local moveVec = targetRot.LookVector * forwardInput + targetRot.RightVector * rightInput + Vector3.new(0, verticalInput, 0)
+		if moveVec.Magnitude > 1 then
+			moveVec = moveVec.Unit
+		end
+
+		targetPos += moveVec * (moveSpeed * speedMult * dt)
+
+		-- Clamp target position within 150 studs of own HumanoidRootPart
+		local char = localPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			local anchor = hrp.Position
+			local offset = targetPos - anchor
+			if offset.Magnitude > MAX_DISTANCE then
+				targetPos = anchor + offset.Unit * MAX_DISTANCE
+			end
+		end
+
+		local posAlpha = 1 - math.exp(-POS_DAMP_RATE * dt)
+		local rotAlpha = 1 - math.exp(-ROT_DAMP_RATE * dt)
+
+		currentPos = currentPos:Lerp(targetPos, posAlpha)
+		currentYaw += (targetYaw - currentYaw) * rotAlpha
+		currentPitch += (targetPitch - currentPitch) * rotAlpha
+		currentFov += (targetFov - currentFov) * rotAlpha
+
+		camera.CFrame = CFrame.new(currentPos) * CFrame.Angles(0, currentYaw, 0) * CFrame.Angles(currentPitch, 0, 0)
+		camera.FieldOfView = currentFov
+	end)
+
+	stopModeFn = function()
+		filmActive = false
+		unbindRenderStep()
+
+		for _, conn in ipairs(connections) do
+			conn:Disconnect()
+		end
+		table.clear(connections)
+
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+
+		helpVisible = false
+		helpFadeProgress = 1
+		if helpBar then
+			helpBar.Visible = false
+		end
+
+		-- Restore PlayerGui children
+		if playerGui then
+			for _, child in ipairs(movedGuis) do
+				pcall(function()
+					if child.Parent == filmStore then
+						child.Parent = playerGui
+					end
+				end)
+			end
+		end
+
+		-- Restore workspace BillboardGuis
+		for _, entry in ipairs(savedBillboards) do
+			pcall(function()
+				entry.gui.PlayerToHideFrom = entry.prev
+			end)
+		end
+
+		-- Restore player overhead distances
+		for hum, saved in pairs(savedHumanoids) do
+			pcall(function()
+				hum.NameDisplayDistance = saved.nameDist
+				hum.HealthDisplayDistance = saved.healthDist
+			end)
+		end
+
+		-- Restore ProximityPromptService, CoreGui, Topbar, and BubbleChat
+		ProximityPromptService.Enabled = savedPromptEnabled
+
+		for coreType, wasEnabled in pairs(savedCoreGui) do
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(coreType, wasEnabled)
+			end)
+		end
+		pcall(function()
+			StarterGui:SetCore("TopbarEnabled", true)
+		end)
+
+		if bubbleConfig and savedBubbleEnabled ~= nil then
+			pcall(function()
+				bubbleConfig.Enabled = savedBubbleEnabled
+			end)
+		end
+
+		setControlsActive(true)
+		restoreOwnCamera(savedFov)
+	end
+end
+
+local function syncMode(changedAttr: string?)
+	local filming = localPlayer:GetAttribute("Filming") == true
+	local spectating = localPlayer:GetAttribute("Spectating")
+	local spectatingId = typeof(spectating) == "number" and spectating or nil
+
+	local nextMode: string? = nil
+	if changedAttr == "Filming" and filming then
+		nextMode = "Film"
+	elseif changedAttr == "Spectating" and spectatingId ~= nil then
+		nextMode = "Spectate"
+	elseif filming then
+		nextMode = "Film"
+	elseif spectatingId ~= nil then
+		nextMode = "Spectate"
+	end
+
+	if nextMode == "Film" then
+		if activeMode == "Film" then
+			return
+		end
+		stopCurrentMode()
+		startFilm()
+	elseif nextMode == "Spectate" and spectatingId ~= nil then
+		if activeMode == "Spectate" and spectateUserId == spectatingId then
+			return
+		end
+		stopCurrentMode()
+		startSpectate(spectatingId)
+	else
+		stopCurrentMode()
+	end
+end
+
+localPlayer:GetAttributeChangedSignal("Spectating"):Connect(function()
+	syncMode("Spectating")
+end)
+
+localPlayer:GetAttributeChangedSignal("Filming"):Connect(function()
+	syncMode("Filming")
+end)
+
+syncMode(nil)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{6F87DEE2-2C64-4DD6-A7C3-87FBB1673D77}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">AdminCamera</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00027dd5</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -184327,6 +185417,8 @@ end
 
 local function down(player)
 	fellInRun[player.UserId] = true
+	player:SetAttribute("Filming", nil) -- first, so that an admin sees the scene of the fall
+	player:SetAttribute("Spectating", nil)
 	player:SetAttribute("Health", 0)
 	player:SetAttribute("DownedAt", workspace:GetServerTimeNow())
 	player:SetAttribute("Status", "Downed")
@@ -191556,6 +192648,13 @@ function Home.step()
 	end
 end
 
+-- An admin helps someone who is stuck in the room
+function Home.putOut(player)
+	wake(player)
+	State.rootOf(player).Anchored = false
+	put(player, outside(), false)
+end
+
 function Home.dawn()
 	for player in sleepers do
 		wake(player)
@@ -194780,7 +195879,7 @@ local function sendRole(player)
 end
 
 local function powersOff(player)
-	for _, name in { "Flying", "Hidden", "God", "AdminSpeed" } do
+	for _, name in { "Flying", "Hidden", "God", "AdminSpeed", "Filming", "Spectating" } do
 		player:SetAttribute(name, nil)
 	end
 	Admin.updateSpeed(player)
@@ -194893,7 +195992,7 @@ local function findPlayer(word)
 	return #found == 1 and found[1] or nil, #found == 0 and "Nobody here is called " .. word or "More than one player is called " .. word
 end
 
--- A list of players for "player", one player for "other"
+-- A list for "player" (you, all or one) and for "others" (all but you, or one), one player for "other"
 local function readTarget(kind, word, player)
 	local small = string.lower(word)
 	if kind == "player" then
@@ -194902,15 +196001,21 @@ local function readTarget(kind, word, player)
 		elseif small == "all" then
 			return Players:GetPlayers()
 		end
+	elseif kind == "others" and small == "all" then
+		local list = Players:GetPlayers()
+		table.remove(list, table.find(list, player))
+		return #list > 0 and list or nil, "Nobody else is here"
+	elseif small == "all" then
+		return nil, "One player at a time for this"
 	end
 	local found, why = findPlayer(word)
 	if not found then
 		return nil, why
 	end
-	if kind == "other" and found == player then
+	if kind ~= "player" and found == player then
 		return nil, "Not on yourself"
 	end
-	return kind == "player" and { found } or found
+	return kind == "other" and found or { found }
 end
 
 -- Returns the arguments, or nil and what is wrong
@@ -194935,8 +196040,13 @@ local function readArgs(command, player, rest)
 			end
 		end
 		rest = after
-		if kind == "player" or kind == "other" then
-			local target, why = readTarget(kind, word, player)
+		if kind == "player" or kind == "others" or kind == "other" then
+			local target, why
+			if command.Off and string.lower(word) == "off" then
+				target = "off"
+			else
+				target, why = readTarget(kind, word, player)
+			end
 			if not target then
 				return nil, why
 			end
@@ -194961,8 +196071,8 @@ local function log(player, command, args)
 	local words, saved = { command.Name }, { command.Name }
 	for i, kind in command.Args do
 		local value = args[i]
-		if kind == "player" or kind == "other" then
-			local name = kind == "other" and value.Name or #value == 1 and value[1].Name or "everyone"
+		if kind == "player" or kind == "others" or kind == "other" then
+			local name = value == "off" and value or kind == "other" and value.Name or #value == 1 and value[1].Name or "everyone"
 			table.insert(words, name)
 		elseif kind == "name" then
 			table.insert(words, value)
@@ -195052,7 +196162,7 @@ local function execute(player, line)
 	reply(player, ok, text or (ok and "Done" or "That did not work"))
 end
 
--- { Name, Args, Info, Tab, Do, Owner, RunOnly, Cheat, Against }. Do returns whether it worked, and a text
+-- { Name, Args, Info, Tab, Do, Owner, RunOnly, Cheat, Against, Off }. Off: "off" may stand for a player. Do returns whether it worked, and a text
 function Admin.add(command)
 	table.insert(commands, command)
 	byName[command.Name] = command
@@ -195101,14 +196211,48 @@ local function busy(player)
 	return humanoid and humanoid.SeatPart and player.DisplayName .. " sits in a wagon" or nil
 end
 
+-- For each in the list. do_ returns whether it worked, and a text. One player: that text, more: how many
+local function forEach(list, do_, word)
+	local count, text = 0, nil
+	for _, other in list do
+		local ok, said = do_(other)
+		count += ok and 1 or 0
+		text = said
+	end
+	if #list == 1 then
+		return count > 0, text
+	end
+	return count > 0, count > 0 and count .. " " .. word or "That worked with nobody"
+end
+
 local function moveTo(player, target)
 	rootOf(player).CFrame = rootOf(target).CFrame * CFrame.new(math.random() * 4 - 2, 0.5, -4)
+	if run_ then
+		run_.placed(player)
+	end
 end
 
 local function toggle(player, attribute, name)
 	local on = not player:GetAttribute(attribute)
 	player:SetAttribute(attribute, on or nil)
 	return true, name .. (on and " on" or " off")
+end
+
+-- The land around the one who is watched must be sent to the one who watches
+local function spectate(player, other)
+	player:SetAttribute("Filming", nil)
+	player:SetAttribute("Spectating", other.UserId)
+	while player.Parent and player:GetAttribute("Spectating") == other.UserId do
+		if not other.Parent then
+			player:SetAttribute("Spectating", nil)
+			break
+		end
+		player.ReplicationFocus = rootOf(other)
+		task.wait(0.5)
+	end
+	if player.Parent and not player:GetAttribute("Spectating") then
+		player.ReplicationFocus = nil
+	end
 end
 
 local function applySilence(source)
@@ -195131,13 +196275,19 @@ end
 
 local function addCommands()
 	-- People
-	Admin.add({ Name = "bring", Args = { "other" }, Info = "Fetch them to you", Tab = "People", Cheat = true, Do = function(player, other)
-		local why = busy(player) or busy(other)
+	Admin.add({ Name = "bring", Args = { "others" }, Info = "Fetch them to you", Tab = "People", Cheat = true, Do = function(player, list)
+		local why = busy(player)
 		if why then
 			return false, why
 		end
-		moveTo(other, player)
-		return true, other.DisplayName .. " is with you"
+		return forEach(list, function(other)
+			local reason = busy(other)
+			if reason then
+				return false, reason
+			end
+			moveTo(other, player)
+			return true, other.DisplayName .. " is with you"
+		end, "are with you")
 	end })
 	Admin.add({ Name = "goto", Args = { "other" }, Info = "Go to them", Tab = "People", Cheat = true, Do = function(player, other)
 		local why = busy(player) or busy(other)
@@ -195147,31 +196297,76 @@ local function addCommands()
 		moveTo(player, other)
 		return true, "You are with " .. other.DisplayName
 	end })
-	Admin.add({ Name = "freeze", Args = { "other" }, Info = "Hold them, or let them go", Tab = "People", Against = true, Do = function(_, other)
-		local root = rootOf(other)
-		local why = not other:GetAttribute("Frozen") and busy(other)
-		if why or not root then
+	Admin.add({ Name = "freeze", Args = { "others" }, Info = "Hold them, or let them go", Tab = "People", Against = true, Do = function(_, list)
+		-- With everyone: hold all as long as somebody can move, otherwise let all go
+		local on = false
+		for _, other in list do
+			on = on or not other:GetAttribute("Frozen") and not busy(other)
+		end
+		return forEach(list, function(other)
+			local root = rootOf(other)
+			local why = on and busy(other)
+			if why or not root then
+				return false, why
+			elseif not on and not other:GetAttribute("Frozen") then
+				return false, busy(other)
+			end
+			other:SetAttribute("Frozen", on or nil)
+			if on or not (run_ and run_.busy(other)) then
+				root.Anchored = on
+			end
+			return true, other.DisplayName .. (on and " cannot move" or " can move again")
+		end, on and "cannot move" or "can move again")
+	end })
+	Admin.add({ Name = "spectate", Args = { "other" }, Info = "Watch them. They do not know", Tab = "People", Off = true, Do = function(player, other)
+		if other == "off" or player:GetAttribute("Spectating") == other.UserId then
+			player:SetAttribute("Spectating", nil)
+			return true, "You see yourself again"
+		end
+		local why = busy(player)
+		if why then
 			return false, why
+		elseif not rootOf(other) then
+			return false, other.DisplayName .. " is not in the world yet"
 		end
-		local on = not other:GetAttribute("Frozen")
-		other:SetAttribute("Frozen", on or nil)
-		if on or not (run_ and run_.busy(other)) then
-			root.Anchored = on
-		end
-		return true, other.DisplayName .. (on and " cannot move" or " can move again")
+		task.spawn(spectate, player, other)
+		return true, "You watch " .. other.DisplayName .. ". Your body stays here"
 	end })
-	Admin.add({ Name = "silence", Args = { "other", "minutes" }, Info = "No chat here. 0 lifts it", Tab = "People", Against = true, Do = function(_, other, minutes)
-		local userId = other.UserId
-		silenced[userId] = os.clock() + minutes * 60
-		silence(userId)
-		if minutes > 0 then
-			task.delay(minutes * 60 + 0.1, silence, userId)
+	Admin.add({ Name = "unstuck", Args = { "player" }, Info = "To free ground close by", Tab = "People", Do = function(_, list)
+		local count, why = 0, nil
+		for _, other in list do
+			local ok, reason
+			if run_ then
+				ok, reason = run_.unstuck(other)
+			else
+				reason = busy(other)
+				ok = not reason and pcall(other.LoadCharacterAsync, other)
+			end
+			count += ok and 1 or 0
+			why = why or reason
 		end
-		return true, other.DisplayName .. (minutes > 0 and " cannot chat for " .. minutes .. " min" or " can chat again")
+		return count > 0, count > 0 and "Free: " .. count or why
 	end })
-	Admin.add({ Name = "kick", Args = { "other" }, Info = "Out of this server", Tab = "People", Against = true, Do = function(_, other)
-		other:Kick("An admin removed you from this server. Please play fair and be kind.")
-		return true, other.DisplayName .. " is out"
+	Admin.add({ Name = "silence", Args = { "others", "minutes" }, Info = "No chat here. 0 lifts it", Tab = "People", Against = true, Do = function(_, list, minutes)
+		local words = minutes > 0 and "cannot chat for " .. minutes .. " min" or "can chat again"
+		return forEach(list, function(other)
+			local userId = other.UserId
+			silenced[userId] = os.clock() + minutes * 60
+			silence(userId)
+			if minutes > 0 then
+				task.delay(minutes * 60 + 0.1, silence, userId)
+			end
+			return true, other.DisplayName .. " " .. words
+		end, words)
+	end })
+	Admin.add({ Name = "kick", Args = { "others" }, Info = "Out of this server", Tab = "People", Against = true, Do = function(player, list)
+		if #list > 1 and rank(player) < RANK.Owner then
+			return false, "Only the owner can send everyone out"
+		end
+		return forEach(list, function(other)
+			other:Kick("An admin removed you from this server. Please play fair and be kind.")
+			return true, other.DisplayName .. " is out"
+		end, "are out")
 	end })
 	Admin.add({ Name = "ban", Args = { "other", "days", "reason" }, Info = "Out of the game. 0 days: for good", Tab = "People", Owner = true, Against = true, Do = function(player, other, days, reason)
 		local name = other.DisplayName
@@ -195276,6 +196471,17 @@ local function addCommands()
 		return toggle(player, "Hidden", "Hiding")
 	end })
 
+	Admin.add({ Name = "film", Args = {}, Info = "Free camera, clean screen", Tab = "Me", Do = function(player)
+		local on = not player:GetAttribute("Filming")
+		local why = on and busy(player)
+		if why then
+			return false, why
+		end
+		player:SetAttribute("Spectating", nil)
+		player:SetAttribute("Filming", on or nil)
+		return true, on and "Your body stays here, and it can be hurt" or "Cut"
+	end })
+
 	-- Words
 	Admin.add({ Name = "say", Args = { "text" }, Info = "To this server", Tab = "Talk", Do = function(player, text)
 		local clean, why = cleanText(player, text)
@@ -195338,6 +196544,13 @@ function Admin.start(run)
 				Admin.updateSpeed(player)
 			end
 		end)
+		-- Whoever falls sees that, and not a friend or a landscape
+		player:GetAttributeChangedSignal("Status"):Connect(function()
+			if player:GetAttribute("Status") ~= "Alive" then
+				player:SetAttribute("Filming", nil)
+				player:SetAttribute("Spectating", nil)
+			end
+		end)
 		loadRole(player)
 	end
 	Players.PlayerAdded:Connect(welcome)
@@ -195394,6 +196607,8 @@ local King = require(script.Parent.King)
 local Crafting = require(script.Parent.Crafting)
 local Wilds = require(script.Parent.Wilds)
 local Records = require(script.Parent.Records)
+local Catacombs = require(script.Parent.Catacombs)
+local Home = require(script.Parent.Home)
 
 local AdminRun = {}
 
@@ -195417,7 +196632,7 @@ end
 function AdminRun.newRun()
 	Records.fresh()
 	for _, player in Players:GetPlayers() do
-		for _, name in { "Flying", "God", "AdminSpeed" } do
+		for _, name in { "Flying", "God", "AdminSpeed", "Filming", "Spectating" } do
 			player:SetAttribute(name, nil)
 		end
 	end
@@ -195434,6 +196649,13 @@ function AdminRun.busy(player)
 		return player.DisplayName .. " is in the house"
 	end
 	return nil
+end
+
+-- After a jump: the land there is loaded, and the game knows who is in the catacombs
+function AdminRun.placed(player)
+	local at = State.rootOf(player).Position
+	player:SetAttribute("Below", State.isBelow(at))
+	State.load(player, at)
 end
 
 local things = {} -- what can be given, by its name in small letters
@@ -195463,6 +196685,87 @@ local function give(player, thing, amount)
 	else
 		local kit = "Kit_" .. thing.Id
 		player:SetAttribute(kit, (player:GetAttribute(kit) or 0) + amount)
+	end
+end
+
+-- Stuck -----------------------------------------------------------------------------------
+
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+bodyParams.RespectCanCollide = true
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
+
+-- The nearest ground with room for a body and a way out of it
+local function freeSpot(from)
+	local others = { Items.folder }
+	for _, player in Players:GetPlayers() do
+		table.insert(others, player.Character)
+	end
+	bodyParams.FilterDescendantsInstances = others
+	wallParams.FilterDescendantsInstances = others
+	for _, reach in { 7, 11, 16, 22, 30 } do
+		for i = 1, 12 do
+			local angle = i / 12 * math.pi * 2
+			local spot = Items.groundAt(from.X + math.cos(angle) * reach, from.Z + math.sin(angle) * reach)
+			local chest = spot + Vector3.new(0, 3.4, 0)
+			if #workspace:GetPartBoundsInBox(CFrame.new(chest), Vector3.new(4, 5, 4), bodyParams) == 0 then
+				local ways = 0
+				for turn = 1, 8 do
+					local way = Vector3.new(math.cos(turn / 4 * math.pi), 0, math.sin(turn / 4 * math.pi)) * 8
+					ways += workspace:Raycast(chest, way, wallParams) and 0 or 1
+				end
+				if ways >= 5 then
+					return spot
+				end
+			end
+		end
+	end
+	return Items.groundAt(0, 14) -- by the fire
+end
+
+-- A few steps only, so it helps nobody on the way and the run still counts
+function AdminRun.unstuck(player)
+	local root = State.rootOf(player)
+	if not State.isRunning() or not root or player:GetAttribute("Status") == "Dead" then
+		return false, player.DisplayName .. " is not in the world"
+	elseif player:GetAttribute("Passing") then
+		return false, player.DisplayName .. " is on the way through a door"
+	elseif player:GetAttribute("Mount") then
+		return false, player.DisplayName .. " mans the ballista"
+	end
+	if State.isInside(root.Position) then
+		Home.putOut(player)
+	elseif not State.isBelow(root.Position) then
+		PlayerSystem.carryBody(player, freeSpot(root.Position) + Vector3.new(0, 3.2, 0))
+	elseif not Catacombs.toStairs(player) then
+		return false, "The catacombs are gone"
+	end
+	root.Anchored = player:GetAttribute("Frozen") == true
+	root.AssemblyLinearVelocity = Vector3.zero
+	return true
+end
+
+-- Ready-made moments, for testing and filming -----------------------------------------------
+
+local IRON = { "Shield", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Satchel2" }
+local SCENES = {
+	raid = { Fire = 4, Table = 3, Stock = 60, Gun = "Crossbow", Gear = { "Sword", "Axe2", "Hammer", table.unpack(IRON) } },
+	crypt = { Fire = 3, Table = 3, Stock = 0, Gun = "Crossbow", Gear = { "Sword2", table.unpack(IRON) }, Crypt = "enter" },
+	boss = { Fire = 3, Table = 3, Stock = 0, Gun = "Crossbow", Gear = { "Sword2", table.unpack(IRON) }, Crypt = "boss" },
+	late = {
+		Fire = 6, Table = 5, Stock = 300, Gun = "Musket",
+		Gear = { "Sword3", "Axe4", "Hammer2", "Lantern2", "Satchel3", "Shield", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+	},
+}
+local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
+
+local function setNight(number)
+	local before = State.tier()
+	State.set("Night", number)
+	if State.tier() > before then
+		Enemies.harden()
 	end
 end
 
@@ -195577,11 +196880,7 @@ function AdminRun.addCommands(add)
 		return true
 	end)
 	command("World", "night", { "night" }, "Set the number of nights", function(_, number)
-		local before = State.tier()
-		State.set("Night", number)
-		if State.tier() > before then
-			Enemies.harden()
-		end
+		setNight(number)
 		return true, "Nights: " .. number
 	end)
 	command("World", "fire", { "level" }, "Grow the fire, 2 to 6", function(_, level)
@@ -195604,6 +196903,79 @@ function AdminRun.addCommands(add)
 			end
 		end
 		return found, not found and "The stockpile holds no " .. name or nil
+	end)
+	command("World", "crypt", { "crypt" }, "Open, enter, boss, reset", function(player, step)
+		step = string.lower(step)
+		if step ~= "open" and step ~= "enter" and step ~= "boss" and step ~= "reset" then
+			return false, "open, enter, boss or reset"
+		end
+		local why = (step == "enter" or step == "boss") and AdminRun.busy(player)
+		if why then
+			return false, why
+		end
+		return Catacombs.admin(step, player)
+	end)
+	command("World", "test", { "scene" }, "A ready-made moment", function(player, name)
+		name = string.lower(name)
+		local scene = SCENES[name]
+		if not scene then
+			return false, "raid, crypt, boss or late"
+		end
+		local why = AdminRun.busy(player)
+		if why then
+			return false, why
+		end
+		if scene.Crypt then -- first, because it can say no
+			local ok, text = Catacombs.admin(scene.Crypt, player)
+			if not ok then
+				return false, text
+			end
+		end
+		if not scene.Crypt then -- it happens at the keep
+			PlayerSystem.carryBody(player, Items.groundAt(0, 14) + Vector3.new(0, 3.2, 0))
+			AdminRun.placed(player)
+		end
+		if State.get("BeaconLevel") < scene.Fire then
+			Beacon.raise(scene.Fire)
+		end
+		Crafting.setLevel(math.max(State.get("TableLevel"), scene.Table))
+		for _, id in Config.StockItems do
+			State.set("Stock_" .. id, math.min(math.max(State.get("Stock_" .. id), scene.Stock), STOCK_MOST))
+		end
+		for _, friend in State.alivePlayers() do
+			PlayerSystem.giveGear(friend, scene.Gun)
+			friend:SetAttribute("HasSword", true)
+			friend:SetAttribute("Equipped", "Sword")
+			for _, id in scene.Gear do
+				PlayerSystem.giveGear(friend, id)
+			end
+			for id, amount in SCENE_BAG do
+				Items.give(friend, id, amount)
+			end
+			friend:SetAttribute("Health", Config.Player.MaxHealth)
+			friend:SetAttribute("Hunger", Config.Player.MaxHunger)
+			friend:SetAttribute("Cold", 0)
+			State.updateSpeed(friend)
+		end
+		if name == "raid" then
+			-- The night before the next raid
+			local raid = State.get("Night") // Config.RaidEvery + 1
+			setNight(raid * Config.RaidEvery - 1)
+			if State.isNight() then
+				State.notify("The Oathbroken attack the keep!", "danger")
+				hooks.raid(raid)
+				return true, "Raid " .. raid .. " is here"
+			end
+			hooks.skipPhase()
+			return true, "Night falls. Raid " .. raid .. " comes 25 seconds later"
+		elseif name == "late" then
+			setNight(math.max(State.get("Night"), Config.Harder.Every))
+			if not State.isNight() then
+				hooks.skipPhase()
+			end
+			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		return true, name == "boss" and "Walk through the door and he wakes" or "Down you go"
 	end)
 	command("World", "rain", {}, "Begin or stop", function()
 		return true, Wilds.toggleRain() and "It rains" or "It stops"
@@ -195794,6 +197166,7 @@ local door -- the prompt at the graveyard
 local visit -- everything about the rooms that stand right now
 local paid = false -- the seal is broken once in a run
 local opensAt = 0 -- night
+local forced = false -- an admin opened them, so the level of the fire does not matter
 
 local function fx(name, data)
 	State.remotes.CryptFx:FireAllClients(name, data)
@@ -196543,7 +197916,7 @@ local function label()
 	end
 	local state = State.get("CryptState")
 	local action, object
-	if State.get("BeaconLevel") < C.FireLevel then
+	if State.get("BeaconLevel") < C.FireLevel and not forced then
 		action, object = "Sealed until the fire is level " .. C.FireLevel, "Catacombs"
 	elseif not paid then
 		action, object = "Break the seal: " .. C.Sigils .. " Oath Sigils", "Catacombs"
@@ -196563,7 +197936,7 @@ local function enter(player)
 		return
 	end
 	local state = State.get("CryptState")
-	if State.get("BeaconLevel") < C.FireLevel then
+	if State.get("BeaconLevel") < C.FireLevel and not forced then
 		State.notify("The seal holds until the fire is level " .. C.FireLevel, "info", player)
 		return
 	elseif (player:GetAttribute("Carrying") or 0) > 0 then
@@ -196593,6 +197966,65 @@ local function enter(player)
 	pass(player, world(visit.Spots.Entry), "The Catacombs")
 end
 
+-- For admins ----------------------------------------------------------------------------
+
+-- step: open, enter, boss or reset. Returns whether it worked, and a text
+function Catacombs.admin(step, player)
+	local state = State.get("CryptState")
+	if step == "reset" then
+		if visit then
+			carryOut()
+			clearVisit()
+		end
+		paid, opensAt, forced = true, 0, true
+		State.set("CryptOpens", 0)
+		State.set("CryptState", "Ready")
+		label()
+		return true, "The catacombs are new again, and open"
+	end
+	if state == "Boss" or state == "Collapse" then
+		return false, "Someone fights down there. Use crypt reset first"
+	elseif (step == "enter" or step == "boss") and (player:GetAttribute("Carrying") or 0) > 0 then
+		return false, "Bring the child to the fire first"
+	end
+	paid, opensAt, forced = true, 0, true
+	State.set("CryptOpens", 0)
+	if not visit then
+		State.set("CryptState", "Ready")
+	end
+	label()
+	if step == "open" then
+		return true, "The catacombs are open"
+	end
+	if not visit then
+		build()
+	end
+	if step == "enter" then
+		pass(player, world(visit.Spots.Entry), "The Catacombs")
+		return true, "Down you go"
+	end
+	-- Straight to the last door. A few steps further it closes, and he wakes
+	for _, enemy in visit.Foes do
+		Enemies.vanish(enemy.Model)
+	end
+	table.clear(visit.Foes)
+	for _, name in ORDER do
+		openGate(name)
+	end
+	visit.Step = #ORDER + 1
+	State.set("CryptRoom", NAMES.Choir)
+	pass(player, world(visit.Spots.Door * CFrame.new(0, -3.5, 7)), "The Sanctum")
+	return true, "Walk through the door and he wakes"
+end
+
+-- Someone is stuck down there: back to the stairs
+function Catacombs.toStairs(player)
+	if visit then
+		PlayerSystem.carryBody(player, world(visit.Spots.Entry).Position)
+	end
+	return visit ~= nil
+end
+
 -- Run ---------------------------------------------------------------------------------
 
 function Catacombs.setup()
@@ -196609,7 +198041,7 @@ end
 
 function Catacombs.reset()
 	clearVisit()
-	paid, opensAt = false, 0
+	paid, opensAt, forced = false, 0, false
 	State.set("CryptState", "Locked")
 	State.set("CryptOpens", 0)
 	for _, player in Players:GetPlayers() do

@@ -381,6 +381,13 @@ function Home.step()
 	end
 end
 
+-- An admin helps someone who is stuck in the room
+function Home.putOut(player)
+	wake(player)
+	State.rootOf(player).Anchored = false
+	put(player, outside(), false)
+end
+
 function Home.dawn()
 	for player in sleepers do
 		wake(player)

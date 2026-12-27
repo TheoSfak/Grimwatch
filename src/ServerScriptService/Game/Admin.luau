@@ -144,7 +144,7 @@ local function sendRole(player)
 end
 
 local function powersOff(player)
-	for _, name in { "Flying", "Hidden", "God", "AdminSpeed" } do
+	for _, name in { "Flying", "Hidden", "God", "AdminSpeed", "Filming", "Spectating" } do
 		player:SetAttribute(name, nil)
 	end
 	Admin.updateSpeed(player)
@@ -257,7 +257,7 @@ local function findPlayer(word)
 	return #found == 1 and found[1] or nil, #found == 0 and "Nobody here is called " .. word or "More than one player is called " .. word
 end
 
--- A list of players for "player", one player for "other"
+-- A list for "player" (you, all or one) and for "others" (all but you, or one), one player for "other"
 local function readTarget(kind, word, player)
 	local small = string.lower(word)
 	if kind == "player" then
@@ -266,15 +266,21 @@ local function readTarget(kind, word, player)
 		elseif small == "all" then
 			return Players:GetPlayers()
 		end
+	elseif kind == "others" and small == "all" then
+		local list = Players:GetPlayers()
+		table.remove(list, table.find(list, player))
+		return #list > 0 and list or nil, "Nobody else is here"
+	elseif small == "all" then
+		return nil, "One player at a time for this"
 	end
 	local found, why = findPlayer(word)
 	if not found then
 		return nil, why
 	end
-	if kind == "other" and found == player then
+	if kind ~= "player" and found == player then
 		return nil, "Not on yourself"
 	end
-	return kind == "player" and { found } or found
+	return kind == "other" and found or { found }
 end
 
 -- Returns the arguments, or nil and what is wrong
@@ -299,8 +305,13 @@ local function readArgs(command, player, rest)
 			end
 		end
 		rest = after
-		if kind == "player" or kind == "other" then
-			local target, why = readTarget(kind, word, player)
+		if kind == "player" or kind == "others" or kind == "other" then
+			local target, why
+			if command.Off and string.lower(word) == "off" then
+				target = "off"
+			else
+				target, why = readTarget(kind, word, player)
+			end
 			if not target then
 				return nil, why
 			end
@@ -325,8 +336,8 @@ local function log(player, command, args)
 	local words, saved = { command.Name }, { command.Name }
 	for i, kind in command.Args do
 		local value = args[i]
-		if kind == "player" or kind == "other" then
-			local name = kind == "other" and value.Name or #value == 1 and value[1].Name or "everyone"
+		if kind == "player" or kind == "others" or kind == "other" then
+			local name = value == "off" and value or kind == "other" and value.Name or #value == 1 and value[1].Name or "everyone"
 			table.insert(words, name)
 		elseif kind == "name" then
 			table.insert(words, value)
@@ -416,7 +427,7 @@ local function execute(player, line)
 	reply(player, ok, text or (ok and "Done" or "That did not work"))
 end
 
--- { Name, Args, Info, Tab, Do, Owner, RunOnly, Cheat, Against }. Do returns whether it worked, and a text
+-- { Name, Args, Info, Tab, Do, Owner, RunOnly, Cheat, Against, Off }. Off: "off" may stand for a player. Do returns whether it worked, and a text
 function Admin.add(command)
 	table.insert(commands, command)
 	byName[command.Name] = command
@@ -465,14 +476,48 @@ local function busy(player)
 	return humanoid and humanoid.SeatPart and player.DisplayName .. " sits in a wagon" or nil
 end
 
+-- For each in the list. do_ returns whether it worked, and a text. One player: that text, more: how many
+local function forEach(list, do_, word)
+	local count, text = 0, nil
+	for _, other in list do
+		local ok, said = do_(other)
+		count += ok and 1 or 0
+		text = said
+	end
+	if #list == 1 then
+		return count > 0, text
+	end
+	return count > 0, count > 0 and count .. " " .. word or "That worked with nobody"
+end
+
 local function moveTo(player, target)
 	rootOf(player).CFrame = rootOf(target).CFrame * CFrame.new(math.random() * 4 - 2, 0.5, -4)
+	if run_ then
+		run_.placed(player)
+	end
 end
 
 local function toggle(player, attribute, name)
 	local on = not player:GetAttribute(attribute)
 	player:SetAttribute(attribute, on or nil)
 	return true, name .. (on and " on" or " off")
+end
+
+-- The land around the one who is watched must be sent to the one who watches
+local function spectate(player, other)
+	player:SetAttribute("Filming", nil)
+	player:SetAttribute("Spectating", other.UserId)
+	while player.Parent and player:GetAttribute("Spectating") == other.UserId do
+		if not other.Parent then
+			player:SetAttribute("Spectating", nil)
+			break
+		end
+		player.ReplicationFocus = rootOf(other)
+		task.wait(0.5)
+	end
+	if player.Parent and not player:GetAttribute("Spectating") then
+		player.ReplicationFocus = nil
+	end
 end
 
 local function applySilence(source)
@@ -495,13 +540,19 @@ end
 
 local function addCommands()
 	-- People
-	Admin.add({ Name = "bring", Args = { "other" }, Info = "Fetch them to you", Tab = "People", Cheat = true, Do = function(player, other)
-		local why = busy(player) or busy(other)
+	Admin.add({ Name = "bring", Args = { "others" }, Info = "Fetch them to you", Tab = "People", Cheat = true, Do = function(player, list)
+		local why = busy(player)
 		if why then
 			return false, why
 		end
-		moveTo(other, player)
-		return true, other.DisplayName .. " is with you"
+		return forEach(list, function(other)
+			local reason = busy(other)
+			if reason then
+				return false, reason
+			end
+			moveTo(other, player)
+			return true, other.DisplayName .. " is with you"
+		end, "are with you")
 	end })
 	Admin.add({ Name = "goto", Args = { "other" }, Info = "Go to them", Tab = "People", Cheat = true, Do = function(player, other)
 		local why = busy(player) or busy(other)
@@ -511,31 +562,76 @@ local function addCommands()
 		moveTo(player, other)
 		return true, "You are with " .. other.DisplayName
 	end })
-	Admin.add({ Name = "freeze", Args = { "other" }, Info = "Hold them, or let them go", Tab = "People", Against = true, Do = function(_, other)
-		local root = rootOf(other)
-		local why = not other:GetAttribute("Frozen") and busy(other)
-		if why or not root then
+	Admin.add({ Name = "freeze", Args = { "others" }, Info = "Hold them, or let them go", Tab = "People", Against = true, Do = function(_, list)
+		-- With everyone: hold all as long as somebody can move, otherwise let all go
+		local on = false
+		for _, other in list do
+			on = on or not other:GetAttribute("Frozen") and not busy(other)
+		end
+		return forEach(list, function(other)
+			local root = rootOf(other)
+			local why = on and busy(other)
+			if why or not root then
+				return false, why
+			elseif not on and not other:GetAttribute("Frozen") then
+				return false, busy(other)
+			end
+			other:SetAttribute("Frozen", on or nil)
+			if on or not (run_ and run_.busy(other)) then
+				root.Anchored = on
+			end
+			return true, other.DisplayName .. (on and " cannot move" or " can move again")
+		end, on and "cannot move" or "can move again")
+	end })
+	Admin.add({ Name = "spectate", Args = { "other" }, Info = "Watch them. They do not know", Tab = "People", Off = true, Do = function(player, other)
+		if other == "off" or player:GetAttribute("Spectating") == other.UserId then
+			player:SetAttribute("Spectating", nil)
+			return true, "You see yourself again"
+		end
+		local why = busy(player)
+		if why then
 			return false, why
+		elseif not rootOf(other) then
+			return false, other.DisplayName .. " is not in the world yet"
 		end
-		local on = not other:GetAttribute("Frozen")
-		other:SetAttribute("Frozen", on or nil)
-		if on or not (run_ and run_.busy(other)) then
-			root.Anchored = on
-		end
-		return true, other.DisplayName .. (on and " cannot move" or " can move again")
+		task.spawn(spectate, player, other)
+		return true, "You watch " .. other.DisplayName .. ". Your body stays here"
 	end })
-	Admin.add({ Name = "silence", Args = { "other", "minutes" }, Info = "No chat here. 0 lifts it", Tab = "People", Against = true, Do = function(_, other, minutes)
-		local userId = other.UserId
-		silenced[userId] = os.clock() + minutes * 60
-		silence(userId)
-		if minutes > 0 then
-			task.delay(minutes * 60 + 0.1, silence, userId)
+	Admin.add({ Name = "unstuck", Args = { "player" }, Info = "To free ground close by", Tab = "People", Do = function(_, list)
+		local count, why = 0, nil
+		for _, other in list do
+			local ok, reason
+			if run_ then
+				ok, reason = run_.unstuck(other)
+			else
+				reason = busy(other)
+				ok = not reason and pcall(other.LoadCharacterAsync, other)
+			end
+			count += ok and 1 or 0
+			why = why or reason
 		end
-		return true, other.DisplayName .. (minutes > 0 and " cannot chat for " .. minutes .. " min" or " can chat again")
+		return count > 0, count > 0 and "Free: " .. count or why
 	end })
-	Admin.add({ Name = "kick", Args = { "other" }, Info = "Out of this server", Tab = "People", Against = true, Do = function(_, other)
-		other:Kick("An admin removed you from this server. Please play fair and be kind.")
-		return true, other.DisplayName .. " is out"
+	Admin.add({ Name = "silence", Args = { "others", "minutes" }, Info = "No chat here. 0 lifts it", Tab = "People", Against = true, Do = function(_, list, minutes)
+		local words = minutes > 0 and "cannot chat for " .. minutes .. " min" or "can chat again"
+		return forEach(list, function(other)
+			local userId = other.UserId
+			silenced[userId] = os.clock() + minutes * 60
+			silence(userId)
+			if minutes > 0 then
+				task.delay(minutes * 60 + 0.1, silence, userId)
+			end
+			return true, other.DisplayName .. " " .. words
+		end, words)
+	end })
+	Admin.add({ Name = "kick", Args = { "others" }, Info = "Out of this server", Tab = "People", Against = true, Do = function(player, list)
+		if #list > 1 and rank(player) < RANK.Owner then
+			return false, "Only the owner can send everyone out"
+		end
+		return forEach(list, function(other)
+			other:Kick("An admin removed you from this server. Please play fair and be kind.")
+			return true, other.DisplayName .. " is out"
+		end, "are out")
 	end })
 	Admin.add({ Name = "ban", Args = { "other", "days", "reason" }, Info = "Out of the game. 0 days: for good", Tab = "People", Owner = true, Against = true, Do = function(player, other, days, reason)
 		local name = other.DisplayName
@@ -640,6 +736,17 @@ local function addCommands()
 		return toggle(player, "Hidden", "Hiding")
 	end })
 
+	Admin.add({ Name = "film", Args = {}, Info = "Free camera, clean screen", Tab = "Me", Do = function(player)
+		local on = not player:GetAttribute("Filming")
+		local why = on and busy(player)
+		if why then
+			return false, why
+		end
+		player:SetAttribute("Spectating", nil)
+		player:SetAttribute("Filming", on or nil)
+		return true, on and "Your body stays here, and it can be hurt" or "Cut"
+	end })
+
 	-- Words
 	Admin.add({ Name = "say", Args = { "text" }, Info = "To this server", Tab = "Talk", Do = function(player, text)
 		local clean, why = cleanText(player, text)
@@ -700,6 +807,13 @@ function Admin.start(run)
 			if player:GetAttribute("AdminSpeed") then
 				character:WaitForChild("Humanoid", 10)
 				Admin.updateSpeed(player)
+			end
+		end)
+		-- Whoever falls sees that, and not a friend or a landscape
+		player:GetAttributeChangedSignal("Status"):Connect(function()
+			if player:GetAttribute("Status") ~= "Alive" then
+				player:SetAttribute("Filming", nil)
+				player:SetAttribute("Spectating", nil)
 			end
 		end)
 		loadRole(player)
