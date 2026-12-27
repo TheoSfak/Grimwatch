@@ -222,7 +222,7 @@ function step.PowderKeg(piece, now)
 	for _, player in State.alivePlayers() do
 		local at = State.rootOf(player).Position
 		if State.flatDistance(at, piece.At) < keg.HarmRadius then
-			PlayerSystem.damage(player, keg.Harm, at, piece.At, 50)
+			PlayerSystem.damage(player, keg.Harm, at, piece.At, 50, "Keg")
 		end
 	end
 	for _, other in pieces do

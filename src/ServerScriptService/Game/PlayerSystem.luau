@@ -515,6 +515,7 @@ end
 -- Under stones, armour and shield do not help
 function PlayerSystem.fall(player)
 	if State.isAlive(player) and State.isRunning() and not player:GetAttribute("God") then
+		player:SetAttribute("FellTo", "Catacombs")
 		down(player)
 	end
 end
@@ -570,7 +571,8 @@ function PlayerSystem.hold(player, seconds)
 end
 
 -- from: where the attacker stands. push: how hard it throws them back, 20 when left out
-function PlayerSystem.damage(player, amount, position, from, push)
+-- cause: a key of Config.Endings, for the card at the end
+function PlayerSystem.damage(player, amount, position, from, push, cause)
 	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) or player:GetAttribute("God") then
 		return
 	end
@@ -613,6 +615,7 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		State.fx("hurt", position)
 	end
 	if health <= 0 then
+		player:SetAttribute("FellTo", Config.Endings[cause] and cause or "Other")
 		down(player)
 	end
 end
@@ -627,6 +630,9 @@ function PlayerSystem.prepare(player)
 	local defaults = {
 		Health = P.MaxHealth,
 		Hunger = P.StartHunger,
+		Hungry = 0,
+		FellTo = "",
+		FedLogs = 0,
 		Cold = 0,
 		Stamina = 100,
 		Sprinting = false,
@@ -747,9 +753,9 @@ function PlayerSystem.spawn(player, at)
 end
 
 -- People who joined at night come in with the dawn. The fallen do not
-function PlayerSystem.spawnWaiting()
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute("Status") == "Dead" then
+function PlayerSystem.spawnWaiting(ready)
+	for player in ready do
+		if player:GetAttribute("Status") == "Dead" and not player:GetAttribute("AtCard") then
 			task.spawn(PlayerSystem.spawn, player)
 		end
 	end
@@ -792,7 +798,7 @@ end
 function actions.Lantern(player)
 	local on = player:GetAttribute("LanternOn")
 	if not on and player:GetAttribute("Lantern") < 5 then
-		State.notify("The lantern is spent. Recharge it at the Beacon", "info", player)
+		State.notify("The lantern is spent. Recharge it at the fire", "info", player)
 		return
 	end
 	player:SetAttribute("LanternOn", not on)
@@ -937,7 +943,7 @@ local function stepCold(player, root, dt)
 		end
 	end
 	if after >= 100 then
-		PlayerSystem.damage(player, settings.Damage * dt)
+		PlayerSystem.damage(player, settings.Damage * dt, nil, nil, nil, "Cold")
 	end
 end
 
@@ -954,6 +960,28 @@ local function stepStamina(player, root, dt)
 		State.updateSpeed(player)
 	end
 	return sprinting
+end
+
+-- Twice, long before it hurts. Eating makes both possible again
+local HUNGRY = {
+	{ "You are getting hungry. Pick berries while it is day", "You are getting hungry. Eat something", "info" },
+	{ "You are very hungry! Find food, or you lose health soon", "You are very hungry! Eat now", "danger" },
+}
+local function hungerSigns(player, hunger)
+	local signs = P.HungerSigns
+	local stage = hunger <= signs[2] and 2 or hunger <= signs[1] and 1 or 0
+	local before = player:GetAttribute("Hungry") or 0
+	if stage == before then
+		return
+	end
+	player:SetAttribute("Hungry", stage) -- the clients play the sound
+	if stage > before then
+		local fed = false
+		for _, id in Config.EatOrder do
+			fed = fed or Items.count(player, id) > 0
+		end
+		State.notify(HUNGRY[stage][fed and 2 or 1], HUNGRY[stage][3], player)
+	end
 end
 
 PlayerSystem.actions = actions
@@ -977,8 +1005,9 @@ function PlayerSystem.step(dt)
 			local sprinting = stepStamina(player, root, dt)
 			local hunger = math.max(player:GetAttribute("Hunger") - P.HungerDrain * (sprinting and 1.6 or 1) * dt, 0)
 			player:SetAttribute("Hunger", hunger)
+			hungerSigns(player, hunger)
 			if hunger <= 0 then
-				PlayerSystem.damage(player, P.StarveDamage * dt)
+				PlayerSystem.damage(player, P.StarveDamage * dt, nil, nil, nil, "Hunger")
 			elseif hunger > P.RegenHunger and player:GetAttribute("Health") < P.MaxHealth then
 				PlayerSystem.heal(player, P.RegenPerSecond * dt)
 			end
@@ -1002,7 +1031,7 @@ function PlayerSystem.step(dt)
 				player:SetAttribute("ByCandle", candle)
 			end
 			if not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") then
-				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt)
+				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt, nil, nil, nil, "Fog")
 			end
 
 			local charge = player:GetAttribute("Lantern")

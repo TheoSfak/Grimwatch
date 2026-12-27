@@ -777,7 +777,7 @@ function Building.find(id, position, turn)
 
 	local fromBeacon = flat(ground).Magnitude
 	if fromBeacon < BEACON_GAP then
-		return cframe, false, "Too close to the Beacon"
+		return cframe, false, "Too close to the fire"
 	elseif fromBeacon > (ReplicatedStorage.RunState:GetAttribute("WorldRadius") or 0) then
 		return cframe, false, "Too far out in the dark"
 	end

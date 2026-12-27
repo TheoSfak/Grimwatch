@@ -138,7 +138,7 @@ function Smithy.melt(player, order)
 	end
 	local able = math.min(State.get("Stock_" .. ore) // S.Ore, State.get("Stock_Coal") // S.Coal)
 	count = math.clamp(math.floor(count), 1, math.max(math.min(room, able), 1))
-	if not State.pay(player, { [ore] = S.Ore * count, Coal = S.Coal * count }) then
+	if not State.pay(player, { [ore] = S.Ore * count, Coal = S.Coal * count }, true) then
 		return
 	end
 	if #queue == 0 then

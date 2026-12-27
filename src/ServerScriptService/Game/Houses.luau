@@ -193,7 +193,7 @@ local function dust(at)
 	for _ = 1, info.Seconds do
 		for _, player in State.alivePlayers() do
 			if (State.rootOf(player).Position - at).Magnitude < info.Reach then
-				PlayerSystem.damage(player, info.Damage)
+				PlayerSystem.damage(player, info.Damage, nil, nil, nil, "Trap")
 			end
 		end
 		task.wait(1)
@@ -335,7 +335,7 @@ function traps.Wire(house, parent)
 			State.fx("bowshot", from, Vector3.zAxis)
 			State.fx("bolt", from, root.Position)
 			task.wait(0.12)
-			PlayerSystem.damage(player, info.Damage, root.Position, from)
+			PlayerSystem.damage(player, info.Damage, root.Position, from, nil, "Trap")
 			State.notify("A tripwire! Look down before you go in", "danger", player)
 		end
 	end)
@@ -363,7 +363,7 @@ function traps.Jaws(house, parent)
 			local root = State.rootOf(player)
 			State.fx("hitMetal", at.Position)
 			PlayerSystem.hold(player, info.Hold)
-			PlayerSystem.damage(player, info.Damage, root.Position, at.Position)
+			PlayerSystem.damage(player, info.Damage, root.Position, at.Position, nil, "Trap")
 			State.notify("Iron jaws under the straw!", "danger", player)
 			task.wait(info.Hold)
 			model:Destroy()
@@ -394,7 +394,7 @@ function traps.Floor(house, parent)
 			State.fx("wallBreak", at.Position)
 			Wilds.noise(at.Position, Config.Noise.Trap)
 			PlayerSystem.hold(player, info.Hold)
-			PlayerSystem.damage(player, info.Damage, root.Position, root.Position + root.CFrame.LookVector)
+			PlayerSystem.damage(player, info.Damage, root.Position, root.Position + root.CFrame.LookVector, nil, "Trap")
 			State.notify("The floor was rotten!", "danger", player)
 			for _, board in boards do
 				TweenService:Create(board, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -444,7 +444,7 @@ function traps.Bell(house, parent)
 		for _, other in State.alivePlayers() do
 			local root = State.rootOf(other)
 			if State.flatDistance(root.Position, at.Position) < 3.6 and math.abs(root.Position.Y - at.Position.Y) < 7 then
-				PlayerSystem.damage(other, info.Damage, root.Position, at.Position)
+				PlayerSystem.damage(other, info.Damage, root.Position, at.Position, nil, "Trap")
 			end
 		end
 	end)

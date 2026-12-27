@@ -104,6 +104,10 @@ return {
 		Everywhere = true,
 	},
 
+	-- The same shell, far away and soft: the sun goes down
+	duskHorn = { Clips = { clip(9113892075, 0.24, 0.413) }, Loud = 0.15, Speed = 0.52, Length = 5.5, Everywhere = true },
+	stomach = { Clips = { clip(9119641032, 0, 0.5) }, Loud = 0.3, Length = 3.4, Everywhere = true },
+
 	-- The catacombs
 	bossToll = { Clips = { BELL }, Loud = 0.42, Speed = 0.55, Length = 5, Reach = 190 },
 	bossSwing = { Clips = { WHOOSH }, Loud = 0.34, Speed = 0.42, Length = 1.3, Reach = 120 },

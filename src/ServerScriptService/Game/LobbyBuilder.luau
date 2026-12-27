@@ -170,6 +170,19 @@ local function buildFire(parent)
 			seat.Transparency = 1
 			seat.Anchored = true
 			seat.CanCollide = false
+			seat.CanTouch = false -- it used to catch everyone who walked by
+			local rest = Instance.new("ProximityPrompt")
+			rest.ActionText = "Sit"
+			rest.ObjectText = "Log"
+			rest.MaxActivationDistance = 6
+			rest.RequiresLineOfSight = false
+			rest.Triggered:Connect(function(player)
+				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if humanoid and not humanoid.Sit and not seat.Occupant then
+					seat:Sit(humanoid)
+				end
+			end)
+			rest.Parent = seat
 			seat.Parent = parent
 		end
 	end
@@ -381,7 +394,7 @@ local function buildBoard(parent)
 	gui.LightInfluence = 0.6
 	gui.Parent = paper
 	boardText(gui, "The road to Grimwatch", 46, 0.04, 0.2, Enum.Font.Fondamento)
-	boardText(gui, "1.  Walk into the ring behind a wagon", 25, 0.28, 0.14)
+	boardText(gui, "1.  Press Play, or walk into the ring behind a wagon", 25, 0.28, 0.14)
 	boardText(gui, "2.  The first one on picks how many ride: 1 to 5", 25, 0.44, 0.14)
 	boardText(gui, "3.  It leaves when it is full, or when the time is up", 25, 0.6, 0.14)
 	boardText(gui, "Nobody else can enter your keep", 22, 0.79, 0.14, Enum.Font.GothamBold)
@@ -541,11 +554,13 @@ function LobbyBuilder.build()
 	buildBoard(scenery)
 	buildVillage(scenery)
 	buildEdge(scenery)
-	for index = -2, 2 do
+	-- Beside the fire, with all wagons and their rings in view: nobody has to look for the way in
+	for _, spot in { Vector2.new(18, -1), Vector2.new(22, -3), Vector2.new(20, 4), Vector2.new(24, 2), Vector2.new(15, 6) } do
+		local at = Vector3.new(spot.X, GROUND + 0.1, spot.Y)
 		local spawnPoint = Instance.new("SpawnLocation")
 		spawnPoint.Name = "Arrive"
 		spawnPoint.Size = Vector3.new(4, 0.2, 4)
-		spawnPoint.CFrame = CFrame.new(index * 5, GROUND + 0.1, 48)
+		spawnPoint.CFrame = CFrame.lookAt(at, Vector3.new(5, at.Y, -30))
 		spawnPoint.Transparency = 1
 		spawnPoint.Anchored = true
 		spawnPoint.CanCollide = false

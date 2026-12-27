@@ -87,6 +87,15 @@ function Records.fresh()
 	spoiled = false
 end
 
+function Records.spoiled()
+	return spoiled
+end
+
+-- How many nights of this run this player was there for
+function Records.played(player, night)
+	return began[player] and math.max(night - began[player], 0) or 0
+end
+
 function Records.kill(player)
 	note(player.UserId, "Kills", 1)
 	player:SetAttribute("Kills", (player:GetAttribute("Kills") or 0) + 1)
@@ -94,7 +103,7 @@ end
 
 -- A gold bar counts for everyone who is in the run
 function Records.gold(bars)
-	for _, player in Players:GetPlayers() do
+	for player in began do
 		note(player.UserId, "Gold", bars)
 		player:SetAttribute("GoldCast", (player:GetAttribute("GoldCast") or 0) + bars)
 	end
@@ -104,6 +113,11 @@ function Records.begin(player, night)
 	began[player] = night
 	player:SetAttribute("Kills", 0)
 	player:SetAttribute("GoldCast", 0)
+end
+
+-- Stays at the card while the friends play: their nights and gold are not this player's
+function Records.leave(player)
+	began[player] = nil
 end
 
 -- After every dawn, so that nothing is lost when someone leaves. Only nights they were there for

@@ -224,7 +224,7 @@ topLayout.Parent = topStack
 local hintFrame = Instance.new("Frame")
 hintFrame.Name = "Hint"
 hintFrame.LayoutOrder = 1
-hintFrame.Size = UDim2.fromOffset(290, 0)
+hintFrame.Size = UDim2.fromOffset(410, 0)
 hintFrame.AutomaticSize = Enum.AutomaticSize.Y
 hintFrame.BackgroundTransparency = 0.3
 stylePanel(hintFrame, COLORS.panel)
@@ -236,7 +236,7 @@ hintLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 hintLayout.Padding = UDim.new(0, 2)
 hintLayout.Parent = hintFrame
 
-local hintMain = makeLabel(hintFrame, "Step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
+local hintMain = makeLabel(hintFrame, "Press Play, or step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
 hintMain.Size = UDim2.new(1, 0, 0, 20)
 
 local noticeStack = Instance.new("Frame")

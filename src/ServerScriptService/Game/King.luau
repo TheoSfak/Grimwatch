@@ -241,7 +241,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position)
+					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
 				end
 			end)
 		end

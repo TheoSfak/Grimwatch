@@ -57,6 +57,7 @@ type ChipWidgets = {
 	Medallion: Frame,
 	Stroke: UIStroke,
 	Letter: TextLabel,
+	Face: Frame,
 	KeyIcon: Frame,
 	Pointer: PointerArrow,
 	SubLabel: TextLabel,
@@ -273,6 +274,32 @@ for i = 1, CHILD_COUNT do
 	letter.ZIndex = 3
 	letter.Parent = medallion
 
+	-- A small sad face in a hood of the child's colour: nobody can guess what a letter means
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.fromScale(1, 1)
+	face.BackgroundTransparency = 1
+	face.Visible = false
+	face.ZIndex = 3
+	face.Parent = medallion
+	local function dot(x: number, y: number, w: number, h: number, color: Color3, z: number)
+		local part = Instance.new("Frame")
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Position = UDim2.fromOffset(x, y)
+		part.Size = UDim2.fromOffset(w, h)
+		part.BackgroundColor3 = color
+		part.BorderSizePixel = 0
+		part.ZIndex = z
+		part.Parent = face
+		createCorner(part, UDim.new(1, 0))
+	end
+	dot(15, 15, 26, 26, info.Color, 3)
+	dot(15, 17, 19, 18, Color3.fromRGB(242, 208, 176), 4)
+	dot(11, 16, 3, 4, Color3.fromRGB(40, 28, 24), 5)
+	dot(19, 16, 3, 4, Color3.fromRGB(40, 28, 24), 5)
+	dot(15, 22, 5, 2, Color3.fromRGB(150, 80, 70), 5)
+	dot(20, 20, 2, 4, Color3.fromRGB(110, 190, 235), 5)
+
 	-- Key icon built from 3 frames in the corner of the medallion
 	local keyIcon = Instance.new("Frame")
 	keyIcon.Name = "KeyIcon"
@@ -336,6 +363,7 @@ for i = 1, CHILD_COUNT do
 		Medallion = medallion,
 		Stroke = medallionStroke,
 		Letter = letter,
+		Face = face,
 		KeyIcon = keyIcon,
 		Pointer = pointer,
 		SubLabel = subLabel,
@@ -817,6 +845,9 @@ local function applyChipStaticVisuals(index: number, state: string, now: number)
 		chip.SubLabel.Text = "Fire " .. toRoman(info.Level)
 		chip.SubLabel.TextColor3 = DIM_COLOR
 	end
+	local known = chip.Letter.Text ~= "?"
+	chip.Face.Visible = known
+	chip.Letter.Visible = not known
 end
 
 local function updateCarryBannerState()

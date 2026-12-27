@@ -42,6 +42,8 @@ local Home = require(modules.Home)
 local Oathstones = require(modules.Oathstones)
 local Catacombs = require(modules.Catacombs)
 local AdminRun = require(modules.AdminRun)
+local Guide = require(modules.Guide)
+local Measure = require(modules.Measure)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
 for _, name in { "Enemies", "Resources", "Houses", "Children", "Built" } do
@@ -71,13 +73,23 @@ end
 
 -- Players ----------------------------------------------------------------
 
+-- Their nights count from here. Who joins at night arrives with the dawn, and that night is not theirs
+local function joinRecords(player)
+	local night = State.get("Night")
+	if State.isNight() then
+		night += State.get("NightsPerDawn") + (bellRung and 1 or 0)
+	end
+	Records.begin(player, night)
+end
+
 local function onReady(player)
 	if ready[player] or not player.Parent then
 		return
 	end
 	ready[player] = true
 	PlayerSystem.prepare(player)
-	Records.begin(player, State.get("Night"))
+	joinRecords(player)
+	task.spawn(Guide.greet, player)
 	-- Joining at night means arriving with the dawn
 	if State.get("Phase") == "Day" then
 		PlayerSystem.spawn(player)
@@ -117,7 +129,7 @@ Travel.setup(function(player)
 	State.notify("The road back is blocked. Try again", "danger", player)
 end)
 State.remotes.Action.OnServerEvent:Connect(function(player, name)
-	if name ~= "ToLobby" or going[player] or State.get("Phase") ~= "Ended" then
+	if name ~= "ToLobby" or going[player] or not (State.get("Phase") == "Ended" or player:GetAttribute("AtCard")) then
 		return
 	end
 	going[player] = true
@@ -126,8 +138,29 @@ State.remotes.Action.OnServerEvent:Connect(function(player, name)
 		State.notify("The road back is blocked. Try again", "danger", player)
 	end
 end)
+local again = {} -- player -> true: pressed "Play again", and the next run has not started yet
+
+-- "Play again" on that screen. After the friends have started it means: let me in
+State.remotes.Action.OnServerEvent:Connect(function(player, name)
+	if name ~= "Again" or going[player] or again[player] or not player:GetAttribute("AtCard") or not ready[player] then
+		return
+	end
+	Measure.event(player, "PlayAgain")
+	if not State.isRunning() then
+		again[player] = true -- the card stays until the start and counts down
+	else
+		player:SetAttribute("AtCard", nil)
+		PlayerSystem.prepare(player)
+		joinRecords(player)
+		if State.get("Phase") == "Day" then
+			PlayerSystem.spawn(player)
+		end
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	going[player] = nil
+	again[player] = nil
 end)
 
 -- Bell -------------------------------------------------------------------
@@ -249,6 +282,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
+		guard("Guide", Guide.step)
 		if runIsOver() then
 			return false
 		end
@@ -257,7 +291,7 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
-		if left <= 0 or skip or (onStep and onStep(left)) then
+		if not lostSince and (left <= 0 or skip or (onStep and onStep(left))) then
 			return true
 		end
 	end
@@ -265,10 +299,15 @@ end
 
 local function day()
 	bellRung = false
+	local dusk = false
 	return runPhase("Day", Config.DaySeconds, function(left)
 		if left <= Config.BellWindow and not bellRung and not State.get("BellOpen") then
 			setBell(true)
-			State.notify("Dusk is near. Return to the Beacon", "info")
+		end
+		if left <= Config.DuskSeconds and not dusk and not bellRung then
+			dusk = true
+			State.fx("duskHorn", Vector3.zero)
+			State.notify("The sun is setting. Go back to the fire", "info")
 		end
 		if State.get("BellOpen") then
 			checkBell()
@@ -328,7 +367,7 @@ local function night()
 		if raid and not raided and left <= raidAt then
 			raided = true
 			State.set("RaidWarning", false)
-			State.notify("The Oathbroken attack the keep!", "danger")
+			State.notify("Raiders! The Oathbroken attack the keep!", "danger")
 			guard("Enemies", startRaid, raidNumber)
 		end
 		return false
@@ -371,6 +410,7 @@ local function dawn()
 	end
 	State.set("Toasted", false)
 	guard("Records", Records.nights, State.get("Night"))
+	guard("Guide", Guide.dawn)
 end
 
 local function startRun()
@@ -378,6 +418,7 @@ local function startRun()
 	AdminRun.newRun()
 	lostSince = nil
 	PlayerSystem.newRun()
+	Guide.newRun()
 	Rise.newRun()
 	Catacombs.reset()
 	Items.reset()
@@ -397,7 +438,11 @@ local function startRun()
 	repeat
 		found = nil
 		for player in ready do
-			if not started[player] then
+			if again[player] then -- pressed while the new world was being built
+				again[player] = nil
+				player:SetAttribute("AtCard", nil)
+			end
+			if not started[player] and not player:GetAttribute("AtCard") then
 				found = player
 				break
 			end
@@ -416,14 +461,58 @@ local function finish()
 	guard("Records", Records.saveAll)
 	State.set("Phase", "Ended")
 	State.set("VowOffer", 0)
-	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay
-	State.remotes.RunEnded:FireAllClients(State.get("Night"), restartAt)
-	-- With nobody left there is no end screen to wait for
-	while next(ready) and workspace:GetServerTimeNow() < restartAt do
-		task.wait(0.25)
+	State.set("AgainAt", 0)
+	State.set("AgainCount", 0)
+	table.clear(again)
+	for player in ready do
+		if not player:GetAttribute("AtCard") then -- else they were not in this run and keep their own card
+			player:SetAttribute("AtCard", true)
+			State.remotes.RunEnded:FireClient(player, Guide.card(player))
+		end
 	end
+	-- Alone the next run starts with the press. With friends the first press starts a short clock,
+	-- and whoever has not pressed by then stays at the card and can come in later
+	local againAt = 0
+	while next(ready) do
+		local pressed, waiting = 0, 0
+		for player in ready do
+			if again[player] or not player:GetAttribute("AtCard") then -- or came in just now
+				pressed += 1
+			elseif not going[player] then
+				waiting += 1
+			end
+		end
+		if pressed > 0 and againAt == 0 then
+			againAt = workspace:GetServerTimeNow() + Config.AgainSeconds
+			State.set("AgainAt", waiting > 0 and againAt or 0)
+		elseif pressed == 0 and againAt > 0 then -- the one who pressed has left
+			againAt = 0
+			State.set("AgainAt", 0)
+		end
+		State.set("AgainCount", pressed)
+		if pressed > 0 and (waiting == 0 or workspace:GetServerTimeNow() >= againAt) then
+			break
+		end
+		task.wait(0.1)
+	end
+	State.set("AgainAt", 0)
 	if not next(ready) then
 		State.set("Phase", "Waiting")
+		return
+	end
+	-- Nobody lies in the new run who is not in it
+	for player in ready do
+		if again[player] then
+			again[player] = nil
+			player:SetAttribute("AtCard", nil)
+		elseif player:GetAttribute("AtCard") then
+			player:SetAttribute("Status", "Dead")
+			player:SetAttribute("Goal", "")
+			Records.leave(player)
+			if player.Character then
+				player.Character:Destroy()
+			end
+		end
 	end
 end
 
@@ -482,7 +571,7 @@ while true do
 	startRun()
 	while day() and night() do
 		dawn()
-		PlayerSystem.spawnWaiting()
+		PlayerSystem.spawnWaiting(ready)
 	end
 	finish()
 end

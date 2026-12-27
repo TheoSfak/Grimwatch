@@ -202,8 +202,8 @@ local function say(name, words, after)
 	end)
 end
 if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
-	say("GloomIn", "Turn back! The Gloom is draining your life.", 3)
-	say("GloomNear", "Careful. The Gloom is near.", 6)
+	say("GloomIn", "Turn back! The deadly fog is draining your life.", 3)
+	say("GloomNear", "Careful. Deadly fog is near.", 6)
 
 	local spoken = {}
 	local function speak(name, pause)
@@ -229,6 +229,14 @@ if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 			speak("GloomIn", 4)
 		end
 		before = zone
+	end)
+	local hungry = 0
+	player:GetAttributeChangedSignal("Hungry"):Connect(function()
+		local stage = player:GetAttribute("Hungry") or 0
+		if stage > hungry then
+			play("stomach")
+		end
+		hungry = stage
 	end)
 	RunService.Heartbeat:Connect(function()
 		if player:GetAttribute("Gloom") == 2 and os.clock() - bell > 2 then

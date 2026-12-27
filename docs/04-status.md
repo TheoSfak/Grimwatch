@@ -1,9 +1,32 @@
-# Status: v0.22.0 (2026-12-27)
+# Status: v0.23.0 (2026-12-27)
 
-v0.22.0 is **public since 2026-12-27** (private servers). v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+**v0.23.0 is not public yet.** v0.22.0 is **public since 2026-12-27** (private servers). v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The first night (v0.23.0)
+
+Package A of the [new player audit](08-new-player-audit.md), and the action button for phones.
+
+- **One goal line** under the clock with a small gold arrow, for newcomers only: chop, pick up, feed the fire, eat, build the map, stay in the light. A friend's work counts too. It ends with the first night survived and never returns.
+- **Food:** two berry bushes just outside the first light. A sound and a short message at 45 and at 20.
+- **Craft table** counts your own bag as well: bag first, then the stockpile, never a friend's bag.
+- **Fire:** one press, one log. Hold to keep feeding. Level 2 needs 72 instead of 80. The lost child is announced after the level message, and the gift comes six seconds after dawn.
+- **Words:** "the fire" for the Beacon, "deadly fog" for the Gloom.
+- **End card:** what killed you, one tip, how close you were, Play again. Alone it starts at once. With friends it starts after 10 seconds with everybody who pressed. Whoever comes later joins the run, at night with the dawn.
+- **Dusk:** the sky darkens over the last 40 seconds and a horn sounds.
+- **Lobby:** Play walks you to a free wagon, you start facing the wagons, and benches seat you only on a button.
+- **A child's face** marks a lost child instead of a "W".
+- **Measuring:** seven steps from the lobby to the first night survived, as a funnel in the Roblox dashboard, without personal data.
+- **Action button on touch** (`UseButton.client.luau`): Pick up, Open, Feed and all the others sit at the right above Run, no longer on the thing in the middle of the screen. A gold dot marks the thing. Keyboard and gamepad are unchanged.
+
+![The action button on a small phone](images/use-button.jpg)
+
+Rules in `Guide.luau` and `Measure.luau`. Antigravity wrote the goal line ([task](tasks/ag-17-goal-line.md)), the end card ([task](tasks/ag-18-end-card.md)) and the Play button ([task](tasks/ag-19-lobby-play.md)), and reviewed the whole change: 8 findings, 4 fixed, 4 harmless or intended.
+
+**Checked in Studio:** a first run on PC with all goals, starving, the card and Play again, the first dawn and the gift, all seven steps measured. The lobby, a start and the card on a simulated iPhone 7. Two players: the 10 second clock, one who stays at the card, joining by day and at night, no credit for whoever was away. The action button on an iPhone 7 and an iPad: pick up, open a chest by holding, let go too early, one log, hold to feed, two actions at once.
+**Not checked:** a real phone and a real newcomer. The dashboard shows steps only after publishing. "Back to the wagons" does not work in Studio.
 
 ## Private servers (v0.22.0)
 

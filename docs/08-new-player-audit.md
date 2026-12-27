@@ -2,6 +2,8 @@
 
 27 December 2026, version 0.22.0. No game change was made. This report is for deciding what goes into the next update.
 
+**Afterwards:** package A was chosen and built, see [v0.23.0](04-status.md). Packages B and C are open.
+
 ## The answer in short
 
 The game looks good, runs cleanly and has a lot in it. **The problem is the first four minutes: the game never says what to do, and it kills a beginner who did nothing wrong.**

@@ -75,6 +75,8 @@ function Items.take(player, id, amount)
 	return taken
 end
 
+State.takeFromBag = Items.take
+
 function Items.clear(player)
 	for _, id in Config.ItemOrder do
 		player:SetAttribute("Inv_" .. id, 0)

@@ -67,8 +67,10 @@ local function updateLight(dt)
 	local target = 0
 	if phase == "Day" then
 		local progress = 1 - math.clamp(left / Config.DaySeconds, 0, 1)
-		clock = 7 + progress * 10.9
-		target = math.clamp((progress - 0.86) / 0.14, 0, 1) * 0.55
+		-- The last part of the day is a real dusk: the sun goes down and the dark comes slowly
+		local dusk = 1 - math.clamp(left / Config.DuskSeconds, 0, 1)
+		clock = 7 + progress * 9.9 + dusk * 1.5
+		target = dusk ^ 1.3 * 0.85
 	elseif phase == "Night" then
 		local progress = 1 - math.clamp(left / Config.NightSeconds, 0, 1)
 		clock = (18.6 + progress * 11) % 24

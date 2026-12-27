@@ -139155,8 +139155,10 @@ local function updateLight(dt)
 	local target = 0
 	if phase == "Day" then
 		local progress = 1 - math.clamp(left / Config.DaySeconds, 0, 1)
-		clock = 7 + progress * 10.9
-		target = math.clamp((progress - 0.86) / 0.14, 0, 1) * 0.55
+		-- The last part of the day is a real dusk: the sun goes down and the dark comes slowly
+		local dusk = 1 - math.clamp(left / Config.DuskSeconds, 0, 1)
+		clock = 7 + progress * 9.9 + dusk * 1.5
+		target = dusk ^ 1.3 * 0.85
 	elseif phase == "Night" then
 		local progress = 1 - math.clamp(left / Config.NightSeconds, 0, 1)
 		clock = (18.6 + progress * 11) % 24
@@ -139631,7 +139633,6 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ActionRemote = Remotes:WaitForChild("Action")
 local NotifyRemote = Remotes:WaitForChild("Notify")
-local RunEndedRemote = Remotes:WaitForChild("RunEnded")
 
 local C_PANEL = Color3.fromRGB(16, 14, 18)
 local C_PANEL_ALT = Color3.fromRGB(26, 22, 28)
@@ -139903,6 +139904,7 @@ local topStack = makeList(rootFrame, {
 	Position = UDim2.new(0.5, 0, 0, 4),
 	YAlign = Enum.VerticalAlignment.Top,
 })
+topStack.Name = "TopStack" -- GoalLine.client.luau puts the goal line in here
 local warnLabel = outlined(makeLabel(topStack, {
 	Font = FONT_HEAD, TextSize = 18, LayoutOrder = 1, XAlign = Enum.TextXAlignment.Center,
 	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false,
@@ -139923,12 +139925,12 @@ local function updateGloom()
 	local zone = getNumberAttr(localPlayer, "Gloom", 0)
 	gloomCard.Visible = zone > 0
 	if zone == 2 then
-		gloomTitle.Text = "The Gloom drains your health!"
+		gloomTitle.Text = "The deadly fog drains your health!"
 		gloomTitle.TextColor3 = C_DANGER_BRIGHT
 		gloomStroke.Color = C_DANGER_BRIGHT
 		gloomHint.Text = string.format("Turn back to the fire: %d steps", getNumberAttr(localPlayer, "GloomDepth", 0) + 1)
 	elseif zone == 1 then
-		gloomTitle.Text = "The Gloom is near"
+		gloomTitle.Text = "Deadly fog ahead: the Gloom"
 		gloomTitle.TextColor3 = C_EMBER
 		gloomStroke.Color = C_EMBER
 		gloomHint.Text = "It takes your health. Feed the fire to push it back"
@@ -140173,7 +140175,7 @@ vowHeader.Parent = vowPanel
 
 makeLabel(vowHeader, {
 	Font = FONT_HEAD,
-	Text = "Choose a Vow",
+	Text = "Choose a gift for everyone",
 	TextSize = 19,
 	TextColor = C_CYAN,
 	Size = UDim2.new(0.7, 0, 1, 0),
@@ -140269,83 +140271,9 @@ local downSubLbl = makeLabel(downCard, {
 	Size = UDim2.new(1, 0, 0, 24),
 })
 
--- 11: End screen
-local endScreen = Instance.new("Frame")
-endScreen.BackgroundColor3 = Color3.fromRGB(10, 8, 12)
-endScreen.BackgroundTransparency = 0.25
-endScreen.BorderSizePixel = 0
-endScreen.Size = UDim2.new(1, 240, 1, 240) -- to the very edge of the screen
-endScreen.Position = UDim2.fromOffset(-120, -120)
-endScreen.ZIndex = 50
-endScreen.Visible = false
-endScreen.Parent = rootFrame
-
-local endCard, endCardStroke = makePanel(endScreen, {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(380, 222),
-	StrokeColor = C_EMBER,
-	StrokeThickness = 1.5,
-})
-addPadding(endCard, 18, 18, 18, 18)
-
-local endTitleLbl = makeLabel(endCard, {
-	Font = FONT_HEAD,
-	Text = "Dawn breaks. Grimwatch stands.",
-	TextSize = 22,
-	TextColor = C_EMBER,
-	XAlign = Enum.TextXAlignment.Center,
-	Wrapped = true,
-	Size = UDim2.new(1, 0, 0, 48),
-})
-
-local endNightsLbl = makeLabel(endCard, {
-	Font = FONT_BODY,
-	Text = "Nights survived: 0",
-	TextSize = 15,
-	TextColor = C_TEXT,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 56),
-	Size = UDim2.new(1, 0, 0, 24),
-})
-
-local endCountdownLbl = makeLabel(endCard, {
-	Font = FONT_BODY,
-	Text = "Next run in 15s",
-	TextSize = 14,
-	TextColor = C_TEXT_DIM,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 90),
-	Size = UDim2.new(1, 0, 0, 22),
-})
-
-local endLobbyBtn = Instance.new("TextButton")
-endLobbyBtn.Name = "ToLobby"
-endLobbyBtn.Position = UDim2.fromOffset(0, 126)
-endLobbyBtn.Size = UDim2.new(1, 0, 0, 52)
-endLobbyBtn.BackgroundColor3 = C_PANEL_ALT
-endLobbyBtn.Font = FONT_BODY
-endLobbyBtn.Text = "Back to the wagons"
-endLobbyBtn.TextSize = 16
-endLobbyBtn.TextColor3 = C_TEXT
-endLobbyBtn.ZIndex = 52
-addCorner(endLobbyBtn, 8)
-addStroke(endLobbyBtn, C_EMBER, 1)
-endLobbyBtn.Parent = endCard
-endLobbyBtn.Activated:Connect(function()
-	endLobbyBtn.Active = false
-	endLobbyBtn.Text = "On the way..."
-	Remotes:WaitForChild("Action"):FireServer("ToLobby")
-	task.delay(12, function()
-		endLobbyBtn.Active = true
-		endLobbyBtn.Text = "Back to the wagons"
-	end)
-end)
-
 -- State
 local lastVowOffer = 0
 local votedForVow = false
-local endRestartAt = 0
 local friendRows = {}
 local fireShownUntil = 0
 local AT_FIRE = 16
@@ -140413,7 +140341,7 @@ local function updateTop()
 	local after = Config.Beacon.Levels[level + 1]
 	local before = Config.Beacon.Levels[level] and Config.Beacon.Levels[level].Fed or 0
 	fireLabel.Text = "Fire " .. (ROMAN_LEVELS[level] or level)
-	fireCount.Text = after and fed .. " / " .. goal or ""
+	fireCount.Text = after and math.floor(fed + 0.01) .. " / " .. goal or ""
 	fireFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, goal - before), 0, 1) or 1, 1)
 	local gift = "Next: a wider light"
 	for _, child in Config.Children do
@@ -140651,6 +140579,7 @@ end
 local function updateStatusOverlay()
 	local friend = getStringAttr(localPlayer, "Watching", "")
 	downOverlay.Visible = getStringAttr(localPlayer, "Status", "Alive") == "Dead" and getStringAttr(RunState, "Phase", "Waiting") == "Night"
+		and not getBoolAttr(localPlayer, "AtCard", false)
 	downOverlay.BackgroundTransparency = 0.85
 	downCard.Position = UDim2.fromScale(0.5, 0.72)
 	downTitleLbl.Text = "You arrive with the dawn"
@@ -140726,16 +140655,6 @@ end
 
 NotifyRemote.OnClientEvent:Connect(pushToast)
 
-RunEndedRemote.OnClientEvent:Connect(function(nights, restartAt)
-	endTitleLbl.Text = "The watch has fallen."
-	endTitleLbl.TextColor3 = C_DANGER_BRIGHT
-	endCardStroke.Color = C_DANGER
-	endNightsLbl.Text = string.format("Nights survived: %d", nights or 0)
-	endRestartAt = restartAt or 0
-	endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
-	endScreen.Visible = true
-end)
-
 -- Many attributes change in the same frame: draw once
 local function once(callback)
 	local queued = false
@@ -140751,10 +140670,6 @@ local function once(callback)
 end
 local drawPlayer = once(updatePlayer)
 local drawRun = once(function()
-	local phase = getStringAttr(RunState, "Phase", "Waiting")
-	if phase == "Day" or phase == "Waiting" then
-		endScreen.Visible = false
-	end
 	updateTop()
 	updateVow()
 	updateStatusOverlay()
@@ -140769,7 +140684,7 @@ localPlayer.AttributeChanged:Connect(drawPlayer)
 for _, name in { "Gloom", "GloomDepth" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateGloom)
 end
-for _, name in { "Status", "Watching" } do
+for _, name in { "Status", "Watching", "AtCard" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateStatusOverlay)
 end
 Players.PlayerAdded:Connect(addFriend)
@@ -140794,9 +140709,6 @@ task.spawn(function()
 			reloadTrack.Parent = Screen.touch() and swingSlot.Button or gunSlot.Button
 			reloadTrack.Visible = left > 0
 			reloadFill.Size = UDim2.fromScale(1 - math.clamp(left / math.max(getNumberAttr(localPlayer, "ReloadFor", 1), 0.1), 0, 1), 1)
-		end
-		if endScreen.Visible then
-			endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
 		end
 		task.wait(0.2)
 	end
@@ -141375,8 +141287,8 @@ local function say(name, words, after)
 	end)
 end
 if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
-	say("GloomIn", "Turn back! The Gloom is draining your life.", 3)
-	say("GloomNear", "Careful. The Gloom is near.", 6)
+	say("GloomIn", "Turn back! The deadly fog is draining your life.", 3)
+	say("GloomNear", "Careful. Deadly fog is near.", 6)
 
 	local spoken = {}
 	local function speak(name, pause)
@@ -141402,6 +141314,14 @@ if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 			speak("GloomIn", 4)
 		end
 		before = zone
+	end)
+	local hungry = 0
+	player:GetAttributeChangedSignal("Hungry"):Connect(function()
+		local stage = player:GetAttribute("Hungry") or 0
+		if stage > hungry then
+			play("stomach")
+		end
+		hungry = stage
 	end)
 	RunService.Heartbeat:Connect(function()
 		if player:GetAttribute("Gloom") == 2 and os.clock() - bell > 2 then
@@ -141628,9 +141548,14 @@ local function getOrderedCostKeys(cost: { [string]: number }): { string }
 	return keys
 end
 
+-- The own bag counts as well as the stockpile, just as on the server (State.pay)
+local function owned(itemId: string): number
+	return getNumberAttr(runState, "Stock_" .. itemId, 0) + getNumberAttr(localPlayer, "Inv_" .. itemId, 0)
+end
+
 local function canAfford(cost: { [string]: number }): boolean
 	for itemId, need in cost do
-		local have = getNumberAttr(runState, "Stock_" .. itemId, 0)
+		local have = owned(itemId)
 		if have < need then
 			return false
 		end
@@ -141998,7 +141923,7 @@ local function createCostRow(parent: Frame, cost: { [string]: number }, isDimmed
 
 	for index, itemId in getOrderedCostKeys(cost) do
 		local need = cost[itemId]
-		local have = getNumberAttr(runState, "Stock_" .. itemId, 0)
+		local have = owned(itemId)
 		local costLabel = Instance.new("TextLabel")
 		costLabel.Name = itemId
 		costLabel.LayoutOrder = index
@@ -142159,13 +142084,13 @@ local function refreshUI()
 	local stockParts = {}
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
-			local count = getNumberAttr(runState, "Stock_" .. itemId, 0)
+			local count = owned(itemId)
 			if count > 0 then
 				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
 			end
 		end
 	end
-	stockpileLabel.Text = if #stockParts > 0 then table.concat(stockParts, "  ·  ") else "The stockpile is empty"
+	stockpileLabel.Text = if #stockParts > 0 then "Bag and stockpile:  " .. table.concat(stockParts, "  ·  ") else "Nothing in your bag or the stockpile yet"
 
 	for _, icon in icons do
 		icon.Parent = nil
@@ -142361,7 +142286,7 @@ localPlayer.AttributeChanged:Connect(function(attrName: string)
 		end
 		return
 	end
-	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" or attrName == "Inv_Bandage" or attrName == "Inv_Medkit" then
+	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" or string.sub(attrName, 1, 4) == "Inv_" then
 		scheduleRefresh()
 	end
 end)
@@ -143340,6 +143265,7 @@ type ChipWidgets = {
 	Medallion: Frame,
 	Stroke: UIStroke,
 	Letter: TextLabel,
+	Face: Frame,
 	KeyIcon: Frame,
 	Pointer: PointerArrow,
 	SubLabel: TextLabel,
@@ -143556,6 +143482,32 @@ for i = 1, CHILD_COUNT do
 	letter.ZIndex = 3
 	letter.Parent = medallion
 
+	-- A small sad face in a hood of the child's colour: nobody can guess what a letter means
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.fromScale(1, 1)
+	face.BackgroundTransparency = 1
+	face.Visible = false
+	face.ZIndex = 3
+	face.Parent = medallion
+	local function dot(x: number, y: number, w: number, h: number, color: Color3, z: number)
+		local part = Instance.new("Frame")
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Position = UDim2.fromOffset(x, y)
+		part.Size = UDim2.fromOffset(w, h)
+		part.BackgroundColor3 = color
+		part.BorderSizePixel = 0
+		part.ZIndex = z
+		part.Parent = face
+		createCorner(part, UDim.new(1, 0))
+	end
+	dot(15, 15, 26, 26, info.Color, 3)
+	dot(15, 17, 19, 18, Color3.fromRGB(242, 208, 176), 4)
+	dot(11, 16, 3, 4, Color3.fromRGB(40, 28, 24), 5)
+	dot(19, 16, 3, 4, Color3.fromRGB(40, 28, 24), 5)
+	dot(15, 22, 5, 2, Color3.fromRGB(150, 80, 70), 5)
+	dot(20, 20, 2, 4, Color3.fromRGB(110, 190, 235), 5)
+
 	-- Key icon built from 3 frames in the corner of the medallion
 	local keyIcon = Instance.new("Frame")
 	keyIcon.Name = "KeyIcon"
@@ -143619,6 +143571,7 @@ for i = 1, CHILD_COUNT do
 		Medallion = medallion,
 		Stroke = medallionStroke,
 		Letter = letter,
+		Face = face,
 		KeyIcon = keyIcon,
 		Pointer = pointer,
 		SubLabel = subLabel,
@@ -144100,6 +144053,9 @@ local function applyChipStaticVisuals(index: number, state: string, now: number)
 		chip.SubLabel.Text = "Fire " .. toRoman(info.Level)
 		chip.SubLabel.TextColor3 = DIM_COLOR
 	end
+	local known = chip.Letter.Text ~= "?"
+	chip.Face.Visible = known
+	chip.Letter.Visible = not known
 end
 
 local function updateCarryBannerState()
@@ -148958,7 +148914,7 @@ topLayout.Parent = topStack
 local hintFrame = Instance.new("Frame")
 hintFrame.Name = "Hint"
 hintFrame.LayoutOrder = 1
-hintFrame.Size = UDim2.fromOffset(290, 0)
+hintFrame.Size = UDim2.fromOffset(410, 0)
 hintFrame.AutomaticSize = Enum.AutomaticSize.Y
 hintFrame.BackgroundTransparency = 0.3
 stylePanel(hintFrame, COLORS.panel)
@@ -148970,7 +148926,7 @@ hintLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 hintLayout.Padding = UDim.new(0, 2)
 hintLayout.Parent = hintFrame
 
-local hintMain = makeLabel(hintFrame, "Step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
+local hintMain = makeLabel(hintFrame, "Press Play, or step into a ring behind a wagon", 16, Enum.Font.GothamMedium, COLORS.text)
 hintMain.Size = UDim2.new(1, 0, 0, 20)
 
 local noticeStack = Instance.new("Frame")
@@ -154491,7 +154447,8 @@ end
 local function updateRevive()
 	local count = 0
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute("Status") == "Downed" then
+		-- At the card after a run there is nobody to revive
+		if player:GetAttribute("Status") == "Downed" and not player:GetAttribute("AtCard") then
 			count += 1
 		end
 	end
@@ -154507,6 +154464,7 @@ end)
 
 local function watchStatus(player)
 	player:GetAttributeChangedSignal("Status"):Connect(updateRevive)
+	player:GetAttributeChangedSignal("AtCard"):Connect(updateRevive)
 end
 for _, player in ipairs(Players:GetPlayers()) do
 	watchStatus(player)
@@ -157076,6 +157034,2319 @@ syncMode(nil)
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00027dd5</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBX66BA319CE9CD4C8F83D2B73FC94BBCAF">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The goal line and the arrow for newcomers. Guide.luau on the server decides. Made by Antigravity.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local RunState = ReplicatedStorage:WaitForChild("RunState")
+
+local PANEL_COLOR = Color3.fromRGB(16, 14, 18)
+local GOLD_COLOR = Color3.fromRGB(245, 204, 92)
+local TEXT_COLOR = Color3.fromRGB(232, 220, 196)
+local WARN_COLOR = Color3.fromRGB(255, 176, 166)
+local DONE_COLOR = Color3.fromRGB(92, 174, 102)
+local FONT = Enum.Font.GothamMedium
+
+local FIRE_POS = Vector3.new(0, 9, 0)
+local MAP_NEED = 3
+local GROUND_RANGE = 40
+local HYSTERESIS_STUDS = 12
+local HIDE_DISTANCE = 9
+local DIST_LABEL_THRESHOLD = 20
+local TARGET_EVAL_INTERVAL = 0.25
+
+local HEIGHT_BY_KIND = {
+	Tree = 7,
+	Bush = 7,
+	GroundLog = 3,
+	GroundBerries = 3,
+	Table = 6,
+	Fire = 14,
+}
+
+local topStack = playerGui
+	:WaitForChild("GrimwatchHud")
+	:WaitForChild("HudRoot")
+	:WaitForChild("TopStack")
+
+local pill = Instance.new("Frame")
+pill.Name = "GuidePill"
+pill.BackgroundColor3 = PANEL_COLOR
+pill.BackgroundTransparency = 0.35
+pill.BorderSizePixel = 0
+pill.Size = UDim2.fromOffset(0, 26)
+pill.AutomaticSize = Enum.AutomaticSize.X
+pill.LayoutOrder = -1
+pill.Visible = false
+pill.Parent = topStack
+
+local pillCorner = Instance.new("UICorner")
+pillCorner.CornerRadius = UDim.new(0, 13)
+pillCorner.Parent = pill
+
+local pillPadding = Instance.new("UIPadding")
+pillPadding.PaddingLeft = UDim.new(0, 14)
+pillPadding.PaddingRight = UDim.new(0, 14)
+pillPadding.Parent = pill
+
+local pillLabel = Instance.new("TextLabel")
+pillLabel.Name = "Label"
+pillLabel.BackgroundTransparency = 1
+pillLabel.Size = UDim2.new(0, 0, 1, 0)
+pillLabel.AutomaticSize = Enum.AutomaticSize.X
+pillLabel.Font = FONT
+pillLabel.TextSize = 15
+pillLabel.TextColor3 = GOLD_COLOR
+pillLabel.TextWrapped = false
+pillLabel.TextXAlignment = Enum.TextXAlignment.Center
+pillLabel.TextYAlignment = Enum.TextYAlignment.Center
+pillLabel.Text = ""
+pillLabel.Parent = pill
+
+local arrowGui = Instance.new("ScreenGui")
+arrowGui.Name = "GuideArrow"
+arrowGui.IgnoreGuiInset = true
+arrowGui.ResetOnSpawn = false
+arrowGui.DisplayOrder = 0
+arrowGui.Parent = playerGui
+
+local arrowRoot = Instance.new("Frame")
+arrowRoot.Name = "Arrow"
+arrowRoot.AnchorPoint = Vector2.new(0.5, 0.5)
+arrowRoot.Size = UDim2.fromOffset(32, 32)
+arrowRoot.BackgroundTransparency = 1
+arrowRoot.Visible = false
+arrowRoot.Parent = arrowGui
+
+local chevronHolder = Instance.new("Frame")
+chevronHolder.Name = "Chevron"
+chevronHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+chevronHolder.Position = UDim2.fromScale(0.5, 0.5)
+chevronHolder.Size = UDim2.fromOffset(28, 24)
+chevronHolder.BackgroundTransparency = 1
+chevronHolder.Parent = arrowRoot
+
+local function createChevronBar(offsetX: number, rotation: number): Frame
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint = Vector2.new(0.5, 0.5)
+	bar.Position = UDim2.new(0.5, offsetX, 0.5, 0)
+	bar.Size = UDim2.fromOffset(16, 5)
+	bar.Rotation = rotation
+	bar.BackgroundColor3 = GOLD_COLOR
+	bar.BorderSizePixel = 0
+	bar.Parent = chevronHolder
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = bar
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1
+	stroke.Color = PANEL_COLOR
+	stroke.Parent = bar
+
+	return bar
+end
+
+createChevronBar(-4, 45)
+createChevronBar(4, -45)
+
+local distLabel = Instance.new("TextLabel")
+distLabel.Name = "Distance"
+distLabel.AnchorPoint = Vector2.new(0.5, 0)
+distLabel.Position = UDim2.new(0.5, 0, 0.5, 14)
+distLabel.Size = UDim2.fromOffset(60, 16)
+distLabel.BackgroundTransparency = 1
+distLabel.Font = FONT
+distLabel.TextSize = 13
+distLabel.TextColor3 = TEXT_COLOR
+distLabel.TextStrokeColor3 = PANEL_COLOR
+distLabel.TextStrokeTransparency = 0
+distLabel.Text = ""
+distLabel.Visible = false
+distLabel.Parent = arrowRoot
+
+local renderConn: RBXScriptConnection? = nil
+local lastGoal: string? = nil
+local lastGoalText = ""
+local inTransition = false
+local transitionToken = 0
+local fadeTween: Tween? = nil
+
+local lastTargetEval = 0
+local currentTargetKind: string? = nil
+local currentTargetInst: Instance? = nil
+local currentTargetPos: Vector3? = nil
+
+local function getNumberAttr(inst: Instance?, name: string): number
+	if not inst then
+		return 0
+	end
+	local val = inst:GetAttribute(name)
+	if typeof(val) == "number" then
+		return val
+	end
+	return 0
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	local dx = a.X - b.X
+	local dz = a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function getRootPart(): BasePart?
+	local char = localPlayer.Character
+	if not char then
+		return nil
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		return hrp
+	end
+	return nil
+end
+
+local function getModelPos(model: Model): Vector3?
+	if model.PrimaryPart == nil and model:FindFirstChildWhichIsA("BasePart", true) == nil then
+		return nil
+	end
+	return model:GetPivot().Position
+end
+
+local function isValidGroundItem(inst: Instance?, groundFolder: Instance?, itemId: string, hrpPos: Vector3): Vector3?
+	if not inst or not groundFolder or inst.Parent ~= groundFolder then
+		return nil
+	end
+	if inst:GetAttribute("ItemId") ~= itemId then
+		return nil
+	end
+	local pos: Vector3? = nil
+	if inst:IsA("BasePart") then
+		pos = inst.Position
+	elseif inst:IsA("Model") then
+		pos = getModelPos(inst)
+	end
+	if pos and flatDistance(hrpPos, pos) <= GROUND_RANGE then
+		return pos
+	end
+	return nil
+end
+
+local function isValidTree(inst: Instance?, resourcesFolder: Instance?): Vector3?
+	if not inst or not resourcesFolder or inst.Parent ~= resourcesFolder then
+		return nil
+	end
+	if inst.Name ~= "Tree" or not inst:IsA("Model") then
+		return nil
+	end
+	if inst:GetAttribute("Felled") == true then
+		return nil
+	end
+	return getModelPos(inst)
+end
+
+local function isValidBush(inst: Instance?, resourcesFolder: Instance?): Vector3?
+	if not inst or not resourcesFolder or inst.Parent ~= resourcesFolder then
+		return nil
+	end
+	if inst.Name ~= "Bush" or not inst:IsA("Model") then
+		return nil
+	end
+	local prompt = inst:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if not prompt or not prompt.Enabled then
+		return nil
+	end
+	return getModelPos(inst)
+end
+
+local function findNearestGroundItem(groundFolder: Instance?, itemId: string, hrpPos: Vector3): (Instance?, Vector3?, number)
+	if not groundFolder then
+		return nil, nil, math.huge
+	end
+	local bestInst: Instance? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
+	for _, child in groundFolder:GetChildren() do
+		local pos = isValidGroundItem(child, groundFolder, itemId, hrpPos)
+		if pos then
+			local d = flatDistance(hrpPos, pos)
+			if d < bestDist then
+				bestDist = d
+				bestInst = child
+				bestPos = pos
+			end
+		end
+	end
+	return bestInst, bestPos, bestDist
+end
+
+local function findNearestTree(resourcesFolder: Instance?, hrpPos: Vector3): (Instance?, Vector3?, number)
+	if not resourcesFolder then
+		return nil, nil, math.huge
+	end
+	local bestInst: Instance? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
+	for _, child in resourcesFolder:GetChildren() do
+		local pos = isValidTree(child, resourcesFolder)
+		if pos then
+			local d = flatDistance(hrpPos, pos)
+			if d < bestDist then
+				bestDist = d
+				bestInst = child
+				bestPos = pos
+			end
+		end
+	end
+	return bestInst, bestPos, bestDist
+end
+
+local function findNearestBush(resourcesFolder: Instance?, hrpPos: Vector3): (Instance?, Vector3?, number)
+	if not resourcesFolder then
+		return nil, nil, math.huge
+	end
+	local bestInst: Instance? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
+	for _, child in resourcesFolder:GetChildren() do
+		local pos = isValidBush(child, resourcesFolder)
+		if pos then
+			local d = flatDistance(hrpPos, pos)
+			if d < bestDist then
+				bestDist = d
+				bestInst = child
+				bestPos = pos
+			end
+		end
+	end
+	return bestInst, bestPos, bestDist
+end
+
+local function selectWithHysteresis(
+	kind: string,
+	hrpPos: Vector3,
+	nearestInst: Instance?,
+	nearestPos: Vector3?,
+	nearestDist: number,
+	validateOld: (Instance) -> Vector3?
+): (Instance?, Vector3?)
+	if currentTargetKind == kind and currentTargetInst then
+		local oldPos = validateOld(currentTargetInst)
+		if oldPos then
+			local oldDist = flatDistance(hrpPos, oldPos)
+			if nearestInst == nil or oldDist <= nearestDist + HYSTERESIS_STUDS then
+				return currentTargetInst, oldPos
+			end
+		end
+	end
+	return nearestInst, nearestPos
+end
+
+local function resolveWoodTarget(hrpPos: Vector3?): (string, string?, Instance?, Vector3?)
+	if not hrpPos then
+		return "Chop a tree", nil, nil, nil
+	end
+	local groundItems = workspace:FindFirstChild("GroundItems")
+	local nearLog, logPos, logDist = findNearestGroundItem(groundItems, "Log", hrpPos)
+	if nearLog then
+		local chosenInst, chosenPos = selectWithHysteresis("GroundLog", hrpPos, nearLog, logPos, logDist, function(inst)
+			return isValidGroundItem(inst, groundItems, "Log", hrpPos)
+		end)
+		return "Pick up the logs", "GroundLog", chosenInst, chosenPos
+	end
+
+	local resources = workspace:FindFirstChild("Resources")
+	local nearTree, treePos, treeDist = findNearestTree(resources, hrpPos)
+	if nearTree then
+		local chosenInst, chosenPos = selectWithHysteresis("Tree", hrpPos, nearTree, treePos, treeDist, function(inst)
+			return isValidTree(inst, resources)
+		end)
+		return "Chop a tree", "Tree", chosenInst, chosenPos
+	end
+
+	return "Chop a tree", nil, nil, nil
+end
+
+local function evaluateGoalState(): (string, Color3, string?, Instance?, Vector3?)
+	local goal = localPlayer:GetAttribute("Goal")
+	if typeof(goal) ~= "string" or goal == "" then
+		return "", GOLD_COLOR, nil, nil, nil
+	end
+
+	local hrp = getRootPart()
+	local hrpPos = if hrp then hrp.Position else nil
+
+	if goal == "Wood" then
+		local text, kind, inst, pos = resolveWoodTarget(hrpPos)
+		return text, GOLD_COLOR, kind, inst, pos
+	elseif goal == "Fire" then
+		local fed = math.round(getNumberAttr(RunState, "BeaconFed"))
+		local nextFed = math.round(getNumberAttr(RunState, "BeaconNextFed"))
+		local invLog = getNumberAttr(localPlayer, "Inv_Log")
+		local invCoal = getNumberAttr(localPlayer, "Inv_Coal")
+		if invLog > 0 or invCoal > 0 then
+			return string.format("Feed the fire  %d / %d", fed, nextFed), GOLD_COLOR, "Fire", nil, FIRE_POS
+		else
+			local _, kind, inst, pos = resolveWoodTarget(hrpPos)
+			return string.format("Bring more logs to the fire  %d / %d", fed, nextFed), GOLD_COLOR, kind, inst, pos
+		end
+	elseif goal == "Food" then
+		if hrpPos then
+			local groundItems = workspace:FindFirstChild("GroundItems")
+			local nearBerries, berriesPos, berriesDist = findNearestGroundItem(groundItems, "Berries", hrpPos)
+			if nearBerries then
+				local chosenInst, chosenPos = selectWithHysteresis("GroundBerries", hrpPos, nearBerries, berriesPos, berriesDist, function(inst)
+					return isValidGroundItem(inst, groundItems, "Berries", hrpPos)
+				end)
+				return "Pick up the berries", GOLD_COLOR, "GroundBerries", chosenInst, chosenPos
+			end
+
+			local resources = workspace:FindFirstChild("Resources")
+			local nearBush, bushPos, bushDist = findNearestBush(resources, hrpPos)
+			if nearBush then
+				local chosenInst, chosenPos = selectWithHysteresis("Bush", hrpPos, nearBush, bushPos, bushDist, function(inst)
+					return isValidBush(inst, resources)
+				end)
+				return "Pick berries", GOLD_COLOR, "Bush", chosenInst, chosenPos
+			end
+		end
+		return "Pick berries", GOLD_COLOR, nil, nil, nil
+	elseif goal == "Map" then
+		local have = math.round(getNumberAttr(localPlayer, "Inv_Log") + getNumberAttr(RunState, "Stock_Log"))
+		if have >= MAP_NEED then
+			local world = workspace:FindFirstChild("World")
+			local craftTable = world and world:FindFirstChild("CraftTable")
+			if craftTable and craftTable:IsA("Model") then
+				local pos = getModelPos(craftTable)
+				if pos then
+					return "Craft the map at the table", GOLD_COLOR, "Table", craftTable, pos
+				end
+			end
+			return "Craft the map at the table", GOLD_COLOR, nil, nil, nil
+		else
+			local _, kind, inst, pos = resolveWoodTarget(hrpPos)
+			return string.format("Get logs for the map  %d / %d", have, MAP_NEED), GOLD_COLOR, kind, inst, pos
+		end
+	elseif goal == "Light" then
+		local safeRadius = getNumberAttr(RunState, "SafeRadius")
+		local dist = if hrpPos then flatDistance(hrpPos, FIRE_POS) else math.huge
+		if dist > safeRadius - 4 then
+			return "Night is near. Go back to the fire", GOLD_COLOR, "Fire", nil, FIRE_POS
+		else
+			return "Night is near. Stay in the light", GOLD_COLOR, nil, nil, nil
+		end
+	elseif goal == "Stay" then
+		local safeRadius = getNumberAttr(RunState, "SafeRadius")
+		local dist = if hrpPos then flatDistance(hrpPos, FIRE_POS) else math.huge
+		if dist > safeRadius then
+			return "Get back into the light!", WARN_COLOR, "Fire", nil, FIRE_POS
+		else
+			return "Stay in the light until dawn", GOLD_COLOR, nil, nil, nil
+		end
+	end
+
+	return "", GOLD_COLOR, nil, nil, nil
+end
+
+local function cancelFade()
+	if fadeTween then
+		fadeTween:Cancel()
+		fadeTween = nil
+	end
+end
+
+local function applyText(text: string, color: Color3)
+	lastGoalText = text
+	if text == "" then
+		pill.Visible = false
+		return
+	end
+	pillLabel.Text = text
+	pillLabel.TextColor3 = color
+	pill.Visible = true
+end
+
+local function refreshEvaluation(forceTarget: boolean)
+	local text, color, kind, inst, pos = evaluateGoalState()
+	currentTargetKind = kind
+	currentTargetInst = inst
+	currentTargetPos = pos
+	if forceTarget then
+		lastTargetEval = os.clock()
+	end
+
+	if not inTransition then
+		applyText(text, color)
+	end
+end
+
+local function updateArrow()
+	local targetPos = currentTargetPos
+	local targetKind = currentTargetKind
+	if not targetPos or not targetKind then
+		arrowRoot.Visible = false
+		return
+	end
+
+	local hrp = getRootPart()
+	if not hrp then
+		arrowRoot.Visible = false
+		return
+	end
+
+	local dist = flatDistance(hrp.Position, targetPos)
+	if dist <= HIDE_DISTANCE then
+		arrowRoot.Visible = false
+		return
+	end
+
+	local camera = workspace.CurrentCamera
+	if not camera then
+		arrowRoot.Visible = false
+		return
+	end
+
+	local viewportSize = camera.ViewportSize
+	if viewportSize.X <= 0 or viewportSize.Y <= 0 then
+		arrowRoot.Visible = false
+		return
+	end
+
+	local height = HEIGHT_BY_KIND[targetKind] or 0
+	local worldPoint = targetPos + Vector3.new(0, height, 0)
+	local vp, onScreen = camera:WorldToViewportPoint(worldPoint)
+	local bob = math.sin(os.clock() * math.pi * 2) * 4
+
+	-- Never over the line and the messages at the top, nor over the bars and buttons at the bottom
+	local bottom = viewportSize.Y * 0.68
+	local top = topStack.AbsolutePosition.Y + topStack.AbsoluteSize.Y - arrowGui.AbsolutePosition.Y + 24
+	if onScreen then
+		arrowRoot.Position = UDim2.fromOffset(vp.X, math.max(math.min(vp.Y - 20, bottom), top) + bob)
+		chevronHolder.Rotation = 0
+	else
+		local centerX = viewportSize.X * 0.5
+		local centerY = viewportSize.Y * 0.5
+		local dx = vp.X - centerX
+		local dy = vp.Y - centerY
+
+		if vp.Z <= 0 then
+			if math.abs(vp.Z) < 1e-3 then
+				local rel = camera.CFrame:PointToObjectSpace(worldPoint)
+				dx = rel.X
+				dy = -rel.Y
+			else
+				dx = -dx
+				dy = -dy
+			end
+		end
+
+		if dx == 0 and dy == 0 then
+			dy = 1
+		end
+
+		local rx = viewportSize.X * 0.38
+		local ry = viewportSize.Y * 0.30
+		local t = 1 / math.sqrt((dx / rx) ^ 2 + (dy / ry) ^ 2)
+
+		arrowRoot.Position = UDim2.fromOffset(centerX + dx * t, math.max(math.min(centerY + dy * t, bottom), top) + bob)
+		chevronHolder.Rotation = math.deg(math.atan2(dy, dx)) - 90
+	end
+
+	if dist > DIST_LABEL_THRESHOLD then
+		distLabel.Text = tostring(math.round(dist))
+		distLabel.Visible = true
+	else
+		distLabel.Visible = false
+	end
+
+	arrowRoot.Visible = true
+end
+
+local function isActive(): (boolean, string?)
+	local status = localPlayer:GetAttribute("Status")
+	if status ~= "Alive" then
+		return false, nil
+	end
+	local goal = localPlayer:GetAttribute("Goal")
+	if typeof(goal) ~= "string" or goal == "" then
+		return false, nil
+	end
+	return true, goal
+end
+
+local function stopActiveLoop()
+	if renderConn then
+		renderConn:Disconnect()
+		renderConn = nil
+	end
+	transitionToken += 1
+	inTransition = false
+	cancelFade()
+	pillLabel.TextTransparency = 0
+	pill.Visible = false
+	arrowRoot.Visible = false
+	lastGoal = nil
+	lastGoalText = ""
+	currentTargetKind = nil
+	currentTargetInst = nil
+	currentTargetPos = nil
+end
+
+local function onRenderStep()
+	local now = os.clock()
+	if now - lastTargetEval >= TARGET_EVAL_INTERVAL then
+		lastTargetEval = now
+		refreshEvaluation(false)
+	end
+	updateArrow()
+end
+
+local function handleStateChange()
+	local active, goal = isActive()
+	if not active or not goal then
+		stopActiveLoop()
+		return
+	end
+
+	local prevGoal = lastGoal
+	if goal ~= prevGoal then
+		lastGoal = goal
+		currentTargetKind = nil
+		currentTargetInst = nil
+		currentTargetPos = nil
+
+		if prevGoal ~= nil and goal ~= "Light" and goal ~= "Stay" and lastGoalText ~= "" then
+			transitionToken += 1
+			local myToken = transitionToken
+			cancelFade()
+			inTransition = true
+			pillLabel.Text = "✓ " .. lastGoalText
+			pillLabel.TextColor3 = DONE_COLOR
+			pillLabel.TextTransparency = 0
+			pill.Visible = true
+
+			refreshEvaluation(true)
+
+			task.delay(0.9, function()
+				if myToken ~= transitionToken then
+					return
+				end
+				inTransition = false
+				local text, color, kind, inst, pos = evaluateGoalState()
+				currentTargetKind = kind
+				currentTargetInst = inst
+				currentTargetPos = pos
+				lastTargetEval = os.clock()
+
+				if text == "" then
+					pill.Visible = false
+					return
+				end
+
+				pillLabel.TextTransparency = 1
+				applyText(text, color)
+				cancelFade()
+				fadeTween = TweenService:Create(
+					pillLabel,
+					TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ TextTransparency = 0 }
+				)
+				fadeTween:Play()
+			end)
+		else
+			transitionToken += 1
+			inTransition = false
+			cancelFade()
+			pillLabel.TextTransparency = 0
+			refreshEvaluation(true)
+		end
+	else
+		refreshEvaluation(false)
+	end
+
+	if not renderConn then
+		renderConn = RunService.RenderStepped:Connect(onRenderStep)
+	end
+	updateArrow()
+end
+
+local function onDataAttrChanged()
+	if not renderConn then
+		return
+	end
+	if not inTransition then
+		local text, color = evaluateGoalState()
+		applyText(text, color)
+	end
+end
+
+localPlayer:GetAttributeChangedSignal("Goal"):Connect(handleStateChange)
+localPlayer:GetAttributeChangedSignal("Status"):Connect(handleStateChange)
+localPlayer:GetAttributeChangedSignal("Inv_Log"):Connect(onDataAttrChanged)
+localPlayer:GetAttributeChangedSignal("Inv_Coal"):Connect(onDataAttrChanged)
+
+RunState:GetAttributeChangedSignal("BeaconFed"):Connect(onDataAttrChanged)
+RunState:GetAttributeChangedSignal("BeaconNextFed"):Connect(onDataAttrChanged)
+RunState:GetAttributeChangedSignal("SafeRadius"):Connect(onDataAttrChanged)
+RunState:GetAttributeChangedSignal("Stock_Log"):Connect(onDataAttrChanged)
+
+handleStateChange()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{6FA9A15D-2704-4E71-939C-B17DBA737F32}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">GoalLine</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f14d</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXCABE5A135EF440B98B8DF0B8C95D496D">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The card at the end of a run: what ended it, a tip, and Play again. Made by Antigravity.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local RunEndedRemote = Remotes:WaitForChild("RunEnded") :: RemoteEvent
+local ActionRemote = Remotes:WaitForChild("Action") :: RemoteEvent
+local RunState = ReplicatedStorage:WaitForChild("RunState")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local COLORS = {
+	COVER = Color3.fromRGB(10, 8, 12),
+	PANEL = Color3.fromRGB(16, 14, 18),
+	PANEL_LIGHT = Color3.fromRGB(26, 22, 28),
+	BORDER = Color3.fromRGB(92, 74, 50),
+	TEXT = Color3.fromRGB(232, 220, 196),
+	DIM = Color3.fromRGB(148, 138, 122),
+	EMBER = Color3.fromRGB(240, 142, 52),
+	DANGER = Color3.fromRGB(255, 92, 80),
+	GOLD = Color3.fromRGB(245, 204, 92),
+}
+
+local ACTION_TIMEOUT_SECONDS = 12
+local OPEN_TWEEN_INFO = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SLIDE_OFFSET_Y = 24
+
+local ROMAN_NUMERALS = {
+	{ 1000, "M" },
+	{ 900, "CM" },
+	{ 500, "D" },
+	{ 400, "CD" },
+	{ 100, "C" },
+	{ 90, "XC" },
+	{ 50, "L" },
+	{ 40, "XL" },
+	{ 10, "X" },
+	{ 9, "IX" },
+	{ 5, "V" },
+	{ 4, "IV" },
+	{ 1, "I" },
+}
+
+local function toRoman(value: number?): string
+	if type(value) ~= "number" or value < 1 then
+		return "-"
+	end
+	local remaining = math.floor(value)
+	local parts = {}
+	for _, entry in ROMAN_NUMERALS do
+		local numeralValue, symbol = entry[1], entry[2]
+		while remaining >= numeralValue do
+			table.insert(parts, symbol)
+			remaining -= numeralValue
+		end
+	end
+	return table.concat(parts)
+end
+
+local function addCorner(parent: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+local function addStroke(parent: GuiObject, color: Color3, thickness: number, transparency: number?): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Transparency = transparency or 0
+	stroke.Parent = parent
+	return stroke
+end
+
+-- Build UI
+local gui = Instance.new("ScreenGui")
+gui.Name = "EndCard"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 20
+gui.IgnoreGuiInset = true
+gui.Enabled = false
+gui.Parent = playerGui
+
+local cover = Instance.new("Frame")
+cover.Name = "Cover"
+cover.Size = UDim2.fromScale(1, 1)
+cover.BackgroundColor3 = COLORS.COVER
+cover.BackgroundTransparency = 0.3
+cover.BorderSizePixel = 0
+cover.Active = true
+cover.ZIndex = 1
+cover.Parent = gui
+
+local rootFrame = Instance.new("Frame")
+rootFrame.Name = "Root"
+rootFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+rootFrame.Position = UDim2.fromScale(0.5, 0.5)
+rootFrame.Size = UDim2.fromScale(1, 1)
+rootFrame.BackgroundTransparency = 1
+rootFrame.ZIndex = 2
+rootFrame.Parent = gui
+
+Screen.fit(gui, rootFrame)
+
+local card = Instance.new("Frame")
+card.Name = "Card"
+card.AnchorPoint = Vector2.new(0.5, 0.5)
+card.Position = UDim2.fromScale(0.5, 0.5)
+card.Size = UDim2.fromOffset(420, 0)
+card.AutomaticSize = Enum.AutomaticSize.Y
+card.BackgroundColor3 = COLORS.PANEL
+card.BorderSizePixel = 0
+card.Parent = rootFrame
+addCorner(card, 8)
+local cardStroke = addStroke(card, COLORS.BORDER, 1.5, 0)
+
+local cardPadding = Instance.new("UIPadding")
+cardPadding.PaddingTop = UDim.new(0, 12)
+cardPadding.PaddingBottom = UDim.new(0, 14)
+cardPadding.PaddingLeft = UDim.new(0, 20)
+cardPadding.PaddingRight = UDim.new(0, 20)
+cardPadding.Parent = card
+
+local cardLayout = Instance.new("UIListLayout")
+cardLayout.FillDirection = Enum.FillDirection.Vertical
+cardLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+cardLayout.Padding = UDim.new(0, 6)
+cardLayout.Parent = card
+
+-- 1. Title
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "Title"
+titleLabel.LayoutOrder = 1
+titleLabel.Size = UDim2.new(1, 0, 0, 28)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Font = Enum.Font.Fondamento
+titleLabel.TextSize = 26
+titleLabel.TextColor3 = COLORS.DANGER
+titleLabel.Text = "The watch has fallen"
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+titleLabel.Parent = card
+
+-- 2. Cause
+local causeLabel = Instance.new("TextLabel")
+causeLabel.Name = "Cause"
+causeLabel.LayoutOrder = 2
+causeLabel.Size = UDim2.new(1, 0, 0, 0)
+causeLabel.AutomaticSize = Enum.AutomaticSize.Y
+causeLabel.BackgroundTransparency = 1
+causeLabel.Font = Enum.Font.GothamMedium
+causeLabel.TextSize = 16
+causeLabel.TextColor3 = COLORS.TEXT
+causeLabel.TextWrapped = true
+causeLabel.Text = ""
+causeLabel.TextXAlignment = Enum.TextXAlignment.Center
+causeLabel.Visible = false
+causeLabel.Parent = card
+
+-- 3. Tip box
+local tipBox = Instance.new("Frame")
+tipBox.Name = "TipBox"
+tipBox.LayoutOrder = 3
+tipBox.Size = UDim2.new(1, 0, 0, 0)
+tipBox.AutomaticSize = Enum.AutomaticSize.Y
+tipBox.BackgroundColor3 = COLORS.PANEL_LIGHT
+tipBox.BorderSizePixel = 0
+tipBox.Visible = false
+tipBox.Parent = card
+addCorner(tipBox, 6)
+
+local tipPadding = Instance.new("UIPadding")
+tipPadding.PaddingTop = UDim.new(0, 6)
+tipPadding.PaddingBottom = UDim.new(0, 7)
+tipPadding.PaddingLeft = UDim.new(0, 12)
+tipPadding.PaddingRight = UDim.new(0, 12)
+tipPadding.Parent = tipBox
+
+local tipLayout = Instance.new("UIListLayout")
+tipLayout.FillDirection = Enum.FillDirection.Vertical
+tipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tipLayout.Padding = UDim.new(0, 2)
+tipLayout.Parent = tipBox
+
+local tipHeader = Instance.new("TextLabel")
+tipHeader.Name = "TipHeader"
+tipHeader.LayoutOrder = 1
+tipHeader.Size = UDim2.new(1, 0, 0, 14)
+tipHeader.BackgroundTransparency = 1
+tipHeader.Font = Enum.Font.GothamMedium
+tipHeader.TextSize = 12
+tipHeader.TextColor3 = COLORS.GOLD
+tipHeader.Text = "Tip"
+tipHeader.TextXAlignment = Enum.TextXAlignment.Left
+tipHeader.Parent = tipBox
+
+local tipBody = Instance.new("TextLabel")
+tipBody.Name = "TipBody"
+tipBody.LayoutOrder = 2
+tipBody.Size = UDim2.new(1, 0, 0, 0)
+tipBody.AutomaticSize = Enum.AutomaticSize.Y
+tipBody.BackgroundTransparency = 1
+tipBody.Font = Enum.Font.GothamMedium
+tipBody.TextSize = 15
+tipBody.TextColor3 = COLORS.TEXT
+tipBody.TextWrapped = true
+tipBody.TextTruncate = Enum.TextTruncate.AtEnd
+tipBody.Text = ""
+tipBody.TextXAlignment = Enum.TextXAlignment.Left
+tipBody.TextYAlignment = Enum.TextYAlignment.Top
+tipBody.Parent = tipBox
+
+local tipBodyConstraint = Instance.new("UISizeConstraint")
+tipBodyConstraint.MaxSize = Vector2.new(10000, 36)
+tipBodyConstraint.Parent = tipBody
+
+-- 4. Facts row (three equal columns)
+local factsRow = Instance.new("Frame")
+factsRow.Name = "FactsRow"
+factsRow.LayoutOrder = 4
+factsRow.Size = UDim2.new(1, 0, 0, 0)
+factsRow.AutomaticSize = Enum.AutomaticSize.Y
+factsRow.BackgroundTransparency = 1
+factsRow.Parent = card
+
+local factsPadding = Instance.new("UIPadding")
+factsPadding.PaddingTop = UDim.new(0, 2)
+factsPadding.PaddingBottom = UDim.new(0, 2)
+factsPadding.Parent = factsRow
+
+local factsLayout = Instance.new("UIListLayout")
+factsLayout.FillDirection = Enum.FillDirection.Horizontal
+factsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+factsLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+factsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+factsLayout.Parent = factsRow
+
+local function createFactColumn(order: number, heading: string): (TextLabel, TextLabel)
+	local column = Instance.new("Frame")
+	column.Name = heading
+	column.LayoutOrder = order
+	column.Size = UDim2.new(1 / 3, 0, 0, 0)
+	column.AutomaticSize = Enum.AutomaticSize.Y
+	column.BackgroundTransparency = 1
+	column.Parent = factsRow
+
+	local colLayout = Instance.new("UIListLayout")
+	colLayout.FillDirection = Enum.FillDirection.Vertical
+	colLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	colLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	colLayout.Padding = UDim.new(0, 1)
+	colLayout.Parent = column
+
+	local header = Instance.new("TextLabel")
+	header.Name = "Header"
+	header.LayoutOrder = 1
+	header.Size = UDim2.new(1, 0, 0, 14)
+	header.BackgroundTransparency = 1
+	header.Font = Enum.Font.GothamMedium
+	header.TextSize = 12
+	header.TextColor3 = COLORS.DIM
+	header.Text = heading
+	header.TextXAlignment = Enum.TextXAlignment.Center
+	header.Parent = column
+
+	local valueLabel = Instance.new("TextLabel")
+	valueLabel.Name = "Value"
+	valueLabel.LayoutOrder = 2
+	valueLabel.Size = UDim2.new(1, 0, 0, 22)
+	valueLabel.BackgroundTransparency = 1
+	valueLabel.Font = Enum.Font.GothamMedium
+	valueLabel.TextSize = 20
+	valueLabel.TextColor3 = COLORS.TEXT
+	valueLabel.Text = "0"
+	valueLabel.TextXAlignment = Enum.TextXAlignment.Center
+	valueLabel.Parent = column
+
+	local subLabel = Instance.new("TextLabel")
+	subLabel.Name = "Sub"
+	subLabel.LayoutOrder = 3
+	subLabel.Size = UDim2.new(1, 0, 0, 13)
+	subLabel.BackgroundTransparency = 1
+	subLabel.Font = Enum.Font.GothamMedium
+	subLabel.TextSize = 11
+	subLabel.TextColor3 = COLORS.DIM
+	subLabel.Text = ""
+	subLabel.TextXAlignment = Enum.TextXAlignment.Center
+	subLabel.Visible = false
+	subLabel.Parent = column
+
+	return valueLabel, subLabel
+end
+
+local nightsValueLabel, nightsSubLabel = createFactColumn(1, "Nights")
+nightsSubLabel:Destroy()
+local fireValueLabel, fireSubLabel = createFactColumn(2, "Fire")
+local bestValueLabel, bestSubLabel = createFactColumn(3, "Your best")
+bestSubLabel.TextColor3 = COLORS.GOLD
+bestSubLabel.Text = "New record!"
+
+-- 5. Buttons
+local buttonsBox = Instance.new("Frame")
+buttonsBox.Name = "Buttons"
+buttonsBox.LayoutOrder = 5
+buttonsBox.Size = UDim2.new(1, 0, 0, 0)
+buttonsBox.AutomaticSize = Enum.AutomaticSize.Y
+buttonsBox.BackgroundTransparency = 1
+buttonsBox.Parent = card
+
+local buttonsLayout = Instance.new("UIListLayout")
+buttonsLayout.FillDirection = Enum.FillDirection.Vertical
+buttonsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+buttonsLayout.Padding = UDim.new(0, 10)
+buttonsLayout.Parent = buttonsBox
+
+local playAgainButton = Instance.new("TextButton")
+playAgainButton.Name = "PlayAgain"
+playAgainButton.LayoutOrder = 1
+playAgainButton.Size = UDim2.new(1, 0, 0, 54)
+playAgainButton.BackgroundColor3 = COLORS.EMBER
+playAgainButton.BorderSizePixel = 0
+playAgainButton.Font = Enum.Font.Fondamento
+playAgainButton.TextSize = 24
+playAgainButton.TextColor3 = COLORS.PANEL
+playAgainButton.Text = "Play again"
+playAgainButton.AutoButtonColor = true
+playAgainButton.Selectable = true
+playAgainButton.Parent = buttonsBox
+addCorner(playAgainButton, 8)
+local playAgainStroke = addStroke(playAgainButton, COLORS.BORDER, 1, 1)
+
+local lobbyButton = Instance.new("TextButton")
+lobbyButton.Name = "ToLobby"
+lobbyButton.LayoutOrder = 2
+lobbyButton.Size = UDim2.new(1, 0, 0, 40)
+lobbyButton.BackgroundColor3 = COLORS.PANEL_LIGHT
+lobbyButton.BorderSizePixel = 0
+lobbyButton.Font = Enum.Font.GothamMedium
+lobbyButton.TextSize = 15
+lobbyButton.TextColor3 = COLORS.DIM
+lobbyButton.Text = "Back to the wagons"
+lobbyButton.AutoButtonColor = true
+lobbyButton.Selectable = true
+lobbyButton.Parent = buttonsBox
+addCorner(lobbyButton, 6)
+
+-- Fade targets for open animation
+type FadeTarget = {
+	instance: Instance,
+	property: string,
+	targetValue: number,
+}
+
+local fadeTargets: { FadeTarget } = {
+	{ instance = cover, property = "BackgroundTransparency", targetValue = 0.3 },
+	{ instance = card, property = "BackgroundTransparency", targetValue = 0 },
+	{ instance = cardStroke, property = "Transparency", targetValue = 0 },
+	{ instance = titleLabel, property = "TextTransparency", targetValue = 0 },
+	{ instance = causeLabel, property = "TextTransparency", targetValue = 0 },
+	{ instance = tipBox, property = "BackgroundTransparency", targetValue = 0 },
+	{ instance = tipHeader, property = "TextTransparency", targetValue = 0 },
+	{ instance = tipBody, property = "TextTransparency", targetValue = 0 },
+	{ instance = playAgainButton, property = "BackgroundTransparency", targetValue = 0 },
+	{ instance = playAgainButton, property = "TextTransparency", targetValue = 0 },
+	{ instance = lobbyButton, property = "BackgroundTransparency", targetValue = 0 },
+	{ instance = lobbyButton, property = "TextTransparency", targetValue = 0 },
+}
+
+for _, column in factsRow:GetChildren() do
+	if column:IsA("Frame") then
+		for _, child in column:GetChildren() do
+			if child:IsA("TextLabel") then
+				table.insert(fadeTargets, {
+					instance = child,
+					property = "TextTransparency",
+					targetValue = 0,
+				})
+			end
+		end
+	end
+end
+
+-- State
+local isCardOpen = false
+local lastInfo: { [string]: any }? = nil
+local pressedAgain = false
+local againTimeoutToken = 0
+local pressedLobby = false
+local lobbyTimeoutToken = 0
+local activeTweens: { Tween } = {}
+local countdownConnection: RBXScriptConnection? = nil
+local lastRenderedSecond: number? = nil
+
+local function cancelActiveTweens()
+	for _, tween in activeTweens do
+		tween:Cancel()
+	end
+	table.clear(activeTweens)
+end
+
+local function stopCountdownLoop()
+	if countdownConnection then
+		countdownConnection:Disconnect()
+		countdownConnection = nil
+	end
+	lastRenderedSecond = nil
+end
+
+local function getRemainingSeconds(againAt: number): number
+	return math.max(0, math.ceil(againAt - workspace:GetServerTimeNow()))
+end
+
+local function applyInfo(info: { [string]: any }?)
+	local data = info or {}
+
+	if type(data.Cause) == "string" and data.Cause ~= "" then
+		causeLabel.Text = data.Cause
+		causeLabel.Visible = true
+	else
+		causeLabel.Text = ""
+		causeLabel.Visible = false
+	end
+
+	if type(data.Tip) == "string" and data.Tip ~= "" then
+		tipBody.Text = data.Tip
+		tipBox.Visible = true
+	else
+		tipBody.Text = ""
+		tipBox.Visible = false
+	end
+
+	local nights = tonumber(data.Nights)
+	nightsValueLabel.Text = if nights ~= nil then tostring(math.floor(nights)) else "-"
+
+	fireValueLabel.Text = toRoman(tonumber(data.Level))
+	local nextFed = tonumber(data.NextFed)
+	if nextFed ~= nil and nextFed > 0 then
+		local fed = tonumber(data.Fed) or 0
+		fireSubLabel.Text = string.format("%d / %d", math.floor(fed), math.floor(nextFed))
+		fireSubLabel.Visible = true
+	else
+		fireSubLabel.Text = ""
+		fireSubLabel.Visible = false
+	end
+
+	local best = tonumber(data.Best)
+	bestValueLabel.Text = if best ~= nil then tostring(math.floor(best)) else "-"
+	if data.Record == true then
+		bestValueLabel.TextColor3 = COLORS.GOLD
+		bestSubLabel.Visible = true
+	else
+		bestValueLabel.TextColor3 = COLORS.TEXT
+		bestSubLabel.Visible = false
+	end
+end
+
+local function updateGamepadSelection()
+	if not isCardOpen then
+		return
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if GuiService.SelectedObject == nil or not GuiService.SelectedObject:IsDescendantOf(gui) then
+			GuiService.SelectedObject = playAgainButton
+		end
+	end
+end
+
+local function refreshRunStateUI()
+	local phase = RunState:GetAttribute("Phase")
+	local againAt = tonumber(RunState:GetAttribute("AgainAt")) or 0
+
+	if pressedAgain then
+		playAgainButton.Active = false
+		playAgainButton.AutoButtonColor = false
+		playAgainButton.BackgroundColor3 = COLORS.PANEL_LIGHT
+		playAgainButton.TextColor3 = COLORS.TEXT
+		playAgainStroke.Transparency = 0
+
+		if againAt > 0 then
+			local secs = getRemainingSeconds(againAt)
+			lastRenderedSecond = secs
+			playAgainButton.Text = string.format("Starts in %d", secs)
+		else
+			lastRenderedSecond = nil
+			playAgainButton.Text = "\u{2713} Ready"
+		end
+	else
+		playAgainButton.Active = true
+		playAgainButton.AutoButtonColor = true
+		playAgainButton.BackgroundColor3 = COLORS.EMBER
+		playAgainButton.TextColor3 = COLORS.PANEL
+		playAgainStroke.Transparency = 1
+
+		if phase == "Day" or phase == "Night" then
+			titleLabel.Text = "Your friends ride on"
+			titleLabel.TextColor3 = COLORS.TEXT
+			playAgainButton.Text = "Join them"
+			lastRenderedSecond = nil
+		else
+			titleLabel.Text = "The watch has fallen"
+			titleLabel.TextColor3 = COLORS.DANGER
+			if againAt > 0 then
+				local secs = getRemainingSeconds(againAt)
+				lastRenderedSecond = secs
+				playAgainButton.Text = string.format("Play again (%d)", secs)
+			else
+				lastRenderedSecond = nil
+				playAgainButton.Text = "Play again"
+			end
+		end
+	end
+
+	if isCardOpen and againAt > 0 and (pressedAgain or (phase ~= "Day" and phase ~= "Night")) then
+		if not countdownConnection then
+			countdownConnection = RunService.Heartbeat:Connect(function()
+				if not isCardOpen then
+					stopCountdownLoop()
+					return
+				end
+				local currentAgainAt = tonumber(RunState:GetAttribute("AgainAt")) or 0
+				if currentAgainAt <= 0 then
+					stopCountdownLoop()
+					refreshRunStateUI()
+					return
+				end
+				local secs = getRemainingSeconds(currentAgainAt)
+				if secs ~= lastRenderedSecond then
+					refreshRunStateUI()
+				end
+			end)
+		end
+	else
+		stopCountdownLoop()
+	end
+end
+
+local function refreshLobbyButtonUI()
+	if pressedLobby then
+		lobbyButton.Active = false
+		lobbyButton.AutoButtonColor = false
+		lobbyButton.Text = "On the way..."
+	else
+		lobbyButton.Active = true
+		lobbyButton.AutoButtonColor = true
+		lobbyButton.Text = "Back to the wagons"
+	end
+end
+
+local function playOpenAnimation()
+	cancelActiveTweens()
+	card.Position = UDim2.new(0.5, 0, 0.5, SLIDE_OFFSET_Y)
+
+	for _, target in fadeTargets do
+		(target.instance :: any)[target.property] = 1
+		local tween = TweenService:Create(target.instance, OPEN_TWEEN_INFO, {
+			[target.property] = target.targetValue,
+		})
+		table.insert(activeTweens, tween)
+		tween:Play()
+	end
+
+	local slideTween = TweenService:Create(card, OPEN_TWEEN_INFO, {
+		Position = UDim2.fromScale(0.5, 0.5),
+	})
+	table.insert(activeTweens, slideTween)
+	slideTween:Play()
+end
+
+local function resetTransparencies()
+	for _, target in fadeTargets do
+		(target.instance :: any)[target.property] = target.targetValue
+	end
+	card.Position = UDim2.fromScale(0.5, 0.5)
+end
+
+local function openCard()
+	if isCardOpen then
+		return
+	end
+	isCardOpen = true
+	pressedAgain = false
+	pressedLobby = false
+	againTimeoutToken += 1
+	lobbyTimeoutToken += 1
+
+	applyInfo(lastInfo)
+	refreshRunStateUI()
+	refreshLobbyButtonUI()
+
+	gui.Enabled = true
+	playOpenAnimation()
+	updateGamepadSelection()
+end
+
+local function closeCard()
+	isCardOpen = false
+	cancelActiveTweens()
+	stopCountdownLoop()
+
+	againTimeoutToken += 1
+	lobbyTimeoutToken += 1
+	pressedAgain = false
+	pressedLobby = false
+	lastInfo = nil
+
+	gui.Enabled = false
+
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
+		GuiService.SelectedObject = nil
+	end
+
+	resetTransparencies()
+	applyInfo(nil)
+	refreshRunStateUI()
+	refreshLobbyButtonUI()
+end
+
+local function syncCardVisibility()
+	if localPlayer:GetAttribute("AtCard") == true then
+		openCard()
+	else
+		closeCard()
+	end
+end
+
+-- Interactions
+playAgainButton.Activated:Connect(function()
+	if not isCardOpen or pressedAgain then
+		return
+	end
+	pressedAgain = true
+	againTimeoutToken += 1
+	local token = againTimeoutToken
+
+	refreshRunStateUI()
+	ActionRemote:FireServer("Again")
+
+	task.delay(ACTION_TIMEOUT_SECONDS, function()
+		if not isCardOpen or not pressedAgain or againTimeoutToken ~= token then
+			return
+		end
+		local currentAgainAt = tonumber(RunState:GetAttribute("AgainAt")) or 0
+		if currentAgainAt <= 0 then
+			pressedAgain = false
+			refreshRunStateUI()
+		end
+	end)
+end)
+
+lobbyButton.Activated:Connect(function()
+	if not isCardOpen or pressedLobby then
+		return
+	end
+	pressedLobby = true
+	lobbyTimeoutToken += 1
+	local token = lobbyTimeoutToken
+
+	refreshLobbyButtonUI()
+	ActionRemote:FireServer("ToLobby")
+
+	task.delay(ACTION_TIMEOUT_SECONDS, function()
+		if not isCardOpen or not pressedLobby or lobbyTimeoutToken ~= token then
+			return
+		end
+		pressedLobby = false
+		refreshLobbyButtonUI()
+	end)
+end)
+
+-- Subscriptions
+RunEndedRemote.OnClientEvent:Connect(function(info)
+	if type(info) == "table" then
+		lastInfo = info
+	else
+		lastInfo = nil
+	end
+	if isCardOpen then
+		applyInfo(lastInfo)
+	end
+end)
+
+localPlayer:GetAttributeChangedSignal("AtCard"):Connect(syncCardVisibility)
+
+RunState:GetAttributeChangedSignal("Phase"):Connect(function()
+	if isCardOpen then
+		refreshRunStateUI()
+	end
+end)
+
+RunState:GetAttributeChangedSignal("AgainAt"):Connect(function()
+	if isCardOpen then
+		refreshRunStateUI()
+	end
+end)
+
+RunState:GetAttributeChangedSignal("AgainCount"):Connect(function()
+	if isCardOpen then
+		refreshRunStateUI()
+	end
+end)
+
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateGamepadSelection)
+
+syncCardVisibility()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{B87D3E2D-504C-4DB5-B814-DF5331FD4CAE}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">EndCard</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f14f</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX40E623F2F5724FB98199200D385CD4E4">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The Play button in the lobby: walks to a free wagon. Made by Antigravity.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local lobbyFolder = workspace:WaitForChild("Lobby")
+local wagonsFolder = lobbyFolder:WaitForChild("Wagons")
+
+local EMBER_BG = Color3.fromRGB(240, 142, 52)
+local DARK_TEXT = Color3.fromRGB(16, 14, 18)
+local PANEL_BG = Color3.fromRGB(26, 22, 28)
+local LIGHT_TEXT = Color3.fromRGB(232, 220, 196)
+local GOLD_STROKE = Color3.fromRGB(245, 204, 92)
+
+local WAYPOINT_REACH_DISTANCE = 3.5
+local WAYPOINT_TIMEOUT = 2
+local MOVETO_REISSUE_INTERVAL = 0.25
+local STUCK_CHECK_INTERVAL = 1.2
+local STUCK_MIN_DISTANCE = 1
+local MAX_STUCK_RETRIES = 3
+local MAX_WALK_DURATION = 25
+local SELF_MOVE_THRESHOLD = 0.2
+
+local FIRE_CLEAR_RADIUS = 15
+local FIRE_DETOUR_RADIUS = 24
+
+local EMPTY_MESSAGE = "All wagons are taken. One will be free soon"
+local EMPTY_MESSAGE_DURATION = 3
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "LobbyPlay"
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 4
+screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+local playButton = Instance.new("TextButton")
+playButton.Name = "Play"
+playButton.AnchorPoint = Vector2.new(0.5, 1)
+playButton.Position = UDim2.new(0.5, 0, 1, -18)
+playButton.Size = UDim2.fromOffset(190, 58)
+playButton.BackgroundColor3 = EMBER_BG
+playButton.TextColor3 = DARK_TEXT
+playButton.Font = Enum.Font.Fondamento
+playButton.TextSize = 30
+playButton.BorderSizePixel = 0
+playButton.Text = "Play"
+playButton.Visible = false
+playButton.Parent = screenGui
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 10)
+buttonCorner.Parent = playButton
+
+local buttonStroke = Instance.new("UIStroke")
+buttonStroke.Color = GOLD_STROKE
+buttonStroke.Thickness = 1
+buttonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+buttonStroke.Parent = playButton
+
+local strokePulseTween = TweenService:Create(
+	buttonStroke,
+	TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{ Thickness = 3 }
+)
+strokePulseTween:Play()
+
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 1
+uiScale.Parent = playButton
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "Status"
+statusLabel.AnchorPoint = Vector2.new(0.5, 0)
+statusLabel.Position = UDim2.new(0.5, 0, 1, 2)
+statusLabel.Size = UDim2.fromOffset(400, 16)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Font = Enum.Font.Fondamento
+statusLabel.TextSize = 14
+statusLabel.TextColor3 = LIGHT_TEXT
+statusLabel.TextStrokeColor3 = DARK_TEXT
+statusLabel.TextStrokeTransparency = 0.35
+statusLabel.Text = ""
+statusLabel.Visible = false
+statusLabel.Parent = playButton
+
+local isWalking = false
+local walkToken = 0
+local statusToken = 0
+
+local currentCharacter: Model? = nil
+local currentHumanoid: Humanoid? = nil
+local currentRootPart: BasePart? = nil
+local characterConnections: { RBXScriptConnection } = {}
+local cameraViewportConnection: RBXScriptConnection? = nil
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	local dx = a.X - b.X
+	local dz = a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function getPlayerWagon(): number
+	local wagon = localPlayer:GetAttribute("Wagon")
+	if typeof(wagon) == "number" then
+		return wagon
+	end
+	return 0
+end
+
+local function isCharacterAlive(): boolean
+	local character = currentCharacter
+	local humanoid = currentHumanoid
+	local rootPart = currentRootPart
+	if not character or character.Parent == nil or character ~= localPlayer.Character then
+		return false
+	end
+	if not humanoid or humanoid.Parent == nil or humanoid.Health <= 0 then
+		return false
+	end
+	if humanoid:GetState() == Enum.HumanoidStateType.Dead then
+		return false
+	end
+	if not rootPart or rootPart.Parent == nil then
+		return false
+	end
+	return true
+end
+
+local function getIdleButtonText(): string
+	local preferred = UserInputService.PreferredInput
+	if preferred == Enum.PreferredInput.Gamepad then
+		return "Play  Y"
+	elseif preferred == Enum.PreferredInput.Touch then
+		return "Play"
+	end
+	return "Play  (P)"
+end
+
+local function updateButtonAppearance()
+	if isWalking then
+		playButton.Text = "Stop"
+		playButton.BackgroundColor3 = PANEL_BG
+		playButton.TextColor3 = LIGHT_TEXT
+	else
+		playButton.Text = getIdleButtonText()
+		playButton.BackgroundColor3 = EMBER_BG
+		playButton.TextColor3 = DARK_TEXT
+	end
+end
+
+local function hideStatusMessage()
+	statusToken += 1
+	statusLabel.Visible = false
+end
+
+local function showStatusMessage(message: string)
+	statusToken += 1
+	local myToken = statusToken
+	statusLabel.Text = message
+	statusLabel.Visible = true
+	task.delay(EMPTY_MESSAGE_DURATION, function()
+		if statusToken == myToken then
+			statusLabel.Visible = false
+		end
+	end)
+end
+
+local function stopWalk()
+	walkToken += 1
+	if not isWalking then
+		return
+	end
+	isWalking = false
+
+	local humanoid = currentHumanoid
+	local rootPart = currentRootPart
+	if humanoid and humanoid.Parent ~= nil and humanoid.Health > 0 and rootPart and rootPart.Parent ~= nil then
+		if humanoid.Sit and getPlayerWagon() == 0 then
+			humanoid.Jump = true
+		end
+		humanoid:MoveTo(rootPart.Position)
+	end
+
+	updateButtonAppearance()
+end
+
+local function updateVisibility()
+	local shouldShow = (getPlayerWagon() == 0) and isCharacterAlive()
+	playButton.Visible = shouldShow
+	if not shouldShow then
+		if isWalking then
+			stopWalk()
+		end
+		hideStatusMessage()
+	end
+end
+
+local function updateScale()
+	local camera = workspace.CurrentCamera
+	local height = if camera then camera.ViewportSize.Y else screenGui.AbsoluteSize.Y
+	if height <= 0 then
+		height = screenGui.AbsoluteSize.Y
+	end
+	if height > 0 and height < 500 then
+		uiScale.Scale = 0.85
+	else
+		uiScale.Scale = 1
+	end
+end
+
+local function bindCamera()
+	if cameraViewportConnection then
+		cameraViewportConnection:Disconnect()
+		cameraViewportConnection = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		cameraViewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+	updateScale()
+end
+
+local function isPlayerMovingSelf(): boolean
+	local ok, moving = pcall(function()
+		local playerScripts = localPlayer:FindFirstChild("PlayerScripts")
+		if not playerScripts then
+			return false
+		end
+		local playerModule = playerScripts:FindFirstChild("PlayerModule")
+		if not playerModule then
+			return false
+		end
+		local controls = require(playerModule):GetControls()
+		return controls:GetMoveVector().Magnitude > SELF_MOVE_THRESHOLD
+	end)
+	return ok and moving == true
+end
+
+local function findNearestEmptyWagon(fromPos: Vector3): (Model?, BasePart?)
+	local nearestWagon: Model? = nil
+	local nearestBoard: BasePart? = nil
+	local nearestDist = math.huge
+
+	for _, child in ipairs(wagonsFolder:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("State") == "Empty" then
+			local board = child:FindFirstChild("Board")
+			if board and board:IsA("BasePart") then
+				local dist = flatDistance(fromPos, board.Position)
+				if dist < nearestDist then
+					nearestDist = dist
+					nearestWagon = child
+					nearestBoard = board
+				end
+			end
+		end
+	end
+
+	return nearestWagon, nearestBoard
+end
+
+local function segmentPassesNearOrigin(a: Vector3, b: Vector3, radius: number): boolean
+	local ab = b - a
+	local abLenSq = ab:Dot(ab)
+	if abLenSq < 1e-6 then
+		return a.Magnitude < radius
+	end
+	local t = math.clamp(-a:Dot(ab) / abLenSq, 0, 1)
+	local closest = a + ab * t
+	return closest.Magnitude < radius
+end
+
+local function computeFireDetourPoint(startPos: Vector3, goalPos: Vector3): Vector3?
+	local a = Vector3.new(startPos.X, 0, startPos.Z)
+	local b = Vector3.new(goalPos.X, 0, goalPos.Z)
+	if not segmentPassesNearOrigin(a, b, FIRE_CLEAR_RADIUS) then
+		return nil
+	end
+
+	local dirSum = Vector3.zero
+	if a.Magnitude > 1e-3 then
+		dirSum += a.Unit
+	end
+	if b.Magnitude > 1e-3 then
+		dirSum += b.Unit
+	end
+
+	local detourDir: Vector3
+	if dirSum.Magnitude > 1e-3 then
+		detourDir = dirSum.Unit
+	else
+		local ab = b - a
+		if ab.Magnitude > 1e-3 then
+			local perp = Vector3.new(-ab.Z, 0, ab.X).Unit
+			if b.Magnitude > 1e-3 and perp:Dot(b) < 0 then
+				perp = -perp
+			end
+			detourDir = perp
+		else
+			detourDir = Vector3.new(1, 0, 0)
+		end
+	end
+
+	local p = detourDir * FIRE_DETOUR_RADIUS
+	return Vector3.new(p.X, startPos.Y, p.Z)
+end
+
+local function computeWaypoints(startPos: Vector3, targetPos: Vector3): { Vector3 }
+	local path = PathfindingService:CreatePath({
+		AgentRadius = 3,
+		AgentCanJump = false,
+	})
+
+	local ok = pcall(function()
+		path:ComputeAsync(startPos, targetPos)
+	end)
+
+	if ok and path.Status == Enum.PathStatus.Success then
+		local rawWaypoints = path:GetWaypoints()
+		if #rawWaypoints > 0 then
+			local points = table.create(#rawWaypoints)
+			for _, wp in ipairs(rawWaypoints) do
+				table.insert(points, wp.Position)
+			end
+			return points
+		end
+	end
+
+	local detour = computeFireDetourPoint(startPos, targetPos)
+	if detour then
+		return { detour, targetPos }
+	end
+	return { targetPos }
+end
+
+local function startWalk()
+	if isWalking or not isCharacterAlive() or getPlayerWagon() > 0 then
+		return
+	end
+
+	local rootPart = currentRootPart
+	if not rootPart then
+		return
+	end
+
+	local targetWagon, targetBoard = findNearestEmptyWagon(rootPart.Position)
+	if not targetWagon or not targetBoard then
+		showStatusMessage(EMPTY_MESSAGE)
+		return
+	end
+
+	hideStatusMessage()
+
+	walkToken += 1
+	local myToken = walkToken
+	isWalking = true
+	updateButtonAppearance()
+
+	task.spawn(function()
+		local walkStart = os.clock()
+		local stuckCheckTime = walkStart
+		local stuckCheckPos = rootPart.Position
+		local stuckCount = 0
+
+		local function shouldAbort(): boolean
+			if not isWalking or walkToken ~= myToken then
+				return true
+			end
+			if os.clock() - walkStart >= MAX_WALK_DURATION then
+				stopWalk()
+				return true
+			end
+			if getPlayerWagon() > 0 or not isCharacterAlive() then
+				stopWalk()
+				return true
+			end
+			if isPlayerMovingSelf() then
+				stopWalk()
+				return true
+			end
+			return false
+		end
+
+		local function ensureValidTarget(): boolean
+			if targetWagon
+				and targetWagon.Parent ~= nil
+				and targetWagon:GetAttribute("State") == "Empty"
+				and targetBoard
+				and targetBoard.Parent ~= nil
+			then
+				return true
+			end
+
+			local charRoot = currentRootPart
+			if not charRoot then
+				stopWalk()
+				return false
+			end
+
+			local nextWagon, nextBoard = findNearestEmptyWagon(charRoot.Position)
+			if not nextWagon or not nextBoard then
+				stopWalk()
+				showStatusMessage(EMPTY_MESSAGE)
+				return false
+			end
+
+			targetWagon = nextWagon
+			targetBoard = nextBoard
+			return false
+		end
+
+		while isWalking and walkToken == myToken do
+			if shouldAbort() then
+				return
+			end
+			if not ensureValidTarget() then
+				if not isWalking or walkToken ~= myToken then
+					return
+				end
+				continue
+			end
+
+			local humanoid = currentHumanoid :: Humanoid
+			local charRoot = currentRootPart :: BasePart
+			local board = targetBoard :: BasePart
+			local targetPos = Vector3.new(board.Position.X, charRoot.Position.Y, board.Position.Z)
+
+			local waypoints: { Vector3 }
+			if flatDistance(charRoot.Position, targetPos) <= WAYPOINT_REACH_DISTANCE then
+				waypoints = { targetPos }
+			else
+				waypoints = computeWaypoints(charRoot.Position, targetPos)
+			end
+
+			if shouldAbort() then
+				return
+			end
+			if not ensureValidTarget() then
+				if not isWalking or walkToken ~= myToken then
+					return
+				end
+				continue
+			end
+
+			local rerouteNeeded = false
+			for _, wpPos in ipairs(waypoints) do
+				if flatDistance(charRoot.Position, wpPos) <= WAYPOINT_REACH_DISTANCE and #waypoints > 1 then
+					continue
+				end
+
+				local wpStart = os.clock()
+				local lastMoveTo = wpStart
+				humanoid:MoveTo(wpPos)
+
+				while isWalking and walkToken == myToken do
+					RunService.Heartbeat:Wait()
+
+					if shouldAbort() then
+						return
+					end
+					if not ensureValidTarget() then
+						rerouteNeeded = true
+						break
+					end
+
+					local now = os.clock()
+
+					if now - stuckCheckTime >= STUCK_CHECK_INTERVAL then
+						if flatDistance(charRoot.Position, stuckCheckPos) < STUCK_MIN_DISTANCE then
+							stuckCount += 1
+							if stuckCount > MAX_STUCK_RETRIES then
+								stopWalk()
+								return
+							end
+							humanoid.Jump = true
+							stuckCheckPos = charRoot.Position
+							stuckCheckTime = now
+							rerouteNeeded = true
+							break
+						else
+							stuckCheckPos = charRoot.Position
+							stuckCheckTime = now
+						end
+					end
+
+					if flatDistance(charRoot.Position, wpPos) <= WAYPOINT_REACH_DISTANCE then
+						if wpPos ~= targetPos or #waypoints > 1 then
+							break
+						end
+					end
+
+					if now - wpStart >= WAYPOINT_TIMEOUT then
+						break
+					end
+
+					if now - lastMoveTo >= MOVETO_REISSUE_INTERVAL then
+						humanoid:MoveTo(wpPos)
+						lastMoveTo = now
+					end
+				end
+
+				if rerouteNeeded or not isWalking or walkToken ~= myToken then
+					break
+				end
+			end
+		end
+	end)
+end
+
+local function onButtonPressed()
+	if not playButton.Visible then
+		return
+	end
+	if isWalking then
+		stopWalk()
+	else
+		startWalk()
+	end
+end
+
+local function disconnectCharacterConnections()
+	for _, conn in ipairs(characterConnections) do
+		conn:Disconnect()
+	end
+	table.clear(characterConnections)
+end
+
+local function bindCharacter(character: Model?)
+	stopWalk()
+	disconnectCharacterConnections()
+
+	currentCharacter = character
+	currentHumanoid = nil
+	currentRootPart = nil
+	updateVisibility()
+
+	if not character then
+		return
+	end
+
+	table.insert(characterConnections, character.AncestryChanged:Connect(function()
+		if character.Parent == nil then
+			if isWalking then
+				stopWalk()
+			end
+			updateVisibility()
+		end
+	end))
+
+	task.spawn(function()
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if currentCharacter ~= character then
+			return
+		end
+		local rootPart = character:WaitForChild("HumanoidRootPart", 10)
+		if currentCharacter ~= character then
+			return
+		end
+		if not humanoid or not humanoid:IsA("Humanoid") or not rootPart or not rootPart:IsA("BasePart") then
+			return
+		end
+
+		currentHumanoid = humanoid
+		currentRootPart = rootPart
+
+		table.insert(characterConnections, humanoid.Died:Connect(function()
+			if isWalking then
+				stopWalk()
+			end
+			updateVisibility()
+		end))
+
+		table.insert(characterConnections, humanoid.StateChanged:Connect(function(_, newState)
+			if newState == Enum.HumanoidStateType.Dead then
+				if isWalking then
+					stopWalk()
+				end
+				updateVisibility()
+			end
+		end))
+
+		updateVisibility()
+	end)
+end
+
+playButton.Activated:Connect(onButtonPressed)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+	if gameProcessedEvent or UserInputService:GetFocusedTextBox() ~= nil then
+		return
+	end
+	if not playButton.Visible then
+		return
+	end
+
+	if input.KeyCode == Enum.KeyCode.P then
+		onButtonPressed()
+	elseif input.KeyCode == Enum.KeyCode.ButtonY and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		onButtonPressed()
+	end
+end)
+
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateButtonAppearance)
+
+localPlayer:GetAttributeChangedSignal("Wagon"):Connect(function()
+	if getPlayerWagon() > 0 and isWalking then
+		stopWalk()
+	end
+	updateVisibility()
+end)
+
+localPlayer.CharacterAdded:Connect(bindCharacter)
+localPlayer.CharacterRemoving:Connect(function(character)
+	if currentCharacter == character then
+		bindCharacter(nil)
+	end
+end)
+
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
+
+bindCamera()
+updateButtonAppearance()
+bindCharacter(localPlayer.Character)
+updateVisibility()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{B4E365DA-8A35-4776-80E6-A57615D7AF65}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">LobbyPlay</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f151</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXBBE709003ECF4490BC326D5E3F83CA56">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- On touch: the button for "Pick up", "Open", "Feed" and all the rest sits at the right, under the
+-- thumb, instead of on the thing itself in the middle of the screen. A small gold dot marks the thing.
+-- With a keyboard or a gamepad Roblox's own buttons stay.
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+
+local GOLD = Color3.fromRGB(245, 204, 92)
+local EMBER = Color3.fromRGB(240, 142, 52)
+local PANEL = Color3.fromRGB(16, 14, 18)
+local TEXT = Color3.fromRGB(232, 220, 196)
+local DIM = Color3.fromRGB(178, 166, 146)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "UseButton"
+gui.ResetOnSpawn = false
+gui.ClipToDeviceSafeArea = false
+gui.DisplayOrder = 1 -- like the other round buttons: above the touch stick, below every window
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local root = Instance.new("Frame")
+root.Name = "Root"
+root.AnchorPoint = Vector2.new(0.5, 0.5)
+root.Position = UDim2.fromScale(0.5, 0.5)
+root.BackgroundTransparency = 1
+root.Parent = gui
+local uiScale, scaleChanged = Screen.fit(gui, root)
+
+-- Right above the row with Run. A second action of the same thing goes on top
+local column = Instance.new("Frame")
+column.Name = "Column"
+column.AnchorPoint = Vector2.new(1, 1)
+column.Size = UDim2.fromOffset(150, 110)
+column.BackgroundTransparency = 1
+column.Parent = root
+local list = Instance.new("UIListLayout")
+list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Padding = UDim.new(0, 6)
+list.Parent = column
+
+local function place()
+	local tablet = math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y) > 500
+	column.Position = UDim2.new(1, -14, 1, -((tablet and 222 or 104) / uiScale.Scale + 58))
+end
+scaleChanged:Connect(place)
+place()
+
+local function label(parent, order, size, color, font)
+	local made = Instance.new("TextLabel")
+	made.LayoutOrder = order
+	made.AutomaticSize = Enum.AutomaticSize.Y
+	made.Size = UDim2.new(1, 0, 0, 0)
+	made.BackgroundTransparency = 1
+	made.Font = font
+	made.TextSize = size
+	made.TextColor3 = color
+	made.TextWrapped = true
+	made.ZIndex = 2
+	made.Parent = parent
+	return made
+end
+
+local shown = {} -- prompt -> its cleanup
+
+local function show(prompt)
+	if prompt.Style ~= Enum.ProximityPromptStyle.Custom or shown[prompt] then
+		return
+	end
+	local connections = {}
+
+	local button = Instance.new("TextButton")
+	button.Name = "Use"
+	button.LayoutOrder = prompt.KeyboardKeyCode == Enum.KeyCode.E and 2 or 1
+	button.Size = UDim2.new(1, 0, 0, 48)
+	button.AutomaticSize = Enum.AutomaticSize.Y
+	button.BackgroundColor3 = PANEL
+	button.BackgroundTransparency = 0.2
+	button.AutoButtonColor = false
+	button.Text = ""
+	button.ClipsDescendants = true
+	button.Parent = column
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = EMBER
+	stroke.Thickness = 2
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = button
+
+	-- Fills up while a finger holds it
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = EMBER
+	fill.BackgroundTransparency = 0.35
+	fill.BorderSizePixel = 0
+	fill.Parent = button
+	corner:Clone().Parent = fill
+
+	local words = Instance.new("Frame")
+	words.Size = UDim2.new(1, 0, 0, 48)
+	words.AutomaticSize = Enum.AutomaticSize.Y
+	words.BackgroundTransparency = 1
+	words.ZIndex = 2
+	words.Parent = button
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+	padding.Parent = words
+	local rows = Instance.new("UIListLayout")
+	rows.VerticalAlignment = Enum.VerticalAlignment.Center
+	rows.SortOrder = Enum.SortOrder.LayoutOrder
+	rows.Parent = words
+	local action = label(words, 1, 15, TEXT, Enum.Font.GothamBold)
+	local object = label(words, 2, 12, DIM, Enum.Font.GothamMedium)
+	local function write()
+		action.Text = prompt.ActionText
+		object.Text = prompt.ObjectText
+		object.Visible = prompt.ObjectText ~= ""
+	end
+	write()
+	table.insert(connections, prompt:GetPropertyChangedSignal("ActionText"):Connect(write))
+	table.insert(connections, prompt:GetPropertyChangedSignal("ObjectText"):Connect(write))
+
+	-- What it is about
+	local dot
+	local thing = prompt.Parent
+	if thing and (thing:IsA("BasePart") or thing:IsA("Attachment") or thing:IsA("Model")) then
+		dot = Instance.new("BillboardGui")
+		dot.Name = "UseDot"
+		dot.Adornee = thing
+		dot.Size = UDim2.fromOffset(14, 14)
+		dot.AlwaysOnTop = true
+		dot.ResetOnSpawn = false
+		local point = Instance.new("Frame")
+		point.AnchorPoint = Vector2.new(0.5, 0.5)
+		point.Position = UDim2.fromScale(0.5, 0.5)
+		point.Size = UDim2.fromOffset(9, 9)
+		point.BackgroundColor3 = GOLD
+		point.Parent = dot
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = point
+		local edge = Instance.new("UIStroke")
+		edge.Color = PANEL
+		edge.Thickness = 2
+		edge.Parent = point
+		dot.Parent = gui
+	end
+
+	local finger -- the touch that holds the button
+	local filling
+	local function release()
+		if finger then
+			finger = nil
+			prompt:InputHoldEnd()
+		end
+		button.BackgroundColor3 = PANEL
+		if filling then
+			filling:Cancel()
+			filling = nil
+		end
+		fill.Size = UDim2.fromScale(0, 1)
+	end
+	table.insert(connections, button.InputBegan:Connect(function(input)
+		local press = input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+		if finger or not press or input.UserInputState ~= Enum.UserInputState.Begin then
+			return
+		end
+		finger = input
+		button.BackgroundColor3 = Color3.fromRGB(70, 48, 30)
+		if prompt.HoldDuration > 0 then
+			filling = TweenService:Create(fill, TweenInfo.new(prompt.HoldDuration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) })
+			filling:Play()
+		end
+		prompt:InputHoldBegin()
+	end))
+	-- Anywhere on the screen: a finger that slides off the button lets go as well
+	table.insert(connections, UserInputService.InputEnded:Connect(function(input)
+		if input == finger or finger and input.UserInputType == Enum.UserInputType.MouseButton1 then
+			release()
+		end
+	end))
+
+	shown[prompt] = function()
+		shown[prompt] = nil
+		release()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		button:Destroy()
+		if dot then
+			dot:Destroy()
+		end
+	end
+end
+
+ProximityPromptService.PromptShown:Connect(show)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	if shown[prompt] then
+		shown[prompt]()
+	end
+end)
+
+local function dress(thing)
+	if thing:IsA("ProximityPrompt") then
+		thing.Style = Screen.touch() and Enum.ProximityPromptStyle.Custom or Enum.ProximityPromptStyle.Default
+	end
+end
+local function dressAll()
+	for _, hide in table.clone(shown) do
+		hide()
+	end
+	for _, thing in workspace:GetDescendants() do
+		dress(thing)
+	end
+end
+workspace.DescendantAdded:Connect(dress)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(dressAll)
+dressAll()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{742A7D67-7F1A-46F9-A6A1-450739528DB6}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">UseButton</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00061f4f</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -157631,21 +159902,6 @@ syncMode(nil)
 			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003b8</UniqueId>
 		</Properties>
 	</Item>
-	<Item class="ServiceVisibilityService" referent="RBX666BF30E81294197BC73C6DEB10C7D20">
-		<Properties>
-			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
-			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
-			<BinaryString name="AttributesSerialize"></BinaryString>
-			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-			<bool name="DefinesCapabilities">false</bool>
-			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-			<string name="Name">ServiceVisibilityService</string>
-			<BinaryString name="SerializedOverrides"></BinaryString>
-			<int64 name="SourceAssetId">-1</int64>
-			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003bf</UniqueId>
-		</Properties>
-	</Item>
 	<Item class="LuaWebService" referent="RBXB09E967E6D7D4C60A8D2C35AD947E27D">
 		<Properties>
 			<BinaryString name="AttributesSerialize"></BinaryString>
@@ -157698,7 +159954,8 @@ Config.Harder = { Every = 50, Health = 0.3, Damage = 0.12, Reward = { Sigil = 2,
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
-Config.RestartDelay = 15
+Config.DuskSeconds = 40 -- the sky darkens and a horn sounds this long before night
+Config.AgainSeconds = 10 -- after the first "Play again", so that friends can press it too
 
 -- The lobby. Seconds until a wagon leaves in each case
 Config.Lobby = {
@@ -157720,7 +159977,7 @@ Config.Beacon = {
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
 		{ Fed = 0, SafeRadius = 32, WorldRadius = 200 },
-		{ Fed = 80, SafeRadius = 50, WorldRadius = 300 },
+		{ Fed = 72, SafeRadius = 50, WorldRadius = 300 },
 		{ Fed = 300, SafeRadius = 72, WorldRadius = 400 },
 		{ Fed = 750, SafeRadius = 90, WorldRadius = 500 },
 		{ Fed = 1500, SafeRadius = 108, WorldRadius = 590 },
@@ -157730,11 +159987,14 @@ Config.Beacon = {
 }
 
 Config.Fuel = { Log = 12, Coal = 30 }
+Config.FuelOrder = { "Log", "Coal" } -- one per press goes into the fire, the plain one first
+Config.FeedSeconds = 0.16 -- between two of them while the button is held
 
 Config.Player = {
 	MaxHealth = 100,
 	MaxHunger = 100,
 	StartHunger = 70,
+	HungerSigns = { 45, 20 }, -- a warning at each
 	HungerDrain = 0.34,
 	StarveDamage = 2,
 	RegenPerSecond = 0.7, -- only while hunger is above RegenHunger
@@ -158126,7 +160386,7 @@ Config.PerRock = { Iron = 3, Coal = 2, Copper = 2, Gold = 2 }
 
 Config.Vows = {
 	{
-		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 40% more" },
+		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the fire 40% more" },
 		{ Id = "HeavyCleave", Name = "Heavy Cleave", Info = "Every tree drops 1 more log" },
 	},
 	{
@@ -158134,7 +160394,8 @@ Config.Vows = {
 		{ Id = "LongLight", Name = "Long Light", Info = "Lanterns last four times as long" },
 	},
 }
-Config.VowSeconds = 20
+Config.VowSeconds = 45
+Config.VowCalm = 8 -- seconds after the fire has grown, so that not everything comes at once
 
 -- Old houses, somewhere else in every run. { inner radius, outer radius, amount, how good the loot is }
 Config.Houses = {
@@ -158148,6 +160409,7 @@ Config.HouseRefill = 12 -- searched houses fill again after this many nights
 Config.Squatters = 0.4 -- how often something lives in a house further out
 Config.Bushes = 70
 Config.BerriesPerBush = 2
+Config.HomeBushes = { Amount = 2, From = 37, To = 44 } -- just outside the first ring of light
 Config.Traps = {
 	Wire = { Name = "Tripwire", Damage = 24 },
 	Jaws = { Name = "Hidden Jaws", Damage = 18, Hold = 2.4 },
@@ -158256,6 +160518,25 @@ Config.Oathstone = { Cost = { Coal = 3, Iron = 2 }, Danger = 42 }
 Config.Thieves = { From = 2, Chance = 0.45, Amount = 2, Most = 4, Take = 3, Stock = 12, GiveUp = 45 }
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
+
+-- The first goals of a newcomer (Guide.luau), and what the card at the end of a run says
+Config.Guide = { MapLogs = 3 }
+Config.Endings = {
+	Hunger = { "You starved", "Pick berries by day and roast meat over the fire. Eat before the food bar is empty" },
+	Fog = { "The deadly fog took you", "Turn back when the air gets thick. A bigger fire pushes the fog away" },
+	Cold = { "You froze", "Stay near a fire, or keep your lantern lit in the cold" },
+	Trap = { "A trap got you", "Look at the floor before you walk into an old house" },
+	Keg = { "A powder keg blew up beside you", "Light a keg and run. Nobody should stand close to it" },
+	Wolf = { "A wolf got you", "Hit, step back, hit again. Use a bandage before the next fight" },
+	AlphaWolf = { "The pack leader got you", "Fight it beside the fire or with a friend" },
+	Bear = { "A bear got you", "Leave bears alone until you have a sword and armour" },
+	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
+	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
+	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
+	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
+	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
+	Other = { "You fell in the dark", "Stay in the light at night and keep a bandage in your bag" },
+}
 
 return Config
 ]]></ProtectedString>
@@ -158379,6 +160660,10 @@ return {
 		Again = 4.6,
 		Everywhere = true,
 	},
+
+	-- The same shell, far away and soft: the sun goes down
+	duskHorn = { Clips = { clip(9113892075, 0.24, 0.413) }, Loud = 0.15, Speed = 0.52, Length = 5.5, Everywhere = true },
+	stomach = { Clips = { clip(9119641032, 0, 0.5) }, Loud = 0.3, Length = 3.4, Everywhere = true },
 
 	-- The catacombs
 	bossToll = { Clips = { BELL }, Loud = 0.42, Speed = 0.55, Length = 5, Reach = 190 },
@@ -181728,7 +184013,7 @@ function Building.find(id, position, turn)
 
 	local fromBeacon = flat(ground).Magnitude
 	if fromBeacon < BEACON_GAP then
-		return cframe, false, "Too close to the Beacon"
+		return cframe, false, "Too close to the fire"
 	elseif fromBeacon > (ReplicatedStorage.RunState:GetAttribute("WorldRadius") or 0) then
 		return cframe, false, "Too far out in the dark"
 	end
@@ -182938,6 +185223,8 @@ local Beacon = {}
 local lights = {} -- { Model, Position, Radius }
 local vowVotes = {}
 local pendingVows = {}
+local grewAt = -1000 -- os.clock() of the last new level
+local feeding = {} -- player -> true while they hold the button
 local model, flame, glow, fire
 
 -- Is this position inside protective light?
@@ -182971,6 +185258,12 @@ end
 
 local function offerNextVow()
 	if State.get("VowOffer") ~= 0 or #pendingVows == 0 then
+		return
+	end
+	-- Never in the first day, and never at night: there is enough to look at then
+	local left = State.get("PhaseEndsAt") - workspace:GetServerTimeNow()
+	local early = left > Config.DaySeconds - 6 -- the word "Dawn" is still on the screen
+	if State.get("Phase") ~= "Day" or State.get("Night") < 1 or early or left < Config.VowSeconds or os.clock() - grewAt < Config.VowCalm then
 		return
 	end
 	table.clear(vowVotes)
@@ -183018,7 +185311,7 @@ end
 -- More hands bring more wood, so a bigger team has to feed more
 local function teamNeed()
 	local settings = Config.Beacon
-	return math.min(1 + settings.TeamNeed * math.max(#Players:GetPlayers() - 1, 0), settings.TeamNeedMax)
+	return math.min(1 + settings.TeamNeed * math.max(#State.playing() - 1, 0), settings.TeamNeedMax)
 end
 
 local function updateLevel()
@@ -183030,7 +185323,8 @@ local function updateLevel()
 		State.set("BeaconLevel", level)
 		State.set("SafeRadius", levels[level].SafeRadius)
 		State.set("WorldRadius", levels[level].WorldRadius)
-		State.notify("The Beacon grows. Its light reaches further!", "good")
+		grewAt = os.clock()
+		State.notify("The fire grows. Its light reaches further!", "good")
 		State.fx("levelUp", flame.Position)
 		if Config.Vows[level - 1] then
 			table.insert(pendingVows, level - 1)
@@ -183068,19 +185362,31 @@ local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
-	local total = 0
-	for id, value in Config.Fuel do
-		total += Items.take(player, id, math.huge) * value
-	end
-	-- Meat roasts over the same fire
-	local raw = Beacon.roast(player, flame.Position)
-	if total == 0 then
-		if raw == 0 then
-			State.notify("Bring logs or coal to feed the Beacon", "info", player)
-		end
+	-- Meat roasts over the same fire. That is a press of its own, so that no wood goes with it
+	if Beacon.roast(player, flame.Position) > 0 then
 		return
 	end
-	Beacon.addFuel(total)
+	-- One log for a press, more while the button is held. It stops before the coal and at a new level
+	local id
+	for _, fuel in Config.FuelOrder do
+		id = id or Items.count(player, fuel) > 0 and fuel or nil
+	end
+	if not id then
+		State.notify("Bring logs or coal to feed the fire", "info", player)
+		return
+	end
+	local level = State.get("BeaconLevel")
+	feeding[player] = true
+	local pause = 0.4 -- a short press gives one, however slow the finger
+	repeat
+		Items.take(player, id, 1)
+		player:SetAttribute("FedLogs", (player:GetAttribute("FedLogs") or 0) + 1)
+		Beacon.addFuel(Config.Fuel[id])
+		task.wait(pause)
+		pause = Config.FeedSeconds
+	until not feeding[player] or Items.count(player, id) == 0 or State.get("BeaconLevel") > level
+		or not State.isAlive(player) or not State.isRunning() or State.flatDistance(State.rootOf(player).Position, flame.Position) > 18
+	feeding[player] = nil
 end
 
 local function cook(player)
@@ -183164,7 +185470,17 @@ function Beacon.setup()
 	flame = model.Flame
 	glow = flame.Glow
 	fire = flame.Fire
-	prompt(model.Bowl, "Feed / roast meat", "Beacon", 0.3, feed)
+	local fireplace = prompt(model.Bowl, "Feed (hold) / roast meat", "Fire", 0, function(player)
+		if not feeding[player] then
+			feed(player)
+		end
+	end)
+	fireplace.TriggerEnded:Connect(function(player)
+		feeding[player] = nil
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		feeding[player] = nil
+	end)
 	prompt(workspace.World.Cauldron.CookCore, "Cook stew", "Cook Pot", 0.8, cook)
 end
 
@@ -183194,7 +185510,7 @@ function Beacon.step()
 				votes += 1
 			end
 		end
-		if workspace:GetServerTimeNow() >= State.get("VowEndsAt") or votes >= #Players:GetPlayers() then
+		if workspace:GetServerTimeNow() >= State.get("VowEndsAt") or votes >= #State.playing() then
 			resolveVow()
 		end
 	else
@@ -183839,6 +186155,11 @@ local function hitWall(wall, damage)
 	end
 end
 
+-- What the card at the end of a run says
+local function causeOf(enemy)
+	return Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
+end
+
 -- An orc's blow hits everyone in front of it
 local function sweep(enemy)
 	local stats, root = enemy.Stats, enemy.Root
@@ -183846,7 +186167,7 @@ local function sweep(enemy)
 	for _, player in State.alivePlayers() do
 		local way = (State.rootOf(player).Position - root.Position) * Vector3.new(1, 0, 1)
 		if way.Magnitude <= stats.Range + 1.2 and (way.Magnitude < 2 or way.Unit:Dot(root.CFrame.LookVector) > 0.25) then
-			PlayerSystem.damage(player, enemy.Damage, State.rootOf(player).Position, root.Position, stats.Push)
+			PlayerSystem.damage(player, enemy.Damage, State.rootOf(player).Position, root.Position, stats.Push, causeOf(enemy))
 		end
 	end
 end
@@ -183873,7 +186194,7 @@ local function strike(enemy, target)
 			if target:IsA("Model") then
 				hitWall(target, stats.Wall or enemy.Damage)
 			elseif not stats.Sweep then
-				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position)
+				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position, nil, causeOf(enemy))
 				if stats.Douse and target:GetAttribute("LanternOn") then
 					target:SetAttribute("LanternOn", false)
 					PlayerSystem.updateHeld(target)
@@ -184186,7 +186507,7 @@ end
 
 local function fillWolves()
 	local wanted = Config.WolfCount[State.get("BeaconLevel")] or 4
-	wanted += Config.WolvesPerFriend * math.max(#Players:GetPlayers() - 1, 0)
+	wanted += Config.WolvesPerFriend * math.max(#State.playing() - 1, 0)
 	for _ = 1, wanted - Enemies.count("Wolf") do
 		-- Keep them away from players when they appear
 		for _ = 1, 12 do
@@ -184312,7 +186633,7 @@ function Enemies.fillGuards()
 			campCleared[name] = night
 		elseif night == 0 or (night >= campCleared[name] + Config.GuardsReturn and not nearestPlayer(centre, 90, false)) then
 			campCleared[name] = nil
-			local amount = Config.GuardsPerCamp + math.max(#Players:GetPlayers() - 1, 0)
+			local amount = Config.GuardsPerCamp + math.max(#State.playing() - 1, 0)
 			for i = 1, amount do
 				local angle = i / amount * math.pi * 2 + 0.6
 				local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + 6 + math.sin(angle) * 9)
@@ -184324,7 +186645,7 @@ end
 
 -- The keepers of a lost child wait in front of the cave
 function Enemies.spawnKeepers(index, info, centre)
-	local amount = info.Keepers + Config.KeepersPerFriend * math.max(#Players:GetPlayers() - 1, 0)
+	local amount = info.Keepers + Config.KeepersPerFriend * math.max(#State.playing() - 1, 0)
 	for i = 1, amount do
 		local angle = i / amount * math.pi * 2
 		local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + math.sin(angle) * 9)
@@ -184679,6 +187000,8 @@ function Items.take(player, id, amount)
 	return taken
 end
 
+State.takeFromBag = Items.take
+
 function Items.clear(player)
 	for _, id in Config.ItemOrder do
 		player:SetAttribute("Inv_" .. id, 0)
@@ -185004,7 +187327,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position)
+					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
 				end
 			end)
 		end
@@ -185550,6 +187873,7 @@ end
 -- Under stones, armour and shield do not help
 function PlayerSystem.fall(player)
 	if State.isAlive(player) and State.isRunning() and not player:GetAttribute("God") then
+		player:SetAttribute("FellTo", "Catacombs")
 		down(player)
 	end
 end
@@ -185605,7 +187929,8 @@ function PlayerSystem.hold(player, seconds)
 end
 
 -- from: where the attacker stands. push: how hard it throws them back, 20 when left out
-function PlayerSystem.damage(player, amount, position, from, push)
+-- cause: a key of Config.Endings, for the card at the end
+function PlayerSystem.damage(player, amount, position, from, push, cause)
 	if not State.isAlive(player) or not State.isRunning() or os.clock() < (shielded[player] or 0) or player:GetAttribute("God") then
 		return
 	end
@@ -185648,6 +187973,7 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		State.fx("hurt", position)
 	end
 	if health <= 0 then
+		player:SetAttribute("FellTo", Config.Endings[cause] and cause or "Other")
 		down(player)
 	end
 end
@@ -185662,6 +187988,9 @@ function PlayerSystem.prepare(player)
 	local defaults = {
 		Health = P.MaxHealth,
 		Hunger = P.StartHunger,
+		Hungry = 0,
+		FellTo = "",
+		FedLogs = 0,
 		Cold = 0,
 		Stamina = 100,
 		Sprinting = false,
@@ -185782,9 +188111,9 @@ function PlayerSystem.spawn(player, at)
 end
 
 -- People who joined at night come in with the dawn. The fallen do not
-function PlayerSystem.spawnWaiting()
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute("Status") == "Dead" then
+function PlayerSystem.spawnWaiting(ready)
+	for player in ready do
+		if player:GetAttribute("Status") == "Dead" and not player:GetAttribute("AtCard") then
 			task.spawn(PlayerSystem.spawn, player)
 		end
 	end
@@ -185827,7 +188156,7 @@ end
 function actions.Lantern(player)
 	local on = player:GetAttribute("LanternOn")
 	if not on and player:GetAttribute("Lantern") < 5 then
-		State.notify("The lantern is spent. Recharge it at the Beacon", "info", player)
+		State.notify("The lantern is spent. Recharge it at the fire", "info", player)
 		return
 	end
 	player:SetAttribute("LanternOn", not on)
@@ -185972,7 +188301,7 @@ local function stepCold(player, root, dt)
 		end
 	end
 	if after >= 100 then
-		PlayerSystem.damage(player, settings.Damage * dt)
+		PlayerSystem.damage(player, settings.Damage * dt, nil, nil, nil, "Cold")
 	end
 end
 
@@ -185989,6 +188318,28 @@ local function stepStamina(player, root, dt)
 		State.updateSpeed(player)
 	end
 	return sprinting
+end
+
+-- Twice, long before it hurts. Eating makes both possible again
+local HUNGRY = {
+	{ "You are getting hungry. Pick berries while it is day", "You are getting hungry. Eat something", "info" },
+	{ "You are very hungry! Find food, or you lose health soon", "You are very hungry! Eat now", "danger" },
+}
+local function hungerSigns(player, hunger)
+	local signs = P.HungerSigns
+	local stage = hunger <= signs[2] and 2 or hunger <= signs[1] and 1 or 0
+	local before = player:GetAttribute("Hungry") or 0
+	if stage == before then
+		return
+	end
+	player:SetAttribute("Hungry", stage) -- the clients play the sound
+	if stage > before then
+		local fed = false
+		for _, id in Config.EatOrder do
+			fed = fed or Items.count(player, id) > 0
+		end
+		State.notify(HUNGRY[stage][fed and 2 or 1], HUNGRY[stage][3], player)
+	end
 end
 
 PlayerSystem.actions = actions
@@ -186012,8 +188363,9 @@ function PlayerSystem.step(dt)
 			local sprinting = stepStamina(player, root, dt)
 			local hunger = math.max(player:GetAttribute("Hunger") - P.HungerDrain * (sprinting and 1.6 or 1) * dt, 0)
 			player:SetAttribute("Hunger", hunger)
+			hungerSigns(player, hunger)
 			if hunger <= 0 then
-				PlayerSystem.damage(player, P.StarveDamage * dt)
+				PlayerSystem.damage(player, P.StarveDamage * dt, nil, nil, nil, "Hunger")
 			elseif hunger > P.RegenHunger and player:GetAttribute("Health") < P.MaxHealth then
 				PlayerSystem.heal(player, P.RegenPerSecond * dt)
 			end
@@ -186037,7 +188389,7 @@ function PlayerSystem.step(dt)
 				player:SetAttribute("ByCandle", candle)
 			end
 			if not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") then
-				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt)
+				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt, nil, nil, nil, "Fog")
 			end
 
 			local charge = player:GetAttribute("Lantern")
@@ -186315,10 +188667,34 @@ local function ripen()
 	end
 end
 
+-- No wall, tower or crate of the keep within reach
+local roomParams = OverlapParams.new()
+roomParams.FilterType = Enum.RaycastFilterType.Include
+local function clearOf(ground)
+	roomParams.FilterDescendantsInstances = { workspace.World }
+	return #workspace:GetPartBoundsInBox(CFrame.new(ground + Vector3.new(0, 4, 0)), Vector3.new(7, 6, 7), roomParams) == 0
+end
+
 function Resources.reset()
 	folder:ClearAllChildren()
 	table.clear(felled)
 	table.clear(bushes)
+
+	-- A few that can be seen from the fire, each on its own side
+	local home = Config.HomeBushes
+	local side = rng:NextNumber(0, math.pi * 2)
+	for i = 1, home.Amount do
+		for try = 1, 40 do
+			local angle = side + i * math.pi * 2 / home.Amount + rng:NextNumber(-0.9, 0.9)
+			local far = rng:NextNumber(home.From, home.To)
+			local x, z = math.cos(angle) * far, math.sin(angle) * far
+			local ground = Items.groundAt(x, z)
+			if math.abs(x) > 10 and math.abs(z) > 10 and clearOf(ground) then
+				spawnBush(ground)
+				break
+			end
+		end
+	end
 
 	for i = 1, Config.Bushes do
 		-- A third of them close to the keep, for the first hungry days
@@ -186387,6 +188763,7 @@ function Resources.hit(model, damage, player)
 	local ground = Items.groundAt(at.X, at.Z)
 	table.insert(felled, { Kind = kind, Ground = ground })
 	if kind == "Tree" then
+		model:SetAttribute("Felled", true)
 		State.fx("fell", at)
 		task.spawn(function()
 			local pivot = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
@@ -186861,6 +189238,8 @@ function State.resetRun()
 		SmeltFor = 1,
 		SmeltWaiting = 0,
 		Strikes = 0,
+		AgainAt = 0, -- when the next run starts, 0 while nobody has pressed "Play again"
+		AgainCount = 0,
 		Toasted = false, -- the feast table has been used today
 	}
 	for index in Config.Children do
@@ -186909,18 +189288,36 @@ function State.isRunning()
 	return phase == "Day" or phase == "Night"
 end
 
--- Paid from the shared stockpile, or not at all
-function State.pay(player, cost)
+-- Paid from the own bag first and then from the shared stockpile, or not at all. Never from a
+-- friend's bag. stockOnly: what the smithy melts lies in the stockpile
+function State.pay(player, cost, stockOnly)
 	for item, amount in cost do
-		if State.get("Stock_" .. item) < amount then
-			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
+		local own = stockOnly and 0 or player:GetAttribute("Inv_" .. item) or 0
+		if State.get("Stock_" .. item) + own < amount then
+			State.notify((stockOnly and "The stockpile is short on " or "You need more: ") .. Config.Items[item].Name, "danger", player)
 			return false
 		end
 	end
 	for item, amount in cost do
-		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+		if not stockOnly then
+			amount -= State.takeFromBag(player, item, amount)
+		end
+		if amount > 0 then
+			State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+		end
 	end
 	return true
+end
+
+-- Everyone who plays this run. Whoever still looks at the card of the last one does not count
+function State.playing()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if not player:GetAttribute("AtCard") then
+			table.insert(list, player)
+		end
+	end
+	return list
 end
 
 function State.notify(text, kind, player)
@@ -188192,7 +190589,12 @@ local function reveal(kid)
 	kid.Lock.Enabled = true
 	setPosition(index, kid.Base.Position)
 	set(index, "Lost")
-	State.notify("The light grows. You hear " .. info.Name .. " crying in the dark. Follow the marker!", "info")
+	-- After the message about the fire, not together with it
+	task.delay(5, function()
+		if State.isRunning() and State.get("Child" .. index) == "Lost" then
+			State.notify("A lost child is crying in the dark: " .. info.Name .. ". Follow the face at the edge of the screen", "info")
+		end
+	end)
 end
 
 local function stepCarried(kid)
@@ -188573,7 +190975,7 @@ function step.PowderKeg(piece, now)
 	for _, player in State.alivePlayers() do
 		local at = State.rootOf(player).Position
 		if State.flatDistance(at, piece.At) < keg.HarmRadius then
-			PlayerSystem.damage(player, keg.Harm, at, piece.At, 50)
+			PlayerSystem.damage(player, keg.Harm, at, piece.At, 50, "Keg")
 		end
 	end
 	for _, other in pieces do
@@ -189341,7 +191743,7 @@ local function dust(at)
 	for _ = 1, info.Seconds do
 		for _, player in State.alivePlayers() do
 			if (State.rootOf(player).Position - at).Magnitude < info.Reach then
-				PlayerSystem.damage(player, info.Damage)
+				PlayerSystem.damage(player, info.Damage, nil, nil, nil, "Trap")
 			end
 		end
 		task.wait(1)
@@ -189483,7 +191885,7 @@ function traps.Wire(house, parent)
 			State.fx("bowshot", from, Vector3.zAxis)
 			State.fx("bolt", from, root.Position)
 			task.wait(0.12)
-			PlayerSystem.damage(player, info.Damage, root.Position, from)
+			PlayerSystem.damage(player, info.Damage, root.Position, from, nil, "Trap")
 			State.notify("A tripwire! Look down before you go in", "danger", player)
 		end
 	end)
@@ -189511,7 +191913,7 @@ function traps.Jaws(house, parent)
 			local root = State.rootOf(player)
 			State.fx("hitMetal", at.Position)
 			PlayerSystem.hold(player, info.Hold)
-			PlayerSystem.damage(player, info.Damage, root.Position, at.Position)
+			PlayerSystem.damage(player, info.Damage, root.Position, at.Position, nil, "Trap")
 			State.notify("Iron jaws under the straw!", "danger", player)
 			task.wait(info.Hold)
 			model:Destroy()
@@ -189542,7 +191944,7 @@ function traps.Floor(house, parent)
 			State.fx("wallBreak", at.Position)
 			Wilds.noise(at.Position, Config.Noise.Trap)
 			PlayerSystem.hold(player, info.Hold)
-			PlayerSystem.damage(player, info.Damage, root.Position, root.Position + root.CFrame.LookVector)
+			PlayerSystem.damage(player, info.Damage, root.Position, root.Position + root.CFrame.LookVector, nil, "Trap")
 			State.notify("The floor was rotten!", "danger", player)
 			for _, board in boards do
 				TweenService:Create(board, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -189592,7 +191994,7 @@ function traps.Bell(house, parent)
 		for _, other in State.alivePlayers() do
 			local root = State.rootOf(other)
 			if State.flatDistance(root.Position, at.Position) < 3.6 and math.abs(root.Position.Y - at.Position.Y) < 7 then
-				PlayerSystem.damage(other, info.Damage, root.Position, at.Position)
+				PlayerSystem.damage(other, info.Damage, root.Position, at.Position, nil, "Trap")
 			end
 		end
 	end)
@@ -190752,6 +193154,8 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Boards = require(script.Parent.Boards)
 local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
+local Measure = require(script.Parent.Measure)
+local Records = require(script.Parent.Records)
 
 local L = Config.Lobby
 local Lobby = {}
@@ -190921,6 +193325,7 @@ local function climbOn(player, room)
 	player:SetAttribute("Wagon", room.Number)
 	player:SetAttribute("SatDownAt", os.clock())
 	sound("creak", seat.Position)
+	Measure.step(player, Measure.Steps.Wagon)
 	if room.State == "Empty" then
 		room.State = "Choosing"
 		room.Host = player
@@ -191081,6 +193486,11 @@ function Lobby.run()
 
 	local function arrive(player)
 		player:SetAttribute("Wagon", 0)
+		task.spawn(function()
+			if Records.of(player.UserId, "Nights") == 0 and player.Parent then
+				Measure.begin(player, Measure.Steps.Lobby)
+			end
+		end)
 		player.CharacterAdded:Connect(function(character)
 			if rides[player] then
 				climbOff(player, true)
@@ -191299,6 +193709,19 @@ local function buildFire(parent)
 			seat.Transparency = 1
 			seat.Anchored = true
 			seat.CanCollide = false
+			seat.CanTouch = false -- it used to catch everyone who walked by
+			local rest = Instance.new("ProximityPrompt")
+			rest.ActionText = "Sit"
+			rest.ObjectText = "Log"
+			rest.MaxActivationDistance = 6
+			rest.RequiresLineOfSight = false
+			rest.Triggered:Connect(function(player)
+				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if humanoid and not humanoid.Sit and not seat.Occupant then
+					seat:Sit(humanoid)
+				end
+			end)
+			rest.Parent = seat
 			seat.Parent = parent
 		end
 	end
@@ -191510,7 +193933,7 @@ local function buildBoard(parent)
 	gui.LightInfluence = 0.6
 	gui.Parent = paper
 	boardText(gui, "The road to Grimwatch", 46, 0.04, 0.2, Enum.Font.Fondamento)
-	boardText(gui, "1.  Walk into the ring behind a wagon", 25, 0.28, 0.14)
+	boardText(gui, "1.  Press Play, or walk into the ring behind a wagon", 25, 0.28, 0.14)
 	boardText(gui, "2.  The first one on picks how many ride: 1 to 5", 25, 0.44, 0.14)
 	boardText(gui, "3.  It leaves when it is full, or when the time is up", 25, 0.6, 0.14)
 	boardText(gui, "Nobody else can enter your keep", 22, 0.79, 0.14, Enum.Font.GothamBold)
@@ -191670,11 +194093,13 @@ function LobbyBuilder.build()
 	buildBoard(scenery)
 	buildVillage(scenery)
 	buildEdge(scenery)
-	for index = -2, 2 do
+	-- Beside the fire, with all wagons and their rings in view: nobody has to look for the way in
+	for _, spot in { Vector2.new(18, -1), Vector2.new(22, -3), Vector2.new(20, 4), Vector2.new(24, 2), Vector2.new(15, 6) } do
+		local at = Vector3.new(spot.X, GROUND + 0.1, spot.Y)
 		local spawnPoint = Instance.new("SpawnLocation")
 		spawnPoint.Name = "Arrive"
 		spawnPoint.Size = Vector3.new(4, 0.2, 4)
-		spawnPoint.CFrame = CFrame.new(index * 5, GROUND + 0.1, 48)
+		spawnPoint.CFrame = CFrame.lookAt(at, Vector3.new(5, at.Y, -30))
 		spawnPoint.Transparency = 1
 		spawnPoint.Anchored = true
 		spawnPoint.CanCollide = false
@@ -194394,7 +196819,7 @@ function Smithy.melt(player, order)
 	end
 	local able = math.min(State.get("Stock_" .. ore) // S.Ore, State.get("Stock_Coal") // S.Coal)
 	count = math.clamp(math.floor(count), 1, math.max(math.min(room, able), 1))
-	if not State.pay(player, { [ore] = S.Ore * count, Coal = S.Coal * count }) then
+	if not State.pay(player, { [ore] = S.Ore * count, Coal = S.Coal * count }, true) then
 		return
 	end
 	if #queue == 0 then
@@ -194819,6 +197244,15 @@ function Records.fresh()
 	spoiled = false
 end
 
+function Records.spoiled()
+	return spoiled
+end
+
+-- How many nights of this run this player was there for
+function Records.played(player, night)
+	return began[player] and math.max(night - began[player], 0) or 0
+end
+
 function Records.kill(player)
 	note(player.UserId, "Kills", 1)
 	player:SetAttribute("Kills", (player:GetAttribute("Kills") or 0) + 1)
@@ -194826,7 +197260,7 @@ end
 
 -- A gold bar counts for everyone who is in the run
 function Records.gold(bars)
-	for _, player in Players:GetPlayers() do
+	for player in began do
 		note(player.UserId, "Gold", bars)
 		player:SetAttribute("GoldCast", (player:GetAttribute("GoldCast") or 0) + bars)
 	end
@@ -194836,6 +197270,11 @@ function Records.begin(player, night)
 	began[player] = night
 	player:SetAttribute("Kills", 0)
 	player:SetAttribute("GoldCast", 0)
+end
+
+-- Stays at the card while the friends play: their nights and gold are not this player's
+function Records.leave(player)
+	began[player] = nil
 end
 
 -- After every dawn, so that nothing is lost when someone leaves. Only nights they were there for
@@ -197476,7 +199915,7 @@ local function floorOf(position)
 end
 
 local function wound(player, amount, from, push)
-	PlayerSystem.damage(player, amount, State.rootOf(player).Position, from, push)
+	PlayerSystem.damage(player, amount, State.rootOf(player).Position, from, push, "Catacombs")
 end
 
 local function announce(boss, windup)
@@ -199575,6 +202014,226 @@ return CatacombKits
 					<UniqueId name="UniqueId">1817554709a4bb450b429d610000097a</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBX18116F1E94234068A4B49F3549DF4688">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- One goal at a time for newcomers: whoever has never survived a night. GoalLine.client.luau shows the
+-- line and the arrow by the attribute "Goal". It ends for good after the first night.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Measure = require(script.Parent.Measure)
+local Records = require(script.Parent.Records)
+
+local Guide = {}
+
+local new = {} -- player -> what they have already done: { Wood, Food, Hunger }
+
+-- Looks up the best run of this player. Yields
+function Guide.greet(player)
+	local best = Records.of(player.UserId, "Nights")
+	if not player.Parent then
+		return
+	end
+	player:SetAttribute("Best", best or 0)
+	if best == 0 then
+		new[player] = {}
+		Measure.begin(player, Measure.Steps.Keep)
+	end
+end
+
+local function carriesFood(player)
+	for _, id in Config.EatOrder do
+		if Items.count(player, id) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- A friend's work counts too: nobody has to do again what the team has done
+local function goalOf(player, done)
+	if not State.isAlive(player) or not State.isRunning() then
+		return ""
+	end
+	if Items.count(player, "Log") > 0 or State.get("Stock_Log") > 0 or State.get("BeaconFed") > 0 then
+		done.Wood = true
+		Measure.step(player, Measure.Steps.Log)
+	end
+	if (player:GetAttribute("FedLogs") or 0) > 0 or State.get("BeaconLevel") >= 2 then
+		Measure.step(player, Measure.Steps.Fire)
+	end
+	local hunger = player:GetAttribute("Hunger") or 0
+	if not done.Food and (carriesFood(player) or hunger > (done.Hunger or hunger) + 1) then
+		done.Food = true
+		Measure.event(player, "FirstFood")
+	end
+	done.Hunger = hunger
+
+	if State.isNight() then
+		Measure.step(player, Measure.Steps.Night)
+		return "Stay"
+	elseif State.get("PhaseEndsAt") - workspace:GetServerTimeNow() <= Config.DuskSeconds then
+		return "Light"
+	elseif not done.Wood then
+		return "Wood"
+	elseif State.get("BeaconLevel") < 2 then
+		return "Fire"
+	elseif not done.Food then
+		return "Food"
+	elseif State.get("Built_Map") < 1 then
+		return "Map"
+	end
+	return ""
+end
+
+function Guide.step()
+	for player, done in new do
+		local goal = goalOf(player, done)
+		if player:GetAttribute("Goal") ~= goal then
+			player:SetAttribute("Goal", goal)
+		end
+	end
+end
+
+function Guide.newRun()
+	for player in new do
+		new[player] = {}
+	end
+end
+
+-- After Records has counted the night
+function Guide.dawn()
+	for player in new do
+		-- Whoever joined in the night is not here yet and still has everything to learn
+		if player:GetAttribute("Status") ~= "Dead" and Records.played(player, State.get("Night")) > 0 then
+			new[player] = nil
+			player:SetAttribute("Goal", "")
+			Measure.step(player, Measure.Steps.Night)
+			Measure.step(player, Measure.Steps.Dawn)
+		end
+	end
+end
+
+-- What the card at the end of a run shows to this player
+function Guide.card(player)
+	local fell = player:GetAttribute("FellTo") or ""
+	local ending = Config.Endings[fell] or Config.Endings.Other
+	local nights = Records.played(player, State.get("Night"))
+	local best = player:GetAttribute("Best") or 0
+	local record = nights > best and not Records.spoiled()
+	if record then
+		player:SetAttribute("Best", nights)
+	end
+	Measure.event(player, "RunEnded", nights, fell ~= "" and fell or "Other")
+	return {
+		Nights = State.get("Night"),
+		Cause = ending[1],
+		Tip = ending[2],
+		Level = State.get("BeaconLevel"),
+		Fed = State.get("BeaconFed"),
+		NextFed = State.get("BeaconNextFed"),
+		Best = math.max(best, record and nights or 0),
+		Record = record,
+	}
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	new[player] = nil
+end)
+
+return Guide
+]]></ProtectedString>
+					<string name="ScriptGuid">{4E8223C7-8A13-4C56-9D35-7E982916D7BD}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Guide</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f149</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX0A677E0062CF45289D8D295932996F08">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- Tells the Roblox dashboard how far newcomers get, without names: Creator Hub, Analytics, Funnel.
+-- Roblox takes such notes only from published servers, so in Studio they are just printed.
+
+local AnalyticsService = game:GetService("AnalyticsService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Measure = {}
+
+-- In this order. A step counts only after the one before it, because Roblox takes a later step as
+-- proof of all earlier ones
+local STEPS = {
+	"Arrived in the lobby",
+	"On a wagon",
+	"In the keep",
+	"First log",
+	"Fed the fire",
+	"First night begins",
+	"First night survived",
+}
+Measure.Steps = { Lobby = 1, Wagon = 2, Keep = 3, Log = 4, Fire = 5, Night = 6, Dawn = 7 }
+
+local reached = {} -- player -> the last step on this server. Only newcomers are in here
+
+local function send(kind, method, ...)
+	if RunService:IsStudio() then
+		print("[Grimwatch] Measured " .. kind .. ":", select(2, ...))
+		return
+	end
+	local ok, problem = pcall(AnalyticsService[method], AnalyticsService, ...)
+	if not ok then
+		warn("[Grimwatch] Not measured: " .. tostring(problem))
+	end
+end
+
+-- first: the step of this newcomer at the start of this server
+function Measure.begin(player, first)
+	reached[player] = first
+	send("step", "LogOnboardingFunnelStepEvent", player, first, STEPS[first])
+end
+
+function Measure.step(player, number)
+	if reached[player] == number - 1 then
+		reached[player] = number
+		send("step", "LogOnboardingFunnelStepEvent", player, number, STEPS[number])
+	end
+end
+
+-- Anything else worth counting. about: one word that sorts the numbers
+function Measure.event(player, name, value, about)
+	send("event", "LogCustomEvent", player, name, value or 1, about and { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = about } or nil)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	reached[player] = nil
+end)
+
+return Measure
+]]></ProtectedString>
+					<string name="ScriptGuid">{7D886D24-7054-4EEE-8B22-A36BC7C36AB5}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Measure</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f14b</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -199622,6 +202281,8 @@ local Home = require(modules.Home)
 local Oathstones = require(modules.Oathstones)
 local Catacombs = require(modules.Catacombs)
 local AdminRun = require(modules.AdminRun)
+local Guide = require(modules.Guide)
+local Measure = require(modules.Measure)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
 for _, name in { "Enemies", "Resources", "Houses", "Children", "Built" } do
@@ -199651,13 +202312,23 @@ end
 
 -- Players ----------------------------------------------------------------
 
+-- Their nights count from here. Who joins at night arrives with the dawn, and that night is not theirs
+local function joinRecords(player)
+	local night = State.get("Night")
+	if State.isNight() then
+		night += State.get("NightsPerDawn") + (bellRung and 1 or 0)
+	end
+	Records.begin(player, night)
+end
+
 local function onReady(player)
 	if ready[player] or not player.Parent then
 		return
 	end
 	ready[player] = true
 	PlayerSystem.prepare(player)
-	Records.begin(player, State.get("Night"))
+	joinRecords(player)
+	task.spawn(Guide.greet, player)
 	-- Joining at night means arriving with the dawn
 	if State.get("Phase") == "Day" then
 		PlayerSystem.spawn(player)
@@ -199697,7 +202368,7 @@ Travel.setup(function(player)
 	State.notify("The road back is blocked. Try again", "danger", player)
 end)
 State.remotes.Action.OnServerEvent:Connect(function(player, name)
-	if name ~= "ToLobby" or going[player] or State.get("Phase") ~= "Ended" then
+	if name ~= "ToLobby" or going[player] or not (State.get("Phase") == "Ended" or player:GetAttribute("AtCard")) then
 		return
 	end
 	going[player] = true
@@ -199706,8 +202377,29 @@ State.remotes.Action.OnServerEvent:Connect(function(player, name)
 		State.notify("The road back is blocked. Try again", "danger", player)
 	end
 end)
+local again = {} -- player -> true: pressed "Play again", and the next run has not started yet
+
+-- "Play again" on that screen. After the friends have started it means: let me in
+State.remotes.Action.OnServerEvent:Connect(function(player, name)
+	if name ~= "Again" or going[player] or again[player] or not player:GetAttribute("AtCard") or not ready[player] then
+		return
+	end
+	Measure.event(player, "PlayAgain")
+	if not State.isRunning() then
+		again[player] = true -- the card stays until the start and counts down
+	else
+		player:SetAttribute("AtCard", nil)
+		PlayerSystem.prepare(player)
+		joinRecords(player)
+		if State.get("Phase") == "Day" then
+			PlayerSystem.spawn(player)
+		end
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	going[player] = nil
+	again[player] = nil
 end)
 
 -- Bell -------------------------------------------------------------------
@@ -199829,6 +202521,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
+		guard("Guide", Guide.step)
 		if runIsOver() then
 			return false
 		end
@@ -199837,7 +202530,7 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
-		if left <= 0 or skip or (onStep and onStep(left)) then
+		if not lostSince and (left <= 0 or skip or (onStep and onStep(left))) then
 			return true
 		end
 	end
@@ -199845,10 +202538,15 @@ end
 
 local function day()
 	bellRung = false
+	local dusk = false
 	return runPhase("Day", Config.DaySeconds, function(left)
 		if left <= Config.BellWindow and not bellRung and not State.get("BellOpen") then
 			setBell(true)
-			State.notify("Dusk is near. Return to the Beacon", "info")
+		end
+		if left <= Config.DuskSeconds and not dusk and not bellRung then
+			dusk = true
+			State.fx("duskHorn", Vector3.zero)
+			State.notify("The sun is setting. Go back to the fire", "info")
 		end
 		if State.get("BellOpen") then
 			checkBell()
@@ -199908,7 +202606,7 @@ local function night()
 		if raid and not raided and left <= raidAt then
 			raided = true
 			State.set("RaidWarning", false)
-			State.notify("The Oathbroken attack the keep!", "danger")
+			State.notify("Raiders! The Oathbroken attack the keep!", "danger")
 			guard("Enemies", startRaid, raidNumber)
 		end
 		return false
@@ -199951,6 +202649,7 @@ local function dawn()
 	end
 	State.set("Toasted", false)
 	guard("Records", Records.nights, State.get("Night"))
+	guard("Guide", Guide.dawn)
 end
 
 local function startRun()
@@ -199958,6 +202657,7 @@ local function startRun()
 	AdminRun.newRun()
 	lostSince = nil
 	PlayerSystem.newRun()
+	Guide.newRun()
 	Rise.newRun()
 	Catacombs.reset()
 	Items.reset()
@@ -199977,7 +202677,11 @@ local function startRun()
 	repeat
 		found = nil
 		for player in ready do
-			if not started[player] then
+			if again[player] then -- pressed while the new world was being built
+				again[player] = nil
+				player:SetAttribute("AtCard", nil)
+			end
+			if not started[player] and not player:GetAttribute("AtCard") then
 				found = player
 				break
 			end
@@ -199996,14 +202700,58 @@ local function finish()
 	guard("Records", Records.saveAll)
 	State.set("Phase", "Ended")
 	State.set("VowOffer", 0)
-	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay
-	State.remotes.RunEnded:FireAllClients(State.get("Night"), restartAt)
-	-- With nobody left there is no end screen to wait for
-	while next(ready) and workspace:GetServerTimeNow() < restartAt do
-		task.wait(0.25)
+	State.set("AgainAt", 0)
+	State.set("AgainCount", 0)
+	table.clear(again)
+	for player in ready do
+		if not player:GetAttribute("AtCard") then -- else they were not in this run and keep their own card
+			player:SetAttribute("AtCard", true)
+			State.remotes.RunEnded:FireClient(player, Guide.card(player))
+		end
 	end
+	-- Alone the next run starts with the press. With friends the first press starts a short clock,
+	-- and whoever has not pressed by then stays at the card and can come in later
+	local againAt = 0
+	while next(ready) do
+		local pressed, waiting = 0, 0
+		for player in ready do
+			if again[player] or not player:GetAttribute("AtCard") then -- or came in just now
+				pressed += 1
+			elseif not going[player] then
+				waiting += 1
+			end
+		end
+		if pressed > 0 and againAt == 0 then
+			againAt = workspace:GetServerTimeNow() + Config.AgainSeconds
+			State.set("AgainAt", waiting > 0 and againAt or 0)
+		elseif pressed == 0 and againAt > 0 then -- the one who pressed has left
+			againAt = 0
+			State.set("AgainAt", 0)
+		end
+		State.set("AgainCount", pressed)
+		if pressed > 0 and (waiting == 0 or workspace:GetServerTimeNow() >= againAt) then
+			break
+		end
+		task.wait(0.1)
+	end
+	State.set("AgainAt", 0)
 	if not next(ready) then
 		State.set("Phase", "Waiting")
+		return
+	end
+	-- Nobody lies in the new run who is not in it
+	for player in ready do
+		if again[player] then
+			again[player] = nil
+			player:SetAttribute("AtCard", nil)
+		elseif player:GetAttribute("AtCard") then
+			player:SetAttribute("Status", "Dead")
+			player:SetAttribute("Goal", "")
+			Records.leave(player)
+			if player.Character then
+				player.Character:Destroy()
+			end
+		end
 	end
 end
 
@@ -200062,7 +202810,7 @@ while true do
 	startRun()
 	while day() and night() do
 		dawn()
-		PlayerSystem.spawnWaiting()
+		PlayerSystem.spawnWaiting(ready)
 	end
 	finish()
 end
@@ -200094,6 +202842,21 @@ end
 			<int64 name="SourceAssetId">-1</int64>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003d1</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ServiceVisibilityService" referent="RBX666BF30E81294197BC73C6DEB10C7D20">
+		<Properties>
+			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
+			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServiceVisibilityService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">1063a545fef5b0a30b406f41000003bf</UniqueId>
 		</Properties>
 	</Item>
 	<Item class="VideoService" referent="RBX8CD55A9822F34408B42F6693626790A3">

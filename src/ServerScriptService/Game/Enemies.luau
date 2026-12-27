@@ -453,6 +453,11 @@ local function hitWall(wall, damage)
 	end
 end
 
+-- What the card at the end of a run says
+local function causeOf(enemy)
+	return Config.Endings[enemy.Kind] and enemy.Kind or "Catacombs"
+end
+
 -- An orc's blow hits everyone in front of it
 local function sweep(enemy)
 	local stats, root = enemy.Stats, enemy.Root
@@ -460,7 +465,7 @@ local function sweep(enemy)
 	for _, player in State.alivePlayers() do
 		local way = (State.rootOf(player).Position - root.Position) * Vector3.new(1, 0, 1)
 		if way.Magnitude <= stats.Range + 1.2 and (way.Magnitude < 2 or way.Unit:Dot(root.CFrame.LookVector) > 0.25) then
-			PlayerSystem.damage(player, enemy.Damage, State.rootOf(player).Position, root.Position, stats.Push)
+			PlayerSystem.damage(player, enemy.Damage, State.rootOf(player).Position, root.Position, stats.Push, causeOf(enemy))
 		end
 	end
 end
@@ -487,7 +492,7 @@ local function strike(enemy, target)
 			if target:IsA("Model") then
 				hitWall(target, stats.Wall or enemy.Damage)
 			elseif not stats.Sweep then
-				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position)
+				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position, nil, causeOf(enemy))
 				if stats.Douse and target:GetAttribute("LanternOn") then
 					target:SetAttribute("LanternOn", false)
 					PlayerSystem.updateHeld(target)
@@ -800,7 +805,7 @@ end
 
 local function fillWolves()
 	local wanted = Config.WolfCount[State.get("BeaconLevel")] or 4
-	wanted += Config.WolvesPerFriend * math.max(#Players:GetPlayers() - 1, 0)
+	wanted += Config.WolvesPerFriend * math.max(#State.playing() - 1, 0)
 	for _ = 1, wanted - Enemies.count("Wolf") do
 		-- Keep them away from players when they appear
 		for _ = 1, 12 do
@@ -926,7 +931,7 @@ function Enemies.fillGuards()
 			campCleared[name] = night
 		elseif night == 0 or (night >= campCleared[name] + Config.GuardsReturn and not nearestPlayer(centre, 90, false)) then
 			campCleared[name] = nil
-			local amount = Config.GuardsPerCamp + math.max(#Players:GetPlayers() - 1, 0)
+			local amount = Config.GuardsPerCamp + math.max(#State.playing() - 1, 0)
 			for i = 1, amount do
 				local angle = i / amount * math.pi * 2 + 0.6
 				local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + 6 + math.sin(angle) * 9)
@@ -938,7 +943,7 @@ end
 
 -- The keepers of a lost child wait in front of the cave
 function Enemies.spawnKeepers(index, info, centre)
-	local amount = info.Keepers + Config.KeepersPerFriend * math.max(#Players:GetPlayers() - 1, 0)
+	local amount = info.Keepers + Config.KeepersPerFriend * math.max(#State.playing() - 1, 0)
 	for i = 1, amount do
 		local angle = i / amount * math.pi * 2
 		local at = Items.groundAt(centre.X + math.cos(angle) * 9, centre.Z + math.sin(angle) * 9)

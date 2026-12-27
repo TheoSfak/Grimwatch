@@ -10,6 +10,8 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Boards = require(script.Parent.Boards)
 local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
+local Measure = require(script.Parent.Measure)
+local Records = require(script.Parent.Records)
 
 local L = Config.Lobby
 local Lobby = {}
@@ -179,6 +181,7 @@ local function climbOn(player, room)
 	player:SetAttribute("Wagon", room.Number)
 	player:SetAttribute("SatDownAt", os.clock())
 	sound("creak", seat.Position)
+	Measure.step(player, Measure.Steps.Wagon)
 	if room.State == "Empty" then
 		room.State = "Choosing"
 		room.Host = player
@@ -339,6 +342,11 @@ function Lobby.run()
 
 	local function arrive(player)
 		player:SetAttribute("Wagon", 0)
+		task.spawn(function()
+			if Records.of(player.UserId, "Nights") == 0 and player.Parent then
+				Measure.begin(player, Measure.Steps.Lobby)
+			end
+		end)
 		player.CharacterAdded:Connect(function(character)
 			if rides[player] then
 				climbOff(player, true)

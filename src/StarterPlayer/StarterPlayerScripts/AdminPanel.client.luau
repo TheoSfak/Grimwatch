@@ -882,7 +882,8 @@ end
 local function updateRevive()
 	local count = 0
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute("Status") == "Downed" then
+		-- At the card after a run there is nobody to revive
+		if player:GetAttribute("Status") == "Downed" and not player:GetAttribute("AtCard") then
 			count += 1
 		end
 	end
@@ -898,6 +899,7 @@ end)
 
 local function watchStatus(player)
 	player:GetAttributeChangedSignal("Status"):Connect(updateRevive)
+	player:GetAttributeChangedSignal("AtCard"):Connect(updateRevive)
 end
 for _, player in ipairs(Players:GetPlayers()) do
 	watchStatus(player)

@@ -9,7 +9,8 @@ Config.Harder = { Every = 50, Health = 0.3, Damage = 0.12, Reward = { Sigil = 2,
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
-Config.RestartDelay = 15
+Config.DuskSeconds = 40 -- the sky darkens and a horn sounds this long before night
+Config.AgainSeconds = 10 -- after the first "Play again", so that friends can press it too
 
 -- The lobby. Seconds until a wagon leaves in each case
 Config.Lobby = {
@@ -31,7 +32,7 @@ Config.Beacon = {
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
 		{ Fed = 0, SafeRadius = 32, WorldRadius = 200 },
-		{ Fed = 80, SafeRadius = 50, WorldRadius = 300 },
+		{ Fed = 72, SafeRadius = 50, WorldRadius = 300 },
 		{ Fed = 300, SafeRadius = 72, WorldRadius = 400 },
 		{ Fed = 750, SafeRadius = 90, WorldRadius = 500 },
 		{ Fed = 1500, SafeRadius = 108, WorldRadius = 590 },
@@ -41,11 +42,14 @@ Config.Beacon = {
 }
 
 Config.Fuel = { Log = 12, Coal = 30 }
+Config.FuelOrder = { "Log", "Coal" } -- one per press goes into the fire, the plain one first
+Config.FeedSeconds = 0.16 -- between two of them while the button is held
 
 Config.Player = {
 	MaxHealth = 100,
 	MaxHunger = 100,
 	StartHunger = 70,
+	HungerSigns = { 45, 20 }, -- a warning at each
 	HungerDrain = 0.34,
 	StarveDamage = 2,
 	RegenPerSecond = 0.7, -- only while hunger is above RegenHunger
@@ -437,7 +441,7 @@ Config.PerRock = { Iron = 3, Coal = 2, Copper = 2, Gold = 2 }
 
 Config.Vows = {
 	{
-		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the Beacon 40% more" },
+		{ Id = "DeepRoots", Name = "Deep Roots", Info = "Logs and coal feed the fire 40% more" },
 		{ Id = "HeavyCleave", Name = "Heavy Cleave", Info = "Every tree drops 1 more log" },
 	},
 	{
@@ -445,7 +449,8 @@ Config.Vows = {
 		{ Id = "LongLight", Name = "Long Light", Info = "Lanterns last four times as long" },
 	},
 }
-Config.VowSeconds = 20
+Config.VowSeconds = 45
+Config.VowCalm = 8 -- seconds after the fire has grown, so that not everything comes at once
 
 -- Old houses, somewhere else in every run. { inner radius, outer radius, amount, how good the loot is }
 Config.Houses = {
@@ -459,6 +464,7 @@ Config.HouseRefill = 12 -- searched houses fill again after this many nights
 Config.Squatters = 0.4 -- how often something lives in a house further out
 Config.Bushes = 70
 Config.BerriesPerBush = 2
+Config.HomeBushes = { Amount = 2, From = 37, To = 44 } -- just outside the first ring of light
 Config.Traps = {
 	Wire = { Name = "Tripwire", Damage = 24 },
 	Jaws = { Name = "Hidden Jaws", Damage = 18, Hold = 2.4 },
@@ -567,5 +573,24 @@ Config.Oathstone = { Cost = { Coal = 3, Iron = 2 }, Danger = 42 }
 Config.Thieves = { From = 2, Chance = 0.45, Amount = 2, Most = 4, Take = 3, Stock = 12, GiveUp = 45 }
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
+
+-- The first goals of a newcomer (Guide.luau), and what the card at the end of a run says
+Config.Guide = { MapLogs = 3 }
+Config.Endings = {
+	Hunger = { "You starved", "Pick berries by day and roast meat over the fire. Eat before the food bar is empty" },
+	Fog = { "The deadly fog took you", "Turn back when the air gets thick. A bigger fire pushes the fog away" },
+	Cold = { "You froze", "Stay near a fire, or keep your lantern lit in the cold" },
+	Trap = { "A trap got you", "Look at the floor before you walk into an old house" },
+	Keg = { "A powder keg blew up beside you", "Light a keg and run. Nobody should stand close to it" },
+	Wolf = { "A wolf got you", "Hit, step back, hit again. Use a bandage before the next fight" },
+	AlphaWolf = { "The pack leader got you", "Fight it beside the fire or with a friend" },
+	Bear = { "A bear got you", "Leave bears alone until you have a sword and armour" },
+	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
+	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
+	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
+	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
+	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
+	Other = { "You fell in the dark", "Stay in the light at night and keep a bandage in your bag" },
+}
 
 return Config

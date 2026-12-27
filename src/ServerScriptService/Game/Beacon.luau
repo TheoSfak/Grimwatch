@@ -14,6 +14,8 @@ local Beacon = {}
 local lights = {} -- { Model, Position, Radius }
 local vowVotes = {}
 local pendingVows = {}
+local grewAt = -1000 -- os.clock() of the last new level
+local feeding = {} -- player -> true while they hold the button
 local model, flame, glow, fire
 
 -- Is this position inside protective light?
@@ -47,6 +49,12 @@ end
 
 local function offerNextVow()
 	if State.get("VowOffer") ~= 0 or #pendingVows == 0 then
+		return
+	end
+	-- Never in the first day, and never at night: there is enough to look at then
+	local left = State.get("PhaseEndsAt") - workspace:GetServerTimeNow()
+	local early = left > Config.DaySeconds - 6 -- the word "Dawn" is still on the screen
+	if State.get("Phase") ~= "Day" or State.get("Night") < 1 or early or left < Config.VowSeconds or os.clock() - grewAt < Config.VowCalm then
 		return
 	end
 	table.clear(vowVotes)
@@ -94,7 +102,7 @@ end
 -- More hands bring more wood, so a bigger team has to feed more
 local function teamNeed()
 	local settings = Config.Beacon
-	return math.min(1 + settings.TeamNeed * math.max(#Players:GetPlayers() - 1, 0), settings.TeamNeedMax)
+	return math.min(1 + settings.TeamNeed * math.max(#State.playing() - 1, 0), settings.TeamNeedMax)
 end
 
 local function updateLevel()
@@ -106,7 +114,8 @@ local function updateLevel()
 		State.set("BeaconLevel", level)
 		State.set("SafeRadius", levels[level].SafeRadius)
 		State.set("WorldRadius", levels[level].WorldRadius)
-		State.notify("The Beacon grows. Its light reaches further!", "good")
+		grewAt = os.clock()
+		State.notify("The fire grows. Its light reaches further!", "good")
 		State.fx("levelUp", flame.Position)
 		if Config.Vows[level - 1] then
 			table.insert(pendingVows, level - 1)
@@ -144,19 +153,31 @@ local function feed(player)
 	if not State.isAlive(player) or not State.isRunning() then
 		return
 	end
-	local total = 0
-	for id, value in Config.Fuel do
-		total += Items.take(player, id, math.huge) * value
-	end
-	-- Meat roasts over the same fire
-	local raw = Beacon.roast(player, flame.Position)
-	if total == 0 then
-		if raw == 0 then
-			State.notify("Bring logs or coal to feed the Beacon", "info", player)
-		end
+	-- Meat roasts over the same fire. That is a press of its own, so that no wood goes with it
+	if Beacon.roast(player, flame.Position) > 0 then
 		return
 	end
-	Beacon.addFuel(total)
+	-- One log for a press, more while the button is held. It stops before the coal and at a new level
+	local id
+	for _, fuel in Config.FuelOrder do
+		id = id or Items.count(player, fuel) > 0 and fuel or nil
+	end
+	if not id then
+		State.notify("Bring logs or coal to feed the fire", "info", player)
+		return
+	end
+	local level = State.get("BeaconLevel")
+	feeding[player] = true
+	local pause = 0.4 -- a short press gives one, however slow the finger
+	repeat
+		Items.take(player, id, 1)
+		player:SetAttribute("FedLogs", (player:GetAttribute("FedLogs") or 0) + 1)
+		Beacon.addFuel(Config.Fuel[id])
+		task.wait(pause)
+		pause = Config.FeedSeconds
+	until not feeding[player] or Items.count(player, id) == 0 or State.get("BeaconLevel") > level
+		or not State.isAlive(player) or not State.isRunning() or State.flatDistance(State.rootOf(player).Position, flame.Position) > 18
+	feeding[player] = nil
 end
 
 local function cook(player)
@@ -240,7 +261,17 @@ function Beacon.setup()
 	flame = model.Flame
 	glow = flame.Glow
 	fire = flame.Fire
-	prompt(model.Bowl, "Feed / roast meat", "Beacon", 0.3, feed)
+	local fireplace = prompt(model.Bowl, "Feed (hold) / roast meat", "Fire", 0, function(player)
+		if not feeding[player] then
+			feed(player)
+		end
+	end)
+	fireplace.TriggerEnded:Connect(function(player)
+		feeding[player] = nil
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		feeding[player] = nil
+	end)
 	prompt(workspace.World.Cauldron.CookCore, "Cook stew", "Cook Pot", 0.8, cook)
 end
 
@@ -270,7 +301,7 @@ function Beacon.step()
 				votes += 1
 			end
 		end
-		if workspace:GetServerTimeNow() >= State.get("VowEndsAt") or votes >= #Players:GetPlayers() then
+		if workspace:GetServerTimeNow() >= State.get("VowEndsAt") or votes >= #State.playing() then
 			resolveVow()
 		end
 	else

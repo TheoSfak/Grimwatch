@@ -68,6 +68,8 @@ function State.resetRun()
 		SmeltFor = 1,
 		SmeltWaiting = 0,
 		Strikes = 0,
+		AgainAt = 0, -- when the next run starts, 0 while nobody has pressed "Play again"
+		AgainCount = 0,
 		Toasted = false, -- the feast table has been used today
 	}
 	for index in Config.Children do
@@ -116,18 +118,36 @@ function State.isRunning()
 	return phase == "Day" or phase == "Night"
 end
 
--- Paid from the shared stockpile, or not at all
-function State.pay(player, cost)
+-- Paid from the own bag first and then from the shared stockpile, or not at all. Never from a
+-- friend's bag. stockOnly: what the smithy melts lies in the stockpile
+function State.pay(player, cost, stockOnly)
 	for item, amount in cost do
-		if State.get("Stock_" .. item) < amount then
-			State.notify("The stockpile is short on " .. Config.Items[item].Name, "danger", player)
+		local own = stockOnly and 0 or player:GetAttribute("Inv_" .. item) or 0
+		if State.get("Stock_" .. item) + own < amount then
+			State.notify((stockOnly and "The stockpile is short on " or "You need more: ") .. Config.Items[item].Name, "danger", player)
 			return false
 		end
 	end
 	for item, amount in cost do
-		State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+		if not stockOnly then
+			amount -= State.takeFromBag(player, item, amount)
+		end
+		if amount > 0 then
+			State.set("Stock_" .. item, State.get("Stock_" .. item) - amount)
+		end
 	end
 	return true
+end
+
+-- Everyone who plays this run. Whoever still looks at the card of the last one does not count
+function State.playing()
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if not player:GetAttribute("AtCard") then
+			table.insert(list, player)
+		end
+	end
+	return list
 end
 
 function State.notify(text, kind, player)

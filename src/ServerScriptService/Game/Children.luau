@@ -226,7 +226,12 @@ local function reveal(kid)
 	kid.Lock.Enabled = true
 	setPosition(index, kid.Base.Position)
 	set(index, "Lost")
-	State.notify("The light grows. You hear " .. info.Name .. " crying in the dark. Follow the marker!", "info")
+	-- After the message about the fire, not together with it
+	task.delay(5, function()
+		if State.isRunning() and State.get("Child" .. index) == "Lost" then
+			State.notify("A lost child is crying in the dark: " .. info.Name .. ". Follow the face at the edge of the screen", "info")
+		end
+	end)
 end
 
 local function stepCarried(kid)

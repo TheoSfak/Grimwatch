@@ -19,7 +19,6 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ActionRemote = Remotes:WaitForChild("Action")
 local NotifyRemote = Remotes:WaitForChild("Notify")
-local RunEndedRemote = Remotes:WaitForChild("RunEnded")
 
 local C_PANEL = Color3.fromRGB(16, 14, 18)
 local C_PANEL_ALT = Color3.fromRGB(26, 22, 28)
@@ -291,6 +290,7 @@ local topStack = makeList(rootFrame, {
 	Position = UDim2.new(0.5, 0, 0, 4),
 	YAlign = Enum.VerticalAlignment.Top,
 })
+topStack.Name = "TopStack" -- GoalLine.client.luau puts the goal line in here
 local warnLabel = outlined(makeLabel(topStack, {
 	Font = FONT_HEAD, TextSize = 18, LayoutOrder = 1, XAlign = Enum.TextXAlignment.Center,
 	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false,
@@ -311,12 +311,12 @@ local function updateGloom()
 	local zone = getNumberAttr(localPlayer, "Gloom", 0)
 	gloomCard.Visible = zone > 0
 	if zone == 2 then
-		gloomTitle.Text = "The Gloom drains your health!"
+		gloomTitle.Text = "The deadly fog drains your health!"
 		gloomTitle.TextColor3 = C_DANGER_BRIGHT
 		gloomStroke.Color = C_DANGER_BRIGHT
 		gloomHint.Text = string.format("Turn back to the fire: %d steps", getNumberAttr(localPlayer, "GloomDepth", 0) + 1)
 	elseif zone == 1 then
-		gloomTitle.Text = "The Gloom is near"
+		gloomTitle.Text = "Deadly fog ahead: the Gloom"
 		gloomTitle.TextColor3 = C_EMBER
 		gloomStroke.Color = C_EMBER
 		gloomHint.Text = "It takes your health. Feed the fire to push it back"
@@ -561,7 +561,7 @@ vowHeader.Parent = vowPanel
 
 makeLabel(vowHeader, {
 	Font = FONT_HEAD,
-	Text = "Choose a Vow",
+	Text = "Choose a gift for everyone",
 	TextSize = 19,
 	TextColor = C_CYAN,
 	Size = UDim2.new(0.7, 0, 1, 0),
@@ -657,83 +657,9 @@ local downSubLbl = makeLabel(downCard, {
 	Size = UDim2.new(1, 0, 0, 24),
 })
 
--- 11: End screen
-local endScreen = Instance.new("Frame")
-endScreen.BackgroundColor3 = Color3.fromRGB(10, 8, 12)
-endScreen.BackgroundTransparency = 0.25
-endScreen.BorderSizePixel = 0
-endScreen.Size = UDim2.new(1, 240, 1, 240) -- to the very edge of the screen
-endScreen.Position = UDim2.fromOffset(-120, -120)
-endScreen.ZIndex = 50
-endScreen.Visible = false
-endScreen.Parent = rootFrame
-
-local endCard, endCardStroke = makePanel(endScreen, {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(380, 222),
-	StrokeColor = C_EMBER,
-	StrokeThickness = 1.5,
-})
-addPadding(endCard, 18, 18, 18, 18)
-
-local endTitleLbl = makeLabel(endCard, {
-	Font = FONT_HEAD,
-	Text = "Dawn breaks. Grimwatch stands.",
-	TextSize = 22,
-	TextColor = C_EMBER,
-	XAlign = Enum.TextXAlignment.Center,
-	Wrapped = true,
-	Size = UDim2.new(1, 0, 0, 48),
-})
-
-local endNightsLbl = makeLabel(endCard, {
-	Font = FONT_BODY,
-	Text = "Nights survived: 0",
-	TextSize = 15,
-	TextColor = C_TEXT,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 56),
-	Size = UDim2.new(1, 0, 0, 24),
-})
-
-local endCountdownLbl = makeLabel(endCard, {
-	Font = FONT_BODY,
-	Text = "Next run in 15s",
-	TextSize = 14,
-	TextColor = C_TEXT_DIM,
-	XAlign = Enum.TextXAlignment.Center,
-	Position = UDim2.fromOffset(0, 90),
-	Size = UDim2.new(1, 0, 0, 22),
-})
-
-local endLobbyBtn = Instance.new("TextButton")
-endLobbyBtn.Name = "ToLobby"
-endLobbyBtn.Position = UDim2.fromOffset(0, 126)
-endLobbyBtn.Size = UDim2.new(1, 0, 0, 52)
-endLobbyBtn.BackgroundColor3 = C_PANEL_ALT
-endLobbyBtn.Font = FONT_BODY
-endLobbyBtn.Text = "Back to the wagons"
-endLobbyBtn.TextSize = 16
-endLobbyBtn.TextColor3 = C_TEXT
-endLobbyBtn.ZIndex = 52
-addCorner(endLobbyBtn, 8)
-addStroke(endLobbyBtn, C_EMBER, 1)
-endLobbyBtn.Parent = endCard
-endLobbyBtn.Activated:Connect(function()
-	endLobbyBtn.Active = false
-	endLobbyBtn.Text = "On the way..."
-	Remotes:WaitForChild("Action"):FireServer("ToLobby")
-	task.delay(12, function()
-		endLobbyBtn.Active = true
-		endLobbyBtn.Text = "Back to the wagons"
-	end)
-end)
-
 -- State
 local lastVowOffer = 0
 local votedForVow = false
-local endRestartAt = 0
 local friendRows = {}
 local fireShownUntil = 0
 local AT_FIRE = 16
@@ -801,7 +727,7 @@ local function updateTop()
 	local after = Config.Beacon.Levels[level + 1]
 	local before = Config.Beacon.Levels[level] and Config.Beacon.Levels[level].Fed or 0
 	fireLabel.Text = "Fire " .. (ROMAN_LEVELS[level] or level)
-	fireCount.Text = after and fed .. " / " .. goal or ""
+	fireCount.Text = after and math.floor(fed + 0.01) .. " / " .. goal or ""
 	fireFill.Size = UDim2.fromScale(after and math.clamp((fed - before) / math.max(1, goal - before), 0, 1) or 1, 1)
 	local gift = "Next: a wider light"
 	for _, child in Config.Children do
@@ -1039,6 +965,7 @@ end
 local function updateStatusOverlay()
 	local friend = getStringAttr(localPlayer, "Watching", "")
 	downOverlay.Visible = getStringAttr(localPlayer, "Status", "Alive") == "Dead" and getStringAttr(RunState, "Phase", "Waiting") == "Night"
+		and not getBoolAttr(localPlayer, "AtCard", false)
 	downOverlay.BackgroundTransparency = 0.85
 	downCard.Position = UDim2.fromScale(0.5, 0.72)
 	downTitleLbl.Text = "You arrive with the dawn"
@@ -1114,16 +1041,6 @@ end
 
 NotifyRemote.OnClientEvent:Connect(pushToast)
 
-RunEndedRemote.OnClientEvent:Connect(function(nights, restartAt)
-	endTitleLbl.Text = "The watch has fallen."
-	endTitleLbl.TextColor3 = C_DANGER_BRIGHT
-	endCardStroke.Color = C_DANGER
-	endNightsLbl.Text = string.format("Nights survived: %d", nights or 0)
-	endRestartAt = restartAt or 0
-	endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
-	endScreen.Visible = true
-end)
-
 -- Many attributes change in the same frame: draw once
 local function once(callback)
 	local queued = false
@@ -1139,10 +1056,6 @@ local function once(callback)
 end
 local drawPlayer = once(updatePlayer)
 local drawRun = once(function()
-	local phase = getStringAttr(RunState, "Phase", "Waiting")
-	if phase == "Day" or phase == "Waiting" then
-		endScreen.Visible = false
-	end
 	updateTop()
 	updateVow()
 	updateStatusOverlay()
@@ -1157,7 +1070,7 @@ localPlayer.AttributeChanged:Connect(drawPlayer)
 for _, name in { "Gloom", "GloomDepth" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateGloom)
 end
-for _, name in { "Status", "Watching" } do
+for _, name in { "Status", "Watching", "AtCard" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateStatusOverlay)
 end
 Players.PlayerAdded:Connect(addFriend)
@@ -1182,9 +1095,6 @@ task.spawn(function()
 			reloadTrack.Parent = Screen.touch() and swingSlot.Button or gunSlot.Button
 			reloadTrack.Visible = left > 0
 			reloadFill.Size = UDim2.fromScale(1 - math.clamp(left / math.max(getNumberAttr(localPlayer, "ReloadFor", 1), 0.1), 0, 1), 1)
-		end
-		if endScreen.Visible then
-			endCountdownLbl.Text = string.format("Stay for the next run: %ds", secondsLeft(endRestartAt))
 		end
 		task.wait(0.2)
 	end

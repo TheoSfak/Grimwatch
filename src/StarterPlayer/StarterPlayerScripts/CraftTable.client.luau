@@ -86,9 +86,14 @@ local function getOrderedCostKeys(cost: { [string]: number }): { string }
 	return keys
 end
 
+-- The own bag counts as well as the stockpile, just as on the server (State.pay)
+local function owned(itemId: string): number
+	return getNumberAttr(runState, "Stock_" .. itemId, 0) + getNumberAttr(localPlayer, "Inv_" .. itemId, 0)
+end
+
 local function canAfford(cost: { [string]: number }): boolean
 	for itemId, need in cost do
-		local have = getNumberAttr(runState, "Stock_" .. itemId, 0)
+		local have = owned(itemId)
 		if have < need then
 			return false
 		end
@@ -456,7 +461,7 @@ local function createCostRow(parent: Frame, cost: { [string]: number }, isDimmed
 
 	for index, itemId in getOrderedCostKeys(cost) do
 		local need = cost[itemId]
-		local have = getNumberAttr(runState, "Stock_" .. itemId, 0)
+		local have = owned(itemId)
 		local costLabel = Instance.new("TextLabel")
 		costLabel.Name = itemId
 		costLabel.LayoutOrder = index
@@ -617,13 +622,13 @@ local function refreshUI()
 	local stockParts = {}
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
-			local count = getNumberAttr(runState, "Stock_" .. itemId, 0)
+			local count = owned(itemId)
 			if count > 0 then
 				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
 			end
 		end
 	end
-	stockpileLabel.Text = if #stockParts > 0 then table.concat(stockParts, "  ·  ") else "The stockpile is empty"
+	stockpileLabel.Text = if #stockParts > 0 then "Bag and stockpile:  " .. table.concat(stockParts, "  ·  ") else "Nothing in your bag or the stockpile yet"
 
 	for _, icon in icons do
 		icon.Parent = nil
@@ -819,7 +824,7 @@ localPlayer.AttributeChanged:Connect(function(attrName: string)
 		end
 		return
 	end
-	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" or attrName == "Inv_Bandage" or attrName == "Inv_Medkit" then
+	if string.sub(attrName, 1, 4) == "Own_" or string.sub(attrName, 1, 4) == "Kit_" or string.sub(attrName, 1, 4) == "Inv_" then
 		scheduleRefresh()
 	end
 end)

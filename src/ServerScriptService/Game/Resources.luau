@@ -240,10 +240,34 @@ local function ripen()
 	end
 end
 
+-- No wall, tower or crate of the keep within reach
+local roomParams = OverlapParams.new()
+roomParams.FilterType = Enum.RaycastFilterType.Include
+local function clearOf(ground)
+	roomParams.FilterDescendantsInstances = { workspace.World }
+	return #workspace:GetPartBoundsInBox(CFrame.new(ground + Vector3.new(0, 4, 0)), Vector3.new(7, 6, 7), roomParams) == 0
+end
+
 function Resources.reset()
 	folder:ClearAllChildren()
 	table.clear(felled)
 	table.clear(bushes)
+
+	-- A few that can be seen from the fire, each on its own side
+	local home = Config.HomeBushes
+	local side = rng:NextNumber(0, math.pi * 2)
+	for i = 1, home.Amount do
+		for try = 1, 40 do
+			local angle = side + i * math.pi * 2 / home.Amount + rng:NextNumber(-0.9, 0.9)
+			local far = rng:NextNumber(home.From, home.To)
+			local x, z = math.cos(angle) * far, math.sin(angle) * far
+			local ground = Items.groundAt(x, z)
+			if math.abs(x) > 10 and math.abs(z) > 10 and clearOf(ground) then
+				spawnBush(ground)
+				break
+			end
+		end
+	end
 
 	for i = 1, Config.Bushes do
 		-- A third of them close to the keep, for the first hungry days
@@ -312,6 +336,7 @@ function Resources.hit(model, damage, player)
 	local ground = Items.groundAt(at.X, at.Z)
 	table.insert(felled, { Kind = kind, Ground = ground })
 	if kind == "Tree" then
+		model:SetAttribute("Felled", true)
 		State.fx("fell", at)
 		task.spawn(function()
 			local pivot = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)

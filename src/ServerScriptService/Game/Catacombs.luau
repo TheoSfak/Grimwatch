@@ -192,7 +192,7 @@ local function floorOf(position)
 end
 
 local function wound(player, amount, from, push)
-	PlayerSystem.damage(player, amount, State.rootOf(player).Position, from, push)
+	PlayerSystem.damage(player, amount, State.rootOf(player).Position, from, push, "Catacombs")
 end
 
 local function announce(boss, windup)
