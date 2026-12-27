@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Stashes = require(script.Parent.Stashes)
@@ -534,6 +535,9 @@ local function clearOf(x, z)
 			return false
 		end
 	end
+	if Land.inBog(x, z, 18) then
+		return false
+	end
 	for _, spot in WorldBuilder.Caves do
 		if Vector2.new(x - spot.X, z - spot.Z).Magnitude < 52 then
 			return false
@@ -659,7 +663,8 @@ end
 
 -- Every fourth morning a merchant's cart breaks down somewhere. By dusk it is gone
 local function breakCart()
-	local from, to = 95, State.get("WorldRadius") - 25
+	-- Never further than people can walk there and back in a day
+	local from, to = 95, math.min(State.get("WorldRadius") - 25, 400)
 	local site = findSite(from, math.max(to, from + 5))
 	if not site then
 		return
@@ -669,7 +674,7 @@ local function breakCart()
 	local ground = Items.groundAt(site.X, site.Z)
 	local base = CFrame.lookAt(ground, Vector3.new(0, ground.Y, 0))
 	Models.place(model, "Cart", base * CFrame.new(0, -0.5, 0) * CFrame.Angles(0, 0, 0.16), 1, true)
-	local tier = math.clamp(math.floor(to / 80), 1, 4)
+	local tier = math.clamp(math.ceil(State.get("BeaconLevel") * 0.67), 1, 4)
 	addContainer({}, model, "Crate", base * CFrame.new(-7, 0, -1) * CFrame.Angles(0, 0.5, 0), tier)
 	addContainer({}, model, "Barrel", base * CFrame.new(6.5, 0, 2), tier)
 	addContainer({}, model, "Chest", base * CFrame.new(0, 0, -7.5), tier)

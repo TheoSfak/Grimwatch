@@ -147,10 +147,12 @@ smallFire.Volume = Sounds.SmallFire.Share
 smallFire.Parent = SoundService
 wire(fireEnd, smallFire)
 
+local burning = setmetatable({}, { __mode = "k" }) -- a fire that goes out of sight and comes back is the same one
 local function addFire(fire)
-	if not fire:IsA("Fire") or not fire.Parent:IsA("BasePart") then
+	if not fire:IsA("Fire") or not fire.Parent:IsA("BasePart") or burning[fire] then
 		return
 	end
+	burning[fire] = true
 	local beacon = fire.Parent.Parent and fire.Parent.Parent.Name == "Beacon"
 	local from = beacon and fireEnd or smallFire
 	local link = wire(from, emitterIn(fire.Parent, beacon and Sounds.FireLoop.Reach or Sounds.SmallFire.Reach))
@@ -166,11 +168,12 @@ for _, object in workspace:GetDescendants() do
 end
 
 local function updateLoops(dt)
+	local below = player:GetAttribute("Below") == true
 	local night = run:GetAttribute("Phase") == "Night" or run:GetAttribute("Phase") == "Lobby"
 	local goals = {
-		DayLoop = night and 0 or 1,
-		NightLoop = night and 1 or 0.25,
-		HuntLoop = player:GetAttribute("Hunted") and 1 or 0,
+		DayLoop = (night or below) and 0 or 1,
+		NightLoop = below and 0.12 or night and 1 or 0.25,
+		HuntLoop = (player:GetAttribute("Hunted") or below and (run:GetAttribute("CryptState") == "Boss" or run:GetAttribute("CryptState") == "Collapse")) and 1 or 0,
 		FireLoop = 1,
 		RainLoop = run:GetAttribute("Raining") and 1 or 0,
 	}

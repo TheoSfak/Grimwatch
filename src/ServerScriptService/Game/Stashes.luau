@@ -29,6 +29,9 @@ for _, recipe in Config.Recipes do
 		gear[recipe.Id] = recipe
 	end
 end
+for _, relic in Config.Relics do
+	gear[relic.Id] = relic
+end
 local AMMO = { Bolt = true, Shot = true }
 
 local known = {} -- Configuration -> stash
@@ -375,8 +378,8 @@ function Stashes.prompts(stash, parent, reach, storeText)
 	return open, store
 end
 
--- Everything somebody carried, in one bag on the ground
-function Stashes.dropBag(player, position, inside)
+-- Everything somebody carried, in one bag on the ground. player: nobody for a bag that was moved
+function Stashes.dropBag(player, position, inside, title)
 	local at = Items.floorAt(position + Vector3.new(2.6, 0, 1.6))
 	local body = ItemLook.make("Bag")
 	body.Name = "Bag"
@@ -384,7 +387,7 @@ function Stashes.dropBag(player, position, inside)
 	body:PivotTo(CFrame.new(at + Vector3.new(0, 0.75, 0)) * CFrame.Angles(0, math.random() * 6, 0))
 	body.Parent = bags
 	local stash
-	stash = Stashes.new({ Title = player.DisplayName .. "'s bag", At = at, Body = body, Inside = inside, Whole = true, Takes = Config.ItemOrder, Changed = function(this)
+	stash = Stashes.new({ Title = title or player and player.DisplayName .. "'s bag" or "A bag", At = at, Body = body, Inside = inside, Whole = true, Takes = Config.ItemOrder, Changed = function(this)
 		if Stashes.isEmpty(this) then
 			body:Destroy()
 		end
@@ -395,6 +398,24 @@ function Stashes.dropBag(player, position, inside)
 end
 
 -- For a new run. What stood in the keep is gone, and nothing of it falls out
+-- Bags in a place that is about to go, moved to another. test: is this position in it?
+function Stashes.moveBags(test, to)
+	for _, stash in table.clone(known) do
+		local body = stash.Body
+		if body and body.Parent == bags and test(stash.At) then
+			local inside = {}
+			for _, entry in Stashes.list(stash) do
+				inside[entry[1]] = entry[2]
+			end
+			stash.Spill = nil
+			body:Destroy()
+			if next(inside) then
+				Stashes.dropBag(nil, to, inside, stash.Title)
+			end
+		end
+	end
+end
+
 function Stashes.reset()
 	for config, stash in known do
 		if stash.Spill then

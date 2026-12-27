@@ -76,7 +76,8 @@ local function add(part)
 		return
 	end
 	local from = part:GetAttribute("From")
-	local fresh = from and (from - part.Position).Magnitude < 30
+	-- Something that lay there already, and only now comes into sight, does not jump
+	local fresh = from and (from - part.Position).Magnitude < 30 and workspace:GetServerTimeNow() - (part:GetAttribute("When") or 0) < 3
 	shown[part] = {
 		Id = id,
 		Home = part.CFrame,

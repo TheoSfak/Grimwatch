@@ -10,6 +10,7 @@ if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 
 local localPlayer = Players.LocalPlayer
@@ -24,6 +25,9 @@ local TEXT_COLOR = Color3.fromRGB(232, 220, 196)
 local DANGER_COLOR = Color3.fromRGB(200, 52, 44)
 local OWN_MARKER_COLOR = Color3.fromRGB(232, 220, 196)
 
+local STONE_COLOR = Color3.fromRGB(110, 224, 236)
+local DIM_COLOR = Color3.fromRGB(110, 112, 118)
+
 local SMALL_MAP_SIZE = 132
 local SMALL_MAP_RADIUS_PX = SMALL_MAP_SIZE * 0.5
 local SMALL_RANGE_STUDS = 110
@@ -32,7 +36,7 @@ local SMALL_EDGE_CLAMP_PX = SMALL_MAP_RADIUS_PX - 6
 
 local LARGE_MAP_SIZE = 420
 local LARGE_MAP_RADIUS_PX = LARGE_MAP_SIZE * 0.5
-local LARGE_MAX_RADIUS_STUDS = 400
+local LARGE_MAX_RADIUS_STUDS = Land.WALL + 8
 local LARGE_PX_PER_STUD = LARGE_MAP_RADIUS_PX / LARGE_MAX_RADIUS_STUDS
 
 local UPDATE_INTERVAL = 1 / 15
@@ -43,14 +47,13 @@ local CHILD_STATUS_TEXT: { [string]: string } = {
 	Free = "waiting",
 }
 
-local LANDMARKS = {
-	{ name = "Watchtower", x = -92, z = -62 },
-	{ name = "Broken Cart", x = 72, z = 86 },
-	{ name = "Old Shrine", x = 130, z = -130 },
-	{ name = "Graveyard", x = -150, z = 140 },
-	{ name = "Fallen Fort", x = 30, z = -285 },
-	{ name = "Raider Camp", x = 275, z = 60 },
-}
+local LANDMARKS = {}
+for _, mark in Land.Landmarks do
+	table.insert(LANDMARKS, { name = mark.Name, x = mark.At.X, z = mark.At.Z })
+end
+for region, at in Land.Stones do
+	table.insert(LANDMARKS, { name = "Oathstone", x = at.X, z = at.Z, stone = "Stone" .. region })
+end
 
 for _, landmark in LANDMARKS do
 	landmark.distFromOrigin = math.sqrt(landmark.x * landmark.x + landmark.z * landmark.z)
@@ -310,6 +313,16 @@ makeRoundCorner(closeButton)
 makeStroke(closeButton, BORDER_COLOR, 2)
 closeButton.Parent = largeMapFrame
 
+-- The names of the outer regions
+for _, region in Land.Regions do
+	if region.Angle then
+		local label = createLabel(largeCanvas, region.Name, Enum.Font.Fondamento, 17, region.Color, 3)
+		local turn = math.rad(region.Angle)
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.new(0.5, math.cos(turn) * 540 * LARGE_PX_PER_STUD, 0.5, math.sin(turn) * 540 * LARGE_PX_PER_STUD)
+	end
+end
+
 -- Static landmark marker pools (created once)
 type LandmarkMarker = {
 	data: { name: string, x: number, z: number, distFromOrigin: number },
@@ -327,7 +340,8 @@ for _, landmark in LANDMARKS do
 	local pz = landmark.z * LARGE_PX_PER_STUD
 	largeDot.Position = UDim2.new(0.5, px, 0.5, pz)
 
-	local largeName = createLabel(largeDot, landmark.name, Enum.Font.GothamMedium, 11, TEXT_COLOR, 4)
+	-- An oathstone needs no name: it is a small dot that turns blue once it is awake
+	local largeName = createLabel(largeDot, landmark.stone and "" or landmark.name, Enum.Font.GothamMedium, 11, TEXT_COLOR, 4)
 	largeName.AnchorPoint = Vector2.new(0.5, 0)
 	largeName.Position = UDim2.new(0.5, 0, 1, 2)
 
@@ -519,7 +533,7 @@ local function updateScale()
 		largeUIScale.Scale = (viewport.Y - 24) / LARGE_MAP_SIZE
 	end
 	-- On a phone the HUD has a button for the large one, and in the house there is nothing to see
-	smallMapFrame.Visible = not Screen.phone(screenGui) and not localPlayer:GetAttribute("Inside")
+	smallMapFrame.Visible = not Screen.phone(screenGui) and not localPlayer:GetAttribute("Inside") and not localPlayer:GetAttribute("Below")
 	local closeSize = viewport.Y < 500 and 46 / largeUIScale.Scale or 32
 	closeButton.Size = UDim2.fromOffset(closeSize, closeSize)
 end
@@ -621,6 +635,11 @@ local function updateMap()
 	-- Landmarks (small + large when open)
 	for _, entry in landmarkMarkers do
 		local lm = entry.data
+		if lm.stone then
+			local color = runState:GetAttribute(lm.stone) and STONE_COLOR or DIM_COLOR
+			entry.smallDot.BackgroundColor3 = color
+			entry.largeDot.BackgroundColor3 = color
+		end
 		local insideWorld = lm.distFromOrigin < worldRadius
 		if insideWorld then
 			local dx = lm.x - lastCenterX
@@ -804,6 +823,7 @@ closeButton.Activated:Connect(function()
 end)
 
 localPlayer:GetAttributeChangedSignal("Inside"):Connect(updateScale)
+localPlayer:GetAttributeChangedSignal("Below"):Connect(updateScale)
 localPlayer:GetAttributeChangedSignal("MapToggle"):Connect(function()
 	setLargeMapOpen(not largeOpen)
 end)

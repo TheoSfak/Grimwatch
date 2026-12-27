@@ -525,7 +525,7 @@ local function playScene()
 	showHud(false)
 	local wallParams = RaycastParams.new()
 	wallParams.FilterType = Enum.RaycastFilterType.Include
-	wallParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Houses"), workspace:FindFirstChild("World") }
+	wallParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Houses"), workspace:FindFirstChild("World"), workspace:FindFirstChild("Catacombs") }
 	screen.Enabled = true
 	grade.Enabled = true
 	grade.Brightness, grade.Saturation, grade.Contrast = 0.25, 0, 0

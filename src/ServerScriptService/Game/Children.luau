@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
@@ -61,6 +62,7 @@ local function pickSpot(info)
 		for _, spot in WorldBuilder.Landmarks do
 			clear = clear and Vector2.new(x - spot.X, z - spot.Z).Magnitude > 55
 		end
+		clear = clear and not Land.inBog(x, z, 22)
 		for _, spot in WorldBuilder.Caves do
 			clear = clear and Vector2.new(x - spot.X, z - spot.Z).Magnitude > 100
 		end

@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Models = require(script.Parent.Models)
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 
 local Beacon = {}
 
@@ -21,7 +22,7 @@ function Beacon.isSafe(position)
 		return true
 	end
 	for _, light in lights do
-		if light.Model.Parent and State.flatDistance(position, light.Position) <= light.Radius then
+		if light.Model.Parent and State.flatDistance(position, light.Position) <= light.Radius and math.abs(light.Position.Y - position.Y) < 200 then
 			return true
 		end
 	end
@@ -176,6 +177,39 @@ local function cook(player)
 	State.fx("cook", workspace.World.Cauldron.CookCore.Position)
 end
 
+-- Sun-tallow candles: the only light that also holds back the Gloom
+local candles = {}
+function Beacon.lightCandle(position)
+	local model = Instance.new("Model")
+	model.Name = "Candle"
+	local wax = ItemLook.make("Candle")
+	wax:PivotTo(CFrame.new(position + Vector3.new(0, 0.8, 0)))
+	wax.Parent = model
+	local ember = Models.flame(model, "CandleFlame", CFrame.new(position + Vector3.new(0, 1.9, 0)), Config.Candle.Radius + 8, 2.2)
+	ember.Size = Vector3.new(0.35, 0.5, 0.35)
+	model.Parent = workspace
+	Beacon.addLight(model, position, Config.Candle.Radius)
+	table.insert(candles, { Model = model, At = position })
+	task.delay(Config.Candle.Seconds, function()
+		for i, candle in candles do
+			if candle.Model == model then
+				table.remove(candles, i)
+				break
+			end
+		end
+		model:Destroy()
+	end)
+end
+
+function Beacon.byCandle(position)
+	for _, candle in candles do
+		if (candle.At - position).Magnitude < Config.Candle.Radius then
+			return true
+		end
+	end
+	return false
+end
+
 -- A placed light that keeps the King away for as long as its model stands
 function Beacon.addLight(model, position, radius)
 	table.insert(lights, { Model = model, Position = position, Radius = radius })
@@ -211,6 +245,10 @@ function Beacon.setup()
 end
 
 function Beacon.reset()
+	for _, candle in candles do
+		candle.Model:Destroy()
+	end
+	table.clear(candles)
 	table.clear(lights)
 	table.clear(vowVotes)
 	table.clear(pendingVows)

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
@@ -101,14 +102,15 @@ end
 -- The round shield: on the left arm, or on the back while both hands hold a gun
 local function wearShield(player, character)
 	local gun = player:GetAttribute("Equipped") == "Gun"
+	local kind = player:GetAttribute("Own_Buckler") and "Buckler" or "Shield"
 	local limb = character:FindFirstChild(gun and "UpperTorso" or "LeftLowerArm")
-	if not limb or not player:GetAttribute("Own_Shield") then
+	if not limb or not player:GetAttribute("Own_" .. kind) then
 		return
 	end
 	local offset = gun and CFrame.new(0, 0, 0.75) * CFrame.Angles(0, -math.pi / 2, 0) or CFrame.new(-0.62, -0.1, 0) * CFrame.Angles(0, math.pi, 0)
 	local model = Instance.new("Model")
 	model.Name = "HeldShield"
-	local look = ItemLook.make("Shield")
+	local look = ItemLook.make(kind)
 	local base = look.CFrame
 	local list = look:GetChildren()
 	table.insert(list, look)
@@ -406,7 +408,7 @@ function PlayerSystem.rise(player)
 		return false
 	end
 	local root = State.rootOf(player)
-	if State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
+	if not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
 		player.Character:PivotTo(CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3, 0)))
 	end
 	shielded[player] = os.clock() + Config.Rise.Shield
@@ -479,6 +481,30 @@ local function down(player)
 	end
 end
 
+-- Under stones, armour and shield do not help
+function PlayerSystem.fall(player)
+	if State.isAlive(player) and State.isRunning() and not player:GetAttribute("God") then
+		down(player)
+	end
+end
+
+-- Someone who lies in a place that is about to go lies somewhere else then. Whoever still stands just goes there
+function PlayerSystem.carryBody(player, at)
+	local root = State.rootOf(player)
+	if not root then
+		return
+	end
+	local prompt = root:FindFirstChild("RevivePrompt")
+	if prompt then
+		prompt:Destroy()
+	end
+	player.Character:PivotTo(CFrame.new(at) * CFrame.Angles(0, math.random() * 6, 0))
+	lastSeen[player] = at
+	if player:GetAttribute("Status") == "Downed" then
+		layDown(player)
+	end
+end
+
 -- The Life Candle: everyone who lies somewhere stands up
 function PlayerSystem.raiseAll()
 	for _, player in Players:GetPlayers() do
@@ -532,10 +558,14 @@ function PlayerSystem.damage(player, amount, position, from, push)
 			amount *= Config.Banner.Guard
 		end
 		local root = State.rootOf(player)
-		if from and player:GetAttribute("Own_Shield") and player:GetAttribute("Equipped") ~= "Gun" then
+		local buckler = player:GetAttribute("Own_Buckler")
+		if from and (buckler or player:GetAttribute("Own_Shield")) and player:GetAttribute("Equipped") ~= "Gun" then
 			local way = (from - root.Position) * Vector3.new(1, 0, 1)
 			if way.Magnitude > 0.1 and way.Unit:Dot(root.CFrame.LookVector) > 0.2 then
-				amount *= Config.Shield
+				amount *= buckler and Config.Buckler.Guard or Config.Shield
+				if buckler and PlayerSystem.onBlock then
+					PlayerSystem.onBlock(from) -- Enemies.luau: it stuns who struck
+				end
 				player:SetAttribute("Blocks", (player:GetAttribute("Blocks") or 0) + 1)
 				State.fx("hitMetal", root.Position + root.CFrame.LookVector * 1.5)
 			end
@@ -603,9 +633,9 @@ function PlayerSystem.prepare(player)
 	Items.give(player, "Bandage", 1)
 end
 
-local before = {} -- what a better piece replaces
+local before = { Buckler = "Shield", WardenLantern = "Lantern2" } -- what a better piece replaces
 for _, recipe in Config.Recipes do
-	before[recipe.Id] = recipe.After
+	before[recipe.Id] = before[recipe.Id] or recipe.After
 end
 
 function PlayerSystem.giveGear(player, id)
@@ -653,6 +683,7 @@ function PlayerSystem.spawn(player, at)
 	if not humanoid or not player.Parent then
 		return
 	end
+	character.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- friends stay on the map however far they are
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.Died:Connect(function()
 		-- Only falling out of the world or a reset can do this. The body comes back to where they stood
@@ -667,7 +698,8 @@ function PlayerSystem.spawn(player, at)
 	State.updateSpeed(player)
 	player:SetAttribute("Health", math.max(player:GetAttribute("Health"), 60))
 	player:SetAttribute("Status", "Alive")
-	player:SetAttribute("Inside", at ~= nil and at.Y > State.INDOORS)
+	player:SetAttribute("Inside", at ~= nil and State.isInside(at))
+	player:SetAttribute("Below", at ~= nil and State.isBelow(at))
 	if at then
 		character:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	end
@@ -792,6 +824,17 @@ function actions.Heal(player, id)
 	State.fx("bandage", State.rootOf(player).Position)
 end
 
+-- A sun-tallow candle, set on the ground
+function actions.Light(player, id)
+	if id == "Candle" and State.isRunning() and Items.take(player, "Candle", 1) > 0 then
+		local root = State.rootOf(player)
+		local at = Items.floorAt(root.Position + root.CFrame.LookVector * 2.5)
+		Beacon.lightCandle(at)
+		State.fx("feed", at)
+		State.notify("Nothing touches you in its light. It burns " .. Config.Candle.Seconds .. " seconds", "good", player)
+	end
+end
+
 function actions.Drop(player, id)
 	if type(id) == "string" and Config.Items[id] and Items.take(player, id, 1) > 0 then
 		local root = State.rootOf(player)
@@ -824,7 +867,9 @@ local function stepCold(player, root, dt)
 	local cold = player:GetAttribute("Cold") or 0
 	local settings = Config.Cold
 	local change
-	if Beacon.isSafe(root.Position) then
+	if State.isBelow(root.Position) then
+		change = -1 -- no wind and no rain down there
+	elseif Beacon.isSafe(root.Position) then
 		change = -settings.Warm
 	else
 		local roof = PlayerSystem.underRoof(root.Position)
@@ -886,6 +931,9 @@ function PlayerSystem.step(dt)
 		if root and root.Position.Y > -20 then
 			lastSeen[player] = root.Position
 		end
+		if root and State.isBelow(root.Position) ~= (player:GetAttribute("Below") == true) and not player:GetAttribute("Passing") then
+			player:SetAttribute("Below", State.isBelow(root.Position))
+		end
 		if player:GetAttribute("Status") == "Alive" and root then
 			local sprinting = stepStamina(player, root, dt)
 			local hunger = math.max(player:GetAttribute("Hunger") - P.HungerDrain * (sprinting and 1.6 or 1) * dt, 0)
@@ -900,13 +948,27 @@ function PlayerSystem.step(dt)
 			end
 			stepCold(player, root, dt)
 
-			if State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") then
+			local mired = root.Position.Y < 12 and Land.inBog(root.Position.X, root.Position.Z)
+			if mired ~= (player:GetAttribute("Mired") == true) then
+				player:SetAttribute("Mired", mired)
+				State.updateSpeed(player)
+				if mired and not player:GetAttribute("KnowsMud") then
+					player:SetAttribute("KnowsMud", true)
+					State.notify("The mud slows you down", "info", player)
+				end
+			end
+
+			local candle = Beacon.byCandle(root.Position)
+			if candle ~= (player:GetAttribute("ByCandle") == true) then
+				player:SetAttribute("ByCandle", candle)
+			end
+			if not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") then
 				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt)
 			end
 
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
-				local share = player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				local share = player:GetAttribute("Own_WardenLantern") and 1 / 3 or player:GetAttribute("Own_Lantern2") and 0.5 or 1
 				charge -= P.LanternDrain * State.mods.LanternDrain * share * dt
 				if charge <= 0 then
 					player:SetAttribute("LanternOn", false)

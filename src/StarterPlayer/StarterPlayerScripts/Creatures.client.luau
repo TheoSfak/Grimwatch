@@ -418,6 +418,8 @@ local function updateRig(rig, model, root, dt)
 		local rage = if rig.RageAt and rig.RageAt < RAGE_TIME then math.sin(rig.RageAt / RAGE_TIME * math.pi) else 0
 		upperOff = CFrame.new(math.sin(rig.Time) * 0.18 * move, math.abs(math.cos(rig.Time)) * 0.2 * move + breath * 1.6, 0)
 			* CFrame.Angles(-0.12 * move + 0.28 * rage, math.sin(rig.Time) * 0.12 * move, math.sin(rig.Time) * 0.07 * move)
+	elseif rig.Kind == "Wraith" or rig.Kind == "Swarmer" then
+		upperOff = CFrame.new(0, math.sin(rig.Breath * (if rig.Kind == "Swarmer" then 2.4 else 1)) * 0.35, 0) * CFrame.Angles(-0.18 * move, 0, math.sin(rig.Breath * 0.7) * 0.06)
 	else
 		local bob = math.abs(math.sin(rig.Time)) * 0.12 * move
 		upperOff = CFrame.new(0, bob + breath, 0) * CFrame.Angles(-0.1 * move, 0, 0)
@@ -494,6 +496,9 @@ local function updateRig(rig, model, root, dt)
 			localRot = CFrame.Angles(lerp(walk, -armX * 0.15, attackBlend), 0, -0.2 * attackBlend)
 		elseif isKing and info.Name == "Cape" and swing then
 			localRot = CFrame.Angles(walk - 0.35 * attackBlend, 0, 0)
+		elseif info.Name == "Wing" then
+			-- Beats all the time, faster when it darts in
+			localRot = CFrame.Angles(0, 0, swing * (0.15 + math.sin(rig.Breath * (if rig.Attack then 13 else 8)) * 0.65))
 		elseif swing then
 			localRot = CFrame.Angles(walk, 0, 0)
 		end

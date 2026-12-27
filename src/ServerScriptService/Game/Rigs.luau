@@ -171,6 +171,75 @@ function Rigs.orc(speed)
 	return model, addHumanoid(model, 2.1, speed)
 end
 
+-- The catacombs -------------------------------------------------------------------------
+
+function Rigs.wraith(speed)
+	local model = newRig("Wraith", Vector3.new(1.8, 2.4, 1.2), true)
+	dress(model, "Wraith", 1.12, -3.1, PERSON) -- it floats a little
+	for _, x in { -0.24, 0.24 } do
+		glow(model, "Eye", Vector3.new(0.16, 0.1, 0.1), CFrame.new(x, 1.75, -0.82), Color3.fromRGB(255, 150, 60), x > 0 and 9 or nil)
+	end
+	return model, addHumanoid(model, 2.2, speed)
+end
+
+function Rigs.sentinel(speed)
+	local model = newRig("Sentinel", Vector3.new(2.6, 2.4, 1.6), true)
+	local joints = dress(model, "Sentinel", 1.05, -3.4, PERSON)
+	arm(model, joints, "Sword", 1.15, CFrame.new(0.2, -2.5, -1.7) * LEVEL)
+	-- A slab of stone with a bronze rim, held in front
+	for i, size in { Vector3.new(3.1, 4.4, 0.35), Vector3.new(3.4, 4.7, 0.2) } do
+		local slab = Instance.new("Part")
+		slab.Name = "Slab"
+		slab.Size = size
+		slab.Color = i == 1 and Color3.fromRGB(122, 126, 128) or Color3.fromRGB(150, 116, 62)
+		slab.Material = i == 1 and Enum.Material.Slate or Enum.Material.Metal
+		join(model, slab, CFrame.new(-0.7, -0.6, -1.75 + i * 0.1), CFrame.new())
+	end
+	return model, addHumanoid(model, 2.2, speed)
+end
+
+function Rigs.swarmer(speed)
+	local model = newRig("Swarmer", Vector3.new(1.6, 1.6, 1.6), true)
+	for _, piece in Models.pieces("Swarmer", 1.45) do
+		local part = piece.Part
+		local centre = piece.Offset + Vector3.new(0, -1.6, 0)
+		if part.Name == "body" then
+			join(model, part, centre, CFrame.new())
+		else
+			local side = part.Name == "left wing" and -1 or 1
+			part.Name = "Wing"
+			local pivot = CFrame.new(centre.Position - Vector3.new(side * part.Size.X / 2, 0, 0))
+			join(model, part, pivot, pivot:ToObjectSpace(centre), side)
+		end
+	end
+	return model, addHumanoid(model, 2.6, speed)
+end
+
+function Rigs.bellwarden(speed)
+	local model = newRig("Bellwarden", Vector3.new(5, 5, 3.4), true)
+	local joints = dress(model, "Bellwarden", 1, -6.5, PERSON)
+	-- A bell on a chain, dragged along by the right hand
+	local shoulder = joints["right arm"]
+	for i = 0, 3 do
+		local ring = Instance.new("Part")
+		ring.Name = "Blade"
+		ring.Size = Vector3.new(0.35, 0.9, 0.35)
+		ring.Color = Color3.fromRGB(70, 68, 72)
+		ring.Material = Enum.Material.Metal
+		join(model, ring, shoulder, CFrame.new(1.2, -6.2, -0.6 - i * 0.8) * CFrame.Angles(math.pi / 2, i * 1.5, 0), -1)
+	end
+	local bell = Models.place(nil, "Bell", CFrame.new(), 0.95)
+	bell.Anchored = false
+	bell.Name = "Blade"
+	join(model, bell, shoulder, CFrame.new(1.2, -6.2, -5) * CFrame.Angles(math.pi / 2, 0, 0), -1)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 176, 90)
+	light.Range = 26
+	light.Brightness = 1.2
+	light.Parent = model.PrimaryPart
+	return model, addHumanoid(model, 4, speed)
+end
+
 -- Something held high over the head, for everyone to see
 function Rigs.carry(model, id)
 	local item = ItemLook.make(id)

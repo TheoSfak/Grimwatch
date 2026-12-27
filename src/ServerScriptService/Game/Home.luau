@@ -38,7 +38,7 @@ local function everyoneInside()
 	local list = {}
 	for _, player in game:GetService("Players"):GetPlayers() do
 		local root = State.rootOf(player)
-		if root and root.Position.Y > State.INDOORS then
+		if root and State.isInside(root.Position) then
 			table.insert(list, player)
 		end
 	end
@@ -69,7 +69,9 @@ local function pass(player, inside)
 	if player:GetAttribute("Passing") then
 		return
 	end
+	player:SetAttribute("PassTo", nil)
 	player:SetAttribute("Passing", true)
+	State.load(player, (inside and ROOM or outside()).Position)
 	State.fx("creak", State.rootOf(player).Position)
 	task.delay(FADE, function()
 		if player.Parent and State.isAlive(player) and (not inside or room) then

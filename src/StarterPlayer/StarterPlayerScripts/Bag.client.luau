@@ -75,6 +75,11 @@ local function getItemMeta(id: string): (string, string)
 		local entry = items[id]
 		return tostring(entry.Name or id), tostring(entry.Info or "")
 	end
+	for _, relic in Config.Relics do
+		if relic.Id == id then
+			return relic.Name, relic.Info
+		end
+	end
 	local recipes = Config.Recipes
 	if type(recipes) == "table" then
 		for _, rec in recipes do
@@ -417,7 +422,7 @@ local function updateDetail()
 	detailName.Text = name
 	detailInfo.Text = info
 	eatBtn.Visible = type(Config.Food) == "table" and Config.Food[id] ~= nil
-	useBtn.Visible = type(Config.Heal) == "table" and Config.Heal[id] ~= nil
+	useBtn.Visible = id == "Candle" or type(Config.Heal) == "table" and Config.Heal[id] ~= nil
 	dropBtn.Visible = true
 	emptyDetail.Visible = false
 	detailContent.Visible = true
@@ -499,6 +504,8 @@ local function getOrCreateSlot(index: number)
 				actionRemote:FireServer("Eat", id)
 			elseif type(Config.Heal) == "table" and Config.Heal[id] ~= nil then
 				actionRemote:FireServer("Heal", id)
+			elseif id == "Candle" then
+				actionRemote:FireServer("Light", id)
 			end
 		end
 
@@ -888,7 +895,7 @@ end)
 useBtn.Activated:Connect(function()
 	local id = if selectedSlot then currentItems[selectedSlot] else nil
 	if id then
-		actionRemote:FireServer("Heal", id)
+		actionRemote:FireServer(id == "Candle" and "Light" or "Heal", id)
 	end
 end)
 

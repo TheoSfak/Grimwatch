@@ -39,7 +39,18 @@ local Structures = require(modules.Structures)
 local Travel = require(modules.Travel)
 local Ring = require(modules.Ring)
 local Home = require(modules.Home)
+local Oathstones = require(modules.Oathstones)
+local Catacombs = require(modules.Catacombs)
 local AdminRun = require(modules.AdminRun)
+
+-- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
+for _, name in { "Enemies", "Resources", "Houses", "Children", "Built" } do
+	workspace:WaitForChild(name).ChildAdded:Connect(function(object)
+		if object:IsA("Model") then
+			object.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		end
+	end)
+end
 
 local STEP = 0.2
 local ready = {}
@@ -234,6 +245,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Players", PlayerSystem.step, dt)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)
+		guard("Catacombs", Catacombs.step)
 		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
@@ -367,6 +379,7 @@ local function startRun()
 	lostSince = nil
 	PlayerSystem.newRun()
 	Rise.newRun()
+	Catacombs.reset()
 	Items.reset()
 	Stashes.reset()
 	Camp.reset()
@@ -377,6 +390,7 @@ local function startRun()
 	Houses.reset()
 	Resources.reset()
 	Wilds.reset()
+	Oathstones.reset()
 	-- Spawning waits, and players can join or leave meanwhile, so look again until all are in
 	local started = {}
 	local found
@@ -416,6 +430,8 @@ end
 Beacon.setup()
 Camp.setup()
 Ring.setup()
+Oathstones.setup()
+Catacombs.setup()
 
 -- When the light grows, everything on its edge moves out with it
 local reach = State.get("SafeRadius")

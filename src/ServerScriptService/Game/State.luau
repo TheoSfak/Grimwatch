@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 
 local State = {}
 
@@ -20,6 +21,7 @@ for name, class in
 		Notify = "RemoteEvent",
 		RunEnded = "RemoteEvent",
 		Stash = "RemoteEvent", -- opens the window of a chest
+		CryptFx = "RemoteEvent", -- what the Bellwarden does (CatacombView.client.luau)
 		Fx = "UnreliableRemoteEvent",
 	}
 do
@@ -70,6 +72,14 @@ function State.resetRun()
 	}
 	for index in Config.Children do
 		defaults["Child" .. index] = "Hidden"
+	end
+	defaults.CryptState = "Locked" -- Locked, Ready, Open, Boss, Collapse, Closed
+	defaults.CryptOpens = 0 -- night
+	defaults.CryptRoom = ""
+	defaults.CryptLeft = 0
+	defaults.CryptEndsAt = 0
+	for region in Land.Stones do
+		defaults["Stone" .. region] = false
 	end
 	for _, recipe in Config.Recipes do
 		if recipe.Max then
@@ -142,6 +152,13 @@ function State.isAlive(player)
 	return player:GetAttribute("Status") == "Alive" and State.rootOf(player) ~= nil
 end
 
+-- Sends the land around a far place before someone is moved there, so that they do not fall through it
+function State.load(player, position)
+	if workspace.StreamingEnabled then
+		task.spawn(pcall, player.RequestStreamAroundAsync, player, position, 5)
+	end
+end
+
 -- The one place that decides how fast someone walks
 function State.updateSpeed(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -157,6 +174,9 @@ function State.updateSpeed(player)
 	end
 	if (player:GetAttribute("Cold") or 0) >= Config.Cold.Slow then
 		speed *= Config.Cold.SlowBy
+	end
+	if player:GetAttribute("Mired") then
+		speed *= Config.Bog
 	end
 	speed *= player:GetAttribute("AdminSpeed") or 1
 	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
@@ -190,6 +210,14 @@ function State.cloud(position, radius, seconds)
 end
 
 State.INDOORS = 400 -- the rooms of the house float higher than this above the land
+
+State.CRYPT = 850 -- and the catacombs higher still
+function State.isBelow(position)
+	return position.Y > State.CRYPT
+end
+function State.isInside(position) -- in the house
+	return position.Y > State.INDOORS and position.Y < State.CRYPT
+end
 
 function State.isHidden(position)
 	if position.Y > State.INDOORS then

@@ -30,7 +30,7 @@ floorParams.FilterType = Enum.RaycastFilterType.Include
 floorParams.RespectCanCollide = true
 
 local function floorUnder(x, y, z)
-	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Indoors") }
+	floorParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("World"), workspace:FindFirstChild("Built"), workspace:FindFirstChild("Children"), workspace:FindFirstChild("Houses"), workspace:FindFirstChild("Indoors"), workspace:FindFirstChild("Catacombs") }
 	local hit = workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, -60, 0), floorParams)
 	return hit and hit.Position or Items.groundAt(x, z)
 end
@@ -119,6 +119,7 @@ function Items.drop(id, position, amount)
 		local part = ItemLook.make(id)
 		part:PivotTo(CFrame.new(ground + Vector3.new(0, FLOAT, 0)) * CFrame.Angles(0, angle, 0))
 		part:SetAttribute("ItemId", id)
+		part:SetAttribute("When", workspace:GetServerTimeNow())
 		part:SetAttribute("From", position) -- it flies out of the place where it was dropped
 
 		local prompt = Instance.new("ProximityPrompt")

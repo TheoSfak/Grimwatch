@@ -93,10 +93,13 @@ const WISHES = [
 // Where things are: { from, to, amount } rings, as in Resources.luau
 const ring = (from, to, amount) => ({ from, to, amount, left: amount });
 function world() {
+  // Trees stand in rings (Config.Trees), cut here into narrow ones
   const trees = [];
-  for (let from = 62; from < 345; from += 25) {
-    const to = Math.min(from + 25, 345);
-    trees.push(ring(from, to, Config.Trees * (to ** 2 - from ** 2) / (345 ** 2 - 62 ** 2)));
+  for (const wood of Object.values(Config.Trees)) {
+    for (let from = wood[1]; from < wood[2]; from += 25) {
+      const to = Math.min(from + 25, wood[2]);
+      trees.push(ring(from, to, wood[3] * (to ** 2 - from ** 2) / (wood[2] ** 2 - wood[1] ** 2)));
+    }
   }
   const rocks = (kind) => Object.values(Config.Rocks).filter((rock) => rock[1] === kind).map((rock) => ring(rock[2], rock[3], rock[4]));
   return {
@@ -105,7 +108,7 @@ function world() {
     Coal: rocks("Coal"),
     Copper: rocks("Copper"),
     Gold: rocks("Gold"),
-    Chest: [ring(90, 115, 2), ring(180, 205, 4), ring(275, 290, 6)],
+    Chest: [ring(105, 115, 2), ring(270, 335, 2), ring(435, 450, 3), ring(570, 585, 6)],
     House: Object.values(Config.Houses).flatMap((info) => Array.from({ length: info[3] }, () => ({ from: info[1], to: info[2], tier: info[4], left: 1, searched: 0 }))),
   };
 }
@@ -284,7 +287,7 @@ function play() {
     if (!night && missing("Sigil") > 0 && run.fire >= 4 && run.night >= campsBack && player.health > 70) {
       const guards = Config.GuardsPerCamp + extra;
       const battle = fight(player, "Oathbroken", guards / options.players, 1);
-      used += goTo(285) + battle.seconds;
+      used += goTo(445) + battle.seconds;
       suffer(player, battle.hurt, "guards");
       const share = guards / options.players;
       bag.Sigil += share, bag.Iron += share * 2, bag.Coal += share;

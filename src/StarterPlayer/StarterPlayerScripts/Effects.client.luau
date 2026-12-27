@@ -74,6 +74,10 @@ local function updateLight(dt)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
+	local below = player:GetAttribute("Below") == true
+	if below then -- the catacombs know no day
+		clock, target = 0, 0.8
+	end
 	Lighting.ClockTime = clock
 	nightAmount += (target - nightAmount) * math.min(dt * 1.2, 1)
 
@@ -82,7 +86,7 @@ local function updateLight(dt)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	-- The last fire level opens all the land, up to the wall
 	local gloom, zone = 0, 0
-	if root and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
+	if root and not below and not player:GetAttribute("ByCandle") and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
 		local edge = run:GetAttribute("WorldRadius") or 140
 		local distance = Vector2.new(root.Position.X, root.Position.Z).Magnitude
 		gloom = math.clamp((distance - edge + 28) / 40, 0, 1)
@@ -399,6 +403,9 @@ local bursts = {
 	blast = { Color3.fromRGB(255, 170, 70), 90 },
 	banner = { Color3.fromRGB(255, 190, 80), 60 },
 	milestone = { Color3.fromRGB(255, 200, 110), 100 },
+	wraithBlink = { Color3.fromRGB(120, 116, 124), 26 },
+	wraithDown = { Color3.fromRGB(120, 116, 124), 34 },
+	bossFall = { Color3.fromRGB(196, 170, 120), 90 },
 }
 
 local function burst(name, position)

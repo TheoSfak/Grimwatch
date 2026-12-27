@@ -30,12 +30,12 @@ Config.Beacon = {
 	-- Fed = total fuel ever fed that is needed to reach the level.
 	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
 	Levels = {
-		{ Fed = 0, SafeRadius = 32, WorldRadius = 140 },
-		{ Fed = 80, SafeRadius = 50, WorldRadius = 195 },
-		{ Fed = 300, SafeRadius = 72, WorldRadius = 240 },
-		{ Fed = 750, SafeRadius = 90, WorldRadius = 300 },
-		{ Fed = 1500, SafeRadius = 108, WorldRadius = 335 },
-		{ Fed = 2700, SafeRadius = 126, WorldRadius = 390 }, -- all of it, up to the wall (WorldBuilder)
+		{ Fed = 0, SafeRadius = 32, WorldRadius = 200 },
+		{ Fed = 80, SafeRadius = 50, WorldRadius = 300 },
+		{ Fed = 300, SafeRadius = 72, WorldRadius = 400 },
+		{ Fed = 750, SafeRadius = 90, WorldRadius = 500 },
+		{ Fed = 1500, SafeRadius = 108, WorldRadius = 590 },
+		{ Fed = 2700, SafeRadius = 126, WorldRadius = 680 }, -- all of it, up to the wall (Land)
 	},
 	GloomDamage = 6, -- per second outside WorldRadius
 }
@@ -103,8 +103,9 @@ Config.Items = {
 	Turnip = { Name = "Turnip", Color = Color3.fromRGB(196, 150, 190), Info = "Good in a stew" },
 	Bread = { Name = "Bread", Color = Color3.fromRGB(206, 156, 92), Info = "Old, but it fills you" },
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
+	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
 Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil" }
 
 -- The smithy. Ore and coal come from the stockpile, and the bars go back into it
@@ -136,6 +137,8 @@ Config.Food = {
 }
 Config.EatOrder = { "Stew", "CookedMeat", "Bread", "Turnip", "Berries", "RawMeat" }
 -- Health for yourself, health of the friend you bring back, and how long that takes
+Config.Candle = { Seconds = 45, Radius = 15 }
+
 Config.Heal = {
 	Bandage = { Health = 40, Revive = 35 },
 	Medkit = { Health = 100, Revive = 85 },
@@ -402,19 +405,33 @@ end
 Config.SwingImpact = 0.17 -- the blow lands this long after the swing starts
 Config.TreeHits = 5
 Config.LogsPerTree = 3
-Config.Trees = 430
--- { kind, inner radius, outer radius, amount }: something useful in every ring
+-- { inner radius, outer radius, amount }: thick around the keep, lighter further out
+Config.Trees = {
+	{ 62, 230, 185 },
+	{ 230, 440, 450 },
+	{ 440, 664, 465 },
+}
+-- { kind, inner radius, outer radius, amount, region }: something useful in every ring, and most of
+-- it in the region it is known for (Land)
 Config.Rocks = {
-	{ "Iron", 65, 130, 7 },
-	{ "Coal", 65, 130, 8 },
-	{ "Copper", 100, 190, 8 },
-	{ "Iron", 145, 225, 10 },
-	{ "Coal", 145, 225, 11 },
-	{ "Copper", 195, 290, 10 },
-	{ "Gold", 185, 240, 3 },
-	{ "Iron", 235, 320, 12 },
-	{ "Coal", 235, 320, 12 },
-	{ "Gold", 245, 335, 10 },
+	{ "Iron", 65, 150, 9 },
+	{ "Coal", 65, 150, 10 },
+	{ "Copper", 130, 285, 10 },
+	{ "Iron", 160, 285, 14 },
+	{ "Coal", 160, 285, 15 },
+	{ "Gold", 270, 395, 6, "Ruins" },
+	{ "Iron", 290, 480, 22, "Crags" },
+	{ "Iron", 290, 480, 6 },
+	{ "Coal", 290, 480, 20, "Crags" },
+	{ "Coal", 290, 480, 8 },
+	{ "Copper", 290, 480, 20, "Fen" },
+	{ "Gold", 400, 665, 20, "Ruins" },
+	{ "Gold", 480, 665, 4 },
+	{ "Iron", 480, 665, 24, "Crags" },
+	{ "Iron", 480, 665, 10 },
+	{ "Coal", 480, 665, 25, "Crags" },
+	{ "Coal", 480, 665, 12 },
+	{ "Copper", 480, 665, 20, "Fen" },
 }
 Config.PerRock = { Iron = 3, Coal = 2, Copper = 2, Gold = 2 }
 
@@ -432,15 +449,15 @@ Config.VowSeconds = 20
 
 -- Old houses, somewhere else in every run. { inner radius, outer radius, amount, how good the loot is }
 Config.Houses = {
-	{ 74, 122, 4, 1 },
-	{ 150, 186, 3, 2 },
-	{ 200, 232, 3, 2 },
-	{ 252, 292, 3, 3 },
-	{ 306, 328, 2, 4 },
+	{ 74, 140, 5, 1 },
+	{ 170, 280, 5, 2 },
+	{ 300, 385, 5, 2 },
+	{ 405, 485, 4, 3 },
+	{ 500, 650, 5, 4 },
 }
 Config.HouseRefill = 12 -- searched houses fill again after this many nights
 Config.Squatters = 0.4 -- how often something lives in a house further out
-Config.Bushes = 34
+Config.Bushes = 70
 Config.BerriesPerBush = 2
 Config.Traps = {
 	Wire = { Name = "Tripwire", Damage = 24 },
@@ -460,24 +477,70 @@ Config.Enemies = {
 	-- Sweep: the blow hits everyone in front of it. Wall: damage to walls. Push: how far you fly
 	Orc = { Health = 200, Speed = 10, Damage = 26, Range = 8.4, Stand = 6.2, Windup = 0.95, Cooldown = 2.8, Sight = 44, Sweep = true, Wall = 70, Push = 46, Rage = 0.4, RageSpeed = 1.35, Bar = 5.6 },
 	Oathbroken = { Health = 70, Speed = 10.5, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	-- Only in the catacombs. Blink: rest before it jumps behind a shooter again. Guard: share of a shot from the front that gets through
+	Wraith = { Health = 55, Speed = 12.5, Damage = 12, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
+	Sentinel = { Health = 95, Speed = 8.5, Damage = 16, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
+	Swarmer = { Health = 28, Speed = 16, Damage = 7, Range = 5, Stand = 3.6, Windup = 0.3, Cooldown = 1.3, Sight = 70, Hop = 0.8, Douse = true, Bar = 2.8 },
+	Bellwarden = { Health = 900, Speed = 8.5, Damage = 26, Range = 10, Stand = 7.5, Windup = 1.2, Cooldown = 3, Sight = 200, Bar = 9 },
 	King = { Speed = 16.5, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
+
+-- The catacombs under the graveyard
+Config.Catacombs = {
+	FireLevel = 3,
+	Sigils = 2, -- break the seal, once in a run
+	Rest = 10, -- nights until they open again after the Bellwarden fell
+	CollapseSeconds = 45,
+	DoorSeconds = 6, -- for the last ones to come into the Sanctum
+	Forget = 25, -- seconds without anybody, then the rooms are as before
+	Rooms = { -- how many for one person, and for every friend with them
+		Bones = { Swarmer = { 3, 1 }, Wraith = { 1, 0.5 } },
+		Fork = { Sentinel = { 1, 0.5 }, Wraith = { 2, 0.5 }, Swarmer = { 0, 1 } },
+		Choir = { Sentinel = { 2, 0.5 }, Wraith = { 1, 0.5 }, Swarmer = { 3, 0.5 } },
+	},
+	Boss = {
+		Health = { 1500, 800 }, -- alone, and more for every friend. 900 fell in 14 seconds to a Knight's Blade
+		Rest = { 2.2, 1.4 }, -- seconds between two blows, and below half of his health
+		-- Warn: seconds in which everyone sees it coming. Clear: feet this high over the floor are over the ring
+		Ring = { Warn = 1.3, Speed = 26, Reach = 34, Damage = 22, Clear = 4.6 },
+		Arc = { Warn = 1.2, Radius = 16, Damage = 26 },
+		Drop = { Warn = 1.3, Radius = 7, Damage = 30 },
+		BraziersNeeded = 2,
+		WeakSeconds = 12,
+		WeakDamage = 1.5,
+		BrazierRest = 8,
+	},
+	Stone = { Warn = 1.3, Radius = 4.5, Damage = 14 },
+	Loot = {
+		Certain = { Gold = { 2, 4 }, Powder = { 4, 8 }, Sigil = { 1, 2 }, Candle = { 3, 3 } },
+		Chance = { Buckler = 0.35, Charm = 0.25, WardenLantern = 0.15 },
+		Coffer = { Powder = { 1, 3 }, Iron = { 2, 4 }, Bandage = { 1, 2 } },
+	},
+}
+-- Gear that nobody can craft
+Config.Relics = {
+	{ Id = "Buckler", Kind = "Gear", Name = "Bell-Bronze Buckler", Info = "Blows from the front hurt 45% less, and it stuns who strikes it" },
+	{ Id = "Charm", Kind = "Gear", Name = "Crypt Charm", Info = "You hit stunned enemies 25% harder. A kill gives back your breath" },
+	{ Id = "WardenLantern", Kind = "Gear", Name = "Warden's Lantern", Info = "Your lantern lasts three times as long" },
+}
+Config.Buckler = { Guard = 0.55, Stun = 0.9 }
+Config.Charm = { Damage = 1.25, Stamina = 20 }
 
 -- Four lost children, each locked in a cave that is somewhere else in every run.
 -- Level = Beacon level that opens the land around the cave. Keepers wear a collar in the
 -- child's colour, and the last one to fall drops the key. Each child safe at the keep makes
 -- 1 more night pass at dawn and helps in their own way.
 Config.Children = {
-	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 150, 176 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
-	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 252, 282 }, Keeper = "AlphaWolf", Keepers = 2, Gift = "feeds the fire 5 logs every dawn" },
-	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 308, 320 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
-	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 342, 354 }, Keeper = "Bear", Keepers = 3, Gift = "stores 2 iron and 2 coal every dawn" },
+	{ Name = "Wren", Color = Color3.fromRGB(214, 62, 54), Level = 2, Radius = { 225, 272 }, Keeper = "Wolf", Keepers = 3, Gift = "sounds the horn before a raid" },
+	{ Name = "Tobin", Color = Color3.fromRGB(70, 128, 226), Level = 4, Radius = { 425, 472 }, Keeper = "AlphaWolf", Keepers = 2, Gift = "feeds the fire 5 logs every dawn" },
+	{ Name = "Elsie", Color = Color3.fromRGB(238, 190, 62), Level = 5, Radius = { 520, 562 }, Keeper = "Bear", Keepers = 2, Gift = "picks 2 turnips every dawn" },
+	{ Name = "Corin", Color = Color3.fromRGB(168, 172, 184), Level = 6, Radius = { 610, 648 }, Keeper = "Bear", Keepers = 3, Gift = "stores 2 iron and 2 coal every dawn" },
 }
 Config.WalkSpeed = 14
 Config.CarrySpeed = 12.5 -- with a child on the back
 Config.KeepersPerFriend = 1 -- extra keepers in every cave per extra player
 
-Config.WolfCount = { 5, 7, 9, 11, 13, 15 } -- by Beacon level
+Config.WolfCount = { 8, 12, 17, 23, 29, 36 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
 Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
 Config.GuardsReturn = 5 -- killed guards are back after this many nights
@@ -490,8 +553,16 @@ Config.RaidGoblins = 4 -- from the second raid on, every fourth raider is a gobl
 Config.RaidOrcs = 3 -- and one orc comes for every so many raids
 
 -- Goblins roam in packs and orcs alone. Both fear the fire. How many packs and orcs, by Beacon level
-Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 1, 1, 2, 2, 2 }, Courage = 26, ScaredSeconds = 5 }
-Config.Orcs = { From = 6, Count = { 0, 1, 1, 1, 2, 2 }, Inner = 130 }
+Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 2, 2, 3, 4, 5 }, Courage = 26, ScaredSeconds = 5 }
+Config.Orcs = { From = 6, Count = { 0, 1, 2, 3, 4, 5 }, Inner = 130 }
+Config.Bears = { From = 3, Count = { 0, 1, 1, 2, 3, 4 }, Inner = 170 }
+-- Most of them live in one region (Land). The others are anywhere
+Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags" }
+Config.HauntShare = 0.7
+Config.Asleep = 190 -- beasts further than this from everybody stand still. Nobody sees them, and it saves work
+Config.Bog = 0.62 -- how fast people walk in the mud of the fen
+-- Coal and iron from the bag wake an oathstone. Danger: it does not work while something hunts you this close
+Config.Oathstone = { Cost = { Coal = 3, Iron = 2 }, Danger = 42 }
 -- On some nights goblins sneak in, take something from the stockpile and run
 Config.Thieves = { From = 2, Chance = 0.45, Amount = 2, Most = 4, Take = 3, Stock = 12, GiveUp = 45 }
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides

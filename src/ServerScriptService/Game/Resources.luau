@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Stashes = require(script.Parent.Stashes)
@@ -35,7 +36,7 @@ end
 
 local function nearLandmark(x, z, margin)
 	for name, spot in WorldBuilder.Landmarks do
-		local reach = name == "Keep" and 60 or margin
+		local reach = name == "Keep" and 60 or name == "Graveyard" and 40 or margin
 		if Vector2.new(x - spot.X, z - spot.Z).Magnitude < reach then
 			return true
 		end
@@ -57,6 +58,8 @@ local function onPath(x, z)
 	return (math.abs(x) < 9 or math.abs(z) < 9) and Vector2.new(x, z).Magnitude < 130
 end
 
+local DEAD = { Hearthwood = 0.06, Crags = 0.75, Fen = 0.45, Ruins = 0.25 } -- share of bare trees
+
 local function spawnTree(ground)
 	local model = Instance.new("Model")
 	model.Name = "Tree"
@@ -64,8 +67,7 @@ local function spawnTree(ground)
 	model:SetAttribute("Hits", Config.TreeHits)
 	local scale = rng:NextNumber(0.85, 1.35)
 	local base = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-	local distance = Vector2.new(ground.X, ground.Z).Magnitude
-	local dead = distance > 220 and rng:NextNumber() < 0.45
+	local dead = rng:NextNumber() < DEAD[Land.regionAt(ground.X, ground.Z)]
 	-- Only the trunk blocks players and axes
 	local trunk = Models.collider(
 		model,
@@ -118,13 +120,14 @@ local function spawnRock(kind, ground)
 	return model
 end
 
-local function findSpot(minRadius, maxRadius, margin)
-	for _ = 1, 60 do
+-- region: only there (Land)
+local function findSpot(minRadius, maxRadius, margin, region)
+	for _ = 1, region and 160 or 60 do
 		local angle = rng:NextNumber(0, math.pi * 2)
 		-- sqrt keeps the density even across the ring
 		local radius = math.sqrt(rng:NextNumber(minRadius ^ 2, maxRadius ^ 2))
 		local x, z = math.cos(angle) * radius, math.sin(angle) * radius
-		if not nearLandmark(x, z, margin) and not onPath(x, z) then
+		if (not region or Land.regionAt(x, z) == region) and not nearLandmark(x, z, margin) and not onPath(x, z) and not Land.inBog(x, z, 2) then
 			return Items.groundAt(x, z)
 		end
 	end
@@ -245,25 +248,27 @@ function Resources.reset()
 	for i = 1, Config.Bushes do
 		-- A third of them close to the keep, for the first hungry days
 		local near = i <= Config.Bushes / 3
-		local ground = findSpot(near and 64 or 130, near and 125 or 330, 24)
+		local ground = findSpot(near and 64 or 130, near and 125 or 650, 24)
 		if ground then
 			spawnBush(ground)
 		end
 	end
 
-	for i = 1, Config.Trees do
-		local ground = findSpot(62, 345, 26)
-		if ground then
-			spawnTree(ground).Parent = folder
-		end
-		if i % 60 == 0 then
-			task.wait()
+	for _, ring in Config.Trees do
+		for i = 1, ring[3] do
+			local ground = findSpot(ring[1], ring[2], 26)
+			if ground then
+				spawnTree(ground).Parent = folder
+			end
+			if i % 60 == 0 then
+				task.wait()
+			end
 		end
 	end
 
 	for _, batch in Config.Rocks do
 		for _ = 1, batch[4] do
-			local ground = findSpot(batch[2], batch[3], 24)
+			local ground = findSpot(batch[2], batch[3], 24, batch[5])
 			if ground then
 				spawnRock(batch[1], ground).Parent = folder
 			end
@@ -271,9 +276,9 @@ function Resources.reset()
 	end
 
 	-- Only to look at
-	for name, amount in { Fern = 90, Mushrooms = 36 } do
-		for _ = 1, amount do
-			local ground = findSpot(60, 335, 18)
+	for name, amount in { Fern = 150, Mushrooms = 80 } do
+		for i = 1, amount do
+			local ground = findSpot(60, 655, 18, name == "Mushrooms" and i % 2 == 0 and "Fen" or nil)
 			if ground then
 				local turned = CFrame.new(ground) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 				Models.place(folder, name, turned, rng:NextNumber(0.8, 1.5)).CastShadow = false

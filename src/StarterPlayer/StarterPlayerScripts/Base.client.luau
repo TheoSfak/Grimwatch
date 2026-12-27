@@ -324,7 +324,7 @@ local function showCard()
 		picture:ClearAllChildren()
 		ItemLook.picture(picture, Building.make("Home", nil, level))
 	end
-	title.Text = player:GetAttribute("Inside") and "Back to the keep" or Config.Home[level].Name
+	title.Text = player:GetAttribute("PassTo") or player:GetAttribute("Inside") and "Back to the keep" or Config.Home[level].Name
 end
 
 local function fade(seconds, transparency)

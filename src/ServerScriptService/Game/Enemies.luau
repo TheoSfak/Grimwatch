@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Records = require(script.Parent.Records)
 local Items = require(script.Parent.Items)
@@ -115,6 +116,10 @@ local makers = {
 	Goblin = Rigs.goblin,
 	Orc = Rigs.orc,
 	Oathbroken = Rigs.oathbroken,
+	Wraith = Rigs.wraith,
+	Sentinel = Rigs.sentinel,
+	Swarmer = Rigs.swarmer,
+	Bellwarden = Rigs.bellwarden,
 }
 
 -- toughness: for raiders. On top of it, everything gets stronger as the nights pass
@@ -228,6 +233,24 @@ local function dropLoot(enemy, at)
 		elseif rng:NextNumber() < 0.6 then
 			Items.drop(POCKETS[rng:NextInteger(1, #POCKETS)], at, 1)
 		end
+	elseif enemy.Kind == "Wraith" then
+		Items.drop("Coal", at, rng:NextInteger(1, 2))
+		if rng:NextNumber() < 0.25 then
+			Items.drop("Powder", at, 1)
+		end
+	elseif enemy.Kind == "Sentinel" then
+		Items.drop("Iron", at, 1)
+		if rng:NextNumber() < 0.15 then
+			Items.drop("Sigil", at, 1)
+		end
+	elseif enemy.Kind == "Swarmer" then
+		if rng:NextNumber() < 0.25 then
+			Items.drop("Gold", at, 1)
+		else
+			Items.drop("Pelt", at, 1)
+		end
+	elseif enemy.Kind == "Bellwarden" then
+		return -- his chest holds it all (Catacombs.luau)
 	elseif enemy.Kind == "Orc" then
 		Items.drop("Iron", at, 2)
 		Items.drop("Copper", at, 2)
@@ -282,9 +305,9 @@ local function loseCourage(fallen)
 	end
 end
 
-local HURT = { Oathbroken = "hitMetal" }
-local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown" }
-local WEIGHT = { Bear = 0.45, Orc = 0.2, Goblin = 1.35 } -- how far a blow throws them
+local HURT = { Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
+local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
+local WEIGHT = { Bear = 0.45, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
 
 -- force: how hard a shot throws it back
 function Enemies.damage(model, amount, attacker, force)
@@ -295,10 +318,29 @@ function Enemies.damage(model, amount, attacker, force)
 	if attacker and State.brave() then
 		amount *= Config.Banner.Damage
 	end
+	if enemy.Stats.Guard and force and attacker then
+		-- The slab stops shots, but not from behind
+		local shooter = State.rootOf(attacker)
+		local way = shooter and (shooter.Position - enemy.Root.Position) * Vector3.new(1, 0, 1)
+		if way and way.Magnitude > 0.1 and way.Unit:Dot(enemy.Root.CFrame.LookVector) > 0.25 then
+			amount *= enemy.Stats.Guard
+			if not attacker:GetAttribute("KnowsSlab") then
+				attacker:SetAttribute("KnowsSlab", true)
+				State.notify("Its slab stops shots from the front. Get behind it or strike it", "info", attacker)
+			end
+		end
+	end
+	if attacker and not force and attacker:GetAttribute("Own_Charm") and (enemy.Weak or os.clock() < (enemy.HeldUntil or 0)) then
+		amount *= Config.Charm.Damage
+	end
+	amount *= enemy.Weak or 1
 	enemy.Health -= amount
+	if enemy.Boss then
+		enemy.Model:SetAttribute("Life", math.max(enemy.Health / enemy.MaxHealth, 0))
+	end
 	enemy.Angry = attacker
 	enemy.AngryUntil = os.clock() + 8
-	enemy.Bar.Enabled = true
+	enemy.Bar.Enabled = not enemy.Boss -- he has a bar of his own at the top of the screen
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(HURT[enemy.Kind] or "hit", enemy.Root.Position)
 	-- Small knockback. A trap has no attacker
@@ -308,7 +350,9 @@ function Enemies.damage(model, amount, attacker, force)
 		push = Vector3.new(push.X, 0, push.Z)
 		if push.Magnitude > 0.1 then
 			enemy.Model:SetAttribute("HurtFrom", push.Unit)
-			enemy.Root:ApplyImpulse((push.Unit * (force or 26) * (WEIGHT[enemy.Kind] or 1) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			if WEIGHT[enemy.Kind] ~= 0 then
+				enemy.Root:ApplyImpulse((push.Unit * (force or 26) * (WEIGHT[enemy.Kind] or 1) + Vector3.new(0, 12, 0)) * enemy.Root.AssemblyMass)
+			end
 		end
 	end
 	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
@@ -319,6 +363,9 @@ function Enemies.damage(model, amount, attacker, force)
 		local at = enemy.Root.Position
 		if enemy.LastFoe and enemy.LastFoe.Parent then
 			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
+			if enemy.LastFoe:GetAttribute("Own_Charm") then
+				enemy.LastFoe:SetAttribute("Stamina", math.min((enemy.LastFoe:GetAttribute("Stamina") or 0) + Config.Charm.Stamina, 100))
+			end
 		end
 		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
 		dropStolen(enemy)
@@ -327,6 +374,23 @@ function Enemies.damage(model, amount, attacker, force)
 			loseCourage(enemy)
 		end
 		die(enemy)
+	elseif enemy.Stats.Blink and force and attacker and os.clock() >= (enemy.NextBlink or 0) then
+		-- It dissolves, and a moment later it stands behind whoever shot
+		enemy.NextBlink = os.clock() + enemy.Stats.Blink
+		enemy.HeldUntil = os.clock() + 0.55
+		State.fx("wraithBlink", enemy.Root.Position)
+		task.delay(0.35, function()
+			local shooter = active[enemy.Model] == enemy and State.isAlive(attacker) and State.rootOf(attacker)
+			if shooter then
+				local to = shooter.CFrame * CFrame.new(0, 0, 6)
+				-- Not through a wall
+				local blocked = workspace:Raycast(shooter.Position, to.Position - shooter.Position, sightParams)
+				if not blocked then
+					enemy.Model:PivotTo(CFrame.lookAt(to.Position, shooter.Position * Vector3.new(1, 0, 1) + Vector3.new(0, to.Position.Y, 0)))
+					State.fx("wraithBlink", to.Position)
+				end
+			end
+		end)
 	elseif enemy.Stats.Rage and not enemy.Raging and enemy.Health < enemy.MaxHealth * enemy.Stats.Rage then
 		-- It stops, beats its chest and comes on faster
 		enemy.Raging = true
@@ -424,6 +488,11 @@ local function strike(enemy, target)
 				hitWall(target, stats.Wall or enemy.Damage)
 			elseif not stats.Sweep then
 				PlayerSystem.damage(target, enemy.Damage, spot, enemy.Root.Position)
+				if stats.Douse and target:GetAttribute("LanternOn") then
+					target:SetAttribute("LanternOn", false)
+					PlayerSystem.updateHeld(target)
+					State.notify("The swarmer put out your lantern!", "danger", target)
+				end
 			end
 		end
 		if stats.Hop then
@@ -562,7 +631,7 @@ local function refuge()
 	local house = workspace.Built:FindFirstChild("Home")
 	if house and house:GetAttribute("Health") > 0 then
 		for _, player in State.alivePlayers() do
-			if State.rootOf(player).Position.Y > State.INDOORS then
+			if State.isInside(State.rootOf(player).Position) then
 				return house
 			end
 		end
@@ -608,7 +677,7 @@ local function stepThief(enemy)
 		enemy.LeaveAt = 0
 	end
 	if enemy.Loot or os.clock() > enemy.LeaveAt then
-		local edge = State.get("WorldRadius")
+		local edge = math.min(State.get("WorldRadius"), State.get("SafeRadius") + 220)
 		if State.flatDistance(at, Vector3.zero) > edge - 8 then
 			if enemy.Loot then
 				State.notify("A goblin got away with " .. enemy.Loot.Amount .. " " .. Config.Items[enemy.Loot.Id].Name, "danger")
@@ -673,6 +742,57 @@ local function stepGuard(enemy)
 	end
 end
 
+-- The catacombs. Down there everybody can be found, however dark it is
+function Enemies.nearestBelow(position, reach)
+	local best, bestDistance = nil, reach or math.huge
+	for _, player in State.alivePlayers() do
+		local at = State.rootOf(player).Position
+		local distance = State.flatDistance(at, position)
+		if State.isBelow(at) and distance < bestDistance then
+			best, bestDistance = player, distance
+		end
+	end
+	return best
+end
+
+local function stepCrypt(enemy)
+	local at = enemy.Root.Position
+	local target = Enemies.nearestBelow(at, enemy.Awake and 90 or 34)
+	enemy.Awake = enemy.Awake or target ~= nil or enemy.Angry ~= nil
+	enemy.Model:SetAttribute("Hunting", target ~= nil)
+	if target then
+		fight(enemy, target)
+	else
+		look(enemy, nil)
+		enemy.Humanoid:MoveTo(at)
+	end
+end
+
+function Enemies.stands(model)
+	return active[model] ~= nil
+end
+
+-- Gone, without a fall and without loot
+function Enemies.vanish(model)
+	if active[model] then
+		remove(active[model])
+	end
+end
+
+function Enemies.face(enemy, spot)
+	local way = (spot - enemy.Root.Position) * Vector3.new(1, 0, 1)
+	look(enemy, way.Magnitude > 0.1 and way.Unit or nil)
+end
+
+-- The Bell-Bronze Buckler rings, and whoever struck it is stunned
+function PlayerSystem.onBlock(from)
+	for model, enemy in active do
+		if not enemy.Boss and (enemy.Root.Position - from).Magnitude < 1.5 then
+			Enemies.stun(model, Config.Buckler.Stun)
+		end
+	end
+end
+
 local function randomEdge(radius)
 	local angle = rng:NextNumber(0, math.pi * 2)
 	return Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
@@ -693,16 +813,17 @@ local function fillWolves()
 	end
 end
 
--- A place in the wild with nobody around, or nil
-local function wildSpot(inner)
+-- A place in the wild with nobody around, or nil. Most of a kind keep to their own region
+local function wildSpot(inner, kind)
 	local outer = State.get("WorldRadius") - 14
 	inner = math.max(inner, State.get("SafeRadius") + 26)
 	if inner >= outer then
 		return nil
 	end
-	for _ = 1, 12 do
-		local spot = randomEdge(rng:NextNumber(inner, outer))
-		if not nearestPlayer(spot, 65, false) then
+	local haunt = rng:NextNumber() < Config.HauntShare and Config.Haunts[kind] or nil
+	for try = 1, 30 do
+		local spot = randomEdge(math.sqrt(rng:NextNumber(inner ^ 2, outer ^ 2)))
+		if (not haunt or try > 18 or Land.regionAt(spot.X, spot.Z) == haunt) and not nearestPlayer(spot, 65, false) then
 			return spot
 		end
 	end
@@ -716,18 +837,20 @@ function Enemies.fillWilds()
 	if night >= goblins.From then
 		-- A new pack only comes when an old one is gone
 		for _ = 1, goblins.Packs[level] - math.ceil(Enemies.count("Goblin") / goblins.Pack) do
-			local spot = wildSpot(90)
+			local spot = wildSpot(90, "Goblin")
 			for i = 1, spot and goblins.Pack or 0 do
 				local at = Items.groundAt(spot.X + math.cos(i * 2.1) * 4, spot.Z + math.sin(i * 2.1) * 4)
 				Enemies.spawn("Goblin", at).Home = spot
 			end
 		end
 	end
-	if night >= orcs.From then
-		for _ = 1, orcs.Count[level] - Enemies.count("Orc") do
-			local spot = wildSpot(orcs.Inner)
-			if spot then
-				Enemies.spawn("Orc", spot)
+	for kind, wild in { Orc = orcs, Bear = Config.Bears } do
+		if night >= wild.From then
+			for _ = 1, wild.Count[level] - Enemies.count(kind) do
+				local spot = wildSpot(wild.Inner, kind)
+				if spot then
+					Enemies.spawn(kind, spot)
+				end
 			end
 		end
 	end
@@ -785,10 +908,13 @@ function Enemies.spawnRaid(amount, toughness, number)
 	end
 end
 
--- The two far camps are held by Oathbroken. Dead guards are replaced after some nights
+-- The far camps are held by Oathbroken. Dead guards are replaced after some nights
 function Enemies.fillGuards()
 	local night = State.get("Night")
-	for _, name in { "Fort", "Camp" } do
+	for name, mark in Land.Landmarks do
+		if not mark.Guards then
+			continue
+		end
 		local centre = WorldBuilder.Landmarks[name]
 		local alive = 0
 		for _, enemy in active do
@@ -1017,8 +1143,32 @@ function Enemies.reset()
 	Enemies.fillGuards()
 end
 
+-- Far from everybody a beast stands still. Those on the way to a noise go on
+local function awake(enemy, people)
+	local at = enemy.Root.Position
+	for _, spot in people do
+		if State.flatDistance(spot, at) < Config.Asleep then
+			enemy.Dozing = nil
+			return true
+		end
+	end
+	if not enemy.Dozing then
+		enemy.Dozing = true
+		enemy.Humanoid:MoveTo(at)
+		enemy.Model:SetAttribute("Hunting", false)
+	end
+	return false
+end
+
 function Enemies.step()
 	refreshSight()
+	local people = {}
+	for _, player in Players:GetPlayers() do
+		local root = State.rootOf(player)
+		if root then
+			table.insert(people, root.Position)
+		end
+	end
 	if thievesAt and os.clock() >= thievesAt then
 		thievesAt = nil
 		if State.isNight() then
@@ -1031,6 +1181,12 @@ function Enemies.step()
 			model:Destroy()
 		elseif os.clock() < (enemy.HeldUntil or 0) then
 			enemy.Humanoid:MoveTo(enemy.Root.Position)
+		elseif enemy.Boss then
+			continue -- Catacombs.luau moves him
+		elseif enemy.Crypt then
+			stepCrypt(enemy)
+		elseif not enemy.Raid and not enemy.Thief and not awake(enemy, people) then
+			continue
 		elseif enemy.Camp or enemy.Keeper then
 			stepGuard(enemy)
 		elseif enemy.Thief then

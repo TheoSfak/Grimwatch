@@ -330,6 +330,56 @@ function BLOCKS.Shield()
 	return list
 end
 
+-- A small shield of bell bronze with a clapper mark in the middle. A disc that faces +X
+function BLOCKS.Buckler()
+	local bronze = Color3.fromRGB(176, 130, 62)
+	local patina = Color3.fromRGB(94, 142, 122)
+	local list = {
+		part(Tube, Vector3.new(0.24, 2, 2), at(), bronze, M.Metal),
+		part(Tube, Vector3.new(0.18, 2.2, 2.2), at(-0.05, 0, 0), patina, M.CorrodedMetal),
+		part(Tube, Vector3.new(0.1, 1.3, 1.3), at(0.12, 0, 0), patina, M.CorrodedMetal),
+		part(Ball, Vector3.new(0.8, 0.8, 0.8), at(0.12, 0, 0), bronze, M.Metal),
+	}
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		table.insert(list, part(Ball, Vector3.new(0.18, 0.18, 0.18), at(0.12, math.sin(angle) * 0.84, math.cos(angle) * 0.84), Color3.fromRGB(230, 190, 110), M.Metal))
+	end
+	return list
+end
+
+function BLOCKS.Charm()
+	local bone = Color3.fromRGB(206, 196, 168)
+	return {
+		part(Ball, Vector3.new(0.9, 0.9, 0.9), at(0, -0.3, 0), Color3.fromRGB(110, 224, 210), M.Neon),
+		part(Tube, Vector3.new(0.24, 1.3, 1.3), at(0, -0.3, 0) * tilt(0, 90, 0), bone, M.Slate),
+		part(Block, Vector3.new(0.12, 1.1, 0.12), at(-0.4, 0.75, 0) * tilt(0, 0, 24), Color3.fromRGB(96, 70, 48), M.Fabric),
+		part(Block, Vector3.new(0.12, 1.1, 0.12), at(0.4, 0.75, 0) * tilt(0, 0, -24), Color3.fromRGB(96, 70, 48), M.Fabric),
+	}
+end
+
+function BLOCKS.WardenLantern()
+	local bronze = Color3.fromRGB(150, 116, 62)
+	return {
+		part(Block, Vector3.new(0.9, 1.1, 0.9), at(), Color3.fromRGB(255, 190, 96), M.Neon),
+		part(Block, Vector3.new(1.2, 0.2, 1.2), at(0, -0.65, 0), bronze, M.Metal),
+		part(Block, Vector3.new(1.2, 0.2, 1.2), at(0, 0.65, 0), bronze, M.Metal),
+		part(Ball, Vector3.new(1, 0.8, 1), at(0, 0.85, 0), Color3.fromRGB(94, 142, 122), M.CorrodedMetal),
+		post(1.2, 0.14, at(0.5, 0, 0.5), bronze, M.Metal),
+		post(1.2, 0.14, at(-0.5, 0, 0.5), bronze, M.Metal),
+		post(1.2, 0.14, at(0.5, 0, -0.5), bronze, M.Metal),
+		post(1.2, 0.14, at(-0.5, 0, -0.5), bronze, M.Metal),
+	}
+end
+
+function BLOCKS.Candle()
+	return {
+		post(1.3, 0.62, at(), Color3.fromRGB(246, 222, 160), M.SmoothPlastic),
+		post(0.25, 0.1, at(0, 0.75, 0), Color3.fromRGB(60, 48, 40), M.Wood),
+		part(Ball, Vector3.new(0.3, 0.44, 0.3), at(0, 1, 0), Color3.fromRGB(255, 176, 70), M.Neon),
+		post(0.18, 1.1, at(0, -0.68, 0), BRASS, M.Metal),
+	}
+end
+
 function BLOCKS.Hammer()
 	return {
 		post(2, 0.26, at(0, -0.3, 0), WOOD, M.Wood),
@@ -531,7 +581,7 @@ function ItemLook.picture(parent, id)
 			piece.Parent = model
 			model.Parent = world
 			model.WorldPivot = piece.CFrame
-			model:PivotTo(CFrame.Angles(math.rad(14), math.rad(id == "Shield" and -62 or -36), math.rad(6)))
+			model:PivotTo(CFrame.Angles(math.rad(14), math.rad((id == "Shield" or id == "Buckler") and -62 or -36), math.rad(6)))
 		end
 	end
 	if model then

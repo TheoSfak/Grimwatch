@@ -118,7 +118,9 @@ local function getItemMeta(id: string): ItemMeta
 		info = itemDef.Info or ""
 		isGold = itemDef.Rare == true
 	elseif type(Config.Recipes) == "table" then
-		for i, recipe in ipairs(Config.Recipes) do
+		local all = table.clone(Config.Recipes)
+		table.move(Config.Relics, 1, #Config.Relics, #all + 1, all)
+		for i, recipe in ipairs(all) do
 			if recipe.Id == id then
 				name = recipe.Name or id
 				info = recipe.Info or ""

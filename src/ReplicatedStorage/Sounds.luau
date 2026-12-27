@@ -104,6 +104,14 @@ return {
 		Everywhere = true,
 	},
 
+	-- The catacombs
+	bossToll = { Clips = { BELL }, Loud = 0.42, Speed = 0.55, Length = 5, Reach = 190 },
+	bossSwing = { Clips = { WHOOSH }, Loud = 0.34, Speed = 0.42, Length = 1.3, Reach = 120 },
+	bossWake = { Clips = { BELL }, Loud = 0.5, Speed = 0.38, Length = 7, Reach = 260, Also = "slam" },
+	bossFall = { Clips = { BELL }, Loud = 0.5, Speed = 0.7, Length = 6, Reach = 260, Also = "wallBreak" },
+	wraithBlink = { Clips = { WHOOSH }, Loud = 0.24, Speed = 1.5, Length = 0.7, Reach = 90 },
+	wraithDown = { Clips = { WHOOSH }, Loud = 0.28, Speed = 0.5, Length = 1.4, Reach = 100 },
+
 	-- The King
 	kingArrive = { Clips = { clip(9114353535, 0, 0.243) }, Loud = 0.2, Length = 9, Everywhere = true },
 	kingLeave = { Clips = { clip(9114573103, 2.95, 0.026) }, Loud = 0.1, Length = 4, Reach = 260 },
