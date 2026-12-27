@@ -208,6 +208,7 @@ local pickerData = buildPickers()
 -- Build ScreenGui and main widgets
 local gui = Instance.new("ScreenGui")
 gui.Name = "AdminGui"
+gui.AutoLocalize = false -- commands stay as they are typed
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 60
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -215,6 +216,7 @@ gui.Parent = playerGui
 
 local strip = Instance.new("ScreenGui")
 strip.Name = "AdminButton"
+strip.AutoLocalize = false
 strip.ResetOnSpawn = false
 strip.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 strip.DisplayOrder = 60

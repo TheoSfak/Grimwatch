@@ -1,5 +1,5 @@
 -- Items on the ground: they jump out of where they were dropped, then float, turn and shine
--- above the grass, with their name when you come close. Picked up items fly to you.
+-- above the grass (their names: Names.client.luau). Picked up items fly to you.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,28 +22,6 @@ local GOLD = Color3.fromRGB(255, 214, 120)
 
 local shown = {} -- part -> look
 local clock = 0
-
-local function label(part, info)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromOffset(140, 34)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.7, 0)
-	gui.MaxDistance = 26
-	gui.LightInfluence = 0
-	gui.AlwaysOnTop = false
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.Fondamento
-	text.TextSize = 19
-	text.Text = info.Name
-	text.TextColor3 = info.Rare and GOLD or Color3.fromRGB(240, 230, 208)
-	text.TextStrokeColor3 = Color3.fromRGB(12, 10, 14)
-	text.TextStrokeTransparency = 0.25
-	text.Parent = gui
-	gui.Parent = part
-	return gui
-end
 
 -- A soft dot of light behind the item, seen from far away
 local function halo(part, info)
@@ -86,7 +64,6 @@ local function add(part)
 		Jump = fresh and JUMP * (0.8 + math.random() * 0.4) or 0,
 		Phase = math.random() * 6,
 	}
-	label(part, info)
 	halo(part, info)
 	if info.Rare then
 		local shine = Instance.new("PointLight")

@@ -328,16 +328,16 @@ local fireCard = makePanel(topStack, {
 })
 addPadding(fireCard, 4, 10, 4, 10)
 local fireLabel = makeLabel(fireCard, {
-	Font = FONT_HEAD, TextSize = 16, TextColor = C_EMBER, Size = UDim2.fromOffset(54, 16),
+	Font = FONT_HEAD, TextSize = 16, TextColor = C_EMBER, Size = UDim2.fromOffset(74, 16),
 })
 local _, fireFill = makeBar(fireCard, {
-	Position = UDim2.fromOffset(56, 4), Size = UDim2.new(1, -116, 0, 9), FillColor = C_EMBER, InitialScale = 0,
+	Position = UDim2.fromOffset(76, 4), Size = UDim2.new(1, -136, 0, 9), FillColor = C_EMBER, InitialScale = 0,
 })
 local fireCount = makeLabel(fireCard, {
-	TextSize = 12, XAlign = Enum.TextXAlignment.Right, Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(58, 16),
+	TextSize = 13, XAlign = Enum.TextXAlignment.Right, Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(58, 16),
 })
 local fireNext = makeLabel(fireCard, {
-	TextSize = 11, TextColor = C_TEXT_DIM, XAlign = Enum.TextXAlignment.Center,
+	TextSize = 13, TextColor = C_TEXT_DIM, XAlign = Enum.TextXAlignment.Center,
 	Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14),
 })
 
@@ -346,7 +346,7 @@ local toasts = makeList(topStack, { LayoutOrder = 3, Gap = 4, YAlign = Enum.Vert
 -- Top right: friends. On a phone only the ones who are hurt
 local friendList = makeList(rootFrame, {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -12, 0, 4),
+	Position = UDim2.new(1, -12, 0, 18), -- under the number of steps to the lost child
 	XAlign = Enum.HorizontalAlignment.Right,
 	YAlign = Enum.VerticalAlignment.Top,
 	Gap = 3,
@@ -415,10 +415,10 @@ local function makeSlot(name, picture, order, keys, onPress)
 	})
 	local slot = { Button = button, Stroke = stroke, Keys = keys }
 	slot.Key = outlined(makeLabel(button, {
-		TextSize = 11, TextColor = C_TEXT_DIM, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(20, 12), ZIndex = 3,
+		TextSize = 13, TextColor = C_TEXT_DIM, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(20, 12), ZIndex = 3,
 	}))
 	slot.Count = outlined(makeLabel(button, {
-		TextSize = 12, XAlign = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1),
+		TextSize = 13, XAlign = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(40, 13), ZIndex = 3,
 	}))
 	function slot.show(id)
@@ -504,15 +504,15 @@ do
 	layout.Parent = keysPanel
 	for i, line in { "Click", "Swing", "Shift", "Run", "E", "Use, pick up", "Tab", "Bag", "F", "Lantern", "Q", "Eat", "B", "Heal", "G", "Build", "H", "Take down", "M", "Map" } do
 		if i % 2 == 1 then
-			local row = makeLabel(keysPanel, { Text = line, TextSize = 12, TextColor = C_EMBER, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = i })
+			local row = makeLabel(keysPanel, { Text = line, TextSize = 13, TextColor = C_EMBER, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = i })
 			row.Name = "Row" .. i
 		else
-			makeLabel(keysPanel["Row" .. i - 1], { Text = line, TextSize = 12, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0) })
+			makeLabel(keysPanel["Row" .. i - 1], { Text = line, TextSize = 13, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0) })
 		end
 	end
 end
 local keysButton = outlined(makeButton(rootFrame, {
-	Text = "K  Controls", TextSize = 12, TextColor = C_TEXT_DIM, Transparency = 1,
+	Text = "K  Controls", TextSize = 13, TextColor = C_TEXT_DIM, Transparency = 1,
 	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -8), Size = UDim2.fromOffset(74, 18),
 }))
 keysButton.UIStroke:Destroy()
@@ -606,7 +606,7 @@ for i = 1, 2 do
 	local infoLbl = makeLabel(cardBtn, {
 		Font = FONT_BODY,
 		Text = "",
-		TextSize = 12,
+		TextSize = 13,
 		TextColor = C_TEXT_DIM,
 		XAlign = Enum.TextXAlignment.Center,
 		YAlign = Enum.TextYAlignment.Top,
@@ -982,11 +982,13 @@ local function nextToast()
 		return
 	end
 	local message = table.remove(waitingToasts, 1)
-	local room = TextService:GetTextSize(message.Text, 14, FONT_BODY, Vector2.new(306, 1000))
 	local label = makeLabel(toasts, {
 		Text = message.Text, TextSize = 14, TextColor = TOAST_COLORS[message.Kind] or C_TEXT, Wrapped = true,
-		XAlign = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(room.X + 28, room.Y + 9),
+		XAlign = Enum.TextXAlignment.Center,
 	})
+	-- As large as what is really written there, which may be a translation
+	local room = TextService:GetTextSize(label.LocalizedText, 14, FONT_BODY, Vector2.new(306, 1000))
+	label.Size = UDim2.fromOffset(room.X + 28, room.Y + 9)
 	label.BackgroundColor3 = C_PANEL
 	label.BackgroundTransparency = 0.35
 	addCorner(label, 8)

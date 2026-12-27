@@ -1,9 +1,10 @@
--- The Craft Table menu: table upgrades and recipes by level. Made by Antigravity.
+-- The Craft Table menu: what can be made now, then pages with all recipes (Config.CraftPages). Made by Antigravity.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
@@ -19,13 +20,17 @@ local actionRemote = remotes:WaitForChild("Action")
 local configModule = ReplicatedStorage:WaitForChild("Config")
 local Config = require(configModule)
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 
 local PANEL_WIDTH = 460
-local PANEL_HEIGHT = 340
+local PANEL_HEIGHT = 390
 local MAX_DISTANCE = 20
 local MAX_TABLE_LEVEL = 5
 local ICON = 48
+local ICON_SMALL = 32
+local PAGE_BAR_HEIGHT = 32
+local PAGE_BAR_GAP = 6
 
 local COLOR_PANEL = Color3.fromRGB(16, 14, 18)
 local COLOR_CARD = Color3.fromRGB(26, 22, 28)
@@ -38,6 +43,17 @@ local COLOR_GOOD = Color3.fromRGB(92, 174, 102)
 
 local CORNER_RADIUS = UDim.new(0, 6)
 local ROMAN_NUMERALS = { "I", "II", "III", "IV", "V" }
+
+local pageOrder = { "Now" }
+if Config.CraftPages then
+	for _, pageName in Config.CraftPages do
+		table.insert(pageOrder, pageName)
+	end
+else
+	for _, pageName in { "Tools", "Base", "Defence", "Armour" } do
+		table.insert(pageOrder, pageName)
+	end
+end
 
 local function toRoman(level: number): string
 	return ROMAN_NUMERALS[level] or tostring(level)
@@ -57,6 +73,13 @@ local function getItemName(itemId: string): string
 		return items[itemId].Name
 	end
 	return itemId
+end
+
+local function getRecipePage(recipeId: string): string
+	if Config.PageOf and Config.PageOf[recipeId] then
+		return Config.PageOf[recipeId]
+	end
+	return "Tools"
 end
 
 local function getOrderedCostKeys(cost: { [string]: number }): { string }
@@ -89,6 +112,17 @@ end
 -- The own bag counts as well as the stockpile, just as on the server (State.pay)
 local function owned(itemId: string): number
 	return getNumberAttr(runState, "Stock_" .. itemId, 0) + getNumberAttr(localPlayer, "Inv_" .. itemId, 0)
+end
+
+local function getMissingPieces(cost: { [string]: number }): number
+	local missing = 0
+	for itemId, need in cost do
+		local have = owned(itemId)
+		if have < need then
+			missing += need - have
+		end
+	end
+	return missing
 end
 
 local function canAfford(cost: { [string]: number }): boolean
@@ -237,15 +271,48 @@ stockpileLabel.Size = UDim2.new(1, 0, 0, 18)
 stockpileLabel.BackgroundTransparency = 1
 stockpileLabel.Font = Enum.Font.GothamMedium
 stockpileLabel.Text = ""
-stockpileLabel.TextSize = 12
+stockpileLabel.TextSize = 13
 stockpileLabel.TextColor3 = COLOR_DIM
 stockpileLabel.TextXAlignment = Enum.TextXAlignment.Left
 stockpileLabel.TextTruncate = Enum.TextTruncate.AtEnd
 stockpileLabel.Parent = header
 
+local pageBar = Instance.new("Frame")
+pageBar.Name = "PageBar"
+pageBar.Position = UDim2.fromOffset(0, 58)
+pageBar.Size = UDim2.new(1, 0, 0, PAGE_BAR_HEIGHT)
+pageBar.BackgroundTransparency = 1
+pageBar.Parent = panel
+
+local pageBarLayout = Instance.new("UIListLayout")
+pageBarLayout.FillDirection = Enum.FillDirection.Horizontal
+pageBarLayout.HorizontalFlex = Enum.UIFlexAlignment.Fill
+pageBarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pageBarLayout.Padding = UDim.new(0, PAGE_BAR_GAP)
+pageBarLayout.Parent = pageBar
+
+local pageButtons: { [string]: { button: TextButton, stroke: UIStroke } } = {}
+for index, pageName in pageOrder do
+	local button = Instance.new("TextButton")
+	button.Name = pageName
+	button.LayoutOrder = index
+	button.Size = UDim2.fromOffset(0, PAGE_BAR_HEIGHT)
+	button.BackgroundColor3 = COLOR_CARD
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamMedium
+	button.Text = pageName
+	button.TextSize = 14
+	button.TextColor3 = COLOR_TEXT
+	button.AutoButtonColor = true
+	button.Parent = pageBar
+	addCorner(button)
+	local stroke = addStroke(button, COLOR_BORDER)
+	pageButtons[pageName] = { button = button, stroke = stroke }
+end
+
 local divider = Instance.new("Frame")
 divider.Name = "Divider"
-divider.Position = UDim2.fromOffset(0, 58)
+divider.Position = UDim2.fromOffset(0, 96)
 divider.Size = UDim2.new(1, 0, 0, 1)
 divider.BackgroundColor3 = COLOR_BORDER
 divider.BorderSizePixel = 0
@@ -253,8 +320,8 @@ divider.Parent = panel
 
 local contentScroll = Instance.new("ScrollingFrame")
 contentScroll.Name = "ContentScroll"
-contentScroll.Position = UDim2.fromOffset(0, 64)
-contentScroll.Size = UDim2.new(1, 0, 1, -64)
+contentScroll.Position = UDim2.fromOffset(0, 102)
+contentScroll.Size = UDim2.new(1, 0, 1, -102)
 contentScroll.BackgroundTransparency = 1
 contentScroll.BorderSizePixel = 0
 contentScroll.ScrollBarThickness = 6
@@ -282,13 +349,29 @@ local function updateScale()
 	local desired = math.clamp(viewportSize.Y / 680, 0.9, 1.4)
 	local scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
 	local width = PANEL_WIDTH
-	if viewportSize.Y < 500 then
+	local isPhone = viewportSize.Y < 500
+	if isPhone then
 		-- A phone: readable text in a wider, lower panel. The list scrolls
 		scale = 0.95
 		width = math.min(560, (viewportSize.X - 24) / scale)
 	end
 	uiScale.Scale = scale
 	panel.Size = UDim2.fromOffset(width, math.min(PANEL_HEIGHT, (screenGui.AbsoluteSize.Y - 12) / scale))
+
+	stockpileLabel.Visible = not isPhone
+	if isPhone then
+		header.Size = UDim2.new(1, 0, 0, 34)
+		pageBar.Position = UDim2.fromOffset(0, 38)
+		divider.Position = UDim2.fromOffset(0, 76)
+		contentScroll.Position = UDim2.fromOffset(0, 82)
+		contentScroll.Size = UDim2.new(1, 0, 1, -82)
+	else
+		header.Size = UDim2.new(1, 0, 0, 56)
+		pageBar.Position = UDim2.fromOffset(0, 58)
+		divider.Position = UDim2.fromOffset(0, 96)
+		contentScroll.Position = UDim2.fromOffset(0, 102)
+		contentScroll.Size = UDim2.new(1, 0, 1, -102)
+	end
 end
 
 local function bindCamera()
@@ -310,6 +393,7 @@ bindCamera()
 -- State
 local isOpen = false
 local activePrompt: ProximityPrompt? = nil
+local currentPage = "Now"
 local refreshScheduled = false
 local refreshGeneration = 0
 
@@ -381,14 +465,15 @@ local function drawIcons()
 	end
 end
 
-local function placeIcon(card: Frame, id: string, dimmed: boolean)
+local function placeIcon(card: Frame, id: string, dimmed: boolean, iconSize: number?)
+	local size = iconSize or ICON
 	local icon = icons[id]
 	if not icon then
 		icon = Instance.new("Frame")
 		icon.Name = "Icon"
 		icon.AnchorPoint = Vector2.new(0, 0.5)
 		icon.Position = UDim2.fromScale(0, 0.5)
-		icon.Size = UDim2.fromOffset(ICON, ICON)
+		icon.Size = UDim2.fromOffset(size, size)
 		icon.BackgroundColor3 = COLOR_PANEL
 		icon.BorderSizePixel = 0
 		addCorner(icon)
@@ -397,6 +482,8 @@ local function placeIcon(card: Frame, id: string, dimmed: boolean)
 		if #waiting == 1 then
 			task.defer(drawIcons)
 		end
+	else
+		icon.Size = UDim2.fromOffset(size, size)
 	end
 	icon.Parent = card
 	local picture = icon:FindFirstChildOfClass("ViewportFrame")
@@ -411,7 +498,8 @@ local function placeIcon(card: Frame, id: string, dimmed: boolean)
 	end
 end
 
-local function createCardFrame(layoutOrder: number, highlighted: boolean): (Frame, Frame)
+local function createCardFrame(layoutOrder: number, highlighted: boolean, iconSize: number, hasAction: boolean): (Frame, Frame)
+	local padY = if hasAction then 8 else 6
 	local card = Instance.new("Frame")
 	card.Size = UDim2.new(1, 0, 0, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
@@ -421,16 +509,17 @@ local function createCardFrame(layoutOrder: number, highlighted: boolean): (Fram
 	card.Parent = contentScroll
 	addCorner(card)
 	addStroke(card, if highlighted then COLOR_EMBER else COLOR_BORDER)
-	addPadding(card, 10, 10, 8, 8)
+	addPadding(card, 10, 10, padY, padY)
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(0, ICON + 16)
+	sizeConstraint.MinSize = Vector2.new(0, iconSize + padY * 2)
 	sizeConstraint.Parent = card
 
+	local rightReserve = if hasAction then 94 else 0
 	local infoCol = Instance.new("Frame")
 	infoCol.Name = "InfoCol"
-	infoCol.Position = UDim2.fromOffset(ICON + 10, 0)
-	infoCol.Size = UDim2.new(1, -94 - ICON - 10, 0, 0)
+	infoCol.Position = UDim2.fromOffset(iconSize + 10, 0)
+	infoCol.Size = UDim2.new(1, -rightReserve - iconSize - 10, 0, 0)
 	infoCol.AutomaticSize = Enum.AutomaticSize.Y
 	infoCol.BackgroundTransparency = 1
 	infoCol.Parent = card
@@ -469,7 +558,7 @@ local function createCostRow(parent: Frame, cost: { [string]: number }, isDimmed
 		costLabel.Size = UDim2.fromOffset(0, 0)
 		costLabel.BackgroundTransparency = 1
 		costLabel.Font = Enum.Font.GothamMedium
-		costLabel.TextSize = 12
+		costLabel.TextSize = 14
 		costLabel.Text = string.format("%s %d/%d", getItemName(itemId), have, need)
 		if have < need then
 			costLabel.TextColor3 = COLOR_SHORT
@@ -567,7 +656,7 @@ local function createTitleRow(infoCol: Frame, titleText: string, titleColor: Col
 		suffixLabel.Size = UDim2.fromOffset(0, 0)
 		suffixLabel.BackgroundTransparency = 1
 		suffixLabel.Font = Enum.Font.GothamMedium
-		suffixLabel.TextSize = 12
+		suffixLabel.TextSize = 13
 		suffixLabel.Text = suffixText
 		suffixLabel.TextColor3 = COLOR_DIM
 		suffixLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -575,7 +664,7 @@ local function createTitleRow(infoCol: Frame, titleText: string, titleColor: Col
 	end
 end
 
-local function createDescLabel(infoCol: Frame, text: string)
+local function createDescLabel(infoCol: Frame, text: string, singleLine: boolean?)
 	local descLabel = Instance.new("TextLabel")
 	descLabel.Name = "Info"
 	descLabel.LayoutOrder = 2
@@ -583,12 +672,30 @@ local function createDescLabel(infoCol: Frame, text: string)
 	descLabel.AutomaticSize = Enum.AutomaticSize.Y
 	descLabel.BackgroundTransparency = 1
 	descLabel.Font = Enum.Font.GothamMedium
-	descLabel.TextSize = 12
+	descLabel.TextSize = 13
 	descLabel.Text = text
 	descLabel.TextColor3 = COLOR_DIM
-	descLabel.TextWrapped = true
+	descLabel.TextWrapped = not singleLine
+	if singleLine then
+		descLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	end
 	descLabel.TextXAlignment = Enum.TextXAlignment.Left
 	descLabel.Parent = infoCol
+end
+
+local function createHeading(name: string, text: string, color: Color3, layoutOrder: number)
+	local heading = Instance.new("TextLabel")
+	heading.Name = name
+	heading.LayoutOrder = layoutOrder
+	heading.Size = UDim2.new(1, 0, 0, 22)
+	heading.BackgroundTransparency = 1
+	heading.Font = Enum.Font.Fondamento
+	heading.TextSize = 15
+	heading.Text = text
+	heading.TextColor3 = color
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.Parent = contentScroll
+	addPadding(heading, 2, 0, 4, 0)
 end
 
 local function isRecipeVisible(recipe: { [string]: any }): boolean
@@ -601,6 +708,83 @@ local function isRecipeVisible(recipe: { [string]: any }): boolean
 		end
 	end
 	return true
+end
+
+local function isRecipeBuiltMax(recipe: { [string]: any }): (boolean, number, number)
+	if not recipe.Max then
+		return false, 0, 0
+	end
+	local builtCount = getNumberAttr(runState, "Built_" .. recipe.Id, 0)
+	local maxCount = recipe.Max or 1
+	return builtCount >= maxCount, builtCount, maxCount
+end
+
+local function addRecipeCard(recipe: { [string]: any }, layoutOrder: number)
+	local lvl = recipe.Level or 1
+	local card, infoCol = createCardFrame(layoutOrder, false, ICON, true)
+	placeIcon(card, recipe.Id, false, ICON)
+
+	local suffixText: string? = nil
+	local isBuiltMax, builtCount, maxCount = isRecipeBuiltMax(recipe)
+	if recipe.Max and maxCount > 1 then
+		suffixText = string.format("%d/%d", builtCount, maxCount)
+	end
+	if recipe.Kind == "Kit" or recipe.Kind == "Place" then
+		local kitCount = getNumberAttr(localPlayer, (Config.Items and Config.Items[recipe.Id] and "Inv_" or "Kit_") .. recipe.Id, 0)
+		if kitCount > 0 then
+			suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
+		end
+	end
+
+	createTitleRow(infoCol, recipe.Name, COLOR_TEXT, suffixText)
+	createDescLabel(infoCol, recipe.Info or "", false)
+	createCostRow(infoCol, recipe.Cost or {}, false, 3)
+
+	if isBuiltMax then
+		createStatusBadge(card, "Built", COLOR_GOOD)
+	else
+		local recipeCost = recipe.Cost or {}
+		local affordable = canAfford(recipeCost)
+		createActionButton(card, "Craft", affordable, function()
+			local currentLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
+			if lvl <= currentLevel and canAfford(recipeCost) then
+				actionRemote:FireServer("Craft", recipe.Id)
+			end
+		end)
+	end
+end
+
+local function addLockedRecipeCard(recipe: { [string]: any }, layoutOrder: number)
+	local card, infoCol = createCardFrame(layoutOrder, false, ICON_SMALL, false)
+	placeIcon(card, recipe.Id, true, ICON_SMALL)
+	createTitleRow(infoCol, recipe.Name, COLOR_DIM, nil)
+	createDescLabel(infoCol, recipe.Info or "", true)
+end
+
+local function addUpgradeCard(nextLevel: number, upgradeCost: { [string]: number }, affordable: boolean, layoutOrder: number)
+	local unlockNames = {}
+	if Config.Recipes then
+		for _, recipe in Config.Recipes do
+			if recipe.Level == nextLevel then
+				table.insert(unlockNames, recipe.Name)
+			end
+		end
+	end
+
+	local card, infoCol = createCardFrame(layoutOrder, true, ICON, true)
+	placeIcon(card, "Table", false, ICON)
+	createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
+	local unlockText = if #unlockNames > 0
+		then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
+		else "Unlocks higher tier recipes"
+	createDescLabel(infoCol, unlockText, false)
+	createCostRow(infoCol, upgradeCost, false, 3)
+
+	createActionButton(card, "Upgrade", affordable, function()
+		if canAfford(upgradeCost) then
+			actionRemote:FireServer("UpgradeTable")
+		end
+	end)
 end
 
 local function refreshUI()
@@ -619,12 +803,17 @@ local function refreshUI()
 	local tableLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
 	levelLabel.Text = "Level " .. toRoman(tableLevel)
 
+	-- A list this long is never found as a whole, so its words are translated here (Language.client.luau)
+	local inGreek = ReplicatedStorage:GetAttribute("Language") == "el"
+	local function word(text)
+		return inGreek and Greek.Texts[text] or text
+	end
 	local stockParts = {}
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
 			local count = owned(itemId)
 			if count > 0 then
-				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+				table.insert(stockParts, string.format("%s %d", word(getItemName(itemId)), count))
 			end
 		end
 	end
@@ -639,113 +828,144 @@ local function refreshUI()
 		end
 	end
 
+	local totalCraftable = 0
+	local craftableCountByPage: { [string]: number } = {}
+	local allCraftable = {}
+	local almostCandidates = {}
+
+	local pageCraftable = {}
+	local pageMissing = {}
+	local pageBuilt = {}
+	local higherLevels = {}
+	local pageLockedByLevel: { [number]: { { [string]: any } } } = {}
+
+	if Config.Recipes then
+		for index, recipe in Config.Recipes do
+			if isRecipeVisible(recipe) then
+				local lvl = recipe.Level or 1
+				local page = getRecipePage(recipe.Id)
+				local isLocked = lvl > tableLevel
+				local isBuiltMax = isRecipeBuiltMax(recipe)
+
+				if not isLocked and not isBuiltMax then
+					local missing = getMissingPieces(recipe.Cost or {})
+					if missing == 0 then
+						totalCraftable += 1
+						craftableCountByPage[page] = (craftableCountByPage[page] or 0) + 1
+						table.insert(allCraftable, recipe)
+						if page == currentPage then
+							table.insert(pageCraftable, recipe)
+						end
+					else
+						table.insert(almostCandidates, {
+							recipe = recipe,
+							missing = missing,
+							index = index,
+						})
+						if page == currentPage then
+							table.insert(pageMissing, recipe)
+						end
+					end
+				elseif not isLocked and isBuiltMax then
+					if page == currentPage then
+						table.insert(pageBuilt, recipe)
+					end
+				elseif isLocked and page == currentPage then
+					if not pageLockedByLevel[lvl] then
+						pageLockedByLevel[lvl] = {}
+						table.insert(higherLevels, lvl)
+					end
+					table.insert(pageLockedByLevel[lvl], recipe)
+				end
+			end
+		end
+	end
+
+	for _, pageName in pageOrder do
+		local entry = pageButtons[pageName]
+		if pageName == currentPage then
+			entry.button.BackgroundColor3 = COLOR_EMBER
+			entry.button.TextColor3 = COLOR_PANEL
+			entry.stroke.Color = COLOR_EMBER
+			entry.button.Text = pageName
+		else
+			local count = if pageName == "Now" then totalCraftable else (craftableCountByPage[pageName] or 0)
+			entry.button.BackgroundColor3 = COLOR_CARD
+			entry.button.TextColor3 = COLOR_TEXT
+			entry.stroke.Color = COLOR_BORDER
+			entry.button.Text = if count > 0 then string.format("%s (%d)", pageName, count) else pageName
+		end
+	end
+
 	local order = 0
 	local function nextOrder(): number
 		order += 1
 		return order
 	end
 
-	-- Upgrade card (hidden at level 5)
-	local nextLevel = tableLevel + 1
-	local upgradeCost = if Config.TableUpgrades then Config.TableUpgrades[nextLevel] else nil
-	if tableLevel < MAX_TABLE_LEVEL and upgradeCost then
-		local unlockNames = {}
-		if Config.Recipes then
-			for _, recipe in Config.Recipes do
-				if recipe.Level == nextLevel then
-					table.insert(unlockNames, recipe.Name)
-				end
-			end
+	if currentPage == "Now" then
+		local nextLevel = tableLevel + 1
+		local upgradeCost = if tableLevel < MAX_TABLE_LEVEL and Config.TableUpgrades then Config.TableUpgrades[nextLevel] else nil
+		local upgradeAffordable = if upgradeCost then canAfford(upgradeCost) else false
+
+		if upgradeCost and upgradeAffordable then
+			addUpgradeCard(nextLevel, upgradeCost, true, nextOrder())
 		end
 
-		local card, infoCol = createCardFrame(nextOrder(), true)
-		placeIcon(card, "Table", false)
-		createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
-		local unlockText = if #unlockNames > 0
-			then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
-			else "Unlocks higher tier recipes"
-		createDescLabel(infoCol, unlockText)
-		createCostRow(infoCol, upgradeCost, false, 3)
-
-		local affordable = canAfford(upgradeCost)
-		createActionButton(card, "Upgrade", affordable, function()
-			if canAfford(upgradeCost) then
-				actionRemote:FireServer("UpgradeTable")
+		if #allCraftable > 0 then
+			for _, recipe in allCraftable do
+				addRecipeCard(recipe, nextOrder())
 			end
+		else
+			local emptyLabel = Instance.new("TextLabel")
+			emptyLabel.Name = "EmptyHint"
+			emptyLabel.LayoutOrder = nextOrder()
+			emptyLabel.Size = UDim2.new(1, 0, 0, 0)
+			emptyLabel.AutomaticSize = Enum.AutomaticSize.Y
+			emptyLabel.BackgroundTransparency = 1
+			emptyLabel.Font = Enum.Font.GothamMedium
+			emptyLabel.TextSize = 14
+			emptyLabel.Text = "Bring logs, pelts and iron to make things here"
+			emptyLabel.TextColor3 = COLOR_DIM
+			emptyLabel.TextWrapped = true
+			emptyLabel.TextXAlignment = Enum.TextXAlignment.Left
+			emptyLabel.Parent = contentScroll
+			addPadding(emptyLabel, 2, 0, 4, 4)
+		end
+
+		if upgradeCost and not upgradeAffordable then
+			addUpgradeCard(nextLevel, upgradeCost, false, nextOrder())
+		end
+
+		table.sort(almostCandidates, function(a, b)
+			if a.missing ~= b.missing then
+				return a.missing < b.missing
+			end
+			return a.index < b.index
 		end)
-	end
 
-	-- Group visible recipes by level in Config order
-	local levelOrder = {}
-	local recipesByLevel = {}
-	if Config.Recipes then
-		for _, recipe in Config.Recipes do
-			if isRecipeVisible(recipe) then
-				local lvl = recipe.Level or 1
-				if not recipesByLevel[lvl] then
-					recipesByLevel[lvl] = {}
-					table.insert(levelOrder, lvl)
-				end
-				table.insert(recipesByLevel[lvl], recipe)
+		if #almostCandidates > 0 then
+			createHeading("HeadingAlmostThere", "Almost there", COLOR_DIM, nextOrder())
+			for i = 1, math.min(4, #almostCandidates) do
+				addRecipeCard(almostCandidates[i].recipe, nextOrder())
 			end
 		end
-	end
+	else
+		for _, recipe in pageCraftable do
+			addRecipeCard(recipe, nextOrder())
+		end
+		for _, recipe in pageMissing do
+			addRecipeCard(recipe, nextOrder())
+		end
+		for _, recipe in pageBuilt do
+			addRecipeCard(recipe, nextOrder())
+		end
 
-	for _, lvl in levelOrder do
-		local heading = Instance.new("TextLabel")
-		heading.Name = "HeadingLevel" .. tostring(lvl)
-		heading.LayoutOrder = nextOrder()
-		heading.Size = UDim2.new(1, 0, 0, 22)
-		heading.BackgroundTransparency = 1
-		heading.Font = Enum.Font.Fondamento
-		heading.TextSize = 15
-		heading.Text = "Level " .. toRoman(lvl)
-		heading.TextColor3 = if lvl > tableLevel then COLOR_DIM else COLOR_TEXT
-		heading.TextXAlignment = Enum.TextXAlignment.Left
-		heading.Parent = contentScroll
-		addPadding(heading, 2, 0, 4, 0)
-
-		for _, recipe in recipesByLevel[lvl] do
-			local isLocked = lvl > tableLevel
-			local card, infoCol = createCardFrame(nextOrder(), false)
-			placeIcon(card, recipe.Id, isLocked)
-
-			local suffixText: string? = nil
-			local isBuiltMax = false
-			if recipe.Max then
-				local builtCount = getNumberAttr(runState, "Built_" .. recipe.Id, 0)
-				local maxCount = recipe.Max or 1
-				if maxCount > 1 then
-					suffixText = string.format("%d/%d", builtCount, maxCount)
-				end
-				if builtCount >= maxCount then
-					isBuiltMax = true
-				end
-			end
-			if recipe.Kind == "Kit" or recipe.Kind == "Place" then
-				local kitCount = getNumberAttr(localPlayer, (Config.Items[recipe.Id] and "Inv_" or "Kit_") .. recipe.Id, 0)
-				if kitCount > 0 then
-					suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
-				end
-			end
-
-			createTitleRow(infoCol, recipe.Name, if isLocked then COLOR_DIM else COLOR_TEXT, suffixText)
-			createDescLabel(infoCol, recipe.Info or "")
-			createCostRow(infoCol, recipe.Cost or {}, isLocked, 3)
-
-			if isLocked then
-				createStatusBadge(card, "Locked", COLOR_DIM)
-			elseif isBuiltMax then
-				createStatusBadge(card, "Built", COLOR_GOOD)
-			else
-				local recipeCost = recipe.Cost or {}
-				local affordable = canAfford(recipeCost)
-				createActionButton(card, "Craft", affordable, function()
-					local currentLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
-					if lvl <= currentLevel and canAfford(recipeCost) then
-						actionRemote:FireServer("Craft", recipe.Id)
-					end
-				end)
+		table.sort(higherLevels)
+		for _, lvl in higherLevels do
+			createHeading("HeadingLevel" .. tostring(lvl), "At table level " .. toRoman(lvl), COLOR_DIM, nextOrder())
+			for _, recipe in pageLockedByLevel[lvl] do
+				addLockedRecipeCard(recipe, nextOrder())
 			end
 		end
 	end
@@ -755,6 +975,15 @@ local function refreshUI()
 			contentScroll.CanvasPosition = savedCanvasPos
 		end
 	end)
+end
+
+local function selectPage(pageName: string)
+	if not isOpen or currentPage == pageName then
+		return
+	end
+	currentPage = pageName
+	contentScroll.CanvasPosition = Vector2.zero
+	refreshUI()
 end
 
 local function scheduleRefresh()
@@ -777,6 +1006,7 @@ local function openMenu(prompt: ProximityPrompt)
 		return
 	end
 	isOpen = true
+	currentPage = "Now"
 	contentScroll.CanvasPosition = Vector2.zero
 	panel.Visible = true
 	refreshUI()
@@ -784,6 +1014,29 @@ end
 
 -- Interactions & Signals
 closeButton.Activated:Connect(closeMenu)
+
+for _, pageName in pageOrder do
+	pageButtons[pageName].button.Activated:Connect(function()
+		selectPage(pageName)
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(input: InputObject)
+	if not isOpen then
+		return
+	end
+	local delta = 0
+	if input.KeyCode == Enum.KeyCode.ButtonL1 then
+		delta = -1
+	elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+		delta = 1
+	end
+	if delta ~= 0 then
+		local currentIndex = table.find(pageOrder, currentPage) or 1
+		local nextIndex = ((currentIndex - 1 + delta) % #pageOrder) + 1
+		selectPage(pageOrder[nextIndex])
+	end
+end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, playerWhoTriggered: Player)
 	if playerWhoTriggered ~= localPlayer then

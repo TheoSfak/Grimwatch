@@ -1,9 +1,29 @@
-# Status: v0.23.0 (2026-12-27)
+# Status: v0.24.0 (2026-12-27)
 
-v0.23.0 is **public since 2026-12-27** (first night, action button on phones). v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.24.0 (clear at a glance, deeds, Greek) is built and **not public yet**. v0.23.0 is **public since 2026-12-27** (first night, action button on phones). v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Clear at a glance, and a reason to come back (v0.24.0)
+
+Packages B and C of the [new player audit](08-new-player-audit.md).
+
+- **Craft table in pages:** Now (what you can make, the table's own upgrade, what is almost possible), Tools, Base, Defence, Armour. L1 and R1 on a gamepad. The pages stand in `Config.CraftPages`.
+- **Tip cards** the first time you meet something: 24 of them, each once for good (`Tips.luau`). They lie behind every window. The bell card waits until the first night is over.
+- **The "?" book** (key N): everything met so far, and the deeds. The language button is in it too.
+- **Names** over the buildings of the keep when you are near. Loot on the ground is grouped ("Log x4") and the names do not overlap.
+- **Bigger small text** and red berries on the bushes.
+- **Four deeds:** the first night, fire level 3, the first child home, the first raid. Each hangs a charm on your lantern, only for looks. Not in a run an admin has changed. `Profile.luau` keeps them, together with what was met and the language.
+- **Your best** over Play in the lobby. The end card had it already.
+- **Greek:** the whole game, also the villagers. It follows the device, and the button in the book changes it. `Greek.luau` holds the words, `Language.client.luau` puts them on the screen and swaps the fonts, because the game's own have no Greek letters. **A new text needs a line in `Greek.luau`**, or it stays English.
+
+![The craft table on a small phone, in Greek](images/craft-pages.jpg)
+
+Antigravity wrote the craft table ([task](tasks/ag-21-craft-pages.md)), the book ([task](tasks/ag-22-book.md)) and the names ([task](tasks/ag-23-names.md)), and reviewed the profile, language, names and most of the book.
+
+**Checked in Studio:** two players at once, one in Greek and one in English, with a raid survived and three deeds earned by both. All 24 tips fit in both languages on a small phone. The craft table on PC, iPhone 7, iPad and with gamepad buttons. Smithy, bag, end card and lobby in Greek.
+**Not checked:** a real phone. Saving the book, deeds and language between visits, because Studio writes nothing. The badges do not exist yet: they are made in the Creator Hub and their numbers go into `Config.Deeds`. Other languages need Roblox's automatic translation, a switch in the Creator Hub.
 
 ## The first night (v0.23.0)
 

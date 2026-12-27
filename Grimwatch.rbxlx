@@ -139942,16 +139942,16 @@ local fireCard = makePanel(topStack, {
 })
 addPadding(fireCard, 4, 10, 4, 10)
 local fireLabel = makeLabel(fireCard, {
-	Font = FONT_HEAD, TextSize = 16, TextColor = C_EMBER, Size = UDim2.fromOffset(54, 16),
+	Font = FONT_HEAD, TextSize = 16, TextColor = C_EMBER, Size = UDim2.fromOffset(74, 16),
 })
 local _, fireFill = makeBar(fireCard, {
-	Position = UDim2.fromOffset(56, 4), Size = UDim2.new(1, -116, 0, 9), FillColor = C_EMBER, InitialScale = 0,
+	Position = UDim2.fromOffset(76, 4), Size = UDim2.new(1, -136, 0, 9), FillColor = C_EMBER, InitialScale = 0,
 })
 local fireCount = makeLabel(fireCard, {
-	TextSize = 12, XAlign = Enum.TextXAlignment.Right, Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(58, 16),
+	TextSize = 13, XAlign = Enum.TextXAlignment.Right, Position = UDim2.new(1, -58, 0, 0), Size = UDim2.fromOffset(58, 16),
 })
 local fireNext = makeLabel(fireCard, {
-	TextSize = 11, TextColor = C_TEXT_DIM, XAlign = Enum.TextXAlignment.Center,
+	TextSize = 13, TextColor = C_TEXT_DIM, XAlign = Enum.TextXAlignment.Center,
 	Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14),
 })
 
@@ -139960,7 +139960,7 @@ local toasts = makeList(topStack, { LayoutOrder = 3, Gap = 4, YAlign = Enum.Vert
 -- Top right: friends. On a phone only the ones who are hurt
 local friendList = makeList(rootFrame, {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -12, 0, 4),
+	Position = UDim2.new(1, -12, 0, 18), -- under the number of steps to the lost child
 	XAlign = Enum.HorizontalAlignment.Right,
 	YAlign = Enum.VerticalAlignment.Top,
 	Gap = 3,
@@ -140029,10 +140029,10 @@ local function makeSlot(name, picture, order, keys, onPress)
 	})
 	local slot = { Button = button, Stroke = stroke, Keys = keys }
 	slot.Key = outlined(makeLabel(button, {
-		TextSize = 11, TextColor = C_TEXT_DIM, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(20, 12), ZIndex = 3,
+		TextSize = 13, TextColor = C_TEXT_DIM, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(20, 12), ZIndex = 3,
 	}))
 	slot.Count = outlined(makeLabel(button, {
-		TextSize = 12, XAlign = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1),
+		TextSize = 13, XAlign = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(40, 13), ZIndex = 3,
 	}))
 	function slot.show(id)
@@ -140118,15 +140118,15 @@ do
 	layout.Parent = keysPanel
 	for i, line in { "Click", "Swing", "Shift", "Run", "E", "Use, pick up", "Tab", "Bag", "F", "Lantern", "Q", "Eat", "B", "Heal", "G", "Build", "H", "Take down", "M", "Map" } do
 		if i % 2 == 1 then
-			local row = makeLabel(keysPanel, { Text = line, TextSize = 12, TextColor = C_EMBER, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = i })
+			local row = makeLabel(keysPanel, { Text = line, TextSize = 13, TextColor = C_EMBER, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = i })
 			row.Name = "Row" .. i
 		else
-			makeLabel(keysPanel["Row" .. i - 1], { Text = line, TextSize = 12, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0) })
+			makeLabel(keysPanel["Row" .. i - 1], { Text = line, TextSize = 13, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0) })
 		end
 	end
 end
 local keysButton = outlined(makeButton(rootFrame, {
-	Text = "K  Controls", TextSize = 12, TextColor = C_TEXT_DIM, Transparency = 1,
+	Text = "K  Controls", TextSize = 13, TextColor = C_TEXT_DIM, Transparency = 1,
 	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -8), Size = UDim2.fromOffset(74, 18),
 }))
 keysButton.UIStroke:Destroy()
@@ -140220,7 +140220,7 @@ for i = 1, 2 do
 	local infoLbl = makeLabel(cardBtn, {
 		Font = FONT_BODY,
 		Text = "",
-		TextSize = 12,
+		TextSize = 13,
 		TextColor = C_TEXT_DIM,
 		XAlign = Enum.TextXAlignment.Center,
 		YAlign = Enum.TextYAlignment.Top,
@@ -140596,11 +140596,13 @@ local function nextToast()
 		return
 	end
 	local message = table.remove(waitingToasts, 1)
-	local room = TextService:GetTextSize(message.Text, 14, FONT_BODY, Vector2.new(306, 1000))
 	local label = makeLabel(toasts, {
 		Text = message.Text, TextSize = 14, TextColor = TOAST_COLORS[message.Kind] or C_TEXT, Wrapped = true,
-		XAlign = Enum.TextXAlignment.Center, Size = UDim2.fromOffset(room.X + 28, room.Y + 9),
+		XAlign = Enum.TextXAlignment.Center,
 	})
+	-- As large as what is really written there, which may be a translation
+	local room = TextService:GetTextSize(label.LocalizedText, 14, FONT_BODY, Vector2.new(306, 1000))
+	label.Size = UDim2.fromOffset(room.X + 28, room.Y + 9)
 	label.BackgroundColor3 = C_PANEL
 	label.BackgroundTransparency = 0.35
 	addCorner(label, 8)
@@ -141460,12 +141462,13 @@ end)
 			</Item>
 			<Item class="LocalScript" referent="RBX5A72A4C769254743935E37BE158F741E">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- The Craft Table menu: table upgrades and recipes by level. Made by Antigravity.
+					<ProtectedString name="Source"><![CDATA[-- The Craft Table menu: what can be made now, then pages with all recipes (Config.CraftPages). Made by Antigravity.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
@@ -141481,13 +141484,17 @@ local actionRemote = remotes:WaitForChild("Action")
 local configModule = ReplicatedStorage:WaitForChild("Config")
 local Config = require(configModule)
 local Building = require(ReplicatedStorage:WaitForChild("Building"))
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 
 local PANEL_WIDTH = 460
-local PANEL_HEIGHT = 340
+local PANEL_HEIGHT = 390
 local MAX_DISTANCE = 20
 local MAX_TABLE_LEVEL = 5
 local ICON = 48
+local ICON_SMALL = 32
+local PAGE_BAR_HEIGHT = 32
+local PAGE_BAR_GAP = 6
 
 local COLOR_PANEL = Color3.fromRGB(16, 14, 18)
 local COLOR_CARD = Color3.fromRGB(26, 22, 28)
@@ -141500,6 +141507,17 @@ local COLOR_GOOD = Color3.fromRGB(92, 174, 102)
 
 local CORNER_RADIUS = UDim.new(0, 6)
 local ROMAN_NUMERALS = { "I", "II", "III", "IV", "V" }
+
+local pageOrder = { "Now" }
+if Config.CraftPages then
+	for _, pageName in Config.CraftPages do
+		table.insert(pageOrder, pageName)
+	end
+else
+	for _, pageName in { "Tools", "Base", "Defence", "Armour" } do
+		table.insert(pageOrder, pageName)
+	end
+end
 
 local function toRoman(level: number): string
 	return ROMAN_NUMERALS[level] or tostring(level)
@@ -141519,6 +141537,13 @@ local function getItemName(itemId: string): string
 		return items[itemId].Name
 	end
 	return itemId
+end
+
+local function getRecipePage(recipeId: string): string
+	if Config.PageOf and Config.PageOf[recipeId] then
+		return Config.PageOf[recipeId]
+	end
+	return "Tools"
 end
 
 local function getOrderedCostKeys(cost: { [string]: number }): { string }
@@ -141551,6 +141576,17 @@ end
 -- The own bag counts as well as the stockpile, just as on the server (State.pay)
 local function owned(itemId: string): number
 	return getNumberAttr(runState, "Stock_" .. itemId, 0) + getNumberAttr(localPlayer, "Inv_" .. itemId, 0)
+end
+
+local function getMissingPieces(cost: { [string]: number }): number
+	local missing = 0
+	for itemId, need in cost do
+		local have = owned(itemId)
+		if have < need then
+			missing += need - have
+		end
+	end
+	return missing
 end
 
 local function canAfford(cost: { [string]: number }): boolean
@@ -141699,15 +141735,48 @@ stockpileLabel.Size = UDim2.new(1, 0, 0, 18)
 stockpileLabel.BackgroundTransparency = 1
 stockpileLabel.Font = Enum.Font.GothamMedium
 stockpileLabel.Text = ""
-stockpileLabel.TextSize = 12
+stockpileLabel.TextSize = 13
 stockpileLabel.TextColor3 = COLOR_DIM
 stockpileLabel.TextXAlignment = Enum.TextXAlignment.Left
 stockpileLabel.TextTruncate = Enum.TextTruncate.AtEnd
 stockpileLabel.Parent = header
 
+local pageBar = Instance.new("Frame")
+pageBar.Name = "PageBar"
+pageBar.Position = UDim2.fromOffset(0, 58)
+pageBar.Size = UDim2.new(1, 0, 0, PAGE_BAR_HEIGHT)
+pageBar.BackgroundTransparency = 1
+pageBar.Parent = panel
+
+local pageBarLayout = Instance.new("UIListLayout")
+pageBarLayout.FillDirection = Enum.FillDirection.Horizontal
+pageBarLayout.HorizontalFlex = Enum.UIFlexAlignment.Fill
+pageBarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pageBarLayout.Padding = UDim.new(0, PAGE_BAR_GAP)
+pageBarLayout.Parent = pageBar
+
+local pageButtons: { [string]: { button: TextButton, stroke: UIStroke } } = {}
+for index, pageName in pageOrder do
+	local button = Instance.new("TextButton")
+	button.Name = pageName
+	button.LayoutOrder = index
+	button.Size = UDim2.fromOffset(0, PAGE_BAR_HEIGHT)
+	button.BackgroundColor3 = COLOR_CARD
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamMedium
+	button.Text = pageName
+	button.TextSize = 14
+	button.TextColor3 = COLOR_TEXT
+	button.AutoButtonColor = true
+	button.Parent = pageBar
+	addCorner(button)
+	local stroke = addStroke(button, COLOR_BORDER)
+	pageButtons[pageName] = { button = button, stroke = stroke }
+end
+
 local divider = Instance.new("Frame")
 divider.Name = "Divider"
-divider.Position = UDim2.fromOffset(0, 58)
+divider.Position = UDim2.fromOffset(0, 96)
 divider.Size = UDim2.new(1, 0, 0, 1)
 divider.BackgroundColor3 = COLOR_BORDER
 divider.BorderSizePixel = 0
@@ -141715,8 +141784,8 @@ divider.Parent = panel
 
 local contentScroll = Instance.new("ScrollingFrame")
 contentScroll.Name = "ContentScroll"
-contentScroll.Position = UDim2.fromOffset(0, 64)
-contentScroll.Size = UDim2.new(1, 0, 1, -64)
+contentScroll.Position = UDim2.fromOffset(0, 102)
+contentScroll.Size = UDim2.new(1, 0, 1, -102)
 contentScroll.BackgroundTransparency = 1
 contentScroll.BorderSizePixel = 0
 contentScroll.ScrollBarThickness = 6
@@ -141744,13 +141813,29 @@ local function updateScale()
 	local desired = math.clamp(viewportSize.Y / 680, 0.9, 1.4)
 	local scale = math.clamp(math.min(fitScale, desired), 0.5, 1.4)
 	local width = PANEL_WIDTH
-	if viewportSize.Y < 500 then
+	local isPhone = viewportSize.Y < 500
+	if isPhone then
 		-- A phone: readable text in a wider, lower panel. The list scrolls
 		scale = 0.95
 		width = math.min(560, (viewportSize.X - 24) / scale)
 	end
 	uiScale.Scale = scale
 	panel.Size = UDim2.fromOffset(width, math.min(PANEL_HEIGHT, (screenGui.AbsoluteSize.Y - 12) / scale))
+
+	stockpileLabel.Visible = not isPhone
+	if isPhone then
+		header.Size = UDim2.new(1, 0, 0, 34)
+		pageBar.Position = UDim2.fromOffset(0, 38)
+		divider.Position = UDim2.fromOffset(0, 76)
+		contentScroll.Position = UDim2.fromOffset(0, 82)
+		contentScroll.Size = UDim2.new(1, 0, 1, -82)
+	else
+		header.Size = UDim2.new(1, 0, 0, 56)
+		pageBar.Position = UDim2.fromOffset(0, 58)
+		divider.Position = UDim2.fromOffset(0, 96)
+		contentScroll.Position = UDim2.fromOffset(0, 102)
+		contentScroll.Size = UDim2.new(1, 0, 1, -102)
+	end
 end
 
 local function bindCamera()
@@ -141772,6 +141857,7 @@ bindCamera()
 -- State
 local isOpen = false
 local activePrompt: ProximityPrompt? = nil
+local currentPage = "Now"
 local refreshScheduled = false
 local refreshGeneration = 0
 
@@ -141843,14 +141929,15 @@ local function drawIcons()
 	end
 end
 
-local function placeIcon(card: Frame, id: string, dimmed: boolean)
+local function placeIcon(card: Frame, id: string, dimmed: boolean, iconSize: number?)
+	local size = iconSize or ICON
 	local icon = icons[id]
 	if not icon then
 		icon = Instance.new("Frame")
 		icon.Name = "Icon"
 		icon.AnchorPoint = Vector2.new(0, 0.5)
 		icon.Position = UDim2.fromScale(0, 0.5)
-		icon.Size = UDim2.fromOffset(ICON, ICON)
+		icon.Size = UDim2.fromOffset(size, size)
 		icon.BackgroundColor3 = COLOR_PANEL
 		icon.BorderSizePixel = 0
 		addCorner(icon)
@@ -141859,6 +141946,8 @@ local function placeIcon(card: Frame, id: string, dimmed: boolean)
 		if #waiting == 1 then
 			task.defer(drawIcons)
 		end
+	else
+		icon.Size = UDim2.fromOffset(size, size)
 	end
 	icon.Parent = card
 	local picture = icon:FindFirstChildOfClass("ViewportFrame")
@@ -141873,7 +141962,8 @@ local function placeIcon(card: Frame, id: string, dimmed: boolean)
 	end
 end
 
-local function createCardFrame(layoutOrder: number, highlighted: boolean): (Frame, Frame)
+local function createCardFrame(layoutOrder: number, highlighted: boolean, iconSize: number, hasAction: boolean): (Frame, Frame)
+	local padY = if hasAction then 8 else 6
 	local card = Instance.new("Frame")
 	card.Size = UDim2.new(1, 0, 0, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
@@ -141883,16 +141973,17 @@ local function createCardFrame(layoutOrder: number, highlighted: boolean): (Fram
 	card.Parent = contentScroll
 	addCorner(card)
 	addStroke(card, if highlighted then COLOR_EMBER else COLOR_BORDER)
-	addPadding(card, 10, 10, 8, 8)
+	addPadding(card, 10, 10, padY, padY)
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(0, ICON + 16)
+	sizeConstraint.MinSize = Vector2.new(0, iconSize + padY * 2)
 	sizeConstraint.Parent = card
 
+	local rightReserve = if hasAction then 94 else 0
 	local infoCol = Instance.new("Frame")
 	infoCol.Name = "InfoCol"
-	infoCol.Position = UDim2.fromOffset(ICON + 10, 0)
-	infoCol.Size = UDim2.new(1, -94 - ICON - 10, 0, 0)
+	infoCol.Position = UDim2.fromOffset(iconSize + 10, 0)
+	infoCol.Size = UDim2.new(1, -rightReserve - iconSize - 10, 0, 0)
 	infoCol.AutomaticSize = Enum.AutomaticSize.Y
 	infoCol.BackgroundTransparency = 1
 	infoCol.Parent = card
@@ -141931,7 +142022,7 @@ local function createCostRow(parent: Frame, cost: { [string]: number }, isDimmed
 		costLabel.Size = UDim2.fromOffset(0, 0)
 		costLabel.BackgroundTransparency = 1
 		costLabel.Font = Enum.Font.GothamMedium
-		costLabel.TextSize = 12
+		costLabel.TextSize = 14
 		costLabel.Text = string.format("%s %d/%d", getItemName(itemId), have, need)
 		if have < need then
 			costLabel.TextColor3 = COLOR_SHORT
@@ -142029,7 +142120,7 @@ local function createTitleRow(infoCol: Frame, titleText: string, titleColor: Col
 		suffixLabel.Size = UDim2.fromOffset(0, 0)
 		suffixLabel.BackgroundTransparency = 1
 		suffixLabel.Font = Enum.Font.GothamMedium
-		suffixLabel.TextSize = 12
+		suffixLabel.TextSize = 13
 		suffixLabel.Text = suffixText
 		suffixLabel.TextColor3 = COLOR_DIM
 		suffixLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -142037,7 +142128,7 @@ local function createTitleRow(infoCol: Frame, titleText: string, titleColor: Col
 	end
 end
 
-local function createDescLabel(infoCol: Frame, text: string)
+local function createDescLabel(infoCol: Frame, text: string, singleLine: boolean?)
 	local descLabel = Instance.new("TextLabel")
 	descLabel.Name = "Info"
 	descLabel.LayoutOrder = 2
@@ -142045,12 +142136,30 @@ local function createDescLabel(infoCol: Frame, text: string)
 	descLabel.AutomaticSize = Enum.AutomaticSize.Y
 	descLabel.BackgroundTransparency = 1
 	descLabel.Font = Enum.Font.GothamMedium
-	descLabel.TextSize = 12
+	descLabel.TextSize = 13
 	descLabel.Text = text
 	descLabel.TextColor3 = COLOR_DIM
-	descLabel.TextWrapped = true
+	descLabel.TextWrapped = not singleLine
+	if singleLine then
+		descLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	end
 	descLabel.TextXAlignment = Enum.TextXAlignment.Left
 	descLabel.Parent = infoCol
+end
+
+local function createHeading(name: string, text: string, color: Color3, layoutOrder: number)
+	local heading = Instance.new("TextLabel")
+	heading.Name = name
+	heading.LayoutOrder = layoutOrder
+	heading.Size = UDim2.new(1, 0, 0, 22)
+	heading.BackgroundTransparency = 1
+	heading.Font = Enum.Font.Fondamento
+	heading.TextSize = 15
+	heading.Text = text
+	heading.TextColor3 = color
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.Parent = contentScroll
+	addPadding(heading, 2, 0, 4, 0)
 end
 
 local function isRecipeVisible(recipe: { [string]: any }): boolean
@@ -142063,6 +142172,83 @@ local function isRecipeVisible(recipe: { [string]: any }): boolean
 		end
 	end
 	return true
+end
+
+local function isRecipeBuiltMax(recipe: { [string]: any }): (boolean, number, number)
+	if not recipe.Max then
+		return false, 0, 0
+	end
+	local builtCount = getNumberAttr(runState, "Built_" .. recipe.Id, 0)
+	local maxCount = recipe.Max or 1
+	return builtCount >= maxCount, builtCount, maxCount
+end
+
+local function addRecipeCard(recipe: { [string]: any }, layoutOrder: number)
+	local lvl = recipe.Level or 1
+	local card, infoCol = createCardFrame(layoutOrder, false, ICON, true)
+	placeIcon(card, recipe.Id, false, ICON)
+
+	local suffixText: string? = nil
+	local isBuiltMax, builtCount, maxCount = isRecipeBuiltMax(recipe)
+	if recipe.Max and maxCount > 1 then
+		suffixText = string.format("%d/%d", builtCount, maxCount)
+	end
+	if recipe.Kind == "Kit" or recipe.Kind == "Place" then
+		local kitCount = getNumberAttr(localPlayer, (Config.Items and Config.Items[recipe.Id] and "Inv_" or "Kit_") .. recipe.Id, 0)
+		if kitCount > 0 then
+			suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
+		end
+	end
+
+	createTitleRow(infoCol, recipe.Name, COLOR_TEXT, suffixText)
+	createDescLabel(infoCol, recipe.Info or "", false)
+	createCostRow(infoCol, recipe.Cost or {}, false, 3)
+
+	if isBuiltMax then
+		createStatusBadge(card, "Built", COLOR_GOOD)
+	else
+		local recipeCost = recipe.Cost or {}
+		local affordable = canAfford(recipeCost)
+		createActionButton(card, "Craft", affordable, function()
+			local currentLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
+			if lvl <= currentLevel and canAfford(recipeCost) then
+				actionRemote:FireServer("Craft", recipe.Id)
+			end
+		end)
+	end
+end
+
+local function addLockedRecipeCard(recipe: { [string]: any }, layoutOrder: number)
+	local card, infoCol = createCardFrame(layoutOrder, false, ICON_SMALL, false)
+	placeIcon(card, recipe.Id, true, ICON_SMALL)
+	createTitleRow(infoCol, recipe.Name, COLOR_DIM, nil)
+	createDescLabel(infoCol, recipe.Info or "", true)
+end
+
+local function addUpgradeCard(nextLevel: number, upgradeCost: { [string]: number }, affordable: boolean, layoutOrder: number)
+	local unlockNames = {}
+	if Config.Recipes then
+		for _, recipe in Config.Recipes do
+			if recipe.Level == nextLevel then
+				table.insert(unlockNames, recipe.Name)
+			end
+		end
+	end
+
+	local card, infoCol = createCardFrame(layoutOrder, true, ICON, true)
+	placeIcon(card, "Table", false, ICON)
+	createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
+	local unlockText = if #unlockNames > 0
+		then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
+		else "Unlocks higher tier recipes"
+	createDescLabel(infoCol, unlockText, false)
+	createCostRow(infoCol, upgradeCost, false, 3)
+
+	createActionButton(card, "Upgrade", affordable, function()
+		if canAfford(upgradeCost) then
+			actionRemote:FireServer("UpgradeTable")
+		end
+	end)
 end
 
 local function refreshUI()
@@ -142081,12 +142267,17 @@ local function refreshUI()
 	local tableLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
 	levelLabel.Text = "Level " .. toRoman(tableLevel)
 
+	-- A list this long is never found as a whole, so its words are translated here (Language.client.luau)
+	local inGreek = ReplicatedStorage:GetAttribute("Language") == "el"
+	local function word(text)
+		return inGreek and Greek.Texts[text] or text
+	end
 	local stockParts = {}
 	if Config.StockItems then
 		for _, itemId in Config.StockItems do
 			local count = owned(itemId)
 			if count > 0 then
-				table.insert(stockParts, string.format("%s %d", getItemName(itemId), count))
+				table.insert(stockParts, string.format("%s %d", word(getItemName(itemId)), count))
 			end
 		end
 	end
@@ -142101,113 +142292,144 @@ local function refreshUI()
 		end
 	end
 
+	local totalCraftable = 0
+	local craftableCountByPage: { [string]: number } = {}
+	local allCraftable = {}
+	local almostCandidates = {}
+
+	local pageCraftable = {}
+	local pageMissing = {}
+	local pageBuilt = {}
+	local higherLevels = {}
+	local pageLockedByLevel: { [number]: { { [string]: any } } } = {}
+
+	if Config.Recipes then
+		for index, recipe in Config.Recipes do
+			if isRecipeVisible(recipe) then
+				local lvl = recipe.Level or 1
+				local page = getRecipePage(recipe.Id)
+				local isLocked = lvl > tableLevel
+				local isBuiltMax = isRecipeBuiltMax(recipe)
+
+				if not isLocked and not isBuiltMax then
+					local missing = getMissingPieces(recipe.Cost or {})
+					if missing == 0 then
+						totalCraftable += 1
+						craftableCountByPage[page] = (craftableCountByPage[page] or 0) + 1
+						table.insert(allCraftable, recipe)
+						if page == currentPage then
+							table.insert(pageCraftable, recipe)
+						end
+					else
+						table.insert(almostCandidates, {
+							recipe = recipe,
+							missing = missing,
+							index = index,
+						})
+						if page == currentPage then
+							table.insert(pageMissing, recipe)
+						end
+					end
+				elseif not isLocked and isBuiltMax then
+					if page == currentPage then
+						table.insert(pageBuilt, recipe)
+					end
+				elseif isLocked and page == currentPage then
+					if not pageLockedByLevel[lvl] then
+						pageLockedByLevel[lvl] = {}
+						table.insert(higherLevels, lvl)
+					end
+					table.insert(pageLockedByLevel[lvl], recipe)
+				end
+			end
+		end
+	end
+
+	for _, pageName in pageOrder do
+		local entry = pageButtons[pageName]
+		if pageName == currentPage then
+			entry.button.BackgroundColor3 = COLOR_EMBER
+			entry.button.TextColor3 = COLOR_PANEL
+			entry.stroke.Color = COLOR_EMBER
+			entry.button.Text = pageName
+		else
+			local count = if pageName == "Now" then totalCraftable else (craftableCountByPage[pageName] or 0)
+			entry.button.BackgroundColor3 = COLOR_CARD
+			entry.button.TextColor3 = COLOR_TEXT
+			entry.stroke.Color = COLOR_BORDER
+			entry.button.Text = if count > 0 then string.format("%s (%d)", pageName, count) else pageName
+		end
+	end
+
 	local order = 0
 	local function nextOrder(): number
 		order += 1
 		return order
 	end
 
-	-- Upgrade card (hidden at level 5)
-	local nextLevel = tableLevel + 1
-	local upgradeCost = if Config.TableUpgrades then Config.TableUpgrades[nextLevel] else nil
-	if tableLevel < MAX_TABLE_LEVEL and upgradeCost then
-		local unlockNames = {}
-		if Config.Recipes then
-			for _, recipe in Config.Recipes do
-				if recipe.Level == nextLevel then
-					table.insert(unlockNames, recipe.Name)
-				end
-			end
+	if currentPage == "Now" then
+		local nextLevel = tableLevel + 1
+		local upgradeCost = if tableLevel < MAX_TABLE_LEVEL and Config.TableUpgrades then Config.TableUpgrades[nextLevel] else nil
+		local upgradeAffordable = if upgradeCost then canAfford(upgradeCost) else false
+
+		if upgradeCost and upgradeAffordable then
+			addUpgradeCard(nextLevel, upgradeCost, true, nextOrder())
 		end
 
-		local card, infoCol = createCardFrame(nextOrder(), true)
-		placeIcon(card, "Table", false)
-		createTitleRow(infoCol, "Upgrade to level " .. toRoman(nextLevel), COLOR_EMBER, nil)
-		local unlockText = if #unlockNames > 0
-			then string.format("Unlocks %s, %s and %d more", unlockNames[1], unlockNames[2] or "", math.max(#unlockNames - 2, 0))
-			else "Unlocks higher tier recipes"
-		createDescLabel(infoCol, unlockText)
-		createCostRow(infoCol, upgradeCost, false, 3)
-
-		local affordable = canAfford(upgradeCost)
-		createActionButton(card, "Upgrade", affordable, function()
-			if canAfford(upgradeCost) then
-				actionRemote:FireServer("UpgradeTable")
+		if #allCraftable > 0 then
+			for _, recipe in allCraftable do
+				addRecipeCard(recipe, nextOrder())
 			end
+		else
+			local emptyLabel = Instance.new("TextLabel")
+			emptyLabel.Name = "EmptyHint"
+			emptyLabel.LayoutOrder = nextOrder()
+			emptyLabel.Size = UDim2.new(1, 0, 0, 0)
+			emptyLabel.AutomaticSize = Enum.AutomaticSize.Y
+			emptyLabel.BackgroundTransparency = 1
+			emptyLabel.Font = Enum.Font.GothamMedium
+			emptyLabel.TextSize = 14
+			emptyLabel.Text = "Bring logs, pelts and iron to make things here"
+			emptyLabel.TextColor3 = COLOR_DIM
+			emptyLabel.TextWrapped = true
+			emptyLabel.TextXAlignment = Enum.TextXAlignment.Left
+			emptyLabel.Parent = contentScroll
+			addPadding(emptyLabel, 2, 0, 4, 4)
+		end
+
+		if upgradeCost and not upgradeAffordable then
+			addUpgradeCard(nextLevel, upgradeCost, false, nextOrder())
+		end
+
+		table.sort(almostCandidates, function(a, b)
+			if a.missing ~= b.missing then
+				return a.missing < b.missing
+			end
+			return a.index < b.index
 		end)
-	end
 
-	-- Group visible recipes by level in Config order
-	local levelOrder = {}
-	local recipesByLevel = {}
-	if Config.Recipes then
-		for _, recipe in Config.Recipes do
-			if isRecipeVisible(recipe) then
-				local lvl = recipe.Level or 1
-				if not recipesByLevel[lvl] then
-					recipesByLevel[lvl] = {}
-					table.insert(levelOrder, lvl)
-				end
-				table.insert(recipesByLevel[lvl], recipe)
+		if #almostCandidates > 0 then
+			createHeading("HeadingAlmostThere", "Almost there", COLOR_DIM, nextOrder())
+			for i = 1, math.min(4, #almostCandidates) do
+				addRecipeCard(almostCandidates[i].recipe, nextOrder())
 			end
 		end
-	end
+	else
+		for _, recipe in pageCraftable do
+			addRecipeCard(recipe, nextOrder())
+		end
+		for _, recipe in pageMissing do
+			addRecipeCard(recipe, nextOrder())
+		end
+		for _, recipe in pageBuilt do
+			addRecipeCard(recipe, nextOrder())
+		end
 
-	for _, lvl in levelOrder do
-		local heading = Instance.new("TextLabel")
-		heading.Name = "HeadingLevel" .. tostring(lvl)
-		heading.LayoutOrder = nextOrder()
-		heading.Size = UDim2.new(1, 0, 0, 22)
-		heading.BackgroundTransparency = 1
-		heading.Font = Enum.Font.Fondamento
-		heading.TextSize = 15
-		heading.Text = "Level " .. toRoman(lvl)
-		heading.TextColor3 = if lvl > tableLevel then COLOR_DIM else COLOR_TEXT
-		heading.TextXAlignment = Enum.TextXAlignment.Left
-		heading.Parent = contentScroll
-		addPadding(heading, 2, 0, 4, 0)
-
-		for _, recipe in recipesByLevel[lvl] do
-			local isLocked = lvl > tableLevel
-			local card, infoCol = createCardFrame(nextOrder(), false)
-			placeIcon(card, recipe.Id, isLocked)
-
-			local suffixText: string? = nil
-			local isBuiltMax = false
-			if recipe.Max then
-				local builtCount = getNumberAttr(runState, "Built_" .. recipe.Id, 0)
-				local maxCount = recipe.Max or 1
-				if maxCount > 1 then
-					suffixText = string.format("%d/%d", builtCount, maxCount)
-				end
-				if builtCount >= maxCount then
-					isBuiltMax = true
-				end
-			end
-			if recipe.Kind == "Kit" or recipe.Kind == "Place" then
-				local kitCount = getNumberAttr(localPlayer, (Config.Items[recipe.Id] and "Inv_" or "Kit_") .. recipe.Id, 0)
-				if kitCount > 0 then
-					suffixText = (suffixText and suffixText .. "  ·  " or "") .. string.format("You have %d", kitCount)
-				end
-			end
-
-			createTitleRow(infoCol, recipe.Name, if isLocked then COLOR_DIM else COLOR_TEXT, suffixText)
-			createDescLabel(infoCol, recipe.Info or "")
-			createCostRow(infoCol, recipe.Cost or {}, isLocked, 3)
-
-			if isLocked then
-				createStatusBadge(card, "Locked", COLOR_DIM)
-			elseif isBuiltMax then
-				createStatusBadge(card, "Built", COLOR_GOOD)
-			else
-				local recipeCost = recipe.Cost or {}
-				local affordable = canAfford(recipeCost)
-				createActionButton(card, "Craft", affordable, function()
-					local currentLevel = math.clamp(math.floor(getNumberAttr(runState, "TableLevel", 1)), 1, MAX_TABLE_LEVEL)
-					if lvl <= currentLevel and canAfford(recipeCost) then
-						actionRemote:FireServer("Craft", recipe.Id)
-					end
-				end)
+		table.sort(higherLevels)
+		for _, lvl in higherLevels do
+			createHeading("HeadingLevel" .. tostring(lvl), "At table level " .. toRoman(lvl), COLOR_DIM, nextOrder())
+			for _, recipe in pageLockedByLevel[lvl] do
+				addLockedRecipeCard(recipe, nextOrder())
 			end
 		end
 	end
@@ -142217,6 +142439,15 @@ local function refreshUI()
 			contentScroll.CanvasPosition = savedCanvasPos
 		end
 	end)
+end
+
+local function selectPage(pageName: string)
+	if not isOpen or currentPage == pageName then
+		return
+	end
+	currentPage = pageName
+	contentScroll.CanvasPosition = Vector2.zero
+	refreshUI()
 end
 
 local function scheduleRefresh()
@@ -142239,6 +142470,7 @@ local function openMenu(prompt: ProximityPrompt)
 		return
 	end
 	isOpen = true
+	currentPage = "Now"
 	contentScroll.CanvasPosition = Vector2.zero
 	panel.Visible = true
 	refreshUI()
@@ -142246,6 +142478,29 @@ end
 
 -- Interactions & Signals
 closeButton.Activated:Connect(closeMenu)
+
+for _, pageName in pageOrder do
+	pageButtons[pageName].button.Activated:Connect(function()
+		selectPage(pageName)
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(input: InputObject)
+	if not isOpen then
+		return
+	end
+	local delta = 0
+	if input.KeyCode == Enum.KeyCode.ButtonL1 then
+		delta = -1
+	elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+		delta = 1
+	end
+	if delta ~= 0 then
+		local currentIndex = table.find(pageOrder, currentPage) or 1
+		local nextIndex = ((currentIndex - 1 + delta) % #pageOrder) + 1
+		selectPage(pageOrder[nextIndex])
+	end
+end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, playerWhoTriggered: Player)
 	if playerWhoTriggered ~= localPlayer then
@@ -143559,7 +143814,7 @@ for i = 1, CHILD_COUNT do
 	subLabel.BackgroundTransparency = 1
 	subLabel.BorderSizePixel = 0
 	subLabel.Font = FONT_BODY
-	subLabel.TextSize = 11
+	subLabel.TextSize = 13
 	subLabel.TextColor3 = DIM_COLOR
 	subLabel.TextStrokeColor3 = PANEL_BG
 	subLabel.TextStrokeTransparency = 0.35
@@ -143613,7 +143868,7 @@ beaconDistLabel.Size = UDim2.fromOffset(38, 44)
 beaconDistLabel.BackgroundTransparency = 1
 beaconDistLabel.BorderSizePixel = 0
 beaconDistLabel.Font = FONT_BODY
-beaconDistLabel.TextSize = 12
+beaconDistLabel.TextSize = 13
 beaconDistLabel.TextColor3 = EMBER_COLOR
 beaconDistLabel.TextXAlignment = Enum.TextXAlignment.Right
 beaconDistLabel.Text = "--"
@@ -143811,7 +144066,7 @@ for i = 1, CHILD_COUNT do
 	stateLabel.BackgroundTransparency = 1
 	stateLabel.BorderSizePixel = 0
 	stateLabel.Font = FONT_BODY
-	stateLabel.TextSize = 12
+	stateLabel.TextSize = 13
 	stateLabel.TextColor3 = info.Color
 	stateLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	stateLabel.Text = ""
@@ -144480,7 +144735,7 @@ local function hangLantern(character, root, dt, body)
 	for _, part in lantern:GetChildren() do
 		local weld = part:FindFirstChildOfClass("Weld")
 		if weld then
-			weld.C0 = part == cage and hang or hang * CFrame.new(0, -0.15, 0)
+			weld.C0 = hang * (part:GetAttribute("Place") or CFrame.identity)
 		end
 	end
 end
@@ -146414,7 +146669,7 @@ titleLabel.BackgroundTransparency = 1
 titleLabel.Font = FONT_HEAD
 titleLabel.Text = "Bag"
 titleLabel.TextColor3 = C.text
-titleLabel.TextSize = 20
+titleLabel.TextSize = 18
 titleLabel.TextScaled = false
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.Parent = header
@@ -147221,7 +147476,7 @@ refresh()
 			<Item class="LocalScript" referent="RBXC258544E848E424BA9A22211E0BE512E">
 				<Properties>
 					<ProtectedString name="Source"><![CDATA[-- Items on the ground: they jump out of where they were dropped, then float, turn and shine
--- above the grass, with their name when you come close. Picked up items fly to you.
+-- above the grass (their names: Names.client.luau). Picked up items fly to you.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -147244,28 +147499,6 @@ local GOLD = Color3.fromRGB(255, 214, 120)
 
 local shown = {} -- part -> look
 local clock = 0
-
-local function label(part, info)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromOffset(140, 34)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.7, 0)
-	gui.MaxDistance = 26
-	gui.LightInfluence = 0
-	gui.AlwaysOnTop = false
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.Fondamento
-	text.TextSize = 19
-	text.Text = info.Name
-	text.TextColor3 = info.Rare and GOLD or Color3.fromRGB(240, 230, 208)
-	text.TextStrokeColor3 = Color3.fromRGB(12, 10, 14)
-	text.TextStrokeTransparency = 0.25
-	text.Parent = gui
-	gui.Parent = part
-	return gui
-end
 
 -- A soft dot of light behind the item, seen from far away
 local function halo(part, info)
@@ -147308,7 +147541,6 @@ local function add(part)
 		Jump = fresh and JUMP * (0.8 + math.random() * 0.4) or 0,
 		Phase = math.random() * 6,
 	}
-	label(part, info)
 	halo(part, info)
 	if info.Rare then
 		local shine = Instance.new("PointLight")
@@ -150627,7 +150859,7 @@ local panel = make("Frame", gui, {
 })
 round(panel)
 local scale = make("UIScale", panel, {})
-make("TextLabel", panel, {
+local title = make("TextLabel", panel, {
 	Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(200, 32), BackgroundTransparency = 1, Font = Enum.Font.Fondamento,
 	Text = "Smithy", TextSize = 24, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left,
 })
@@ -150635,6 +150867,10 @@ local coal = make("TextLabel", panel, {
 	Position = UDim2.fromOffset(110, 12), Size = UDim2.new(1, -200, 0, 28), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
 	Text = "", TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
 })
+local function placeCoal() -- the title is longer in Greek
+	coal.Position = UDim2.fromOffset(28 + title.TextBounds.X / scale.Scale, 12)
+end
+title:GetPropertyChangedSignal("TextBounds"):Connect(placeCoal)
 local close = make("TextButton", panel, {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 34), BackgroundColor3 = CARD, BorderSizePixel = 0,
 	Font = Enum.Font.GothamMedium, Text = "X", TextSize = 14, TextColor3 = TEXT,
@@ -150653,7 +150889,7 @@ for index, melt in S.Melts do
 	})
 	local cost = make("TextLabel", card, {
 		Position = UDim2.fromOffset(64, 31), Size = UDim2.new(1, -220, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
-		RichText = true, Text = "", TextSize = 12, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
+		RichText = true, Text = "", TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local buttons = {}
 	for i, count in { 1, 5 } do
@@ -150672,7 +150908,7 @@ end
 
 local foot = make("TextLabel", panel, {
 	Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 40), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
-	Text = "", TextSize = 12, TextColor3 = DIM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "", TextSize = 13, TextColor3 = DIM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 })
 
 local function fit()
@@ -150700,6 +150936,7 @@ local function refresh()
 	if not panel.Visible then
 		return
 	end
+	placeCoal()
 	coal.Text = "Coal " .. stock("Coal")
 	coal.TextColor3 = stock("Coal") >= S.Coal and DIM or SHORT
 	local busy = (run:GetAttribute("SmeltOre") or "") ~= ""
@@ -150707,7 +150944,7 @@ local function refresh()
 	for _, row in rows do
 		local ore = row.Melt.Ore
 		row.Cost.Text = amount(ore, S.Ore) .. "   " .. amount("Coal", S.Coal)
-		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"GothamMedium\" size=\"12\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
+		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"SourceSans\" size=\"13\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
 		row.Title.RichText = true
 		local able = stock(ore) >= S.Ore and stock("Coal") >= S.Coal and inside < S.Most
 		for _, entry in row.Buttons do
@@ -151350,6 +151587,11 @@ local LAMPLIGHTER_LINES = {
 	"On to the next lamp down the lane!",
 }
 
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
+local function inLanguage(line)
+	return ReplicatedStorage:GetAttribute("Language") == "el" and Greek.Lines[line] or line
+end
+
 local localPlayer = Players.LocalPlayer
 local lobby = Workspace:WaitForChild("Lobby")
 local villagersFolder = lobby:WaitForChild("Villagers")
@@ -151505,7 +151747,7 @@ local function sayLine(v, text, now, playerPos, isForPlayer)
 		end
 		lastAmbientSpeech = now
 	end
-	pcall(TextChatService.DisplayBubble, TextChatService, v.head, text)
+	pcall(TextChatService.DisplayBubble, TextChatService, v.head, inLanguage(text))
 	return true
 end
 
@@ -151519,7 +151761,7 @@ local function makeGreeting(v)
 	if v.greetCount % 2 == 1 then
 		local lines = HELLOS[v.role]
 		local line = lines[((v.greetCount - 1) / 2 + v.slot) % #lines + 1]
-		return (line:gsub("%%s", function()
+		return (inLanguage(line):gsub("%%s", function()
 			return name
 		end))
 	end
@@ -153773,6 +154015,7 @@ local pickerData = buildPickers()
 -- Build ScreenGui and main widgets
 local gui = Instance.new("ScreenGui")
 gui.Name = "AdminGui"
+gui.AutoLocalize = false -- commands stay as they are typed
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 60
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -153780,6 +154023,7 @@ gui.Parent = playerGui
 
 local strip = Instance.new("ScreenGui")
 strip.Name = "AdminButton"
+strip.AutoLocalize = false
 strip.ResetOnSpawn = false
 strip.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 strip.DisplayOrder = 60
@@ -157919,7 +158163,7 @@ tipHeader.LayoutOrder = 1
 tipHeader.Size = UDim2.new(1, 0, 0, 14)
 tipHeader.BackgroundTransparency = 1
 tipHeader.Font = Enum.Font.GothamMedium
-tipHeader.TextSize = 12
+tipHeader.TextSize = 13
 tipHeader.TextColor3 = COLORS.GOLD
 tipHeader.Text = "Tip"
 tipHeader.TextXAlignment = Enum.TextXAlignment.Left
@@ -157988,7 +158232,7 @@ local function createFactColumn(order: number, heading: string): (TextLabel, Tex
 	header.Size = UDim2.new(1, 0, 0, 14)
 	header.BackgroundTransparency = 1
 	header.Font = Enum.Font.GothamMedium
-	header.TextSize = 12
+	header.TextSize = 13
 	header.TextColor3 = COLORS.DIM
 	header.Text = heading
 	header.TextXAlignment = Enum.TextXAlignment.Center
@@ -158012,7 +158256,7 @@ local function createFactColumn(order: number, heading: string): (TextLabel, Tex
 	subLabel.Size = UDim2.new(1, 0, 0, 13)
 	subLabel.BackgroundTransparency = 1
 	subLabel.Font = Enum.Font.GothamMedium
-	subLabel.TextSize = 11
+	subLabel.TextSize = 13
 	subLabel.TextColor3 = COLORS.DIM
 	subLabel.Text = ""
 	subLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -158545,6 +158789,34 @@ statusLabel.TextStrokeTransparency = 0.35
 statusLabel.Text = ""
 statusLabel.Visible = false
 statusLabel.Parent = playButton
+
+-- The own best, over the button. The boards on the square read it (Boards.luau)
+local bestLabel = statusLabel:Clone()
+bestLabel.Name = "Best"
+bestLabel.AnchorPoint = Vector2.new(0.5, 1)
+bestLabel.Position = UDim2.new(0.5, 0, 0, -5)
+bestLabel.Size = UDim2.fromOffset(0, 26)
+bestLabel.TextSize = 18
+bestLabel.TextColor3 = GOLD_STROKE
+bestLabel.TextStrokeTransparency = 1
+bestLabel.BackgroundColor3 = DARK_TEXT
+bestLabel.BackgroundTransparency = 0.25
+bestLabel.AutomaticSize = Enum.AutomaticSize.X
+local bestPadding = Instance.new("UIPadding")
+bestPadding.PaddingLeft = UDim.new(0, 12)
+bestPadding.PaddingRight = UDim.new(0, 12)
+bestPadding.Parent = bestLabel
+local bestCorner = Instance.new("UICorner")
+bestCorner.CornerRadius = UDim.new(1, 0)
+bestCorner.Parent = bestLabel
+bestLabel.Parent = playButton
+local function showBest()
+	local best = localPlayer:GetAttribute("RecordNights") or 0
+	bestLabel.Text = if best == 1 then "Your best: 1 night" else string.format("Your best: %d nights", best)
+	bestLabel.Visible = best > 0
+end
+localPlayer:GetAttributeChangedSignal("RecordNights"):Connect(showBest)
+showBest()
 
 local isWalking = false
 local walkToken = 0
@@ -159345,6 +159617,2246 @@ dressAll()
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00061f4f</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX6F221BA900BA4336B8D64235F5AA434A">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- Small cards the first time you meet something, and the "?" book that keeps them. Made by Antigravity.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local Tips = require(ReplicatedStorage:WaitForChild("Tips"))
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
+local Mode = require(ReplicatedStorage:WaitForChild("Mode"))
+
+local isLobby = Mode.isLobby()
+local runState = nil
+local profileRemote = ReplicatedStorage:WaitForChild("Profile")
+if not isLobby then
+	runState = ReplicatedStorage:WaitForChild("RunState")
+end
+
+local COLOR_IRON = Color3.fromRGB(16, 14, 18)
+local COLOR_BORDER = Color3.fromRGB(92, 74, 50)
+local COLOR_GOLD = Color3.fromRGB(245, 204, 92)
+local COLOR_TEXT = Color3.fromRGB(232, 220, 196)
+local COLOR_DIM = Color3.fromRGB(148, 138, 122)
+local COLOR_EMBER = Color3.fromRGB(240, 142, 52)
+local COLOR_ROW = Color3.fromRGB(24, 21, 28)
+local COLOR_ROW_BORDER = Color3.fromRGB(58, 48, 36)
+local COLOR_DISC_OFF = Color3.fromRGB(56, 54, 60)
+
+local CARD_WIDTH = 236
+local CARD_TOP_Y = 54
+local CARD_HIDDEN_X = -246
+local CARD_SHOWN_X = 10
+local CARD_TWEEN_TIME = 0.25
+
+local ENEMY_TIP_BY_NAME = {
+	Wolf = "Wolf",
+	AlphaWolf = "Wolf",
+	Bear = "Bear",
+	Goblin = "Goblin",
+	Orc = "Orc",
+	Oathbroken = "Raider",
+}
+
+local INVENTORY_IDS = {
+	"RawMeat",
+	"Berries",
+	"Pelt",
+	"Iron",
+	"Coal",
+	"Copper",
+	"Gold",
+	"Powder",
+	"Sigil",
+}
+
+local deedsList = (Config and Config.Deeds) or {}
+local tipById = {}
+for _, tip in ipairs(Tips) do
+	if tip and tip.Id then
+		tipById[tip.Id] = tip
+	end
+end
+
+local localMet = {}
+local metSet = {}
+local deedSet = {}
+local initialMetLoaded = false
+local initialDeedsLoaded = false
+local hasNewEntry = false
+
+local tipQueue = {}
+local queuedIds = {}
+local activeTipId = nil
+local currentCardDismiss = nil
+local cooldownUntil = 0
+
+local activePage = "Met"
+local bookOpenedOnce = false
+local pictureBuildRunning = false
+local metRows = {}
+local deedRows = {}
+
+-- Helpers
+
+local function parseCsv(value)
+	local set = {}
+	if type(value) ~= "string" then
+		return set
+	end
+	for token in string.gmatch(value, "[^,]+") do
+		local trimmed = string.match(token, "^%s*(.-)%s*$")
+		if trimmed and trimmed ~= "" then
+			set[trimmed] = true
+		end
+	end
+	return set
+end
+
+local function getRunState(name)
+	if not runState then
+		return nil
+	end
+	local attr = runState:GetAttribute(name)
+	if attr ~= nil then
+		return attr
+	end
+	local child = runState:FindFirstChild(name)
+	if child and child:IsA("ValueBase") then
+		return child.Value
+	end
+	return nil
+end
+
+local function flatDist(a, b)
+	local dx = a.X - b.X
+	local dz = a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function getModelPosition(obj)
+	if not obj then
+		return nil
+	end
+	if obj:IsA("BasePart") then
+		return obj.Position
+	end
+	if obj:IsA("Model") then
+		local part = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart
+		if part and part:IsA("BasePart") then
+			return part.Position
+		end
+		if #obj:GetChildren() > 0 then
+			return obj:GetPivot().Position
+		end
+	end
+	return nil
+end
+
+local function addCorner(parent, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+	return corner
+end
+
+local function addStroke(parent, color, thickness)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness or 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+local function addPadding(parent, top, right, bottom, left)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, top)
+	pad.PaddingRight = UDim.new(0, right)
+	pad.PaddingBottom = UDim.new(0, bottom)
+	pad.PaddingLeft = UDim.new(0, left)
+	pad.Parent = parent
+	return pad
+end
+
+local function clearChildren(frame)
+	for _, child in ipairs(frame:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function buildPicture(frame, picture)
+	if not picture then
+		return
+	end
+	if picture.Item ~= nil then
+		ItemLook.picture(frame, picture.Item)
+	elseif picture.Model ~= nil then
+		local models = ReplicatedStorage:FindFirstChild("Models")
+		local template = models and models:FindFirstChild(picture.Model)
+		if template then
+			ItemLook.picture(frame, template:Clone())
+		end
+	elseif picture.Sign ~= nil then
+		local label = Instance.new("TextLabel")
+		label.Name = "Sign"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = tostring(picture.Sign)
+		label.TextSize = 30
+		label.TextColor3 = COLOR_TEXT
+		label.Font = Enum.Font.GothamMedium
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		label.Parent = frame
+	end
+end
+
+-- Root ScreenGui
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Book"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 6
+gui.Parent = playerGui
+
+local root = Instance.new("Frame")
+root.Name = "Root"
+root.AnchorPoint = Vector2.new(0.5, 0.5)
+root.Position = UDim2.fromScale(0.5, 0.5)
+root.BackgroundTransparency = 1
+root.Parent = gui
+
+local uiScale, scaleChanged = Screen.fit(gui, root)
+
+-- The tip cards lie behind every window, the book in front
+local cardGui = gui:Clone()
+cardGui.Name = "TipCards"
+cardGui.DisplayOrder = 2
+cardGui:ClearAllChildren()
+local cardRoot = Instance.new("Frame")
+cardRoot.Name = "Root"
+cardRoot.AnchorPoint = root.AnchorPoint
+cardRoot.Position = root.Position
+cardRoot.BackgroundTransparency = 1
+cardRoot.Parent = cardGui
+cardGui.Parent = gui.Parent
+Screen.fit(cardGui, cardRoot)
+
+local function getRootSize()
+	local size = root.Size
+	if size.X.Offset > 0 and size.Y.Offset > 0 then
+		return size.X.Offset, size.Y.Offset
+	end
+	local scale = (uiScale and uiScale.Scale) or 1
+	if scale <= 0 then
+		scale = 1
+	end
+	return root.AbsoluteSize.X / scale, root.AbsoluteSize.Y / scale
+end
+
+-- "?" Button
+
+local bookButton = Instance.new("TextButton")
+bookButton.Name = "BookButton"
+bookButton.Position = UDim2.fromOffset(10, 8)
+bookButton.Size = UDim2.fromOffset(38, 38)
+bookButton.BackgroundColor3 = COLOR_IRON
+bookButton.BackgroundTransparency = 0.25
+bookButton.AutoButtonColor = false
+bookButton.Font = Enum.Font.Fondamento
+bookButton.Text = "?"
+bookButton.TextSize = 22
+bookButton.TextColor3 = COLOR_GOLD
+bookButton.Visible = false
+bookButton.Parent = root
+addCorner(bookButton, UDim.new(0.5, 0))
+addStroke(bookButton, COLOR_BORDER, 1)
+
+local emberDot = Instance.new("Frame")
+emberDot.Name = "EmberDot"
+emberDot.AnchorPoint = Vector2.new(1, 0)
+emberDot.Position = UDim2.new(1, -1, 0, 1)
+emberDot.Size = UDim2.fromOffset(9, 9)
+emberDot.BackgroundColor3 = COLOR_EMBER
+emberDot.BorderSizePixel = 0
+emberDot.Visible = false
+emberDot.Parent = bookButton
+addCorner(emberDot, UDim.new(0.5, 0))
+
+-- Tip Card
+
+local card = Instance.new("Frame")
+card.Name = "TipCard"
+card.Position = UDim2.fromOffset(CARD_HIDDEN_X, CARD_TOP_Y)
+card.Size = UDim2.fromOffset(CARD_WIDTH, 0)
+card.AutomaticSize = Enum.AutomaticSize.Y
+card.BackgroundColor3 = COLOR_IRON
+card.BackgroundTransparency = 0.12
+card.ClipsDescendants = true
+card.Visible = false
+card.Parent = cardRoot
+addCorner(card, UDim.new(0, 8))
+addStroke(card, COLOR_BORDER, 1)
+
+local cardSizeConstraint = Instance.new("UISizeConstraint")
+cardSizeConstraint.MinSize = Vector2.new(CARD_WIDTH, 0)
+cardSizeConstraint.MaxSize = Vector2.new(CARD_WIDTH, 115)
+cardSizeConstraint.Parent = card
+
+local cardStrip = Instance.new("Frame")
+cardStrip.Name = "GoldStrip"
+cardStrip.Position = UDim2.fromOffset(0, 0)
+cardStrip.Size = UDim2.new(0, 3, 1, 0)
+cardStrip.BackgroundColor3 = COLOR_GOLD
+cardStrip.BorderSizePixel = 0
+cardStrip.ZIndex = 2
+cardStrip.Parent = card
+
+local cardContent = Instance.new("Frame")
+cardContent.Name = "Content"
+cardContent.Size = UDim2.new(1, 0, 0, 0)
+cardContent.AutomaticSize = Enum.AutomaticSize.Y
+cardContent.BackgroundTransparency = 1
+cardContent.Parent = card
+addPadding(cardContent, 8, 10, 8, 11)
+
+local cardPicBox = Instance.new("Frame")
+cardPicBox.Name = "Picture"
+cardPicBox.Position = UDim2.fromOffset(0, 0)
+cardPicBox.Size = UDim2.fromOffset(46, 46)
+cardPicBox.BackgroundColor3 = COLOR_ROW
+cardPicBox.BackgroundTransparency = 0.3
+cardPicBox.Parent = cardContent
+addCorner(cardPicBox, UDim.new(0, 6))
+
+local cardTextBox = Instance.new("Frame")
+cardTextBox.Name = "TextBox"
+cardTextBox.Position = UDim2.fromOffset(54, 0)
+cardTextBox.Size = UDim2.new(1, -54, 0, 0)
+cardTextBox.AutomaticSize = Enum.AutomaticSize.Y
+cardTextBox.BackgroundTransparency = 1
+cardTextBox.Parent = cardContent
+
+local cardTextLayout = Instance.new("UIListLayout")
+cardTextLayout.SortOrder = Enum.SortOrder.LayoutOrder
+cardTextLayout.Padding = UDim.new(0, 2)
+cardTextLayout.Parent = cardTextBox
+
+local cardTitle = Instance.new("TextLabel")
+cardTitle.Name = "Title"
+cardTitle.LayoutOrder = 1
+cardTitle.Size = UDim2.new(1, 0, 0, 0)
+cardTitle.AutomaticSize = Enum.AutomaticSize.Y
+cardTitle.BackgroundTransparency = 1
+cardTitle.Font = Enum.Font.Fondamento
+cardTitle.TextSize = 18
+cardTitle.TextColor3 = COLOR_GOLD
+cardTitle.TextXAlignment = Enum.TextXAlignment.Left
+cardTitle.TextWrapped = true
+cardTitle.Text = ""
+cardTitle.Parent = cardTextBox
+
+local cardBody = Instance.new("TextLabel")
+cardBody.Name = "Body"
+cardBody.LayoutOrder = 2
+cardBody.Size = UDim2.new(1, 0, 0, 0)
+cardBody.AutomaticSize = Enum.AutomaticSize.Y
+cardBody.BackgroundTransparency = 1
+cardBody.Font = Enum.Font.GothamMedium
+cardBody.TextSize = 14
+cardBody.TextColor3 = COLOR_TEXT
+cardBody.TextXAlignment = Enum.TextXAlignment.Left
+cardBody.TextWrapped = true
+cardBody.Text = ""
+cardBody.Parent = cardTextBox
+
+local cardTapButton = Instance.new("TextButton")
+cardTapButton.Name = "TapArea"
+cardTapButton.Size = UDim2.fromScale(1, 1)
+cardTapButton.BackgroundTransparency = 1
+cardTapButton.AutoButtonColor = false
+cardTapButton.Text = ""
+cardTapButton.ZIndex = 10
+cardTapButton.Parent = card
+
+-- Watcher's Book Panel
+
+local bookPanel = Instance.new("Frame")
+bookPanel.Name = "BookPanel"
+bookPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+bookPanel.Position = UDim2.fromScale(0.5, 0.5)
+bookPanel.Size = UDim2.fromOffset(454, 254)
+bookPanel.BackgroundColor3 = COLOR_IRON
+bookPanel.BackgroundTransparency = 0 -- it may lie over the craft table
+bookPanel.Visible = false
+bookPanel.Parent = root
+addCorner(bookPanel, UDim.new(0, 10))
+addStroke(bookPanel, COLOR_BORDER, 1)
+addPadding(bookPanel, 10, 12, 10, 12)
+
+local titleRow = Instance.new("Frame")
+titleRow.Name = "TitleRow"
+titleRow.Size = UDim2.new(1, 0, 0, 34)
+titleRow.BackgroundTransparency = 1
+titleRow.Parent = bookPanel
+
+local bookTitle = Instance.new("TextLabel")
+bookTitle.Name = "Title"
+bookTitle.Size = UDim2.new(1, -152, 1, 0)
+bookTitle.BackgroundTransparency = 1
+bookTitle.Font = Enum.Font.Fondamento
+bookTitle.TextSize = 22
+bookTitle.TextColor3 = COLOR_GOLD
+bookTitle.TextXAlignment = Enum.TextXAlignment.Left
+bookTitle.Text = "Watcher's Book"
+bookTitle.Parent = titleRow
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.fromScale(1, 0)
+closeButton.Size = UDim2.fromOffset(40, 34)
+closeButton.BackgroundColor3 = COLOR_ROW
+closeButton.BackgroundTransparency = 0.15
+closeButton.AutoButtonColor = false
+closeButton.Font = Enum.Font.Fondamento
+closeButton.Text = "X"
+closeButton.TextSize = 18
+closeButton.TextColor3 = COLOR_TEXT
+closeButton.Parent = titleRow
+addCorner(closeButton, UDim.new(0, 6))
+addStroke(closeButton, COLOR_BORDER, 1)
+
+-- The other language, in its own words (Language.client.luau)
+local languageButton = closeButton:Clone()
+languageButton.Name = "Language"
+languageButton.AutoLocalize = false
+languageButton.Font = Enum.Font.SourceSansSemibold
+languageButton.TextSize = 14
+languageButton.Position = UDim2.new(1, -48, 0, 0)
+languageButton.Size = UDim2.fromOffset(94, 34)
+languageButton.Parent = titleRow
+local function showLanguage()
+	languageButton.Text = if ReplicatedStorage:GetAttribute("Language") == "el" then "English" else "Ελληνικά"
+end
+ReplicatedStorage:GetAttributeChangedSignal("Language"):Connect(showLanguage)
+showLanguage()
+languageButton.Activated:Connect(function()
+	profileRemote:FireServer("Lang", if ReplicatedStorage:GetAttribute("Language") == "el" then "en" else "el")
+end)
+
+local tabRow = Instance.new("Frame")
+tabRow.Name = "TabRow"
+tabRow.Position = UDim2.fromOffset(0, 40)
+tabRow.Size = UDim2.new(1, 0, 0, 32)
+tabRow.BackgroundTransparency = 1
+tabRow.Parent = bookPanel
+
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tabLayout.Padding = UDim.new(0, 8)
+tabLayout.Parent = tabRow
+
+local function makeTabButton(name, order)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(0.5, -4, 0, 32)
+	btn.BackgroundColor3 = COLOR_ROW
+	btn.AutoButtonColor = false
+	btn.Font = Enum.Font.Fondamento
+	btn.TextSize = 16
+	btn.TextColor3 = COLOR_TEXT
+	btn.Parent = tabRow
+	addCorner(btn, UDim.new(0, 6))
+	local stroke = addStroke(btn, COLOR_BORDER, 1)
+	return btn, stroke
+end
+
+local metTabButton, metTabStroke = makeTabButton("MetTab", 1)
+local deedsTabButton, deedsTabStroke = makeTabButton("DeedsTab", 2)
+
+local pagesHolder = Instance.new("Frame")
+pagesHolder.Name = "Pages"
+pagesHolder.Position = UDim2.fromOffset(0, 80)
+pagesHolder.Size = UDim2.new(1, 0, 1, -80)
+pagesHolder.BackgroundTransparency = 1
+pagesHolder.Parent = bookPanel
+
+local metScroll = Instance.new("ScrollingFrame")
+metScroll.Name = "MetPage"
+metScroll.Size = UDim2.fromScale(1, 1)
+metScroll.BackgroundTransparency = 1
+metScroll.BorderSizePixel = 0
+metScroll.ScrollBarThickness = 4
+metScroll.ScrollBarImageColor3 = COLOR_BORDER
+metScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+metScroll.CanvasSize = UDim2.fromOffset(0, 0)
+metScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+metScroll.Parent = pagesHolder
+addPadding(metScroll, 2, 8, 2, 0)
+
+local metGrid = Instance.new("UIGridLayout")
+metGrid.SortOrder = Enum.SortOrder.LayoutOrder
+metGrid.CellPadding = UDim2.fromOffset(8, 8)
+metGrid.CellSize = UDim2.fromOffset(200, 92)
+metGrid.Parent = metScroll
+
+local deedsScroll = Instance.new("ScrollingFrame")
+deedsScroll.Name = "DeedsPage"
+deedsScroll.Size = UDim2.fromScale(1, 1)
+deedsScroll.BackgroundTransparency = 1
+deedsScroll.BorderSizePixel = 0
+deedsScroll.ScrollBarThickness = 4
+deedsScroll.ScrollBarImageColor3 = COLOR_BORDER
+deedsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+deedsScroll.CanvasSize = UDim2.fromOffset(0, 0)
+deedsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+deedsScroll.Visible = false
+deedsScroll.Parent = pagesHolder
+addPadding(deedsScroll, 2, 8, 2, 0)
+
+local deedsLayout = Instance.new("UIListLayout")
+deedsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+deedsLayout.Padding = UDim.new(0, 6)
+deedsLayout.Parent = deedsScroll
+
+-- Build static rows for Met and Deeds (pictures built lazily on first open)
+
+local emptyLabel = Instance.new("TextLabel")
+emptyLabel.Name = "Nothing"
+emptyLabel.Size = UDim2.new(1, 0, 0, 60)
+emptyLabel.BackgroundTransparency = 1
+emptyLabel.Font = Enum.Font.GothamMedium
+emptyLabel.TextSize = 14
+emptyLabel.TextColor3 = COLOR_DIM
+emptyLabel.TextWrapped = true
+emptyLabel.Text = "What you meet on the way is kept here"
+emptyLabel.Parent = metScroll.Parent
+
+local function createMetRow(index, tip)
+	local row = Instance.new("Frame")
+	row.Name = "Tip_" .. tostring(tip.Id or index)
+	row.LayoutOrder = 10000 + index
+	row.BackgroundColor3 = COLOR_ROW
+	row.BackgroundTransparency = 0.25
+	row.Parent = metScroll
+	addCorner(row, UDim.new(0, 6))
+	addStroke(row, COLOR_ROW_BORDER, 1)
+	addPadding(row, 8, 8, 8, 8)
+
+	local picBox = Instance.new("Frame")
+	picBox.Name = "PicBox"
+	picBox.Size = UDim2.fromOffset(40, 40)
+	picBox.BackgroundColor3 = COLOR_IRON
+	picBox.BackgroundTransparency = 0.2
+	picBox.Parent = row
+	addCorner(picBox, UDim.new(0, 6))
+
+	local qLabel = Instance.new("TextLabel")
+	qLabel.Name = "Unknown"
+	qLabel.Size = UDim2.fromScale(1, 1)
+	qLabel.BackgroundTransparency = 1
+	qLabel.Font = Enum.Font.Fondamento
+	qLabel.Text = "?"
+	qLabel.TextSize = 20
+	qLabel.TextColor3 = COLOR_DIM
+	qLabel.Parent = picBox
+
+	local picHolder = Instance.new("Frame")
+	picHolder.Name = "Picture"
+	picHolder.Size = UDim2.fromScale(1, 1)
+	picHolder.BackgroundTransparency = 1
+	picHolder.Visible = false
+	picHolder.Parent = picBox
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Position = UDim2.fromOffset(48, 0)
+	title.Size = UDim2.new(1, -48, 0, 18)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.Fondamento
+	title.TextSize = 16
+	title.TextColor3 = COLOR_GOLD
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Text = tostring(tip.Title or tip.Id or "")
+	title.Visible = false
+	title.Parent = row
+
+	local body = Instance.new("TextLabel")
+	body.Name = "Body"
+	body.Position = UDim2.fromOffset(48, 20)
+	body.Size = UDim2.new(1, -48, 1, -20)
+	body.BackgroundTransparency = 1
+	body.Font = Enum.Font.GothamMedium
+	body.TextSize = 13
+	body.TextColor3 = COLOR_TEXT
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextYAlignment = Enum.TextYAlignment.Top
+	body.TextWrapped = true
+	body.Text = tostring(tip.Text or "")
+	body.Visible = false
+	body.Parent = row
+
+
+	return {
+		index = index,
+		tip = tip,
+		frame = row,
+		qLabel = qLabel,
+		picHolder = picHolder,
+		title = title,
+		body = body,
+		pictureBuilt = false,
+	}
+end
+
+local function createDeedRow(index, deed)
+	local row = Instance.new("Frame")
+	row.Name = "Deed_" .. tostring(deed.Id or index)
+	row.LayoutOrder = index
+	row.Size = UDim2.new(1, 0, 0, 0)
+	row.AutomaticSize = Enum.AutomaticSize.Y
+	row.BackgroundColor3 = COLOR_ROW
+	row.BackgroundTransparency = 0.25
+	row.Parent = deedsScroll
+	addCorner(row, UDim.new(0, 6))
+	addStroke(row, COLOR_ROW_BORDER, 1)
+	addPadding(row, 8, 10, 8, 10)
+
+	local rowConstraint = Instance.new("UISizeConstraint")
+	rowConstraint.MinSize = Vector2.new(0, 50)
+	rowConstraint.Parent = row
+
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.Size = UDim2.fromOffset(34, 34)
+	disc.BackgroundColor3 = COLOR_DISC_OFF
+	disc.BorderSizePixel = 0
+	disc.Parent = row
+	addCorner(disc, UDim.new(0.5, 0))
+
+	local check = Instance.new("TextLabel")
+	check.Name = "Check"
+	check.Size = UDim2.fromScale(1, 1)
+	check.BackgroundTransparency = 1
+	check.Font = Enum.Font.GothamBold
+	check.Text = "\u{2713}"
+	check.TextSize = 18
+	check.TextColor3 = COLOR_IRON
+	check.Visible = false
+	check.Parent = disc
+
+	local textCol = Instance.new("Frame")
+	textCol.Name = "TextCol"
+	textCol.Position = UDim2.fromOffset(44, 0)
+	textCol.Size = UDim2.new(1, -44, 0, 0)
+	textCol.AutomaticSize = Enum.AutomaticSize.Y
+	textCol.BackgroundTransparency = 1
+	textCol.Parent = row
+
+	local colLayout = Instance.new("UIListLayout")
+	colLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	colLayout.Padding = UDim.new(0, 2)
+	colLayout.Parent = textCol
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = "Name"
+	nameLabel.LayoutOrder = 1
+	nameLabel.Size = UDim2.new(1, 0, 0, 0)
+	nameLabel.AutomaticSize = Enum.AutomaticSize.Y
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.Fondamento
+	nameLabel.TextSize = 17
+	nameLabel.TextColor3 = COLOR_DIM
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.TextWrapped = true
+	nameLabel.Text = tostring(deed.Name or deed.Id or "")
+	nameLabel.Parent = textCol
+
+	local infoLabel = Instance.new("TextLabel")
+	infoLabel.Name = "Info"
+	infoLabel.LayoutOrder = 2
+	infoLabel.Size = UDim2.new(1, 0, 0, 0)
+	infoLabel.AutomaticSize = Enum.AutomaticSize.Y
+	infoLabel.BackgroundTransparency = 1
+	infoLabel.Font = Enum.Font.GothamMedium
+	infoLabel.TextSize = 13
+	infoLabel.TextColor3 = COLOR_DIM
+	infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+	infoLabel.TextWrapped = true
+	infoLabel.Text = tostring(deed.Info or "")
+	infoLabel.Parent = textCol
+
+	local charmLabel = Instance.new("TextLabel")
+	charmLabel.Name = "Charm"
+	charmLabel.LayoutOrder = 3
+	charmLabel.Size = UDim2.new(1, 0, 0, 0)
+	charmLabel.AutomaticSize = Enum.AutomaticSize.Y
+	charmLabel.BackgroundTransparency = 1
+	charmLabel.Font = Enum.Font.GothamMedium
+	charmLabel.TextSize = 13
+	charmLabel.TextColor3 = COLOR_GOLD
+	charmLabel.TextXAlignment = Enum.TextXAlignment.Left
+	charmLabel.TextWrapped = true
+	charmLabel.Text = "On your lantern: " .. tostring(deed.Charm or "")
+	charmLabel.Visible = false
+	charmLabel.Parent = textCol
+
+	return {
+		deed = deed,
+		disc = disc,
+		check = check,
+		nameLabel = nameLabel,
+		infoLabel = infoLabel,
+		charmLabel = charmLabel,
+	}
+end
+
+for i, tip in ipairs(Tips) do
+	table.insert(metRows, createMetRow(i, tip))
+end
+
+for i, deed in ipairs(deedsList) do
+	table.insert(deedRows, createDeedRow(i, deed))
+end
+
+-- Book UI state and updates
+
+local function updateLayoutSizes()
+	local rootW, rootH = getRootSize()
+	local maxCardH = math.max(70, math.floor(rootH * 0.62) - CARD_TOP_Y)
+	cardSizeConstraint.MaxSize = Vector2.new(CARD_WIDTH, maxCardH)
+
+	local bookW = math.max(200, math.min(520, math.floor(rootW - 20)))
+	local bookH = math.max(180, math.min(330, math.floor(rootH - 16)))
+	bookPanel.Size = UDim2.fromOffset(bookW, bookH)
+
+	local innerW = math.max(120, bookW - 32)
+	if bookW >= 440 then
+		local colW = math.floor((innerW - 8) / 2)
+		metGrid.CellSize = UDim2.fromOffset(colW, 92)
+	else
+		metGrid.CellSize = UDim2.fromOffset(innerW, 80)
+	end
+end
+
+local function updateEmberDot()
+	emberDot.Visible = hasNewEntry
+end
+
+local function updateButtonVisibility()
+	local loaded = localPlayer:GetAttribute("Met") ~= nil
+	local atCard = localPlayer:GetAttribute("AtCard") == true
+	local ended = (not isLobby) and (getRunState("Phase") == "Ended")
+	bookButton.Visible = loaded and (not atCard) and (not ended)
+end
+
+local function applyTabStyle(btn, stroke, selected)
+	if selected then
+		btn.BackgroundColor3 = COLOR_EMBER
+		btn.TextColor3 = COLOR_IRON
+		stroke.Color = COLOR_EMBER
+	else
+		btn.BackgroundColor3 = COLOR_ROW
+		btn.TextColor3 = COLOR_TEXT
+		stroke.Color = COLOR_BORDER
+	end
+end
+
+local function setPage(page)
+	activePage = page
+	local onMet = (page == "Met")
+	metScroll.Visible = onMet
+	emptyLabel.TextTransparency = if onMet then 0 else 1
+	deedsScroll.Visible = not onMet
+	applyTabStyle(metTabButton, metTabStroke, onMet)
+	applyTabStyle(deedsTabButton, deedsTabStroke, not onMet)
+end
+
+local function buildPendingBookPictures()
+	if pictureBuildRunning then
+		return
+	end
+	pictureBuildRunning = true
+	task.spawn(function()
+		while true do
+			local builtThisPass = 0
+			local batchCount = 0
+			for _, row in ipairs(metRows) do
+				local id = row.tip and row.tip.Id
+				if id and metSet[id] and not row.pictureBuilt then
+					row.pictureBuilt = true
+					buildPicture(row.picHolder, row.tip.Picture)
+					builtThisPass += 1
+					batchCount += 1
+					if batchCount >= 3 then
+						batchCount = 0
+						task.wait()
+					end
+				end
+			end
+			if builtThisPass == 0 then
+				break
+			end
+		end
+		pictureBuildRunning = false
+	end)
+end
+
+local function refreshMetPage()
+	local count = 0
+	for _, row in ipairs(metRows) do
+		local id = row.tip and row.tip.Id
+		local isMet = (id ~= nil) and (metSet[id] == true)
+		if isMet then
+			count += 1
+		end
+		row.frame.LayoutOrder = if isMet then row.index else (10000 + row.index)
+		row.qLabel.Visible = not isMet
+		row.picHolder.Visible = isMet
+		row.title.Visible = isMet
+		row.body.Visible = isMet
+		row.frame.Visible = isMet
+	end
+	emptyLabel.Visible = count == 0
+	metTabButton.Text = string.format("Met  %d / %d", count, #metRows)
+	if bookOpenedOnce and bookPanel.Visible then
+		buildPendingBookPictures()
+	end
+end
+
+local function refreshDeedsPage()
+	local doneCount = 0
+	for _, row in ipairs(deedRows) do
+		local deed = row.deed
+		local isDone = deed and deed.Id and (deedSet[deed.Id] == true)
+		if isDone then
+			doneCount += 1
+		end
+		local doneColor = (deed and deed.Color) or COLOR_GOLD
+		row.disc.BackgroundColor3 = if isDone then doneColor else COLOR_DISC_OFF
+		row.check.Visible = isDone
+		if isDone then
+			local lum = 0.299 * doneColor.R + 0.587 * doneColor.G + 0.114 * doneColor.B
+			row.check.TextColor3 = if lum > 0.55 then COLOR_IRON else COLOR_TEXT
+		end
+		row.nameLabel.TextColor3 = if isDone then COLOR_GOLD else COLOR_DIM
+		row.infoLabel.TextColor3 = if isDone then COLOR_TEXT else COLOR_DIM
+		row.charmLabel.Visible = isDone and (deed.Charm ~= nil) and (deed.Charm ~= "")
+	end
+	deedsTabButton.Text = string.format("Deeds  %d / %d", doneCount, #deedRows)
+end
+
+local function openBook()
+	if localPlayer:GetAttribute("Met") == nil then
+		return
+	end
+	bookOpenedOnce = true
+	hasNewEntry = false
+	updateEmberDot()
+	updateLayoutSizes()
+	refreshMetPage()
+	refreshDeedsPage()
+	setPage(activePage)
+	bookPanel.Visible = true
+	buildPendingBookPictures()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = closeButton
+	end
+end
+
+local function closeBook()
+	if not bookPanel.Visible then
+		return
+	end
+	bookPanel.Visible = false
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(bookPanel) then
+		GuiService.SelectedObject = nil
+	end
+end
+
+local function toggleBook()
+	if bookPanel.Visible then
+		closeBook()
+	elseif bookButton.Visible then
+		openBook()
+	end
+end
+
+-- Sync attributes (never writes attributes)
+
+local function syncMetAttribute()
+	local attr = localPlayer:GetAttribute("Met")
+	if attr == nil then
+		metSet = {}
+		localMet = {}
+		initialMetLoaded = false
+		updateButtonVisibility()
+		return
+	end
+	local parsed = parseCsv(attr)
+	local gainedNew = false
+	for id in pairs(parsed) do
+		if initialMetLoaded and not metSet[id] then
+			gainedNew = true
+		end
+		metSet[id] = true
+	end
+	for id in pairs(localMet) do
+		metSet[id] = true
+	end
+	initialMetLoaded = true
+	if gainedNew and not bookPanel.Visible then
+		hasNewEntry = true
+		updateEmberDot()
+	end
+	updateButtonVisibility()
+	refreshMetPage()
+end
+
+local function syncDeedsAttribute()
+	local attr = localPlayer:GetAttribute("Deeds")
+	if attr == nil then
+		deedSet = {}
+		initialDeedsLoaded = false
+		refreshDeedsPage()
+		return
+	end
+	local parsed = parseCsv(attr)
+	local gainedNew = false
+	for id in pairs(parsed) do
+		if initialDeedsLoaded and not deedSet[id] then
+			gainedNew = true
+		end
+	end
+	deedSet = parsed
+	initialDeedsLoaded = true
+	if gainedNew and not bookPanel.Visible then
+		hasNewEntry = true
+		updateEmberDot()
+	end
+	refreshDeedsPage()
+end
+
+local function markMet(id)
+	if metSet[id] then
+		return
+	end
+	localMet[id] = true
+	metSet[id] = true
+	if profileRemote then
+		profileRemote:FireServer("Met", id)
+	end
+	if not bookPanel.Visible then
+		hasNewEntry = true
+		updateEmberDot()
+	end
+	refreshMetPage()
+end
+
+-- Match detection and card queue
+
+local function isWindowOpen()
+	if bookPanel.Visible then
+		return true
+	end
+	local craftGui = playerGui:FindFirstChild("CraftTableGui")
+	local panel = craftGui and craftGui:FindFirstChild("Panel")
+	if panel and panel:IsA("GuiObject") and panel.Visible then
+		return true
+	end
+	return false
+end
+
+local function getOwnPos()
+	local character = localPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		return hrp.Position
+	end
+	return nil
+end
+
+local function isTipConditionMet(id)
+	if id == "Lantern" then
+		return getRunState("Phase") == "Night" and localPlayer:GetAttribute("LanternOn") ~= true
+	elseif id == "Cold" then
+		return (localPlayer:GetAttribute("Cold") or 0) >= 35
+	elseif id == "Rain" then
+		return getRunState("Raining") == true
+	elseif id == "King" then
+		local pos = getOwnPos()
+		local king = workspace:FindFirstChild("HollowKing")
+		local kPos = getModelPosition(king)
+		return pos ~= nil and kPos ~= nil and (pos - kPos).Magnitude < 90
+	elseif id == "Fog" then
+		local pos = getOwnPos()
+		local radius = getRunState("WorldRadius")
+		return pos ~= nil and type(radius) == "number" and flatDist(pos, Vector3.zero) > (radius - 25)
+	elseif id == "Bell" then
+		local pos = getOwnPos()
+		-- Not on the first day: a newcomer should not call the night
+		if pos == nil or getRunState("BellOpen") ~= true or (getRunState("Night") or 0) < 1 then
+			return false
+		end
+		local dx = pos.X - (-19)
+		local dz = pos.Z - 14
+		return math.sqrt(dx * dx + dz * dz) < 30
+	elseif id == "Friend" then
+		local pos = getOwnPos()
+		if not pos then
+			return false
+		end
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= localPlayer and other:GetAttribute("Status") == "Downed" then
+				local oPos = getModelPosition(other.Character)
+				if oPos and (pos - oPos).Magnitude < 150 then
+					return true
+				end
+			end
+		end
+		return false
+	elseif id == "House" then
+		local pos = getOwnPos()
+		local houses = workspace:FindFirstChild("Houses")
+		if pos and houses then
+			for _, house in ipairs(houses:GetChildren()) do
+				if house:IsA("Model") and flatDist(pos, house:GetPivot().Position) < 34 then
+					return true
+				end
+			end
+		end
+		return false
+	elseif id == "Child" then
+		local pos = getOwnPos()
+		local childrenFolder = workspace:FindFirstChild("Children")
+		if pos and childrenFolder then
+			for _, child in ipairs(childrenFolder:GetChildren()) do
+				if child:IsA("Model") and child.Name == "Cave" and flatDist(pos, child:GetPivot().Position) < 90 then
+					return true
+				end
+			end
+		end
+		return false
+	elseif id == "Stone" then
+		local pos = getOwnPos()
+		local world = workspace:FindFirstChild("World")
+		local stones = world and world:FindFirstChild("Oathstones")
+		if pos and stones then
+			for _, stone in ipairs(stones:GetChildren()) do
+				if stone:IsA("Model") and flatDist(pos, stone:GetPivot().Position) < 32 then
+					return true
+				end
+			end
+		end
+		return false
+	elseif id == "Wolf" or id == "Bear" or id == "Goblin" or id == "Orc" or id == "Raider" then
+		local pos = getOwnPos()
+		local enemies = workspace:FindFirstChild("Enemies")
+		if pos and enemies then
+			for _, enemy in ipairs(enemies:GetChildren()) do
+				if enemy:IsA("Model") and ENEMY_TIP_BY_NAME[enemy.Name] == id and enemy:GetAttribute("Dead") ~= true then
+					local ePos = getModelPosition(enemy)
+					if ePos and (pos - ePos).Magnitude < 45 then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local invValue = localPlayer:GetAttribute("Inv_" .. id)
+	return type(invValue) == "number" and invValue > 0
+end
+
+local function isTracked(id)
+	return metSet[id] == true or queuedIds[id] == true or activeTipId == id
+end
+
+local function enqueueTip(id)
+	local tip = tipById[id]
+	if not tip or isTracked(id) then
+		return
+	end
+	queuedIds[id] = true
+	if tip.Urgent then
+		local insertIndex = #tipQueue + 1
+		for i, queued in ipairs(tipQueue) do
+			if not queued.Urgent then
+				insertIndex = i
+				break
+			end
+		end
+		table.insert(tipQueue, insertIndex, tip)
+	else
+		table.insert(tipQueue, tip)
+	end
+end
+
+local function scanConditions()
+	if localPlayer:GetAttribute("Met") == nil then
+		return
+	end
+	if localPlayer:GetAttribute("Status") ~= "Alive" then
+		return
+	end
+
+	if not isTracked("Lantern") and isTipConditionMet("Lantern") then
+		enqueueTip("Lantern")
+	end
+
+	for _, invId in ipairs(INVENTORY_IDS) do
+		if not isTracked(invId) and (localPlayer:GetAttribute("Inv_" .. invId) or 0) > 0 then
+			enqueueTip(invId)
+		end
+	end
+
+	if not isTracked("Cold") and (localPlayer:GetAttribute("Cold") or 0) >= 35 then
+		enqueueTip("Cold")
+	end
+
+	if not isTracked("Rain") and getRunState("Raining") == true then
+		enqueueTip("Rain")
+	end
+
+	local pos = getOwnPos()
+	if not pos then
+		return
+	end
+
+	if not isTracked("Fog") and isTipConditionMet("Fog") then
+		enqueueTip("Fog")
+	end
+
+	if not isTracked("Bell") and isTipConditionMet("Bell") then
+		enqueueTip("Bell")
+	end
+
+	if not isTracked("King") and isTipConditionMet("King") then
+		enqueueTip("King")
+	end
+
+	if not isTracked("Friend") and isTipConditionMet("Friend") then
+		enqueueTip("Friend")
+	end
+
+	if not isTracked("House") then
+		local houses = workspace:FindFirstChild("Houses")
+		if houses then
+			for _, house in ipairs(houses:GetChildren()) do
+				if house:IsA("Model") and flatDist(pos, house:GetPivot().Position) < 34 then
+					enqueueTip("House")
+					break
+				end
+			end
+		end
+	end
+
+	if not isTracked("Child") then
+		local childrenFolder = workspace:FindFirstChild("Children")
+		if childrenFolder then
+			for _, child in ipairs(childrenFolder:GetChildren()) do
+				if child:IsA("Model") and child.Name == "Cave" and flatDist(pos, child:GetPivot().Position) < 90 then
+					enqueueTip("Child")
+					break
+				end
+			end
+		end
+	end
+
+	if not isTracked("Stone") then
+		local world = workspace:FindFirstChild("World")
+		local stones = world and world:FindFirstChild("Oathstones")
+		if stones then
+			for _, stone in ipairs(stones:GetChildren()) do
+				if stone:IsA("Model") and flatDist(pos, stone:GetPivot().Position) < 32 then
+					enqueueTip("Stone")
+					break
+				end
+			end
+		end
+	end
+
+	local needEnemies = (not isTracked("Wolf"))
+		or (not isTracked("Bear"))
+		or (not isTracked("Goblin"))
+		or (not isTracked("Orc"))
+		or (not isTracked("Raider"))
+	if needEnemies then
+		local enemies = workspace:FindFirstChild("Enemies")
+		if enemies then
+			for _, enemy in ipairs(enemies:GetChildren()) do
+				local enemyTipId = enemy:IsA("Model") and ENEMY_TIP_BY_NAME[enemy.Name]
+				if enemyTipId and not isTracked(enemyTipId) and enemy:GetAttribute("Dead") ~= true then
+					local ePos = getModelPosition(enemy)
+					if ePos and (pos - ePos).Magnitude < 45 then
+						enqueueTip(enemyTipId)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function showCard(tip)
+	activeTipId = tip.Id
+	clearChildren(cardPicBox)
+	buildPicture(cardPicBox, tip.Picture)
+	cardTitle.Text = tostring(tip.Title or tip.Id or "")
+	cardBody.Text = tostring(tip.Text or "")
+
+	updateLayoutSizes()
+	card.Position = UDim2.fromOffset(CARD_HIDDEN_X, CARD_TOP_Y)
+	card.Visible = true
+
+	local slideIn = TweenService:Create(
+		card,
+		TweenInfo.new(CARD_TWEEN_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromOffset(CARD_SHOWN_X, CARD_TOP_Y) }
+	)
+	slideIn:Play()
+
+	local dismissed = false
+	currentCardDismiss = function()
+		dismissed = true
+	end
+
+	local textLen = #(tip.Text or "")
+	local duration = if textLen > 60 then 9 else 7
+	local startTime = os.clock()
+	local marked = false
+
+	while not dismissed do
+		task.wait(0.05)
+		if localPlayer:GetAttribute("Status") ~= "Alive" then
+			dismissed = true
+			break
+		end
+		local elapsed = os.clock() - startTime
+		if not marked and elapsed >= 1.5 then
+			marked = true
+			markMet(tip.Id)
+		end
+		if elapsed >= duration then
+			dismissed = true
+		end
+	end
+
+	currentCardDismiss = nil
+	slideIn:Cancel()
+
+	local slideOut = TweenService:Create(
+		card,
+		TweenInfo.new(CARD_TWEEN_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Position = UDim2.fromOffset(CARD_HIDDEN_X, CARD_TOP_Y) }
+	)
+	slideOut:Play()
+	slideOut.Completed:Wait()
+
+	card.Visible = false
+	activeTipId = nil
+	cooldownUntil = os.clock() + 5
+end
+
+local function processCardQueue()
+	if activeTipId ~= nil or #tipQueue == 0 then
+		return
+	end
+	if os.clock() < cooldownUntil then
+		return
+	end
+	if isWindowOpen() or localPlayer:GetAttribute("Status") ~= "Alive" then
+		return
+	end
+
+	while #tipQueue > 0 do
+		local nextTip = table.remove(tipQueue, 1)
+		queuedIds[nextTip.Id] = nil
+		if metSet[nextTip.Id] then
+			continue
+		end
+		if (nextTip.Urgent or nextTip.Id == "Rain") and not isTipConditionMet(nextTip.Id) then
+			continue
+		end
+		showCard(nextTip)
+		break
+	end
+end
+
+-- Connections
+
+if scaleChanged and scaleChanged.Connect then
+	scaleChanged:Connect(updateLayoutSizes)
+end
+root:GetPropertyChangedSignal("Size"):Connect(updateLayoutSizes)
+
+bookButton.Activated:Connect(toggleBook)
+closeButton.Activated:Connect(closeBook)
+metTabButton.Activated:Connect(function()
+	setPage("Met")
+end)
+deedsTabButton.Activated:Connect(function()
+	setPage("Deeds")
+end)
+
+cardTapButton.Activated:Connect(function()
+	if currentCardDismiss then
+		currentCardDismiss()
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if input.KeyCode == Enum.KeyCode.ButtonB then
+		if bookPanel.Visible and not UserInputService:GetFocusedTextBox() then
+			closeBook()
+		end
+		return
+	end
+	if gameProcessed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if not Screen.touch() and input.KeyCode == Enum.KeyCode.N then
+		toggleBook()
+	end
+end)
+
+localPlayer:GetAttributeChangedSignal("Met"):Connect(syncMetAttribute)
+localPlayer:GetAttributeChangedSignal("Deeds"):Connect(syncDeedsAttribute)
+localPlayer:GetAttributeChangedSignal("AtCard"):Connect(updateButtonVisibility)
+
+if not isLobby and runState then
+	runState:GetAttributeChangedSignal("Phase"):Connect(updateButtonVisibility)
+	local phaseValue = runState:FindFirstChild("Phase")
+	if phaseValue and phaseValue:IsA("ValueBase") then
+		phaseValue:GetPropertyChangedSignal("Value"):Connect(updateButtonVisibility)
+	end
+	runState.ChildAdded:Connect(function(child)
+		if child.Name == "Phase" and child:IsA("ValueBase") then
+			child:GetPropertyChangedSignal("Value"):Connect(updateButtonVisibility)
+			updateButtonVisibility()
+		end
+	end)
+
+	localPlayer:GetAttributeChangedSignal("Status"):Connect(function()
+		if localPlayer:GetAttribute("Status") ~= "Alive" then
+			closeBook()
+			if currentCardDismiss then
+				currentCardDismiss()
+			end
+		end
+	end)
+end
+
+updateLayoutSizes()
+setPage("Met")
+syncMetAttribute()
+syncDeedsAttribute()
+updateButtonVisibility()
+
+if not isLobby then
+	task.spawn(function()
+		while true do
+			scanConditions()
+			task.wait(1 / 3)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			processCardQueue()
+			task.wait(0.1)
+		end
+	end)
+end
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{F2781F87-7469-4896-9CF4-15A3832378E9}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Book</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff4</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX0CB1DD25E9C9424BADACAFF92061CA75">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- Names over the buildings of the keep, and over what lies on the ground. Made by Antigravity.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local terrain = workspace.Terrain
+local worldFolder = workspace:WaitForChild("World")
+local builtFolder = workspace:WaitForChild("Built")
+local groundItemsFolder = workspace:WaitForChild("GroundItems")
+
+local COLOR_NAME = Color3.fromRGB(240, 230, 208)
+local COLOR_SUBTITLE = Color3.fromRGB(200, 186, 160)
+local COLOR_RARE = Color3.fromRGB(255, 214, 120)
+local COLOR_STROKE = Color3.fromRGB(12, 10, 14)
+local BASE_STROKE_ALPHA = 0.75 -- transparency 0.25
+
+local GROUND_Y = 2
+local BUILDING_FADE_IN_START = 46
+local BUILDING_FADE_IN_END = 38
+local BUILDING_FADE_OUT_START = 15
+local BUILDING_FADE_OUT_END = 11
+local BUILDING_SUBTITLE_DIST = 30
+local MAX_VISIBLE_BUILDINGS = 3
+
+local GROUND_TICK = 0.25
+local GROUND_RANGE_SQ = 26 * 26
+local GROUND_MAX_PARTS = 40
+local GROUND_GROUP_DIST_SQ = 5 * 5
+local GROUND_HEIGHT_OFFSET = 1.7
+local GROUND_MAX_LABELS = 8
+local LABEL_CHAR_WIDTH = 9
+local LABEL_HEIGHT = 22
+local LABEL_NUDGE_Y = 20
+local LABEL_MAX_NUDGES = 4
+local SMOOTH_SPEED = 14
+
+-- Greek names are often longer
+local function shownLength(text)
+	if ReplicatedStorage:GetAttribute("Language") ~= "el" then
+		return #text
+	end
+	local name, rest = string.match(text, "^(.-)( x%d+)$")
+	return utf8.len(Greek.Texts[name or text] or text) + #(rest or "")
+end
+
+local WORLD_BUILDINGS = {
+	Beacon = { Name = "The Fire", Subtitle = "Feed it to widen the light", Height = 17 },
+	CraftTable = { Name = "Craft Table", Subtitle = "Make tools and build the keep", Height = 9 },
+	Forge = { Name = "Smithy", Subtitle = "Melts ore into bars", Height = 15 },
+	Stockpile = { Name = "Stockpile", Subtitle = "Shared by everyone", Height = 9 },
+	Bell = { Name = "Keep Bell", Subtitle = "Calls the night early", Height = 11 },
+}
+
+local EXCLUDED_BUILT = {
+	TorchStake = true,
+	Palisade = true,
+	StrongWall = true,
+	Rampart = true,
+	Gate = true,
+	IronGate = true,
+	Spikes = true,
+	Trap = true,
+	Snare = true,
+	Brazier = true,
+	EmberTrench = true,
+	Home = true,
+}
+
+local guiContainer = Instance.new("Folder")
+guiContainer.Name = "WorldNames"
+guiContainer.Parent = playerGui
+
+local function buildRecipeLookup(): { [string]: string }
+	local lookup = {}
+	local recipes = Config.Recipes
+	if type(recipes) ~= "table" then
+		return lookup
+	end
+	for key, recipe in recipes do
+		if type(recipe) == "table" and recipe.Kind == "Place" then
+			local id = recipe.Id or (if type(key) == "string" then key else nil)
+			if type(id) == "string" and not EXCLUDED_BUILT[id] then
+				lookup[id] = recipe.Name or id
+			end
+		end
+	end
+	return lookup
+end
+
+local builtRecipes = buildRecipeLookup()
+
+local function isAlive(character: Model?): boolean
+	local status = localPlayer:GetAttribute("Status")
+	if status == nil and character then
+		status = character:GetAttribute("Status")
+	end
+	return status == "Alive"
+end
+
+local function getRootPart(): BasePart?
+	local character = localPlayer.Character
+	if not character or not isAlive(character) then
+		return nil
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+local function createTextLabel(font: Enum.Font, size: number, color: Color3): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = font
+	label.TextSize = size
+	label.TextColor3 = color
+	label.TextStrokeColor3 = COLOR_STROKE
+	label.TextStrokeTransparency = 1 - BASE_STROKE_ALPHA
+	label.Text = ""
+	return label
+end
+
+-- Buildings tracking
+type BuildingEntry = {
+	instance: Instance,
+	name: string,
+	subtitle: string?,
+	worldHeight: number?,
+	pos: Vector3?,
+	gui: BillboardGui?,
+	attachment: Attachment?,
+	titleLabel: TextLabel?,
+	subLabel: TextLabel?,
+	descendantConn: RBXScriptConnection?,
+}
+
+local buildings: { BuildingEntry } = {}
+local buildingByInstance: { [Instance]: BuildingEntry } = {}
+local prevVisibleBuildings: { BuildingEntry } = {}
+
+local function computeBuiltPosition(model: Model): Vector3?
+	local boxCF, boxSize = model:GetBoundingBox()
+	if boxSize.Magnitude < 0.01 then
+		return nil
+	end
+	local _, _, _, _, _, _, r10, r11, r12 = boxCF:GetComponents()
+	local halfHeight = 0.5 * (math.abs(r10) * boxSize.X + math.abs(r11) * boxSize.Y + math.abs(r12) * boxSize.Z)
+	local topY = boxCF.Position.Y + halfHeight
+	local pivot = model:GetPivot().Position
+	return Vector3.new(pivot.X, topY + 1.5, pivot.Z)
+end
+
+local function createBuildingGui(entry: BuildingEntry)
+	if entry.gui or not entry.pos then
+		return
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.WorldPosition = entry.pos
+	attachment.Parent = terrain
+
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = attachment
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Size = UDim2.fromOffset(220, 44)
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+
+	local titleLabel = createTextLabel(Enum.Font.Fondamento, 18, COLOR_NAME)
+	titleLabel.Text = entry.name
+	if entry.subtitle then
+		titleLabel.Size = UDim2.new(1, 0, 0, 24)
+		titleLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+	else
+		titleLabel.Size = UDim2.fromScale(1, 1)
+	end
+	titleLabel.Parent = gui
+
+	local subLabel: TextLabel? = nil
+	if entry.subtitle then
+		local sub = createTextLabel(Enum.Font.GothamMedium, 13, COLOR_SUBTITLE)
+		sub.Size = UDim2.new(1, 0, 0, 20)
+		sub.Position = UDim2.fromOffset(0, 24)
+		sub.TextYAlignment = Enum.TextYAlignment.Top
+		sub.Text = entry.subtitle
+		sub.Visible = false
+		sub.Parent = gui
+		subLabel = sub
+	end
+
+	gui.Parent = guiContainer
+	entry.attachment = attachment
+	entry.gui = gui
+	entry.titleLabel = titleLabel
+	entry.subLabel = subLabel
+end
+
+local function removeBuilding(instance: Instance)
+	local entry = buildingByInstance[instance]
+	if not entry then
+		return
+	end
+	buildingByInstance[instance] = nil
+	if entry.descendantConn then
+		entry.descendantConn:Disconnect()
+		entry.descendantConn = nil
+	end
+	if entry.gui then
+		entry.gui:Destroy()
+		entry.gui = nil
+	end
+	if entry.attachment then
+		entry.attachment:Destroy()
+		entry.attachment = nil
+	end
+	local idx = table.find(buildings, entry)
+	if idx then
+		table.remove(buildings, idx)
+	end
+	local prevIdx = table.find(prevVisibleBuildings, entry)
+	if prevIdx then
+		table.remove(prevVisibleBuildings, prevIdx)
+	end
+end
+
+local function registerWorldBuilding(child: Instance)
+	local def = WORLD_BUILDINGS[child.Name]
+	if not def or not child:IsA("PVInstance") or buildingByInstance[child] then
+		return
+	end
+	local pivot = child:GetPivot().Position
+	local entry: BuildingEntry = {
+		instance = child,
+		name = def.Name,
+		subtitle = def.Subtitle,
+		worldHeight = GROUND_Y + def.Height,
+		pos = Vector3.new(pivot.X, GROUND_Y + def.Height, pivot.Z),
+	}
+	buildingByInstance[child] = entry
+	table.insert(buildings, entry)
+end
+
+local function registerBuiltBuilding(child: Instance)
+	local recipeName = builtRecipes[child.Name]
+	if not recipeName or not child:IsA("Model") or buildingByInstance[child] then
+		return
+	end
+	local entry: BuildingEntry = {
+		instance = child,
+		name = recipeName,
+		pos = computeBuiltPosition(child),
+	}
+	-- Wait for streamed parts if bounding box is not ready yet
+	if not entry.pos then
+		entry.descendantConn = child.DescendantAdded:Connect(function()
+			local pos = computeBuiltPosition(child)
+			if pos then
+				entry.pos = pos
+				if entry.descendantConn then
+					entry.descendantConn:Disconnect()
+					entry.descendantConn = nil
+				end
+			end
+		end)
+	end
+	buildingByInstance[child] = entry
+	table.insert(buildings, entry)
+end
+
+for _, child in worldFolder:GetChildren() do
+	registerWorldBuilding(child)
+end
+worldFolder.ChildAdded:Connect(registerWorldBuilding)
+worldFolder.ChildRemoved:Connect(removeBuilding)
+
+for _, child in builtFolder:GetChildren() do
+	registerBuiltBuilding(child)
+end
+builtFolder.ChildAdded:Connect(registerBuiltBuilding)
+builtFolder.ChildRemoved:Connect(removeBuilding)
+
+local function getBuildingAlpha(dist: number): number
+	if dist >= BUILDING_FADE_IN_START or dist <= BUILDING_FADE_OUT_END then
+		return 0
+	end
+	if dist > BUILDING_FADE_IN_END then
+		return (BUILDING_FADE_IN_START - dist) / (BUILDING_FADE_IN_START - BUILDING_FADE_IN_END)
+	end
+	if dist < BUILDING_FADE_OUT_START then
+		return (dist - BUILDING_FADE_OUT_END) / (BUILDING_FADE_OUT_START - BUILDING_FADE_OUT_END)
+	end
+	return 1
+end
+
+local function applyBuildingVisual(entry: BuildingEntry, dist: number)
+	if not entry.gui then
+		createBuildingGui(entry)
+	end
+	local gui = entry.gui
+	local titleLabel = entry.titleLabel
+	if not gui or not titleLabel then
+		return
+	end
+	local alpha = getBuildingAlpha(dist)
+	local textTrans = 1 - alpha
+	local strokeTrans = 1 - BASE_STROKE_ALPHA * alpha
+	titleLabel.TextTransparency = textTrans
+	titleLabel.TextStrokeTransparency = strokeTrans
+	if entry.subLabel then
+		local showSub = dist < BUILDING_SUBTITLE_DIST
+		entry.subLabel.Visible = showSub
+		if showSub then
+			entry.subLabel.TextTransparency = textTrans
+			entry.subLabel.TextStrokeTransparency = strokeTrans
+		end
+	end
+	gui.Enabled = alpha > 0
+end
+
+local function hideAllBuildings()
+	for _, entry in prevVisibleBuildings do
+		if entry.gui then
+			entry.gui.Enabled = false
+		end
+	end
+	table.clear(prevVisibleBuildings)
+end
+
+local function updateBuildings(rootPos: Vector3)
+	local minSq = BUILDING_FADE_OUT_END * BUILDING_FADE_OUT_END
+	local maxSq = BUILDING_FADE_IN_START * BUILDING_FADE_IN_START
+
+	local b1: BuildingEntry?, b2: BuildingEntry?, b3: BuildingEntry? = nil, nil, nil
+	local d1 = math.huge
+	local d2 = math.huge
+	local d3 = math.huge
+
+	for _, entry in buildings do
+		local pos = entry.pos
+		if pos then
+			local dx = pos.X - rootPos.X
+			local dz = pos.Z - rootPos.Z
+			local distSq = dx * dx + dz * dz
+			if distSq > minSq and distSq < maxSq then
+				if distSq < d1 then
+					b3, d3 = b2, d2
+					b2, d2 = b1, d1
+					b1, d1 = entry, distSq
+				elseif distSq < d2 then
+					b3, d3 = b2, d2
+					b2, d2 = entry, distSq
+				elseif distSq < d3 then
+					b3, d3 = entry, distSq
+				end
+			end
+		end
+	end
+
+	for _, prev in prevVisibleBuildings do
+		if prev ~= b1 and prev ~= b2 and prev ~= b3 and prev.gui then
+			prev.gui.Enabled = false
+		end
+	end
+	table.clear(prevVisibleBuildings)
+
+	if b1 then
+		applyBuildingVisual(b1, math.sqrt(d1))
+		table.insert(prevVisibleBuildings, b1)
+	end
+	if b2 then
+		applyBuildingVisual(b2, math.sqrt(d2))
+		table.insert(prevVisibleBuildings, b2)
+	end
+	if b3 then
+		applyBuildingVisual(b3, math.sqrt(d3))
+		table.insert(prevVisibleBuildings, b3)
+	end
+end
+
+-- Ground items pool
+type GroundSlot = {
+	gui: BillboardGui,
+	attachment: Attachment,
+	label: TextLabel,
+	key: string?,
+	active: boolean,
+	currentOffsetY: number,
+	targetOffsetY: number,
+}
+
+type ScreenBox = {
+	left: number,
+	right: number,
+	top: number,
+	bottom: number,
+}
+
+local groundPool: { GroundSlot } = {}
+
+for _ = 1, GROUND_MAX_LABELS do
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = terrain
+
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = attachment
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = false
+	gui.Size = UDim2.fromOffset(280, 110)
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+
+	local label = createTextLabel(Enum.Font.Fondamento, 19, COLOR_NAME)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, 0, 0.5, 0)
+	label.Size = UDim2.new(1, 0, 0, LABEL_HEIGHT)
+	label.Parent = gui
+
+	gui.Parent = guiContainer
+
+	table.insert(groundPool, {
+		gui = gui,
+		attachment = attachment,
+		label = label,
+		key = nil,
+		active = false,
+		currentOffsetY = 0,
+		targetOffsetY = 0,
+	})
+end
+
+local function hideAllGroundLabels()
+	for _, slot in groundPool do
+		if slot.active then
+			slot.active = false
+			slot.key = nil
+			slot.gui.Enabled = false
+		end
+	end
+end
+
+local function roundTo4(value: number): number
+	return math.round(value / 4) * 4
+end
+
+local function makeGroupKey(itemId: string, pos: Vector3): string
+	return string.format("%s_%d_%d_%d", itemId, roundTo4(pos.X), roundTo4(pos.Y), roundTo4(pos.Z))
+end
+
+local function boxesOverlap(placedBoxes: { ScreenBox }, cx: number, cy: number, width: number): boolean
+	local halfW = width * 0.5
+	local halfH = LABEL_HEIGHT * 0.5
+	local left = cx - halfW
+	local right = cx + halfW
+	local top = cy - halfH
+	local bottom = cy + halfH
+
+	for _, box in placedBoxes do
+		if left < box.right and right > box.left and top < box.bottom and bottom > box.top then
+			return true
+		end
+	end
+	return false
+end
+
+local function updateGroundItems(rootPos: Vector3)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		hideAllGroundLabels()
+		return
+	end
+
+	local itemsConfig = Config.Items
+	if type(itemsConfig) ~= "table" then
+		hideAllGroundLabels()
+		return
+	end
+
+	-- Collect nearby parts once so bobbing/turning doesn't skew grouping
+	local candidates = {}
+	for _, child in groundItemsFolder:GetChildren() do
+		if child:IsA("BasePart") then
+			local itemId = child:GetAttribute("ItemId")
+			if type(itemId) == "string" and itemsConfig[itemId] then
+				local pos = child.Position
+				local delta = pos - rootPos
+				local distSq = delta:Dot(delta)
+				if distSq < GROUND_RANGE_SQ then
+					table.insert(candidates, {
+						itemId = itemId,
+						pos = pos,
+						distSq = distSq,
+					})
+				end
+			end
+		end
+	end
+
+	table.sort(candidates, function(a, b)
+		return a.distSq < b.distSq
+	end)
+
+	local groups = {}
+	local limit = math.min(#candidates, GROUND_MAX_PARTS)
+	for i = 1, limit do
+		local cand = candidates[i]
+		local matched = nil
+		for _, group in groups do
+			if group.itemId == cand.itemId then
+				local diff = cand.pos - group.center
+				if diff:Dot(diff) <= GROUND_GROUP_DIST_SQ then
+					matched = group
+					break
+				end
+			end
+		end
+		if matched then
+			matched.count += 1
+			matched.sumPos += cand.pos
+			matched.center = matched.sumPos / matched.count
+		else
+			table.insert(groups, {
+				itemId = cand.itemId,
+				count = 1,
+				sumPos = cand.pos,
+				center = cand.pos,
+			})
+		end
+	end
+
+	local camPos = camera.CFrame.Position
+	local screenGroups = {}
+	for _, group in groups do
+		local worldPos = group.center + Vector3.new(0, GROUND_HEIGHT_OFFSET, 0)
+		local vp, onScreen = camera:WorldToViewportPoint(worldPos)
+		if onScreen and vp.Z > 0 then
+			local info = itemsConfig[group.itemId]
+			local name = info.Name or group.itemId
+			local text = if group.count > 1 then string.format("%s x%d", name, group.count) else name
+			local camDelta = worldPos - camPos
+			table.insert(screenGroups, {
+				key = makeGroupKey(group.itemId, group.center),
+				worldPos = worldPos,
+				text = text,
+				color = if info.Rare then COLOR_RARE else COLOR_NAME,
+				vpX = vp.X,
+				vpY = vp.Y,
+				camDistSq = camDelta:Dot(camDelta),
+			})
+		end
+	end
+
+	table.sort(screenGroups, function(a, b)
+		return a.camDistSq < b.camDistSq
+	end)
+
+	-- Resolve screen overlaps from near to far, keeping at most 8
+	local placedBoxes: { ScreenBox } = {}
+	local finalEntries = {}
+	for _, entry in screenGroups do
+		if #finalEntries >= GROUND_MAX_LABELS then
+			break
+		end
+		local width = shownLength(entry.text) * LABEL_CHAR_WIDTH
+		local chosenOffsetY: number? = nil
+		for step = 0, LABEL_MAX_NUDGES do
+			local testY = entry.vpY - step * LABEL_NUDGE_Y
+			if not boxesOverlap(placedBoxes, entry.vpX, testY, width) then
+				table.insert(placedBoxes, {
+					left = entry.vpX - width * 0.5,
+					right = entry.vpX + width * 0.5,
+					top = testY - LABEL_HEIGHT * 0.5,
+					bottom = testY + LABEL_HEIGHT * 0.5,
+				})
+				chosenOffsetY = -step * LABEL_NUDGE_Y
+				break
+			end
+		end
+		if chosenOffsetY then
+			entry.targetOffsetY = chosenOffsetY
+			table.insert(finalEntries, entry)
+		end
+	end
+
+	-- Keep existing groups on their same pooled gui to avoid flicker
+	local slotMatched: { [GroundSlot]: boolean } = {}
+	local entryAssigned: { [number]: boolean } = {}
+
+	for idx, entry in finalEntries do
+		for _, slot in groundPool do
+			if slot.active and slot.key == entry.key and not slotMatched[slot] then
+				slotMatched[slot] = true
+				entryAssigned[idx] = true
+				slot.targetOffsetY = entry.targetOffsetY
+				slot.attachment.WorldPosition = entry.worldPos
+				slot.label.Text = entry.text
+				slot.label.TextColor3 = entry.color
+				slot.gui.Enabled = true
+				break
+			end
+		end
+	end
+
+	for _, slot in groundPool do
+		if slot.active and not slotMatched[slot] then
+			slot.active = false
+			slot.key = nil
+			slot.gui.Enabled = false
+		end
+	end
+
+	for idx, entry in finalEntries do
+		if not entryAssigned[idx] then
+			for _, slot in groundPool do
+				if not slot.active then
+					slot.active = true
+					slot.key = entry.key
+					slot.currentOffsetY = entry.targetOffsetY
+					slot.targetOffsetY = entry.targetOffsetY
+					slot.attachment.WorldPosition = entry.worldPos
+					slot.label.Text = entry.text
+					slot.label.TextColor3 = entry.color
+					slot.label.Position = UDim2.new(0.5, 0, 0.5, entry.targetOffsetY)
+					slot.gui.Enabled = true
+					break
+				end
+			end
+		end
+	end
+end
+
+local function smoothGroundLabels(dt: number)
+	local alpha = 1 - math.exp(-SMOOTH_SPEED * dt)
+	for _, slot in groundPool do
+		if slot.active and math.abs(slot.currentOffsetY - slot.targetOffsetY) > 0.25 then
+			slot.currentOffsetY += (slot.targetOffsetY - slot.currentOffsetY) * alpha
+			if math.abs(slot.currentOffsetY - slot.targetOffsetY) <= 0.25 then
+				slot.currentOffsetY = slot.targetOffsetY
+			end
+			slot.label.Position = UDim2.new(0.5, 0, 0.5, math.round(slot.currentOffsetY))
+		end
+	end
+end
+
+local groundTimer = GROUND_TICK
+
+RunService.RenderStepped:Connect(function(dt: number)
+	local root = getRootPart()
+	if not root then
+		hideAllBuildings()
+		hideAllGroundLabels()
+		groundTimer = GROUND_TICK
+		return
+	end
+
+	local rootPos = root.Position
+	updateBuildings(rootPos)
+
+	groundTimer += dt
+	if groundTimer >= GROUND_TICK then
+		groundTimer = 0
+		updateGroundItems(rootPos)
+	end
+
+	smoothGroundLabels(dt)
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{79C84D08-CC74-4C2C-AA5A-9BFA327A2B63}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Names</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff6</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX482EF9DB1419406BAAB37C295C70DF6F">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The game in Greek (Greek.luau). Roblox itself has no Greek, so most Greek players have an English
+-- account: the language of the device counts too. The button in the book changes it, and the server
+-- keeps the choice (attribute "Lang", Profile.luau).
+
+local LocalizationService = game:GetService("LocalizationService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local locale = player.LocaleId
+local ours = locale:sub(1, 2) == "el" or LocalizationService.SystemLocaleId:sub(1, 2) == "el"
+
+-- The words ------------------------------------------------------------------------------
+
+local entries = {}
+local known = {}
+local function add(source, greek)
+	if not known[source] then
+		known[source] = true
+		-- The translation goes under the player's own language, whatever that is
+		table.insert(entries, { Key = "", Source = source, Context = "", Example = "", Values = { [locale] = greek } })
+	end
+end
+
+-- Prices are written as "2 Log, 1 Iron Ore". A list inside another text is only found as a whole,
+-- so every price in Config gets its own line
+local function addPrice(cost, order)
+	local english, greek = {}, {}
+	for _, id in order do
+		if cost[id] then
+			table.insert(english, cost[id] .. " " .. Config.Items[id].Name)
+			table.insert(greek, cost[id] .. " " .. Greek.Many[id])
+		end
+	end
+	add(table.concat(english, ", "), table.concat(greek, ", "))
+end
+
+local function findPrices(value)
+	local price = next(value) ~= nil
+	for id, amount in value do
+		if type(amount) == "table" then
+			findPrices(amount)
+		end
+		price = price and type(amount) == "number" and Greek.Many[id] ~= nil
+	end
+	if price then
+		addPrice(value, Config.StockItems)
+	end
+end
+
+for source, greek in Greek.Texts do
+	add(source, greek)
+end
+-- Levels are written I, II, III. In the Greek letters that is hard to read, so there they are 1, 2, 3
+for level, roman in { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" } do
+	for source, greek in Greek.Levels do
+		add((source:gsub("#", roman)), (greek:gsub("#", tostring(level))))
+	end
+end
+for id, item in Config.Items do
+	add(item.Name .. " {1}/{2}", (Greek.Texts[item.Name] or item.Name) .. " {1}/{2}") -- what a recipe needs
+end
+findPrices(Config)
+addPrice(Config.Oathstone.Cost, { "Coal", "Iron" })
+
+local localTable = Instance.new("LocalizationTable")
+localTable.Name = "Greek"
+localTable.SourceLocaleId = "en"
+
+-- The letters ----------------------------------------------------------------------------
+-- The fonts of the game have no Greek letters, or only a few of them
+
+local TITLE = Font.new(Font.fromEnum(Enum.Font.Garamond).Family, Enum.FontWeight.Bold)
+local FONTS = {
+	[Enum.Font.Fondamento] = TITLE,
+	[Enum.Font.Gotham] = Font.fromEnum(Enum.Font.SourceSans),
+	[Enum.Font.GothamMedium] = Font.fromEnum(Enum.Font.SourceSansSemibold),
+	[Enum.Font.GothamBold] = Font.fromEnum(Enum.Font.SourceSansBold),
+}
+local before = setmetatable({}, { __mode = "k" }) -- text -> its own font
+
+local function translated(thing)
+	local gui = thing:FindFirstAncestorWhichIsA("LayerCollector")
+	return not gui or gui.AutoLocalize
+end
+
+local shown = "en"
+
+local function dress(thing)
+	if not (thing:IsA("TextLabel") or thing:IsA("TextButton")) then
+		return
+	end
+	if shown == "el" then
+		local font = FONTS[thing.Font]
+		if font and translated(thing) then
+			before[thing] = thing.FontFace
+			thing.FontFace = font
+		end
+	elseif before[thing] then
+		thing.FontFace = before[thing]
+		before[thing] = nil
+	end
+end
+
+-- What is on the screen already only changes when it is asked again
+local function askAgain(gui)
+	if (gui:IsA("LayerCollector") or gui:IsA("ProximityPrompt")) and gui.AutoLocalize then
+		gui.AutoLocalize = false
+		gui.AutoLocalize = true
+	end
+end
+
+local function apply()
+	local wanted = player:GetAttribute("Lang") or (ours and "el") or "en"
+	if wanted == shown then
+		return
+	end
+	shown = wanted
+	ReplicatedStorage:SetAttribute("Language", wanted) -- on this computer only, for the button in the book
+	localTable:SetEntries(wanted == "el" and entries or {})
+	localTable.Parent = LocalizationService
+	for _, place in { playerGui, workspace } do
+		for _, thing in place:GetDescendants() do
+			dress(thing)
+			askAgain(thing)
+		end
+	end
+end
+
+for _, place in { playerGui, workspace } do
+	place.DescendantAdded:Connect(function(thing)
+		if shown == "el" then
+			dress(thing)
+		end
+	end)
+end
+player:GetAttributeChangedSignal("Lang"):Connect(apply)
+apply()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{A206CFBD-D5ED-4458-A8DC-503A18409361}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Language</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff8</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -160206,6 +162718,20 @@ Config.Recipes = {
 	{ Id = "IronKnight", Level = 5, Kind = "Place", Max = 2, Name = "Iron Knight", Info = "A clockwork guard with a great hammer", Cost = { IronBar = 14, CopperBar = 5, GoldBar = 2, Sigil = 2 } },
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
+-- The pages of the craft table. What is not named here is on the page "Tools"
+Config.CraftPages = { "Tools", "Base", "Defence", "Armour" }
+Config.PageOf = {}
+for page, ids in
+	{
+		Base = { "Map", "TorchStake", "BedStraw", "BedWood", "BedGood", "BedRoyal", "Snare", "Home", "RingLamps", "FarmPlot", "Larder", "Sundial", "Springboard", "Rooster", "CookPot", "Brazier", "Kiln", "SwiftStone", "Waystone", "Mine", "GreatBellows", "FeastTable", "MusicBox" },
+		Defence = { "AlarmBell", "Palisade", "Trap", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Rampart", "IronGate", "Banner", "IronKnight" },
+		Armour = { "Cloak", "Shield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+	}
+do
+	for _, id in ids do
+		Config.PageOf[id] = page
+	end
+end
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 -- Armour by place: 1 leather, 2 iron, 3 sunguard
 Config.Armour = {
@@ -160518,6 +163044,15 @@ Config.Oathstone = { Cost = { Coal = 3, Iron = 2 }, Danger = 42 }
 Config.Thieves = { From = 2, Chance = 0.45, Amount = 2, Most = 4, Take = 3, Stock = 12, GiveUp = 45 }
 Config.RaidTwoGates = 6 -- from this many raiders on, they come from two sides
 Config.RaidWarning = 15
+
+-- What is worth remembering for good. Each one gives a badge on Roblox and a charm on the lantern, only
+-- for looks. Badge: the id from the Creator Dashboard. 0: there is no badge yet
+Config.Deeds = {
+	{ Id = "FirstNight", Name = "First Night", Info = "Survive your first night", Charm = "a glowing ember", Color = Color3.fromRGB(255, 150, 60), Badge = 0 },
+	{ Id = "BrightFire", Name = "Bright Fire", Info = "Grow the fire to level III", Charm = "a golden flame", Color = Color3.fromRGB(255, 208, 72), Badge = 0 },
+	{ Id = "NotAlone", Name = "Not Alone", Info = "Bring a lost child home", Charm = "a red ribbon", Color = Color3.fromRGB(214, 62, 54), Badge = 0 },
+	{ Id = "TheWallHeld", Name = "The Wall Held", Info = "Survive a raid", Charm = "an iron shield", Color = Color3.fromRGB(176, 186, 202), Badge = 0 },
+}
 
 -- The first goals of a newcomer (Guide.luau), and what the card at the end of a run says
 Config.Guide = { MapLogs = 3 }
@@ -185170,6 +187705,1088 @@ return Land
 				<UniqueId name="UniqueId">1817554709a4bb450b429d6100000973</UniqueId>
 			</Properties>
 		</Item>
+		<Item class="ModuleScript" referent="RBX37BCE4F7C1864AB196147F0F5893D2F1">
+			<Properties>
+				<Content name="LinkedSource"><null></null></Content>
+				<ProtectedString name="Source"><![CDATA[-- What the "?" book knows. Each entry shows itself once as a small card, the first time somebody meets
+-- the thing (Book.client.luau finds out when), and stays in the book. The server keeps what was met.
+-- Picture: an item (ItemLook), a creature (ReplicatedStorage.Models), or a sign for what has no body.
+-- Urgent: it may come before others that wait.
+
+return {
+	{ Id = "Lantern", Title = "Lantern", Text = "Light it in the dark. It keeps the cold away, and the fire fills it again", Picture = { Item = "Lantern" } },
+	{ Id = "Wolf", Title = "Wolf", Text = "It crouches before it bites. Hit, step back, hit again", Picture = { Model = "Wolf" }, Urgent = true },
+	{ Id = "RawMeat", Title = "Raw meat", Text = "It makes you ill. Roast it at the fire first", Picture = { Item = "RawMeat" } },
+	{ Id = "Berries", Title = "Berries", Text = "A small bite. Bushes grow new ones every night", Picture = { Item = "Berries" } },
+	{ Id = "Cold", Title = "Cold", Text = "Nights and rain freeze you. Get to a fire or under a roof", Picture = { Sign = "❄️" }, Urgent = true },
+	{ Id = "Rain", Title = "Rain", Text = "It makes you cold, and powder guns may fail", Picture = { Sign = "🌧️" } },
+	{ Id = "Fog", Title = "Deadly fog", Text = "It eats your health. Turn back. A bigger fire pushes it away", Picture = { Sign = "🌫️" }, Urgent = true },
+	{ Id = "Friend", Title = "A fallen friend", Text = "Go to the body with a bandage or a medkit and hold the button", Picture = { Item = "Bandage" }, Urgent = true },
+	{ Id = "Pelt", Title = "Pelt", Text = "One pelt makes a bandage at the craft table", Picture = { Item = "Pelt" } },
+	{ Id = "Iron", Title = "Iron ore", Text = "For tools at the craft table. The smithy melts two into one bar", Picture = { Item = "Iron" } },
+	{ Id = "Coal", Title = "Coal", Text = "Burns more than twice as long as a log. The smithy needs it too", Picture = { Item = "Coal" } },
+	{ Id = "House", Title = "Old houses", Text = "Chests with loot, and sometimes traps. Look at the floor first", Picture = { Sign = "🏚️" } },
+	{ Id = "Bell", Title = "Keep bell", Text = "Ring it at dusk: night comes at once and counts one more", Picture = { Sign = "🔔" } },
+	{ Id = "Child", Title = "Lost child", Text = "Beat the keepers with the collars, take the key, carry the child home", Picture = { Model = "Wren" } },
+	{ Id = "Goblin", Title = "Goblins", Text = "They come in groups and steal. The fire scares them", Picture = { Model = "Goblin" }, Urgent = true },
+	{ Id = "Bear", Title = "Bear", Text = "Strong but slow. Leave it alone without a sword", Picture = { Model = "Bear" }, Urgent = true },
+	{ Id = "Orc", Title = "Orc", Text = "Step aside when it lifts its club, then hit", Picture = { Model = "Orc" }, Urgent = true },
+	{ Id = "Raider", Title = "The Oathbroken", Text = "They attack the keep every 15 nights. They drop sigils for the best gear", Picture = { Model = "Raider" }, Urgent = true },
+	{ Id = "King", Title = "The Hollow King", Text = "He walks at night and fears light. Stay by the fire or hold up your lantern", Picture = { Model = "King" }, Urgent = true },
+	{ Id = "Copper", Title = "Copper ore", Text = "Melt it in the smithy. Copper bars make clever machines", Picture = { Item = "Copper" } },
+	{ Id = "Gold", Title = "Gold ore", Text = "Rare. Gold bars count on the board in the lobby", Picture = { Item = "Gold" } },
+	{ Id = "Powder", Title = "Black powder", Text = "For guns and kegs. Keep it for the raids", Picture = { Item = "Powder" } },
+	{ Id = "Sigil", Title = "Oath sigil", Text = "For the best gear, and two of them open the catacombs", Picture = { Item = "Sigil" } },
+	{ Id = "Stone", Title = "Oathstone", Text = "Wake it with coal and iron. It brings you home once a night", Picture = { Sign = "🪨" } },
+}
+]]></ProtectedString>
+				<string name="ScriptGuid">{93604FE9-9CF8-4681-B8D3-EFD3EECDC8D1}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Tips</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074fee</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBXDCFCD306C5A440878125AABE3B36CB0A">
+			<Properties>
+				<Content name="LinkedSource"><null></null></Content>
+				<ProtectedString name="Source"><![CDATA[-- Everything the players read, in Greek. Language.client.luau makes a LocalizationTable out of it.
+-- {1} stands for something that changes, {1:translate} for one that is translated as well.
+-- What {1:translate} stands for must have a line of its own, without any {}.
+-- A text that is missing here stays English, so a new text needs a new line.
+
+local Greek = {}
+
+-- Behind a number, in prices
+Greek.Many = {
+	Log = "κούτσουρα",
+	Coal = "κάρβουνο",
+	Iron = "σιδηρομετάλλευμα",
+	Copper = "μετάλλευμα χαλκού",
+	Gold = "μετάλλευμα χρυσού",
+	IronBar = "ράβδοι σιδήρου",
+	CopperBar = "ράβδοι χαλκού",
+	GoldBar = "ράβδοι χρυσού",
+	Pelt = "γούνες",
+	Powder = "μπαρούτι",
+	Sigil = "σφραγίδες όρκου",
+}
+
+-- With a level at the #
+Greek.Levels = {
+	["Level #"] = "Επίπεδο #",
+	["At table level #"] = "Με πάγκο επιπέδου #",
+	["Upgrade to level #"] = "Αναβάθμιση σε επίπεδο #",
+	["The Craft Table is now level #"] = "Ο πάγκος είναι τώρα επίπεδο #",
+	["The Craft Table must be level #"] = "Ο πάγκος πρέπει να είναι επίπεδο #",
+	["Fire #"] = "Φωτιά #",
+	["Cottage #"] = "Σπιτάκι #",
+	["Timber Hut #"] = "Ξύλινη καλύβα #",
+	["Oak Hall #"] = "Δρύινο σπίτι #",
+	["Keep Manor #"] = "Αρχοντικό #",
+	["Archer Tower #"] = "Πύργος τοξότη #",
+	["Ballista #"] = "Μεγάλη βαλλίστρα #",
+	["{1} upgraded: Archer Tower #"] = "{1} αναβάθμισε: Πύργος τοξότη #",
+	["{1} upgraded: Ballista #"] = "{1} αναβάθμισε: Μεγάλη βαλλίστρα #",
+}
+
+Greek.Texts = {
+	-- Items and what they are for
+	["Log"] = "Κούτσουρο",
+	["Feeds the fire, and builds almost everything"] = "Ταΐζει τη φωτιά και χτίζει σχεδόν τα πάντα",
+	["Coal"] = "Κάρβουνο",
+	["Burns longer than a log"] = "Καίει πιο πολύ από ένα κούτσουρο",
+	["Iron"] = "Σίδερο",
+	["Copper"] = "Χαλκός",
+	["Gold"] = "Χρυσός",
+	["Iron Ore"] = "Σιδηρομετάλλευμα",
+	["For simple tools. The smithy melts it into bars"] = "Για απλά εργαλεία. Το σιδηρουργείο το λιώνει σε ράβδους",
+	["Copper Ore"] = "Μετάλλευμα χαλκού",
+	["From the middle woods. Melt it in the smithy"] = "Από το μεσαίο δάσος. Λιώσε το στο σιδηρουργείο",
+	["Gold Ore"] = "Μετάλλευμα χρυσού",
+	["Far out and rare. Goblins love it"] = "Μακριά και σπάνιο. Οι γκόμπλιν το λατρεύουν",
+	["Iron Bar"] = "Ράβδος σιδήρου",
+	["Cast in the smithy. For the best tools"] = "Από το σιδηρουργείο. Για τα καλύτερα εργαλεία",
+	["Copper Bar"] = "Ράβδος χαλκού",
+	["Cast in the smithy. For clever machines"] = "Από το σιδηρουργείο. Για έξυπνες μηχανές",
+	["Gold Bar"] = "Ράβδος χρυσού",
+	["Cast in the smithy. Counts on the board in the lobby"] = "Από το σιδηρουργείο. Μετράει στον πίνακα του λόμπι",
+	["Pelt"] = "Γούνα",
+	["For bandages, bags and warm clothes"] = "Για επιδέσμους, σακίδια και ζεστά ρούχα",
+	["Black Powder"] = "Μπαρούτι",
+	["For guns. Found in old houses"] = "Για όπλα. Βρίσκεται σε παλιά σπίτια",
+	["Oath Sigil"] = "Σφραγίδα όρκου",
+	["Dropped by the Oathbroken. For the best gear"] = "Πέφτει από τους Επίορκους. Για τον καλύτερο εξοπλισμό",
+	["Bandage"] = "Επίδεσμος",
+	["Heals 40 health, or brings back a fallen friend"] = "Δίνει 40 ζωή ή σηκώνει έναν πεσμένο φίλο",
+	["Heals 40, or revives a friend"] = "Δίνει 40 ζωή ή σηκώνει έναν φίλο",
+	["Medkit"] = "Φαρμακείο",
+	["Heals everything, or brings a friend back strong"] = "Γεμίζει τη ζωή ή σηκώνει έναν φίλο γερό",
+	["Heals all, or revives a friend strong"] = "Γεμίζει τη ζωή ή σηκώνει έναν φίλο γερό",
+	["Berries"] = "Μούρα",
+	["A small bite. Grows on bushes"] = "Μια μπουκιά. Φυτρώνουν σε θάμνους",
+	["Raw Meat"] = "Ωμό κρέας",
+	["Roast it over a fire first, or it makes you ill"] = "Ψήσε το πρώτα στη φωτιά, αλλιώς σε αρρωσταίνει",
+	["Cooked Meat"] = "Ψητό κρέας",
+	["A warm meal"] = "Ένα ζεστό γεύμα",
+	["Turnip"] = "Γογγύλι",
+	["Good in a stew"] = "Καλό για στιφάδο",
+	["Bread"] = "Ψωμί",
+	["Old, but it fills you"] = "Παλιό, αλλά χορταίνει",
+	["Stew"] = "Στιφάδο",
+	["The best food there is. Warms you up"] = "Το καλύτερο φαγητό. Σε ζεσταίνει κιόλας",
+	["Sun-Tallow Candle"] = "Κερί του ήλιου",
+	["Burns 45 seconds. Safe light, also in the Gloom"] = "Καίει 45 δευτερόλεπτα. Ασφαλές φως, και μέσα στην ομίχλη",
+	["Lantern"] = "Φανάρι",
+	["Bag"] = "Σάκος",
+	["Axe"] = "Τσεκούρι",
+
+	-- The craft table
+	["Map"] = "Χάρτης",
+	["Shows the land and your friends"] = "Δείχνει τη γη και τους φίλους σου",
+	["Torch Stake"] = "Πυρσός",
+	["A small safe light in the dark"] = "Ένα μικρό ασφαλές φως στο σκοτάδι",
+	["Straw Bed"] = "Αχυρένιο κρεβάτι",
+	["Wooden Bed"] = "Ξύλινο κρεβάτι",
+	["Good Bed"] = "Καλό κρεβάτι",
+	["Royal Bed"] = "Βασιλικό κρεβάτι",
+	["Every dawn counts 1 more night"] = "Κάθε αυγή μετράει 1 νύχτα παραπάνω",
+	["Snare"] = "Θηλιά",
+	["Catches 1 raw meat every dawn"] = "Πιάνει 1 ωμό κρέας κάθε αυγή",
+	["Alarm Bell"] = "Καμπάνα συναγερμού",
+	["Rings when an enemy comes near"] = "Χτυπάει όταν πλησιάζει εχθρός",
+	["Iron Sword"] = "Σιδερένιο σπαθί",
+	["Double damage against enemies"] = "Διπλή ζημιά στους εχθρούς",
+	["Large Satchel"] = "Μεγάλο σακίδιο",
+	["14 slots in your bag"] = "14 θέσεις στο σακίδιο",
+	["Grand Satchel"] = "Τεράστιο σακίδιο",
+	["22 slots in your bag"] = "22 θέσεις στο σακίδιο",
+	["Fur Cloak"] = "Γούνινος μανδύας",
+	["The cold bites half as fast"] = "Το κρύο σε πιάνει στον μισό ρυθμό",
+	["Crossbow"] = "Βαλλίστρα χειρός",
+	["Quiet, and it reaches far. Needs bolts"] = "Αθόρυβη και φτάνει μακριά. Θέλει βέλη",
+	["6 Bolts"] = "6 βέλη",
+	["For the crossbow"] = "Για τη βαλλίστρα χειρός",
+	["House"] = "Σπίτι",
+	["Walk in, sleep, and make it bigger at its door"] = "Μπες, κοιμήσου και μεγάλωσέ το από την πόρτα του",
+	["Ring of Lamps"] = "Δαχτυλίδι από λάμπες",
+	["Lamps on the edge of the light. Archers see farther"] = "Λάμπες στην άκρη του φωτός. Οι τοξότες βλέπουν μακρύτερα",
+	["Farm Plot"] = "Χωράφι",
+	["Grows 2 turnips every dawn"] = "Βγάζει 2 γογγύλια κάθε αυγή",
+	["Palisade"] = "Φράχτης",
+	["A wall that blocks raiders"] = "Τείχος που σταματά τους επιδρομείς",
+	["Iron Jaws"] = "Δόκανο",
+	["Holds and wounds what steps in it"] = "Κρατά και πληγώνει ό,τι το πατήσει",
+	["Builder's Hammer"] = "Σφυρί χτίστη",
+	["Move, repair and upgrade what you built"] = "Μετακίνησε, επισκεύασε και αναβάθμισε ό,τι έχτισες",
+	["Gate"] = "Πύλη",
+	["A wall that you can open"] = "Τείχος που ανοίγει",
+	["Spikes"] = "Παλούκια",
+	["Wounds enemies until it breaks"] = "Πληγώνει εχθρούς μέχρι να σπάσει",
+	["Round Shield"] = "Στρογγυλή ασπίδα",
+	["Blows from the front hurt 30% less"] = "Τα χτυπήματα από μπροστά πονάνε 30% λιγότερο",
+	["Straw Man"] = "Σκιάχτρο",
+	["Enemies go for it before they go for you"] = "Οι εχθροί πάνε πρώτα σε αυτό και μετά σε εσένα",
+	["Smoke Pot"] = "Καπνογόνο",
+	["Nothing finds you in the smoke for 12 seconds"] = "Τίποτα δεν σε βρίσκει στον καπνό για 12 δευτερόλεπτα",
+	["Larder"] = "Αποθήκη τροφίμων",
+	["Stores food for everyone"] = "Κρατά φαγητό για όλους",
+	["Sun Dial"] = "Ηλιακό ρολόι",
+	["Counts the nights to the next raid"] = "Μετράει τις νύχτες ως την επόμενη επιδρομή",
+	["Copper Pickaxe"] = "Χάλκινη αξίνα",
+	["Breaks rocks twice as fast, and 1 more ore from each"] = "Σπάει βράχια δύο φορές πιο γρήγορα και δίνει 1 μετάλλευμα παραπάνω",
+	["Leather Cap"] = "Δερμάτινο σκουφί",
+	["Leather Jerkin"] = "Δερμάτινος θώρακας",
+	["Leather Trousers"] = "Δερμάτινο παντελόνι",
+	["Leather Gloves"] = "Δερμάτινα γάντια",
+	["Leather Boots"] = "Δερμάτινες μπότες",
+	["Iron Helm"] = "Σιδερένιο κράνος",
+	["Iron Breastplate"] = "Σιδερένιος θώρακας",
+	["Iron Leg Plates"] = "Σιδερένιες περικνημίδες",
+	["Iron Gauntlets"] = "Σιδερένια γάντια",
+	["Iron Boots"] = "Σιδερένιες μπότες",
+	["Sunguard Helm"] = "Κράνος του ήλιου",
+	["Sunguard Plate"] = "Θώρακας του ήλιου",
+	["Sunguard Leg Plates"] = "Περικνημίδες του ήλιου",
+	["Sunguard Gauntlets"] = "Γάντια του ήλιου",
+	["Sunguard Boots"] = "Μπότες του ήλιου",
+	["Blows hurt 3% less"] = "Τα χτυπήματα πονάνε 3% λιγότερο",
+	["Blows hurt 4% less"] = "Τα χτυπήματα πονάνε 4% λιγότερο",
+	["Blows hurt 6% less"] = "Τα χτυπήματα πονάνε 6% λιγότερο",
+	["Blows hurt 7% less"] = "Τα χτυπήματα πονάνε 7% λιγότερο",
+	["Blows hurt 8% less"] = "Τα χτυπήματα πονάνε 8% λιγότερο",
+	["Blows hurt 10% less"] = "Τα χτυπήματα πονάνε 10% λιγότερο",
+	["Blows hurt 9% less. All 5 leather pieces keep you warm"] = "Τα χτυπήματα πονάνε 9% λιγότερο. Και τα 5 δερμάτινα σε κρατάνε ζεστό",
+	["Blows hurt 2% less, and you hit 4% harder"] = "Τα χτυπήματα πονάνε 2% λιγότερο και χτυπάς 4% πιο δυνατά",
+	["Blows hurt 2% less, and you run longer"] = "Τα χτυπήματα πονάνε 2% λιγότερο και τρέχεις περισσότερο",
+	["Blows hurt 3% less, and you hit 8% harder"] = "Τα χτυπήματα πονάνε 3% λιγότερο και χτυπάς 8% πιο δυνατά",
+	["Blows hurt 4% less, and you run much longer"] = "Τα χτυπήματα πονάνε 4% λιγότερο και τρέχεις πολύ περισσότερο",
+	["Blows hurt 15% less. In full iron nothing throws you back"] = "Τα χτυπήματα πονάνε 15% λιγότερο. Με όλα τα σιδερένια τίποτα δεν σε σπρώχνει πίσω",
+	["Blows hurt 22% less. In full sunguard your wounds close"] = "Τα χτυπήματα πονάνε 22% λιγότερο. Με όλα του ήλιου οι πληγές σου κλείνουν",
+	["Blows hurt 5% less, and you hit 15% harder"] = "Τα χτυπήματα πονάνε 5% λιγότερο και χτυπάς 15% πιο δυνατά",
+	["Blows hurt 5% less, and you run twice as long"] = "Τα χτυπήματα πονάνε 5% λιγότερο και τρέχεις το διπλάσιο",
+	["War Horn"] = "Πολεμικό κέρας",
+	["Blow it: friends run faster, beasts and goblins flee"] = "Φύσα το: οι φίλοι τρέχουν πιο γρήγορα, θηρία και γκόμπλιν το σκάνε",
+	["Storm Rod"] = "Αλεξικέραυνο",
+	["Lightning strikes what attacks. Twice as fast in the rain"] = "Κεραυνός σε ό,τι επιτίθεται. Διπλά γρήγορο στη βροχή",
+	["Springboard"] = "Εκτοξευτής",
+	["Throws you high, over a wall or onto a roof"] = "Σε πετάει ψηλά, πάνω από τείχος ή σε στέγη",
+	["Weather Rooster"] = "Ανεμοδείκτης",
+	["Points to where the next raid comes from"] = "Δείχνει από πού έρχεται η επόμενη επιδρομή",
+	["Cook Pot"] = "Κατσαρόλα",
+	["Cook stew from meat and turnips"] = "Μαγείρεψε στιφάδο από κρέας και γογγύλια",
+	["Steel Axe"] = "Ατσάλινο τσεκούρι",
+	["Fells trees twice as fast"] = "Κόβει δέντρα δύο φορές πιο γρήγορα",
+	["Handgonne"] = "Πρώιμο τουφέκι",
+	["A loud iron tube that kicks. Needs shot"] = "Σιδερένιος σωλήνας που βροντά και κλωτσά. Θέλει βόλια",
+	["5 Shot"] = "5 βόλια",
+	["For every powder gun"] = "Για κάθε όπλο με μπαρούτι",
+	["Stone Wall"] = "Πέτρινο τείχος",
+	["Three times as strong as a palisade"] = "Τρεις φορές πιο γερό από τον φράχτη",
+	["Archer Tower"] = "Πύργος τοξότη",
+	["An archer shoots at what attacks. Can be upgraded"] = "Ένας τοξότης χτυπά ό,τι επιτίθεται. Αναβαθμίζεται",
+	["Ember Trench"] = "Τάφρος φωτιάς",
+	["Light it with coal. Burns and scares what crosses it"] = "Άναψέ την με κάρβουνο. Καίει και τρομάζει ό,τι περνά",
+	["Fire Basket"] = "Καλάθι φωτιάς",
+	["A safe light that never burns out"] = "Ασφαλές φως που δεν σβήνει ποτέ",
+	["Charcoal Kiln"] = "Καμίνι για κάρβουνο",
+	["Turns 2 logs into 1 coal"] = "Κάνει 2 κούτσουρα 1 κάρβουνο",
+	["Powder Keg"] = "Βαρέλι με μπαρούτι",
+	["Light it or shoot it, and stay away"] = "Άναψέ το ή πυροβόλησέ το και μείνε μακριά",
+	["Swift Stone"] = "Πέτρα ταχύτητας",
+	["Step on it to run faster"] = "Πάτησέ την για να τρέξεις πιο γρήγορα",
+	["Knight's Blade"] = "Σπαθί του ιππότη",
+	["The strongest sword"] = "Το πιο δυνατό σπαθί",
+	["Black Broadaxe"] = "Μαύρος πέλεκυς",
+	["Cleaves two enemies, fells trees in two blows"] = "Χτυπά δύο εχθρούς μαζί, κόβει δέντρα με δύο χτυπήματα",
+	["Blunderbuss"] = "Τρομπόνι",
+	["Five shots at once. Staggers the King"] = "Πέντε βολές μαζί. Ταρακουνά τον Βασιλιά",
+	["Great Lantern"] = "Μεγάλο φανάρι",
+	["Burns half as fast"] = "Καίει στον μισό ρυθμό",
+	["Waystone"] = "Ταξιδόπετρα",
+	["Travel between two or more of them"] = "Ταξίδεψε ανάμεσα σε δύο ή περισσότερες",
+	["Ballista"] = "Μεγάλη βαλλίστρα",
+	["Shoots by itself, and far better when you man it"] = "Ρίχνει μόνη της και πολύ καλύτερα όταν τη χειρίζεσαι εσύ",
+	["Rampart"] = "Προμαχώνας",
+	["Twice as strong as a stone wall"] = "Δύο φορές πιο γερός από το πέτρινο τείχος",
+	["Iron Gate"] = "Σιδερένια πύλη",
+	["Three times as strong as a gate"] = "Τρεις φορές πιο γερή από την πύλη",
+	["Mine Shaft"] = "Ορυχείο",
+	["Digs 6 iron, 2 copper and 4 coal every dawn"] = "Βγάζει 6 σίδερο, 2 χαλκό και 4 κάρβουνο κάθε αυγή",
+	["Great Bellows"] = "Μεγάλο φυσερό",
+	["The smithy melts twice as fast"] = "Το σιδηρουργείο λιώνει δύο φορές πιο γρήγορα",
+	["Master Hammer"] = "Σφυρί του μάστορα",
+	["Mending is free, and mends everything around you"] = "Η επισκευή είναι δωρεάν και φτιάχνει ό,τι έχεις γύρω σου",
+	["Feast Table"] = "Τραπέζι γιορτής",
+	["Toast once a day: warm, fed, and harder to hurt until dawn"] = "Πρόποση μία φορά τη μέρα: ζεστοί, χορτάτοι και πιο γεροί ως την αυγή",
+	["Oath Banner"] = "Λάβαρο του όρκου",
+	["Burn a sigil at it: everyone fights harder for 90 seconds"] = "Κάψε μια σφραγίδα: όλοι χτυπάνε πιο δυνατά για 90 δευτερόλεπτα",
+	["Sunfire Axe"] = "Τσεκούρι του ήλιου",
+	["Burning steel. One blow, one tree"] = "Πυρωμένο ατσάλι. Ένα χτύπημα, ένα δέντρο",
+	["Oathbreaker"] = "Ορκοθραύστης",
+	["Cuts through two at a time"] = "Κόβει δύο με τη μία",
+	["Long Musket"] = "Μακρύ μουσκέτο",
+	["One shot from very far. Staggers the King"] = "Μία βολή από πολύ μακριά. Ταρακουνά τον Βασιλιά",
+	["Sun Crown"] = "Στέμμα του ήλιου",
+	["Carries the light with you. Warm and safe wherever you go"] = "Το φως έρχεται μαζί σου. Ζέστη και ασφάλεια όπου κι αν πας",
+	["Golden Music Box"] = "Χρυσό μουσικό κουτί",
+	["Wind it up: goblins must dance, and friends get well"] = "Κούρδισέ το: οι γκόμπλιν χορεύουν και οι φίλοι γίνονται καλά",
+	["Iron Knight"] = "Σιδερένιος ιππότης",
+	["A clockwork guard with a great hammer"] = "Κουρδιστός φρουρός με μεγάλο σφυρί",
+	["Life Candle"] = "Κερί της ζωής",
+	["Brings every fallen friend back at once"] = "Σηκώνει αμέσως όλους τους πεσμένους φίλους",
+	["Bell-Bronze Buckler"] = "Μπρούτζινη ασπίδα",
+	["Blows from the front hurt 45% less, and it stuns who strikes it"] = "Τα χτυπήματα από μπροστά πονάνε 45% λιγότερο και ζαλίζει όποιον τη χτυπά",
+	["Crypt Charm"] = "Φυλαχτό της κρύπτης",
+	["You hit stunned enemies 25% harder. A kill gives back your breath"] = "Χτυπάς τους ζαλισμένους 25% πιο δυνατά. Κάθε εχθρός που πέφτει σου δίνει ανάσα",
+	["Warden's Lantern"] = "Φανάρι του φύλακα",
+	["Your lantern lasts three times as long"] = "Το φανάρι σου κρατά τρεις φορές περισσότερο",
+
+	["Craft Table"] = "Πάγκος κατασκευής",
+	["Now"] = "Τώρα",
+	["Tools"] = "Εργαλεία",
+	["Base"] = "Βάση",
+	["Defence"] = "Άμυνα",
+	["Armour"] = "Πανοπλία",
+	["Now ({1})"] = "Τώρα ({1})",
+	["Tools ({1})"] = "Εργαλεία ({1})",
+	["Base ({1})"] = "Βάση ({1})",
+	["Defence ({1})"] = "Άμυνα ({1})",
+	["Armour ({1})"] = "Πανοπλία ({1})",
+	["Almost there"] = "Λίγα ακόμα",
+	["Bring logs, pelts and iron to make things here"] = "Φέρε κούτσουρα, γούνες και σίδερο για να φτιάξεις πράγματα",
+	["Bag and stockpile:  {1}"] = "Σακίδιο και αποθήκη:  {1}",
+	["Nothing in your bag or the stockpile yet"] = "Τίποτα ακόμα στο σακίδιο ή στην αποθήκη",
+	["Unlocks {1:translate}, {2:translate} and {3} more"] = "Ξεκλειδώνει: {1:translate}, {2:translate} και {3} ακόμα",
+	["Unlocks higher tier recipes"] = "Ξεκλειδώνει καλύτερες συνταγές",
+	["Upgrade"] = "Αναβάθμιση",
+	["Craft"] = "Φτιάξε",
+	["Built"] = "Έτοιμο",
+	["You have {1}"] = "Έχεις {1}",
+	["{1}  ·  You have {2}"] = "{1}  ·  Έχεις {2}",
+	["The Craft Table must be level {1} for a {2:translate}"] = "Ο πάγκος πρέπει να είναι επίπεδο {1} για: {2:translate}",
+	["The keep has enough of these"] = "Το κάστρο έχει αρκετά από αυτά",
+	["Nobody has fallen"] = "Δεν έχει πέσει κανείς",
+	["{1} built: {2:translate}"] = "{1} έχτισε: {2:translate}",
+	["Made: {1:translate}"] = "Έφτιαξες: {1:translate}",
+	["The Life Candle calls the fallen back"] = "Το Κερί της ζωής φέρνει πίσω τους πεσμένους",
+	["The stockpile is short on {1:translate}"] = "Λείπει από την αποθήκη: {1:translate}",
+	["You need more: {1:translate}"] = "Χρειάζεσαι κι άλλο: {1:translate}",
+
+	-- The fire
+	["Fire"] = "Φωτιά",
+	["Feed (hold) / roast meat"] = "Τάισε (κράτα) / ψήσε κρέας",
+	["Roast meat"] = "Ψήσε κρέας",
+	["Cook stew"] = "Μαγείρεψε στιφάδο",
+	["The fire grows. Its light reaches further!"] = "Η φωτιά μεγαλώνει. Το φως της φτάνει πιο μακριά!",
+	["Roasted {1} meat"] = "Έψησες {1} κρέας",
+	["Bring logs or coal to feed the fire"] = "Φέρε κούτσουρα ή κάρβουνο για τη φωτιά",
+	["Stew needs one meat and one turnip"] = "Το στιφάδο θέλει ένα κρέας και ένα γογγύλι",
+	["Cooked {1} stew"] = "Μαγείρεψες {1} στιφάδο",
+	["Next: a wider light"] = "Μετά: πιο πολύ φως",
+	["Next: wider light, a lost child"] = "Μετά: πιο πολύ φως, ένα παιδί",
+	["The brightest it can be"] = "Δεν γίνεται πιο φωτεινή",
+	["Choose a gift for everyone"] = "Διάλεξε ένα δώρο για όλους",
+	["Vow sworn: {1:translate}"] = "Διαλέχτηκε: {1:translate}",
+	["Deep Roots"] = "Βαθιές ρίζες",
+	["Logs and coal feed the fire 40% more"] = "Κούτσουρα και κάρβουνο ταΐζουν τη φωτιά 40% περισσότερο",
+	["Heavy Cleave"] = "Βαρύ χτύπημα",
+	["Every tree drops 1 more log"] = "Κάθε δέντρο δίνει 1 κούτσουρο παραπάνω",
+	["Iron Blood"] = "Σιδερένιο αίμα",
+	["Everyone takes 25% less damage"] = "Όλοι παθαίνουν 25% λιγότερη ζημιά",
+	["Long Light"] = "Μακρύ φως",
+	["Lanterns last four times as long"] = "Τα φανάρια κρατάνε τέσσερις φορές περισσότερο",
+
+	-- The first goals
+	["Chop a tree"] = "Κόψε ένα δέντρο",
+	["Pick up the logs"] = "Μάζεψε τα κούτσουρα",
+	["Feed the fire  {1} / {2}"] = "Τάισε τη φωτιά  {1} / {2}",
+	["Bring more logs to the fire  {1} / {2}"] = "Φέρε κι άλλα κούτσουρα στη φωτιά  {1} / {2}",
+	["Pick up the berries"] = "Πάρε τα μούρα",
+	["Pick berries"] = "Μάζεψε μούρα",
+	["Craft the map at the table"] = "Φτιάξε τον χάρτη στον πάγκο",
+	["Get logs for the map  {1} / {2}"] = "Κούτσουρα για τον χάρτη  {1} / {2}",
+	["Night is near. Go back to the fire"] = "Νυχτώνει. Γύρνα στη φωτιά",
+	["Night is near. Stay in the light"] = "Νυχτώνει. Μείνε στο φως",
+	["Get back into the light!"] = "Γύρνα στο φως!",
+	["Stay in the light until dawn"] = "Μείνε στο φως ως την αυγή",
+	["✓ {1:translate}"] = "✓ {1:translate}",
+
+	-- Day and night
+	["Day {1}"] = "Μέρα {1}",
+	["Night {1}"] = "Νύχτα {1}",
+	["Dawn"] = "Αυγή",
+	["Stay in the light."] = "Μείνε στο φως.",
+	["Something walks between the trees."] = "Κάτι περπατά ανάμεσα στα δέντρα.",
+	["The cold comes first. Then the wolves."] = "Πρώτα έρχεται το κρύο. Μετά οι λύκοι.",
+	["Keep the fire high."] = "Κράτα τη φωτιά ψηλά.",
+	["You survived the first night."] = "Επέζησες την πρώτη νύχτα.",
+	["You survived {1} nights."] = "Επέζησες {1} νύχτες.",
+	["The sun is setting. Go back to the fire"] = "Ο ήλιος δύει. Γύρνα στη φωτιά",
+	["Night {1} falls"] = "Πέφτει η νύχτα {1}",
+	["Dawn. {1} nights have passed"] = "Αυγή. Πέρασαν {1} νύχτες",
+	["Dawn. The keep still stands"] = "Αυγή. Το κάστρο αντέχει ακόμα",
+	["{1} nights! What hunts you is stronger now. A reward lies by the fire"] = "{1} νύχτες! Οι εχθροί είναι πια πιο δυνατοί. Μια ανταμοιβή σε περιμένει στη φωτιά",
+	["Keep Bell"] = "Καμπάνα του κάστρου",
+	["Ring: night falls now, 1 more night"] = "Χτύπα: νυχτώνει αμέσως, 1 νύχτα παραπάνω",
+	["The bell tolls. Night comes early, and he is angry"] = "Η καμπάνα χτυπά. Η νύχτα έρχεται νωρίς και εκείνος είναι θυμωμένος",
+	["{1} wants to ring in the night"] = "{1} θέλει να φέρει τη νύχτα με την καμπάνα",
+	["Bell {1}/{2}"] = "Καμπάνα {1}/{2}",
+	["Raid in the next night"] = "Επιδρομή την επόμενη νύχτα",
+	["Raid in {1} nights"] = "Επιδρομή σε {1} νύχτες",
+	["Raid!"] = "Επιδρομή!",
+	["{1:translate} sounds the horn. Raiders are coming!"] = "{1:translate}: το κέρας ηχεί. Έρχονται επιδρομείς!",
+	["Raiders! The Oathbroken attack the keep!"] = "Επιδρομή! Οι Επίορκοι χτυπούν το κάστρο!",
+	["The rain stops"] = "Η βροχή σταμάτησε",
+	["Dark clouds. Find a roof or stay by the fire"] = "Μαύρα σύννεφα. Βρες στέγη ή μείνε στη φωτιά",
+	["That was loud. Wolves are coming!"] = "Έκανες πολύ θόρυβο. Έρχονται λύκοι!",
+
+	-- The player
+	["You are starving! Eat something"] = "Λιμοκτονείς! Φάε κάτι",
+	["You are hunted"] = "Κάτι σε κυνηγά",
+	["You are loud"] = "Κάνεις θόρυβο",
+	["The wolves hear you!"] = "Οι λύκοι σε ακούν!",
+	["You are getting hungry. Pick berries while it is day"] = "Αρχίζεις να πεινάς. Μάζεψε μούρα όσο είναι μέρα",
+	["You are getting hungry. Eat something"] = "Αρχίζεις να πεινάς. Φάε κάτι",
+	["You are very hungry! Find food, or you lose health soon"] = "Πεινάς πολύ! Βρες φαγητό, αλλιώς σε λίγο θα χάνεις ζωή",
+	["You are very hungry! Eat now"] = "Πεινάς πολύ! Φάε τώρα",
+	["You are freezing. Get to a fire or light your lantern"] = "Παγώνεις. Πήγαινε σε φωτιά ή άναψε το φανάρι",
+	["The mud slows you down"] = "Η λάσπη σε καθυστερεί",
+	["The lantern is spent. Recharge it at the fire"] = "Το φανάρι άδειασε. Γέμισέ το στη φωτιά",
+	["You have no food. Pick berries, search houses or hunt wolves"] = "Δεν έχεις φαγητό. Μάζεψε μούρα, ψάξε σπίτια ή κυνήγα λύκους",
+	["You are full"] = "Έχεις χορτάσει",
+	["{1:translate}: +{2} food"] = "{1:translate}: +{2} φαγητό",
+	["{1:translate}: +{2} food, {3} health"] = "{1:translate}: +{2} φαγητό, {3} ζωή",
+	["You have no bandage. Make one from a pelt"] = "Δεν έχεις επίδεσμο. Φτιάξε έναν από γούνα",
+	["You are not hurt"] = "Δεν έχεις πληγή",
+	["Nothing touches you in its light. It burns {1} seconds"] = "Τίποτα δεν σε αγγίζει στο φως του. Καίει {1} δευτερόλεπτα",
+	["Your bag is full"] = "Το σακίδιο είναι γεμάτο",
+	["Pick up"] = "Πάρε",
+	["Pick"] = "Μάζεψε",
+	["No bolts. Make some at the Craft Table"] = "Δεν έχεις βέλη. Φτιάξε στον πάγκο",
+	["No shot. Make some at the Craft Table"] = "Δεν έχεις βόλια. Φτιάξε στον πάγκο",
+	["The powder is wet! Shoot from under a roof"] = "Το μπαρούτι είναι βρεγμένο! Ρίξε κάτω από στέγη",
+	["The deadly fog drains your health!"] = "Η θανατηφόρα ομίχλη σου τρώει ζωή!",
+	["Turn back to the fire: {1} steps"] = "Γύρνα προς τη φωτιά: {1} βήματα",
+	["Deadly fog ahead: the Gloom"] = "Μπροστά: θανατηφόρα ομίχλη",
+	["It takes your health. Feed the fire to push it back"] = "Σου παίρνει ζωή. Τάισε τη φωτιά για να τη διώξεις",
+	["You arrive with the dawn"] = "Φτάνεις με την αυγή",
+	["Watching {1}"] = "Βλέπεις: {1}",
+	["Run"] = "Τρέξιμο",
+	["Click"] = "Κλικ",
+	["Swing"] = "Χτύπα",
+	["Use, pick up"] = "Χρήση, μάζεμα",
+	["Eat"] = "Φάε",
+	["Use"] = "Χρήση",
+	["Drop"] = "Άσε",
+	["Heal"] = "Γιατρειά",
+	["Build"] = "Χτίσε",
+	["Take down"] = "Μάζεψέ το",
+	["K  Controls"] = "K  Πλήκτρα",
+
+	-- Falling and the end
+	["{1} has fallen"] = "{1} έπεσε",
+	["{1} has fallen! Bring a bandage or a medkit"] = "{1} έπεσε! Φέρε επίδεσμο ή φαρμακείο",
+	["You need a bandage or a medkit"] = "Χρειάζεσαι επίδεσμο ή φαρμακείο",
+	["You need a bandage or a medkit to bring {1} back"] = "Χρειάζεσαι επίδεσμο ή φαρμακείο για: {1}",
+	["{1} brought {2} back"] = "{1} σήκωσε ξανά: {2}",
+	["{1} rose again"] = "{1} σηκώθηκε ξανά",
+	["Bring back"] = "Σήκωσε",
+	["{1} (bandage or medkit)"] = "{1} (επίδεσμος ή φαρμακείο)",
+	["You have fallen"] = "Έπεσες",
+	["Nobody is left to light the way."] = "Δεν έμεινε κανείς να φωτίζει τον δρόμο.",
+	["Hold on. A friend can bring you back with a bandage or a medkit."] = "Κρατήσου. Ένας φίλος μπορεί να σε σηκώσει με επίδεσμο ή φαρμακείο.",
+	["The run ends in {1}"] = "Το παιχνίδι τελειώνει σε {1}",
+	["End the run"] = "Τέλος παιχνιδιού",
+	["One moment..."] = "Μια στιγμή...",
+	["Rise again (paid)"] = "Σήκω ξανά (πληρωμένο)",
+	["Rise again  {1}"] = "Σήκω ξανά  {1}",
+	["Your payment is safe, but it could not be used now. It will be there when you join again"] = "Η πληρωμή σου είναι ασφαλής, αλλά δεν χρησιμοποιήθηκε τώρα. Θα υπάρχει όταν ξαναμπείς",
+	["Your rise is kept for the next time you fall"] = "Η αναβίωση κρατιέται για την επόμενη φορά που θα πέσεις",
+	["That did not work. Try again"] = "Δεν έγινε. Δοκίμασε ξανά",
+	["The watch has fallen"] = "Η φρουρά έπεσε",
+	["Your friends ride on"] = "Οι φίλοι σου συνεχίζουν",
+	["Tip"] = "Συμβουλή",
+	["Nights"] = "Νύχτες",
+	["Your best"] = "Το καλύτερό σου",
+	["New record!"] = "Νέο ρεκόρ!",
+	["Play again"] = "Παίξε ξανά",
+	["Play again ({1})"] = "Παίξε ξανά ({1})",
+	["Starts in {1}"] = "Ξεκινά σε {1}",
+	["✓ Ready"] = "✓ Έτοιμοι",
+	["Join them"] = "Πήγαινε μαζί τους",
+	["Back to the wagons"] = "Πίσω στις άμαξες",
+	["On the way..."] = "Στον δρόμο...",
+	["The road back is blocked. Try again"] = "Ο δρόμος πίσω είναι κλειστός. Δοκίμασε ξανά",
+	["You starved"] = "Πέθανες από την πείνα",
+	["Pick berries by day and roast meat over the fire. Eat before the food bar is empty"] = "Μάζευε μούρα τη μέρα και ψήνε κρέας στη φωτιά. Φάε πριν αδειάσει η μπάρα",
+	["The deadly fog took you"] = "Σε πήρε η θανατηφόρα ομίχλη",
+	["Turn back when the air gets thick. A bigger fire pushes the fog away"] = "Γύρνα πίσω όταν πυκνώνει ο αέρας. Μια μεγαλύτερη φωτιά διώχνει την ομίχλη",
+	["You froze"] = "Πάγωσες",
+	["Stay near a fire, or keep your lantern lit in the cold"] = "Μείνε κοντά σε φωτιά ή κράτα το φανάρι αναμμένο στο κρύο",
+	["A trap got you"] = "Σε έπιασε παγίδα",
+	["Look at the floor before you walk into an old house"] = "Κοίτα το πάτωμα πριν μπεις σε παλιό σπίτι",
+	["A powder keg blew up beside you"] = "Ένα βαρέλι με μπαρούτι έσκασε δίπλα σου",
+	["Light a keg and run. Nobody should stand close to it"] = "Άναψε το βαρέλι και τρέξε. Κανείς να μη στέκεται κοντά",
+	["A wolf got you"] = "Σε έφαγε λύκος",
+	["Hit, step back, hit again. Use a bandage before the next fight"] = "Χτύπα, κάνε πίσω, χτύπα ξανά. Βάλε επίδεσμο πριν την επόμενη μάχη",
+	["The pack leader got you"] = "Σε νίκησε ο αρχηγός της αγέλης",
+	["Fight it beside the fire or with a friend"] = "Πολέμησέ τον δίπλα στη φωτιά ή με έναν φίλο",
+	["A bear got you"] = "Σε νίκησε αρκούδα",
+	["Leave bears alone until you have a sword and armour"] = "Μην πειράζεις αρκούδες πριν βρεις σπαθί και πανοπλία",
+	["Goblins got you"] = "Σε νίκησαν γκόμπλιν",
+	["They come in groups. Keep your back to a wall"] = "Έρχονται πολλοί μαζί. Κράτα την πλάτη σου σε τοίχο",
+	["An orc got you"] = "Σε νίκησε ορκ",
+	["It is slow. Step aside when it lifts its club, then hit"] = "Είναι αργό. Κάνε στην άκρη όταν σηκώνει το ρόπαλο και μετά χτύπα",
+	["Raiders got you"] = "Σε νίκησαν επιδρομείς",
+	["Build walls and traps before the next raid"] = "Χτίσε τείχη και παγίδες πριν την επόμενη επιδρομή",
+	["The Hollow King got you"] = "Σε πήρε ο Κούφιος Βασιλιάς",
+	["He fears light. Stay by the fire at night and carry a lit lantern"] = "Φοβάται το φως. Μείνε στη φωτιά τη νύχτα και κράτα αναμμένο φανάρι",
+	["The catacombs took you"] = "Χάθηκες στις κατακόμβες",
+	["Go down with armour, bandages and friends"] = "Κατέβα με πανοπλία, επιδέσμους και φίλους",
+	["You fell in the dark"] = "Έπεσες στο σκοτάδι",
+	["Stay in the light at night and keep a bandage in your bag"] = "Μείνε στο φως τη νύχτα και κράτα έναν επίδεσμο στο σακίδιο",
+
+	-- Bag, chests, stockpile
+	["Choose an item to eat, use or drop it."] = "Διάλεξε κάτι για να το φας, να το χρησιμοποιήσεις ή να το αφήσεις.",
+	["Make some at the craft table, or look in chests"] = "Φτιάξε στον πάγκο ή ψάξε σε σεντούκια",
+	["No helmet yet"] = "Χωρίς κράνος",
+	["No armour yet"] = "Χωρίς θώρακα",
+	["No leg armour yet"] = "Χωρίς περικνημίδες",
+	["No gloves yet"] = "Χωρίς γάντια",
+	["No boots yet"] = "Χωρίς μπότες",
+	["{1:translate}   (all you wear: {2}% less)"] = "{1:translate}   (όλα μαζί: {2}% λιγότερο)",
+	["{1:translate}\nAll you wear: blows hurt {2}% less"] = "{1:translate}\nΌλα όσα φοράς: τα χτυπήματα πονάνε {2}% λιγότερο",
+	["Bolts x{1}"] = "Βέλη x{1}",
+	["Shot x{1}"] = "Βόλια x{1}",
+	["Stockpile"] = "Αποθήκη",
+	["Store all"] = "Άφησέ τα όλα",
+	["Open"] = "Άνοιξε",
+	["Close"] = "Κλείσε",
+	["Search"] = "Ψάξε",
+	["Chest"] = "Σεντούκι",
+	["Chest (it smells odd)"] = "Σεντούκι (μυρίζει περίεργα)",
+	["Crate"] = "Κιβώτιο",
+	["Barrel"] = "Βαρέλι",
+	["Cupboard"] = "Ντουλάπι",
+	["A bag"] = "Ένα σακίδιο",
+	["{1}'s bag"] = "Σακίδιο: {1}",
+	["Take all"] = "Πάρ' τα όλα",
+	["Empty"] = "Άδειο",
+	["Tap an item"] = "Πάτησε ένα αντικείμενο",
+	["Your bag  {1} / {2}"] = "Το σακίδιό σου  {1} / {2}",
+	["{1:translate} — {2:translate}"] = "{1:translate} — {2:translate}",
+	["You have this already. Leave it for a friend"] = "Το έχεις ήδη. Άφησέ το για έναν φίλο",
+	["You took: {1:translate}"] = "Πήρες: {1:translate}",
+	["Stored {1} item"] = "Αποθήκευσες {1} αντικείμενο",
+	["Stored {1} items"] = "Αποθήκευσες {1} αντικείμενα",
+	["Nothing to store"] = "Δεν έχεις κάτι να αφήσεις",
+	["{1:translate} x{2}"] = "{1:translate} x{2}",
+	["+{1} {2:translate}"] = "+{1} {2:translate}",
+
+	-- Building
+	["Too far away"] = "Πολύ μακριά",
+	["You cannot build here"] = "Δεν μπορείς να χτίσεις εδώ",
+	["Place"] = "Βάλ' το",
+	["Turn"] = "Στρίψε",
+	["Next"] = "Επόμενο",
+	["Stop"] = "Τέλος",
+	["Pick up {1:translate}"] = "Πάρε: {1:translate}",
+	["H  Pick up {1:translate}"] = "H  Μάζεψε: {1:translate}",
+	["R3  Pick up {1:translate}"] = "R3  Μάζεψε: {1:translate}",
+	["Repair {1}% ({2:translate})"] = "Επισκευή {1}% ({2:translate})",
+	["J  Repair {1}% ({2:translate})"] = "J  Επισκευή {1}% ({2:translate})",
+	["free, all around"] = "δωρεάν, ό,τι έχεις γύρω",
+	["Make it a {1:translate} ({2:translate})"] = "Κάν' το: {1:translate} ({2:translate})",
+	["J  Make it a {1:translate} ({2:translate})"] = "J  Κάν' το: {1:translate} ({2:translate})",
+	["Click  place    R  turn    G  next    X  stop"] = "Κλικ  βάλ' το    R  στρίψε    G  επόμενο    X  τέλος",
+	["It is too big to move now"] = "Είναι πολύ μεγάλο για να μετακινηθεί",
+	["The kiln is burning"] = "Το καμίνι καίει",
+	["It is about to blow up!"] = "Θα εκραγεί!",
+	["The sigil is still burning"] = "Η σφραγίδα καίει ακόμα",
+	["Too worn to move"] = "Πολύ φθαρμένο για να μετακινηθεί",
+	["Your walls move out to the edge of the light"] = "Τα τείχη σου πάνε στην άκρη του φωτός",
+	["An alarm bell rings!"] = "Χτυπάει καμπάνα συναγερμού!",
+	["Light the fuse"] = "Άναψε το φιτίλι",
+	["Burn 1 sigil"] = "Κάψε 1 σφραγίδα",
+	["You need an Oath Sigil"] = "Χρειάζεσαι σφραγίδα όρκου",
+	["The sigil burns. For 90 seconds you hit harder and blows hurt less"] = "Η σφραγίδα καίει. Για 90 δευτερόλεπτα χτυπάς πιο δυνατά και πονάς λιγότερο",
+	["The sigil has burned out"] = "Η σφραγίδα έσβησε",
+	["Store food"] = "Άφησε φαγητό",
+	["Store logs"] = "Άφησε κούτσουρα",
+	["Travel"] = "Ταξίδεψε",
+	["Place a second Waystone to travel between them"] = "Βάλε και δεύτερη Ταξιδόπετρα για να ταξιδεύεις",
+	["The stone needs a moment"] = "Η πέτρα θέλει μια στιγμή",
+	["Upgrade: {1:translate}"] = "Αναβάθμιση: {1:translate}",
+	["Man it"] = "Χειρίσου την",
+	["Crank it (loads faster)"] = "Γύρνα τη μανιβέλα (γεμίζει πιο γρήγορα)",
+	["Aim and shoot. Jump to step away"] = "Σημάδεψε και ρίξε. Πήδα για να φύγεις",
+	["Step away"] = "Φύγε",
+	["Someone stands at it"] = "Κάποιος στέκεται εκεί",
+	["Bring the child home first"] = "Φέρε πρώτα το παιδί σπίτι",
+	["It is burning"] = "Καίει",
+	["Light it (1 coal)"] = "Άναψέ την (1 κάρβουνο)",
+	["Blow"] = "Φύσα",
+	["{1} blows the war horn. Run!"] = "{1} φυσά το πολεμικό κέρας. Τρέξτε!",
+	["Raise a toast"] = "Κάνε πρόποση",
+	["{1} raises a toast. Everyone at the table is harder to hurt until dawn"] = "{1} κάνει πρόποση. Όσοι είναι στο τραπέζι αντέχουν περισσότερο ως την αυγή",
+	["Wind it up"] = "Κούρδισέ το",
+
+	-- The house
+	["Cottage"] = "Σπιτάκι",
+	["Timber Hut"] = "Ξύλινη καλύβα",
+	["Oak Hall"] = "Δρύινο σπίτι",
+	["Keep Manor"] = "Αρχοντικό",
+	["a bed, a hearth and a table"] = "ένα κρεβάτι, μια εστία και ένα τραπέζι",
+	["2 beds and a craft table inside"] = "2 κρεβάτια και πάγκος μέσα",
+	["3 beds and 2 bandages every dawn"] = "3 κρεβάτια και 2 επίδεσμοι κάθε αυγή",
+	["5 beds, safe from thieves"] = "5 κρεβάτια, ασφαλές από κλέφτες",
+	["Go in"] = "Μπες",
+	["Go out"] = "Βγες",
+	["The door is broken"] = "Η πόρτα είναι σπασμένη",
+	["The door is broken. Repair it first"] = "Η πόρτα είναι σπασμένη. Επισκεύασέ την πρώτα",
+	["The door of the house is broken down!"] = "Έσπασαν την πόρτα του σπιτιού!",
+	["Repair: {1:translate}"] = "Επισκευή: {1:translate}",
+	["{1}% whole"] = "{1}% γερό",
+	["Someone is inside"] = "Κάποιος είναι μέσα",
+	["The house is now a {1:translate}: {2:translate}"] = "Το σπίτι έγινε: {1:translate}: {2:translate}",
+	["{1:translate}: {2:translate}"] = "{1:translate}: {2:translate}",
+	["Bed"] = "Κρεβάτι",
+	["Sleep"] = "Κοιμήσου",
+	["Get up"] = "Σήκω",
+	["This bed is taken"] = "Το κρεβάτι είναι πιασμένο",
+	["You cannot fall asleep. Something moves out there"] = "Δεν σε παίρνει ο ύπνος. Κάτι κινείται εκεί έξω",
+	["When everyone sleeps, the night passes"] = "Όταν κοιμηθούν όλοι, η νύχτα περνά",
+	["Everyone slept. The night is over"] = "Κοιμήθηκαν όλοι. Η νύχτα πέρασε",
+	["{1} shares {2:translate} with everyone"] = "{1} μοιράζεται με όλους: {2:translate}",
+	["You eat at the table"] = "Τρως στο τραπέζι",
+	["Bring stew, cooked meat or bread. It feeds everyone inside"] = "Φέρε στιφάδο, ψητό κρέας ή ψωμί. Τρώνε όλοι όσοι είναι μέσα",
+	["Hearth"] = "Εστία",
+	["Table"] = "Τραπέζι",
+	["Bring raw meat to roast it"] = "Φέρε ωμό κρέας για ψήσιμο",
+	["Share a meal"] = "Μοιράσου φαγητό",
+	["Healer's shelf"] = "Ράφι του γιατρού",
+
+	-- The smithy
+	["Smithy"] = "Σιδηρουργείο",
+	["Melt ore"] = "Λιώσε μετάλλευμα",
+	["Pump"] = "Φύσα",
+	["Bellows"] = "Φυσερό",
+	["Strike!"] = "Χτύπα!",
+	["Hot bar"] = "Καυτή ράβδος",
+	["Hot {1:translate}"] = "Καυτό: {1:translate}",
+	["Melt 1"] = "Λιώσε 1",
+	["Melt 5"] = "Λιώσε 5",
+	["Coal {1}"] = "Κάρβουνο {1}",
+	["A perfect strike! One more {1:translate}"] = "Τέλειο χτύπημα! Ακόμα ένα: {1:translate}",
+	["Good strike. {1} more for a free bar"] = "Καλό χτύπημα. Άλλα {1} για μια δωρεάν ράβδο",
+	["Nothing is melting. Put ore in the furnace first"] = "Δεν λιώνει τίποτα. Βάλε πρώτα μετάλλευμα στον φούρνο",
+	["The furnace is full. Pump the bellows!"] = "Ο φούρνος είναι γεμάτος. Δούλεψε το φυσερό!",
+	["{1} of {2} in the furnace. Pump the bellows to melt faster!"] = "{1} από {2} στον φούρνο. Δούλεψε το φυσερό για να λιώσει πιο γρήγορα!",
+	["Ore comes from the rocks: iron near, copper farther, gold far away in the dark."] = "Το μετάλλευμα βγαίνει από βράχια: σίδερο κοντά, χαλκός πιο πέρα, χρυσός μακριά στο σκοτάδι.",
+
+	-- Enemies
+	["The Hollow King"] = "Ο Κούφιος Βασιλιάς",
+	["The Hollow King walks"] = "Ο Κούφιος Βασιλιάς βγήκε",
+	["Something is watching from beyond the light..."] = "Κάτι παρακολουθεί πέρα από το φως...",
+	["The shot staggers him!"] = "Η βολή τον ταρακούνησε!",
+	["The blast staggers him!"] = "Η έκρηξη τον ταρακούνησε!",
+	["The light staggers him. Run!"] = "Το φως τον ταρακούνησε. Τρέξε!",
+	["The goblin dropped the {1:translate}"] = "Ο γκόμπλιν πέταξε: {1:translate}",
+	["A goblin got away with {1} {2:translate}"] = "Ένας γκόμπλιν ξέφυγε με {1} {2:translate}",
+	["A goblin took {1} {2:translate} from the stockpile. Catch it!"] = "Ένας γκόμπλιν πήρε {1} {2:translate} από την αποθήκη. Πιάσ' τον!",
+	["Goblins sneak towards the stockpile!"] = "Γκόμπλιν πλησιάζουν κρυφά την αποθήκη!",
+	["Its slab stops shots from the front. Get behind it or strike it"] = "Η πλάκα του σταματά τις βολές από μπροστά. Πήγαινε πίσω του ή χτύπα το από κοντά",
+	["The swarmer put out your lantern!"] = "Το σμήνος έσβησε το φανάρι σου!",
+
+	-- The lost children
+	["Wren"] = "Ρεν",
+	["Tobin"] = "Τόμπιν",
+	["Elsie"] = "Έλσι",
+	["Corin"] = "Κόριν",
+	["{1:translate} sounds the horn before a raid"] = "{1:translate}: φυσά το κέρας πριν από επιδρομή",
+	["{1:translate} feeds the fire 5 logs every dawn"] = "{1:translate}: ταΐζει τη φωτιά 5 κούτσουρα κάθε αυγή",
+	["{1:translate} picks 2 turnips every dawn"] = "{1:translate}: μαζεύει 2 γογγύλια κάθε αυγή",
+	["{1:translate} stores 2 iron and 2 coal every dawn"] = "{1:translate}: αφήνει 2 σίδερο και 2 κάρβουνο κάθε αυγή",
+	["Free"] = "Ελευθέρωσε",
+	["Unlock"] = "Ξεκλείδωσε",
+	["{1:translate}'s cage"] = "Κλουβί: {1:translate}",
+	["Carry home"] = "Πάρε σπίτι",
+	["You can carry one child at a time"] = "Κουβαλάς ένα παιδί τη φορά",
+	["{1} carries {2:translate}"] = "{1} κουβαλά: {2:translate}",
+	["Locked. Defeat the keepers with the collars to get the key"] = "Κλειδωμένο. Νίκησε τους φύλακες με τα κολάρα για το κλειδί",
+	["{1:translate} is free! Carry {2:translate} home"] = "{1:translate}: ελευθερία! Κουβάλησε το παιδί σπίτι",
+	["A lost child is crying in the dark: {1:translate}. Follow the face at the edge of the screen"] = "Ένα χαμένο παιδί κλαίει στο σκοτάδι: {1:translate}. Ακολούθησε το πρόσωπο στην άκρη της οθόνης",
+	["{1:translate} was left behind and needs help"] = "{1:translate}: έμεινε πίσω και χρειάζεται βοήθεια",
+	["The last keeper drops the key to {1:translate}'s cage"] = "Ο τελευταίος φύλακας έριξε το κλειδί για το κλουβί: {1:translate}",
+	["+1 night at every dawn"] = "+1 νύχτα σε κάθε αυγή",
+	["{1:translate} is home"] = "{1:translate}: στο σπίτι!",
+	["Carry {1:translate} back to the light"] = "Πήγαινε το παιδί στο φως: {1:translate}",
+	["Locked: defeat the keepers"] = "Κλειδωμένο: νίκησε τους φύλακες",
+	["Unlock the cage"] = "Ξεκλείδωσε το κλουβί",
+	["key found"] = "βρέθηκε κλειδί",
+
+	-- Old houses and traps
+	["Poison dust! Get out of here!"] = "Δηλητηριώδης σκόνη! Βγες έξω!",
+	["Disarm"] = "Αφόπλισε",
+	["Rigged chest"] = "Παγιδευμένο σεντούκι",
+	["Rigged Chest"] = "Παγιδευμένο σεντούκι",
+	["The chest is safe now"] = "Το σεντούκι είναι πια ασφαλές",
+	["You took the trap apart"] = "Χάλασες την παγίδα",
+	["Tripwire"] = "Σύρμα",
+	["Hidden Jaws"] = "Κρυμμένο δόκανο",
+	["Rotten Floor"] = "Σάπιο πάτωμα",
+	["Loose Bell"] = "Λυμένη καμπάνα",
+	["A tripwire! Look down before you go in"] = "Σύρμα-παγίδα! Κοίτα κάτω πριν μπεις",
+	["Iron jaws under the straw!"] = "Δόκανο κάτω από το άχυρο!",
+	["The floor was rotten!"] = "Το πάτωμα ήταν σάπιο!",
+	["Something creaks above you..."] = "Κάτι τρίζει από πάνω σου...",
+	["Push"] = "Σπρώξε",
+	["Loose wall"] = "Χαλαρός τοίχος",
+	["A hidden room!"] = "Κρυφό δωμάτιο!",
+	["A merchant's cart broke down in the forest. Find the golden light before dusk!"] = "Η άμαξα ενός εμπόρου χάλασε στο δάσος. Βρες το χρυσό φως πριν νυχτώσει!",
+
+	-- Oathstones
+	["Return to the fire (once a night)"] = "Γύρνα στη φωτιά (μία φορά τη νύχτα)",
+	["Wake: {1:translate}"] = "Ξύπνα την: {1:translate}",
+	["Back to the fire"] = "Πίσω στη φωτιά",
+	["Oathstone"] = "Πέτρα του όρκου",
+	["Bring {1:translate} in your bag to wake the stone"] = "Φέρε στο σακίδιο {1:translate} για να ξυπνήσεις την πέτρα",
+	["{1} woke the oathstone in {2:translate}. It leads back to the fire"] = "{1} ξύπνησε την πέτρα του όρκου: {2:translate}. Οδηγεί πίσω στη φωτιά",
+	["The stone does not take the child. Carry it home"] = "Η πέτρα δεν παίρνει το παιδί. Κουβάλησέ το σπίτι",
+	["The stones have carried you today. Try after the next dawn"] = "Οι πέτρες σε μετέφεραν σήμερα. Δοκίμασε μετά την επόμενη αυγή",
+	["Not while something hunts you!"] = "Όχι όσο κάτι σε κυνηγά!",
+
+	-- The catacombs
+	["Catacombs"] = "Κατακόμβες",
+	["The Catacombs"] = "Οι Κατακόμβες",
+	["The Stairs"] = "Τα σκαλιά",
+	["Hall of Bones"] = "Αίθουσα των οστών",
+	["The Drowned Fork"] = "Το πλημμυρισμένο σταυροδρόμι",
+	["The Silent Choir"] = "Η σιωπηλή χορωδία",
+	["The Sanctum"] = "Το άδυτο",
+	["The Bellwarden"] = "Ο Φύλακας της Καμπάνας",
+	["The Warden's Reliquary"] = "Ο θησαυρός του Φύλακα",
+	["Old Coffer"] = "Παλιό σεντούκι",
+	["Go down"] = "Κατέβα",
+	["Climb out"] = "Ανέβα έξω",
+	["Back to the graveyard"] = "Πίσω στο νεκροταφείο",
+	["Catacombs. Raid in {1} night"] = "Κατακόμβες. Επιδρομή σε {1} νύχτα",
+	["Catacombs. Raid in {1} nights"] = "Κατακόμβες. Επιδρομή σε {1} νύχτες",
+	["Sealed until the fire is level {1}"] = "Σφραγισμένο ως το επίπεδο {1} της φωτιάς",
+	["Break the seal: {1} Oath Sigils"] = "Σπάσε τη σφραγίδα: {1} σφραγίδες όρκου",
+	["Fallen in. Opens at night {1}"] = "Γκρεμισμένο. Ανοίγει τη νύχτα {1}",
+	["The way down is blocked"] = "Η κάθοδος είναι κλειστή",
+	["The way down is blocked. Someone fights down there"] = "Η κάθοδος είναι κλειστή. Κάποιος πολεμά εκεί κάτω",
+	["The seal holds until the fire is level {1}"] = "Η σφραγίδα κρατά ως το επίπεδο {1} της φωτιάς",
+	["The seal wants {1} Oath Sigils. The Oathbroken carry them"] = "Θέλει {1} σφραγίδες όρκου. Τις έχουν οι Επίορκοι",
+	["{1} broke the seal of the catacombs"] = "{1} έσπασε τη σφραγίδα των κατακομβών",
+	["The stairs are buried until night {1}"] = "Τα σκαλιά είναι θαμμένα ως τη νύχτα {1}",
+	["{1} goes down into the catacombs"] = "{1} κατεβαίνει στις κατακόμβες",
+	["The gate rises"] = "Η πύλη ανεβαίνει",
+	["The gate rises. Something heavy breathes behind it"] = "Η πύλη ανεβαίνει. Κάτι βαρύ ανασαίνει πίσω της",
+	["The way is open"] = "Ο δρόμος άνοιξε",
+	["{1} creature left"] = "Μένει {1} πλάσμα",
+	["{1} creatures left"] = "Μένουν {1} πλάσματα",
+	["The door closes in {1} seconds"] = "Η πόρτα κλείνει σε {1} δευτερόλεπτα",
+	["The Bellwarden wakes. Jump over his ring, and light the braziers!"] = "Ο Φύλακας ξύπνησε. Πήδα πάνω από το κύμα του και άναψε τα μαγκάλια!",
+	["Light the braziers to break his ward"] = "Άναψε τα μαγκάλια για να σπάσει η προστασία του",
+	["The ward is broken. Strike!"] = "Η προστασία έσπασε. Χτύπα!",
+	["His ward is broken. Strike now!"] = "Η προστασία του έσπασε. Χτύπα τώρα!",
+	["The braziers go out. His ward returns"] = "Τα μαγκάλια έσβησαν. Η προστασία του γύρισε",
+	["Light"] = "Άναψε",
+	["He tears at his chains. Two sentinels step out of the walls!"] = "Τραβά τις αλυσίδες του. Δύο φρουροί βγαίνουν από τους τοίχους!",
+	["The Bellwarden has fallen!"] = "Ο Φύλακας της Καμπάνας έπεσε!",
+	["Take what he guarded and run. The roof is coming down!"] = "Πάρε ό,τι φύλαγε και τρέξε. Η οροφή πέφτει!",
+	["The roof comes down!  {1}"] = "Η οροφή πέφτει!  {1}",
+	["Run back to the stairs"] = "Τρέξε πίσω στα σκαλιά",
+	["The catacombs fall silent. They open again in {1} nights"] = "Οι κατακόμβες σώπασαν. Ανοίγουν ξανά σε {1} νύχτες",
+	["The catacombs stand open again"] = "Οι κατακόμβες άνοιξαν ξανά",
+	["The catacombs throw out the fallen. They lie at the graveyard"] = "Οι κατακόμβες πέταξαν έξω τους πεσμένους. Είναι στο νεκροταφείο",
+
+	-- The land
+	["MAP"] = "ΧΑΡΤΗΣ",
+	["Hearthwood"] = "Δάσος της εστίας",
+	["The Ashen Crags"] = "Οι Σταχτιές Κορφές",
+	["Iron and coal. Orcs roam here"] = "Σίδερο και κάρβουνο. Εδώ γυρνάνε ορκ",
+	["The Sunken Fen"] = "Ο Βυθισμένος Βάλτος",
+	["Copper. Goblins and bears. Mud slows you"] = "Χαλκός. Γκόμπλιν και αρκούδες. Η λάσπη σε καθυστερεί",
+	["The Gilded Ruins"] = "Τα Χρυσά Ερείπια",
+	["Gold. The Oathbroken guard it"] = "Χρυσός. Τον φυλάνε οι Επίορκοι",
+	["Watchtower"] = "Παρατηρητήριο",
+	["Broken Cart"] = "Σπασμένη άμαξα",
+	["Old Shrine"] = "Παλιό ιερό",
+	["Graveyard"] = "Νεκροταφείο",
+	["Fallen Fort"] = "Γκρεμισμένο οχυρό",
+	["Raider Camp"] = "Στρατόπεδο επιδρομέων",
+	["Old Quarry"] = "Παλιό λατομείο",
+	["Sunken Chapel"] = "Βυθισμένο ξωκλήσι",
+	["Golden Court"] = "Χρυσή αυλή",
+	["Back to the keep"] = "Πίσω στο κάστρο",
+	["The Fire"] = "Η φωτιά",
+	["Feed it to widen the light"] = "Τάισέ την για πιο μακρινό φως",
+	["Make tools and build the keep"] = "Φτιάξε εργαλεία και χτίσε το κάστρο",
+	["Melts ore into bars"] = "Λιώνει μετάλλευμα σε ράβδους",
+	["Shared by everyone"] = "Κοινή για όλους",
+	["Calls the night early"] = "Φέρνει τη νύχτα νωρίτερα",
+
+	-- The book
+	["What you meet on the way is kept here"] = "Εδώ μένει ό,τι συναντάς στον δρόμο",
+	["Watcher's Book"] = "Το βιβλίο του φρουρού",
+	["Met  {1} / {2}"] = "Γνωστά  {1} / {2}",
+	["Deeds  {1} / {2}"] = "Κατορθώματα  {1} / {2}",
+	["On your lantern: {1:translate}"] = "Στο φανάρι σου: {1:translate}",
+	["{1:translate}! On your lantern: {2:translate}"] = "{1:translate}! Στο φανάρι σου: {2:translate}",
+	["First Night"] = "Πρώτη νύχτα",
+	["Survive your first night"] = "Επέζησε την πρώτη σου νύχτα",
+	["a glowing ember"] = "ένα πυρωμένο κάρβουνο",
+	["Bright Fire"] = "Λαμπερή φωτιά",
+	["Grow the fire to level III"] = "Μεγάλωσε τη φωτιά στο επίπεδο 3",
+	["a golden flame"] = "μια χρυσή φλόγα",
+	["Not Alone"] = "Όχι πια μόνοι",
+	["Bring a lost child home"] = "Φέρε ένα χαμένο παιδί στο σπίτι",
+	["a red ribbon"] = "μια κόκκινη κορδέλα",
+	["The Wall Held"] = "Το τείχος άντεξε",
+	["Survive a raid"] = "Επέζησε από μια επιδρομή",
+	["an iron shield"] = "μια σιδερένια ασπίδα",
+	["Light it in the dark. It keeps the cold away, and the fire fills it again"] = "Άναψέ το στο σκοτάδι. Διώχνει το κρύο και η φωτιά το ξαναγεμίζει",
+	["Wolf"] = "Λύκος",
+	["It crouches before it bites. Hit, step back, hit again"] = "Σκύβει πριν δαγκώσει. Χτύπα, κάνε πίσω, χτύπα ξανά",
+	["Raw meat"] = "Ωμό κρέας",
+	["It makes you ill. Roast it at the fire first"] = "Σε αρρωσταίνει. Ψήσε το πρώτα στη φωτιά",
+	["A small bite. Bushes grow new ones every night"] = "Μια μπουκιά. Οι θάμνοι βγάζουν καινούργια κάθε νύχτα",
+	["Cold"] = "Κρύο",
+	["Nights and rain freeze you. Get to a fire or under a roof"] = "Η νύχτα και η βροχή σε παγώνουν. Πήγαινε σε φωτιά ή κάτω από στέγη",
+	["Rain"] = "Βροχή",
+	["It makes you cold, and powder guns may fail"] = "Σε κρυώνει, και τα όπλα με μπαρούτι μπορεί να μην πάρουν",
+	["Deadly fog"] = "Θανατηφόρα ομίχλη",
+	["It eats your health. Turn back. A bigger fire pushes it away"] = "Σου τρώει τη ζωή. Γύρνα πίσω. Μια μεγαλύτερη φωτιά τη διώχνει",
+	["A fallen friend"] = "Ένας πεσμένος φίλος",
+	["Go to the body with a bandage or a medkit and hold the button"] = "Πήγαινε κοντά με επίδεσμο ή φαρμακείο και κράτα το κουμπί",
+	["One pelt makes a bandage at the craft table"] = "Μία γούνα γίνεται επίδεσμος στον πάγκο",
+	["Iron ore"] = "Σιδηρομετάλλευμα",
+	["For tools at the craft table. The smithy melts two into one bar"] = "Για εργαλεία στον πάγκο. Το σιδηρουργείο λιώνει δύο σε μία ράβδο",
+	["Burns more than twice as long as a log. The smithy needs it too"] = "Καίει πάνω από διπλά από ένα κούτσουρο. Το θέλει και το σιδηρουργείο",
+	["Old houses"] = "Παλιά σπίτια",
+	["Chests with loot, and sometimes traps. Look at the floor first"] = "Έχουν σεντούκια και μερικές φορές παγίδες. Κοίτα πρώτα το πάτωμα",
+	["Keep bell"] = "Καμπάνα του κάστρου",
+	["Ring it at dusk: night comes at once and counts one more"] = "Χτύπα την το σούρουπο: νυχτώνει αμέσως και μετράει μία παραπάνω",
+	["Lost child"] = "Χαμένο παιδί",
+	["Beat the keepers with the collars, take the key, carry the child home"] = "Νίκησε τους φύλακες με τα κολάρα, πάρε το κλειδί, κουβάλησε το παιδί σπίτι",
+	["Goblins"] = "Γκόμπλιν",
+	["They come in groups and steal. The fire scares them"] = "Έρχονται πολλοί και κλέβουν. Η φωτιά τους τρομάζει",
+	["Bear"] = "Αρκούδα",
+	["Strong but slow. Leave it alone without a sword"] = "Δυνατή αλλά αργή. Μην την πειράζεις χωρίς σπαθί",
+	["Orc"] = "Ορκ",
+	["Step aside when it lifts its club, then hit"] = "Κάνε στην άκρη όταν σηκώνει το ρόπαλο και μετά χτύπα",
+	["The Oathbroken"] = "Οι Επίορκοι",
+	["They attack the keep every 15 nights. They drop sigils for the best gear"] = "Χτυπούν το κάστρο κάθε 15 νύχτες. Αφήνουν σφραγίδες για τον καλύτερο εξοπλισμό",
+	["He walks at night and fears light. Stay by the fire or hold up your lantern"] = "Βγαίνει τη νύχτα και φοβάται το φως. Μείνε στη φωτιά ή σήκωσε το φανάρι",
+	["Copper ore"] = "Μετάλλευμα χαλκού",
+	["Melt it in the smithy. Copper bars make clever machines"] = "Λιώσε το στο σιδηρουργείο. Οι ράβδοι χαλκού κάνουν έξυπνες μηχανές",
+	["Gold ore"] = "Μετάλλευμα χρυσού",
+	["Rare. Gold bars count on the board in the lobby"] = "Σπάνιο. Οι ράβδοι χρυσού μετράνε στον πίνακα του λόμπι",
+	["Black powder"] = "Μπαρούτι",
+	["For guns and kegs. Keep it for the raids"] = "Για όπλα και βαρέλια. Κράτα το για τις επιδρομές",
+	["Oath sigil"] = "Σφραγίδα όρκου",
+	["For the best gear, and two of them open the catacombs"] = "Για τον καλύτερο εξοπλισμό. Δύο ανοίγουν τις κατακόμβες",
+	["Wake it with coal and iron. It brings you home once a night"] = "Ξύπνα την με κάρβουνο και σίδερο. Σε γυρνά σπίτι μία φορά τη νύχτα",
+
+	-- The opening
+	["Keep the fire. Find the children. How many nights can you last?"] = "Κράτα τη φωτιά. Βρες τα παιδιά. Πόσες νύχτες αντέχεις;",
+	["Feed the fire. The further its light reaches, the more of the land is yours."] = "Τάισε τη φωτιά. Όσο πιο μακριά φτάνει το φως της, τόσο περισσότερη γη είναι δική σου.",
+	["Nights are cold. A burning lantern keeps most of the cold away."] = "Οι νύχτες είναι κρύες. Ένα αναμμένο φανάρι διώχνει το περισσότερο κρύο.",
+	["Look at the floor before you enter an old house. Somebody left traps."] = "Κοίτα το πάτωμα πριν μπεις σε παλιό σπίτι. Κάποιος άφησε παγίδες.",
+	["Loud work draws wolves. Guns draw them faster."] = "Ο θόρυβος φέρνει λύκους. Τα όπλα τους φέρνουν πιο γρήγορα.",
+	["Nobody gets up alone. Always keep a bandage for a friend."] = "Κανείς δεν σηκώνεται μόνος. Κράτα πάντα έναν επίδεσμο για έναν φίλο.",
+	["The Hollow King fears light. Hold your lantern up to his face."] = "Ο Κούφιος Βασιλιάς φοβάται το φως. Σήκωσε το φανάρι στο πρόσωπό του.",
+	["Berries grow on bushes near the keep. Roast your meat over the fire."] = "Τα μούρα φυτρώνουν σε θάμνους κοντά στο κάστρο. Ψήσε το κρέας στη φωτιά.",
+	["Wet powder does not burn. In the rain, shoot from under a roof."] = "Το βρεγμένο μπαρούτι δεν καίγεται. Στη βροχή, ρίξε κάτω από στέγη.",
+	["Goblins steal from the stockpile at night. Catch the thief and everything falls out of its hands."] = "Οι γκόμπλιν κλέβουν από την αποθήκη τη νύχτα. Πιάσε τον κλέφτη και θα του πέσουν όλα.",
+	["An orc lifts its axe high before it strikes. Step back, then hit it."] = "Το ορκ σηκώνει ψηλά το όπλο πριν χτυπήσει. Κάνε πίσω και μετά χτύπα.",
+	["There is no last night. Every 50 nights the hunters grow stronger, and so must you."] = "Δεν υπάρχει τελευταία νύχτα. Κάθε 50 νύχτες οι εχθροί δυναμώνουν, και πρέπει να δυναμώσεις κι εσύ.",
+
+	-- The lobby
+	["Play"] = "Παίξε",
+	["Play  (P)"] = "Παίξε  (P)",
+	["Play  Y"] = "Παίξε  Y",
+	["Your best: 1 night"] = "Το καλύτερό σου: 1 νύχτα",
+	["Your best: {1} nights"] = "Το καλύτερό σου: {1} νύχτες",
+	["All wagons are taken. One will be free soon"] = "Όλες οι άμαξες είναι γεμάτες. Σε λίγο θα αδειάσει μία",
+	["Press Play, or step into a ring behind a wagon"] = "Πάτησε Παίξε ή μπες στον κύκλο πίσω από μια άμαξα",
+	["How many ride with you?"] = "Πόσοι θα παίξετε;",
+	["Only this many can board. The wagon takes you to your own keep."] = "Μόνο τόσοι χωράνε. Η άμαξα σας πάει στο δικό σας κάστρο.",
+	["The wagon takes you to your own keep.  Keys 1 to 5: choose   Enter: ready"] = "Η άμαξα σας πάει στο δικό σας κάστρο.  Πλήκτρα 1 ως 5: διάλεξε   Enter: έτοιμο",
+	["Alone"] = "Μόνος",
+	["Two"] = "Δύο",
+	["Three"] = "Τρεις",
+	["Four"] = "Τέσσερις",
+	["Five"] = "Πέντε",
+	["Friends only"] = "Μόνο φίλοι",
+	["Open the wagon"] = "Άνοιξε την άμαξα",
+	["Get off"] = "Κατέβα",
+	["Go now"] = "Φύγαμε",
+	["Change"] = "Άλλαξε",
+	["Hold on..."] = "Κρατήσου...",
+	["leaves in"] = "φεύγει σε",
+	["Leaves in {1}"] = "Φεύγει σε {1}",
+	["Leaving"] = "Φεύγει",
+	["Wagon {1}"] = "Άμαξα {1}",
+	["Empty - hop on"] = "Άδεια - ανέβα",
+	["{1} is choosing..."] = "{1} διαλέγει...",
+	["Friends of {1}"] = "Φίλοι: {1}",
+	["Ride alone"] = "Παίξε μόνος",
+	["The wagon rolls to Grimwatch"] = "Η άμαξα πάει στο Grimwatch",
+	["Hold on to your lantern."] = "Κράτα γερά το φανάρι σου.",
+	["You lead the wagon now"] = "Τώρα οδηγείς εσύ την άμαξα",
+	["{1} is still choosing"] = "{1} διαλέγει ακόμα",
+	["This wagon is full"] = "Αυτή η άμαξα είναι γεμάτη",
+	["Only friends of {1} can ride here"] = "Μόνο για φίλους: {1}",
+	["The wagon got stuck. Try again"] = "Η άμαξα κόλλησε. Δοκίμασε ξανά",
+	["The wagon could not leave: {1}"] = "Η άμαξα δεν έφυγε: {1}",
+	["Somebody else wants to ride. Climb on again when you know how many play"] = "Θέλει να μπει και κάποιος άλλος. Ανέβα ξανά όταν ξέρεις πόσοι θα παίξετε",
+	["The journey failed. Try again"] = "Το ταξίδι απέτυχε. Δοκίμασε ξανά",
+	["Most Nights"] = "Περισσότερες νύχτες",
+	["Most Gold"] = "Περισσότερος χρυσός",
+	["Most Kills"] = "Περισσότεροι εχθροί",
+	["nights"] = "νύχτες",
+	["bars"] = "ράβδοι",
+	["kills"] = "εχθροί",
+	["You: {1} {2:translate}"] = "Εσύ: {1} {2:translate}",
+	["Who will last the longest?"] = "Ποιος θα αντέξει περισσότερο;",
+	["Who will cast the first gold bar?"] = "Ποιος θα φτιάξει την πρώτη ράβδο χρυσού;",
+	["Who will fight the hardest?"] = "Ποιος θα πολεμήσει περισσότερο;",
+	["A watcher"] = "Ένας φρουρός",
+	["The road to Grimwatch"] = "Ο δρόμος για το Grimwatch",
+	["1.  Press Play, or walk into the ring behind a wagon"] = "1.  Πάτησε Παίξε ή μπες σε κύκλο πίσω από άμαξα",
+	["2.  The first one on picks how many ride: 1 to 5"] = "2.  Ο πρώτος διαλέγει πόσοι θα παίξουν: 1 ως 5",
+	["3.  It leaves when it is full, or when the time is up"] = "3.  Φεύγει όταν γεμίσει ή όταν τελειώσει ο χρόνος",
+	["Nobody else can enter your keep"] = "Κανείς άλλος δεν μπαίνει στο κάστρο σου",
+
+	-- Put together from other texts
+	["{1:translate}   {2:translate}"] = "{1:translate}   {2:translate}",
+	["Raid in {1} nights   You are hunted"] = "Επιδρομή σε {1} νύχτες   Κάτι σε κυνηγά",
+	["You are starving! Eat something   Raid in {1} nights"] = "Λιμοκτονείς! Φάε κάτι   Επιδρομή σε {1} νύχτες",
+	["Bell {1}/{2}   Raid in {3} nights"] = "Καμπάνα {1}/{2}   Επιδρομή σε {3} νύχτες",
+	["{1:translate}  you have {2}"] = "{1:translate}  έχεις {2}",
+	["Iron Ore {1}/{2}   Coal {3}/{4}"] = "Σιδηρομετάλλευμα {1}/{2}   Κάρβουνο {3}/{4}",
+	["Copper Ore {1}/{2}   Coal {3}/{4}"] = "Μετάλλευμα χαλκού {1}/{2}   Κάρβουνο {3}/{4}",
+	["Gold Ore {1}/{2}   Coal {3}/{4}"] = "Μετάλλευμα χρυσού {1}/{2}   Κάρβουνο {3}/{4}",
+	["Bring the child to the fire first"] = "Φέρε πρώτα το παιδί στη φωτιά",
+	["Fly with the stick, look up to rise. You keep friends warm and see traps and chests."] = "Πέτα με τον μοχλό, κοίτα ψηλά για να ανέβεις. Ζεσταίνεις τους φίλους και βλέπεις παγίδες και σεντούκια.",
+	["Fly with the move keys, look up to rise. You keep friends warm and see traps and chests. Press E to point at something."] = "Πέτα με τα πλήκτρα, κοίτα ψηλά για να ανέβεις. Ζεσταίνεις τους φίλους και βλέπεις παγίδες και σεντούκια. Πάτα E για να δείξεις κάτι.",
+}
+
+-- What the villagers in the lobby say (LobbyLife). %s is the name of the player. Speech bubbles are not
+-- translated by Roblox, so the script looks here itself
+Greek.Lines = {
+	["Feed the fire so light and walls grow!"] = "Τάισε τη φωτιά για να μεγαλώσουν το φως και τα τείχη!",
+	["Every 15 nights, the Oathbroken raid."] = "Κάθε 15 νύχτες κάνουν επιδρομή οι Επίορκοι.",
+	["Goblins love gold and rob the stockpile!"] = "Οι γκόμπλιν λατρεύουν τον χρυσό και κλέβουν την αποθήκη!",
+	["Smithy: 2 ore and 1 coal melt into 1 bar."] = "Σιδηρουργείο: 2 μετάλλευμα και 1 κάρβουνο κάνουν 1 ράβδο.",
+	["Pump the bellows together to melt faster!"] = "Δουλέψτε μαζί το φυσερό για να λιώνει πιο γρήγορα!",
+	["Hit hot bars! Every 4th gives a free bar."] = "Χτύπα τις καυτές ράβδους! Κάθε τέταρτη δίνει μία δωρεάν.",
+	["Copper is in mid-woods, gold is far out."] = "Ο χαλκός είναι στη μέση του δάσους, ο χρυσός πολύ πιο μακριά.",
+	["Enter the house and sleep to pass night."] = "Μπες στο σπίτι και κοιμήσου για να περάσει η νύχτα.",
+	["A friend can lift you with a bandage."] = "Ένας φίλος μπορεί να σε σηκώσει με έναν επίδεσμο.",
+	["The ballista is stronger with two!"] = "Η μεγάλη βαλλίστρα είναι πιο δυνατή με δύο!",
+	["First on a wagon picks 1 to 5 riders."] = "Ο πρώτος στην άμαξα διαλέγει πόσοι θα πάνε, 1 ως 5.",
+	["Remember this: the King hates light!"] = "Να θυμάσαι: ο Βασιλιάς μισεί το φως!",
+	["Psst, %s! Say something nice about me!"] = "Ψιτ, %s! Πες κάτι καλό για μένα!",
+	["%s, do my hands shake? Be honest!"] = "%s, τρέμουν τα χέρια μου; Πες αλήθεια!",
+	["Wish me luck, %s!"] = "Ευχήσου μου καλή τύχη, %s!",
+	["He picked that flower himself, %s!"] = "Το έκοψε μόνος του αυτό το λουλούδι, %s!",
+	["Shh, %s! He thinks I did not notice."] = "Σσσ, %s! Νομίζει πως δεν το κατάλαβα.",
+	["Do you like my dress, %s?"] = "Σου αρέσει το φόρεμά μου, %s;",
+	["Come closer, %s! Look at this shine!"] = "Έλα πιο κοντά, %s! Δες πώς γυαλίζει!",
+	["For you, %s? The best I have!"] = "Για σένα, %s; Το καλύτερο που έχω!",
+	["%s! Good boots win long nights!"] = "%s! Οι καλές μπότες κερδίζουν τις μεγάλες νύχτες!",
+	["Hungry, %s? The stew is warm!"] = "Πεινάς, %s; Το φαγητό είναι ζεστό!",
+	["%s, taste this! Too much salt?"] = "%s, δοκίμασε! Έχει πολύ αλάτι;",
+	["Eat first, %s. Then be brave!"] = "Πρώτα φάε, %s. Μετά κάνεις ηρωισμούς!",
+	["Halt! Oh, it is you, %s. Go on!"] = "Αλτ! Α, εσύ είσαι, %s. Πέρνα!",
+	["Welcome to the camp, %s!"] = "Καλώς ήρθες στον καταυλισμό, %s!",
+	["Stay close to the light, %s!"] = "Μείνε κοντά στο φως, %s!",
+	["Sit down, %s! The best part comes now!"] = "Κάθισε, %s! Τώρα έρχεται το καλύτερο!",
+	["%s! You could be in my next story!"] = "%s! Θα σε βάλω στην επόμενη ιστορία μου!",
+	["Shh, %s! It gets exciting!"] = "Σσσ, %s! Τώρα έχει αγωνία!",
+	["%s, are you a real hero?"] = "%s, κάνεις στ' αλήθεια ηρωισμούς;",
+	["Good evening, %s!"] = "Καλησπέρα, %s!",
+	["Lovely night for a walk, %s!"] = "Ωραία νύχτα για βόλτα, %s!",
+	["%s! Have you danced yet?"] = "%s! Χόρεψες ακόμα;",
+	["Mind the lamp, %s!"] = "Πρόσεχε το φανάρι, %s!",
+	["Light for you, %s!"] = "Φως για σένα, %s!",
+	["Watch my fancy footwork!"] = "Δες τι βήματα κάνω!",
+	["Hey, that was my toe!"] = "Έι, αυτό ήταν το πόδι μου!",
+	["Oops! Spin with me now!"] = "Ουπς! Έλα, στροφή μαζί μου!",
+	["Look at us go, round and round!"] = "Δες μας, γύρω γύρω!",
+	["Do not get dizzy yet!"] = "Μη ζαλιστείς ακόμα!",
+	["Too late, the floor is moving!"] = "Αργά, το πάτωμα κουνιέται!",
+	["One, two, three, step!"] = "Ένα, δύο, τρία, βήμα!",
+	["You count fast! Slow down!"] = "Μετράς γρήγορα! Πιο αργά!",
+	["Ready for the big spin?"] = "Πάμε για τη μεγάλη στροφή;",
+	["Only if you catch my hand!"] = "Μόνο αν μου πιάσεις το χέρι!",
+	["Best dance of the whole week!"] = "Ο καλύτερος χορός της εβδομάδας!",
+	["Wait till you see my bow!"] = "Πού να δεις και την υπόκλισή μου!",
+	["I love this upbeat tune!"] = "Πολύ μου αρέσει αυτός ο σκοπός!",
+	["My boots were made to dance!"] = "Οι μπότες μου είναι φτιαγμένες για χορό!",
+	["Here comes the big turn!"] = "Έρχεται η μεγάλη στροφή!",
+	["Whee! Almost lost my hat!"] = "Ουάου! Παραλίγο να χάσω το καπέλο μου!",
+	["Clap along with the beat!"] = "Χτύπα παλαμάκια με τον ρυθμό!",
+	["We make a great team!"] = "Είμαστε φοβερή ομάδα!",
+	["Keep the beat steady, friends!"] = "Κρατάτε τον ρυθμό, φίλοι!",
+	["Any wishes? I know three songs!"] = "Καμιά παραγγελιά; Ξέρω τρία τραγούδια!",
+	["They can hear me from the woods!"] = "Με ακούνε ως το δάσος!",
+	["My strings are singing tonight!"] = "Απόψε τραγουδάνε οι χορδές μου!",
+	["Wait, was that a wrong note?"] = "Στάσου, ήταν λάθος νότα αυτή;",
+	["Louder, then nobody will notice!"] = "Πιο δυνατά, να μην το καταλάβει κανείς!",
+	["I picked this flower. Wait, is it a weed?"] = "Έκοψα αυτό το λουλούδι. Στάσου, μήπως είναι αγριόχορτο;",
+	["Your eyes shine like shiny... copper!"] = "Τα μάτια σου λάμπουν σαν... χαλκός!",
+	["I practiced this line all morning!"] = "Όλο το πρωί το έλεγα από μέσα μου!",
+	["Look! A flower almost as nice as you!"] = "Δες! Ένα λουλούδι σχεδόν τόσο όμορφο όσο εσύ!",
+	["Um, hello! I forgot what to say..."] = "Εεε, γεια! Ξέχασα τι ήθελα να πω...",
+	["Do you like flowers? I brought one!"] = "Σου αρέσουν τα λουλούδια; Έφερα ένα!",
+	["Haha, you are funny! Thank you!"] = "Χαχα, έχεις πλάκα! Ευχαριστώ!",
+	["Aww, a daisy! That is so sweet!"] = "Αχ, μια μαργαρίτα! Τι γλυκό!",
+	["You remembered! It suits my hair!"] = "Το θυμήθηκες! Ταιριάζει στα μαλλιά μου!",
+	["Silly! Put it right here for me!"] = "Χαζούλη! Βάλ' το μου εδώ!",
+	["Haha, no thank you, maybe next time!"] = "Χαχα, όχι, ευχαριστώ, ίσως την άλλη φορά!",
+	["You dropped half the petals already!"] = "Σου έπεσαν ήδη τα μισά πέταλα!",
+	["Try again when you stop blushing!"] = "Ξαναδοκίμασε όταν πάψεις να κοκκινίζεις!",
+	["Oh dear... I will think of a better line!"] = "Αχ... θα σκεφτώ κάτι καλύτερο!",
+	["Sigh... at least she smiled at me!"] = "Αχ... τουλάχιστον μου χαμογέλασε!",
+	["Okay, plan B! Just need a fresh flower."] = "Εντάξει, σχέδιο Β! Θέλω μόνο ένα φρέσκο λουλούδι.",
+	["Then the giant goblin sneezed!"] = "Και τότε φτερνίστηκε ο γιγάντιος γκόμπλιν!",
+	["Whoa! Did his hat fly off?"] = "Ω! Του έφυγε το καπέλο;",
+	["Right into a pot of warm soup!"] = "Ίσια μέσα στη ζεστή σούπα!",
+	["Ew! Nobody ate that, right?"] = "Μπλιαχ! Δεν την έφαγε κανείς, έτσι;",
+	["Deep in the dark, a light blinked!"] = "Βαθιά στο σκοτάδι τρεμόπαιξε ένα φως!",
+	["Ooh! Was it a friendly owl?"] = "Ω! Ήταν καμιά καλή κουκουβάγια;",
+	["No, a fox carrying three loaves!"] = "Όχι, μια αλεπού με τρία καρβέλια!",
+	["Haha! What a sneaky little fox!"] = "Χαχα! Τι πονηρή αλεπουδίτσα!",
+	["Fresh goods! Shiny pots and pans!"] = "Φρέσκο πράμα! Κατσαρόλες που γυαλίζουν!",
+	["Best boots in the whole village!"] = "Οι καλύτερες μπότες στο χωριό!",
+	["Step right up! Look at this shine!"] = "Περάστε, περάστε! Δείτε πώς γυαλίζει!",
+	["Warm cloaks! No holes, I promise!"] = "Ζεστές κάπες! Χωρίς τρύπες, το υπόσχομαι!",
+	["Fine ropes and sturdy lanterns here!"] = "Εδώ τα γερά σκοινιά και τα γερά φανάρια!",
+	["Only the finest wares for brave folk!"] = "Μόνο το καλύτερο πράμα για γενναίο κόσμο!",
+	["Mmm, needs just one more pinch!"] = "Μμμ, θέλει μια πρέζα ακόμα!",
+	["Hot stew! Come grab a warm bowl!"] = "Ζεστό φαγητό! Ελάτε να πάρετε ένα πιάτο!",
+	["Stir, stir, do not let it stick!"] = "Ανακάτεμα, ανακάτεμα, να μην κολλήσει!",
+	["Who stole my tasting spoon again?"] = "Ποιος μου έκλεψε πάλι το κουτάλι;",
+	["Smells so good, even I am hungry!"] = "Μυρίζει τόσο ωραία που πείνασα κι εγώ!",
+	["Come eat before it gets cold!"] = "Ελάτε να φάτε πριν κρυώσει!",
+	["All quiet on the village gate."] = "Όλα ήσυχα στην πύλη.",
+	["*Yawn* Standing tall is tiring work."] = "*Χασμουριέται* Κουράζει η ορθοστασία.",
+	["Left is clear... right is clear..."] = "Αριστερά τίποτα... δεξιά τίποτα...",
+	["No goblins sneaking past my eyes!"] = "Από μένα δεν περνάει γκόμπλιν!",
+	["My boots are shiny, my watch is long."] = "Οι μπότες μου γυαλίζουν, η βάρδια μου δεν τελειώνει.",
+	["Keep safe out there, friend!"] = "Να προσέχεις εκεί έξω!",
+	["Haha! You cannot catch me!"] = "Χαχα! Δεν με πιάνεις!",
+	["Hey! Wait up, fast legs!"] = "Έι! Περίμενε, σβέλτε!",
+	["Now I am chasing you! Tag!"] = "Τώρα σε κυνηγάω εγώ! Σ' έπιασα!",
+	["Run! Run! Do not look back!"] = "Τρέχα! Τρέχα! Μην κοιτάς πίσω!",
+	["Bet I can beat you round twice!"] = "Στοίχημα ότι σε περνάω δύο γύρους!",
+	["No fair, you started early!"] = "Δεν είναι δίκαιο, ξεκίνησες νωρίτερα!",
+	["What a lovely breeze today!"] = "Τι ωραίο αεράκι σήμερα!",
+	["Oh, hello there! Fine day, yes?"] = "Α, γεια σου! Ωραία μέρα, ε;",
+	["My legs needed a good stretch."] = "Ήθελαν λίγο ξεμούδιασμα τα πόδια μου.",
+	["Everything looks so peaceful here."] = "Τι ήσυχα που είναι όλα εδώ.",
+	["Did you see the clouds? Like sheep!"] = "Είδες τα σύννεφα; Σαν προβατάκια!",
+	["Slow and steady sees the whole town."] = "Σιγά σιγά βλέπεις όλο το χωριό.",
+	["Just taking a gentle walk around."] = "Κάνω απλώς μια βολτίτσα.",
+	["Ah, smell that stew from the cook!"] = "Αχ, πώς μυρίζει το φαγητό του μάγειρα!",
+	["I could listen to that music all day."] = "Αυτή τη μουσική θα την άκουγα όλη μέρα.",
+	["Nice weather for a quiet stroll."] = "Ωραίος καιρός για ήσυχη βόλτα.",
+	["Always good to wave at neighbors!"] = "Πάντα καλό να χαιρετάς τους γείτονες!",
+	["One step, two steps, enjoy the view."] = "Ένα βήμα, δύο βήματα, και χαζεύεις τη θέα.",
+	["Every lamp needs a careful touch."] = "Κάθε φανάρι θέλει προσοχή.",
+	["Bright and steady for the evening!"] = "Να φέγγει καλά όλο το βράδυ!",
+	["Up goes the flame, warm and bright!"] = "Ψηλώνει η φλόγα, ζεστή και φωτεινή!",
+	["Keep the dark away, one lamp at a time."] = "Διώχνω το σκοτάδι, ένα φανάρι τη φορά.",
+	["Aha, this wick was leaning crooked!"] = "Αχά, αυτό το φιτίλι είχε στραβώσει!",
+	["On to the next lamp down the lane!"] = "Πάμε στο επόμενο φανάρι του δρόμου!",
+}
+
+return Greek
+]]></ProtectedString>
+				<string name="ScriptGuid">{B75283AD-8DEF-48A5-8207-4E2D9C0046D7}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Greek</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff0</UniqueId>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="ServerScriptService" referent="RBX15">
 		<Properties>
@@ -187395,8 +191012,10 @@ local function attach(character, name, limbName, parts)
 			part.Size = info.Size
 			part.Color = info.Color
 			part.Material = info.Material
+			part.Shape = info.Shape or Enum.PartType.Block
 		end
 		part.Name = info.Name
+		part:SetAttribute("Place", info.Place) -- from the middle of the lantern, for Moves.client.luau
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
@@ -187586,6 +191205,38 @@ local function wearCrown(player, character)
 	model.Parent = character
 end
 
+-- What somebody has done for good hangs around the foot of the lantern (Config.Deeds)
+local CHARMS = {
+	FirstNight = { { Size = Vector3.new(0.28, 0.28, 0.28), Place = CFrame.new(-0.3, -0.82, 0.3), Shape = Enum.PartType.Ball, Material = Enum.Material.Neon } },
+	BrightFire = {
+		{ Size = Vector3.new(0.22, 0.22, 0.14), Place = CFrame.new(0.3, -0.88, 0.3) * CFrame.Angles(0, 0, math.rad(45)), Material = Enum.Material.Neon },
+		{ Size = Vector3.new(0.12, 0.24, 0.12), Place = CFrame.new(0.3, -0.74, 0.3), Material = Enum.Material.Neon },
+	},
+	NotAlone = {
+		{ Size = Vector3.new(0.05, 0.7, 0.16), Place = CFrame.new(-0.5, -0.35, 0.1) * CFrame.Angles(math.rad(-12), 0, 0), Material = Enum.Material.Fabric },
+		{ Size = Vector3.new(0.05, 0.55, 0.16), Place = CFrame.new(-0.5, -0.3, -0.04) * CFrame.Angles(math.rad(14), 0, 0), Material = Enum.Material.Fabric },
+	},
+	TheWallHeld = {
+		{ Size = Vector3.new(0.09, 0.46, 0.46), Place = CFrame.new(0, -0.05, 0.5) * CFrame.Angles(0, math.rad(90), 0), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal },
+		{ Size = Vector3.new(0.16, 0.16, 0.16), Place = CFrame.new(0, -0.05, 0.55), Shape = Enum.PartType.Ball, Material = Enum.Material.Metal },
+	},
+}
+local CAGE = CFrame.new(0, 0, -0.5) -- the lantern in the hand
+
+local function addCharms(player, parts)
+	local done = string.split(player:GetAttribute("Deeds") or "", ",")
+	for _, deed in Config.Deeds do
+		for _, piece in table.find(done, deed.Id) and CHARMS[deed.Id] or {} do
+			local part = table.clone(piece)
+			part.Name = "Charm"
+			part.Offset = CAGE * piece.Place
+			part.Color = deed.Color
+			table.insert(parts, part)
+		end
+	end
+	return parts
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
@@ -187608,16 +191259,17 @@ local function updateHeld(player)
 	wearShield(player, character)
 	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
-	local lantern = attach(character, "HeldLantern", "LeftHand", {
-		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
+	local lantern = attach(character, "HeldLantern", "LeftHand", addCharms(player, {
+		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CAGE },
 		{
 			Name = "Flame",
 			Size = Vector3.new(0.6, 0.55, 0.6),
-			Offset = CFrame.new(0, -0.15, -0.5),
+			Offset = CAGE * CFrame.new(0, -0.15, 0),
+			Place = CFrame.new(0, -0.15, 0),
 			Color = on and Color3.fromRGB(255, 196, 110) or Color3.fromRGB(70, 60, 50),
 			Material = on and Enum.Material.Neon or Enum.Material.Glass,
 		},
-	})
+	}))
 	local root = State.rootOf(player)
 	local beam = root and root:FindFirstChild("LanternBeam")
 	if root and not beam then
@@ -188611,7 +192263,8 @@ end
 
 -- Berry bushes. Picked bare, they are full again after a night
 local bushes = {}
-local BERRY_SPOTS = { Vector3.new(1, 2.3, 0.5), Vector3.new(-0.9, 2, 0.8), Vector3.new(0.2, 2.8, -0.8), Vector3.new(-0.5, 1.5, -1.3), Vector3.new(1.3, 1.4, -0.6), Vector3.new(0.2, 1.7, 1.5) }
+-- Where berries hang, seen from the middle of the bush: turn, height. All around, so there are some on every side
+local BERRY_SPOTS = { { 0, 0.35 }, { 38, -0.2 }, { 75, 0.6 }, { 110, 0.05 }, { 150, 0.4 }, { 185, -0.25 }, { 220, 0.55 }, { 255, 0.1 }, { 290, 0.4 }, { 325, 0 } }
 
 local function spawnBush(ground)
 	local model = Instance.new("Model")
@@ -188626,9 +192279,15 @@ local function spawnBush(ground)
 	end
 	model.PrimaryPart = body
 	local berries = {}
-	for _, spot in BERRY_SPOTS do
-		local berry = make(model, "Berry", Vector3.new(0.45, 0.45, 0.45), base * CFrame.new(spot * 1.15), Color3.fromRGB(214, 44, 58), Enum.Material.SmoothPlastic, false)
+	for i, spot in BERRY_SPOTS do
+		local turn, up = math.rad(spot[1]), spot[2]
+		local side = math.sqrt(1 - up * up)
+		local half = body.Size / 2 * 0.88
+		local at = body.CFrame * CFrame.new(math.cos(turn) * side * half.X, up * half.Y, math.sin(turn) * side * half.Z)
+		local size = 0.6 + i % 3 * 0.08
+		local berry = make(model, "Berry", Vector3.new(size, size, size), at, Color3.fromRGB(226, 32, 48), Enum.Material.SmoothPlastic, false)
 		berry.Shape = Enum.PartType.Ball
+		berry.CastShadow = false
 		table.insert(berries, berry)
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -202234,6 +205893,240 @@ return Measure
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca0004f14b</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXD112B2D8C5B349E1A49346B6B1887636">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- What stays with a player for good: which things they have met (the "?" book, Tips) and their deeds
+-- (Config.Deeds). A deed gives a badge on Roblox and a charm on the lantern, only for looks.
+-- Also the language they chose. Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
+
+local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Tips = require(ReplicatedStorage:WaitForChild("Tips"))
+local Records = require(script.Parent.Records)
+
+local Profile = {}
+
+local KINDS = { "Met", "Deeds", "Given" } -- Given: deeds whose badge has been handed out
+local EVERY = 90 -- seconds between two savings of what was met
+
+local profiles = {} -- player -> { Met, Deeds, Given = { [id] = true }, New = true when something is not saved }
+local memory = {} -- in Studio: userId -> the same
+local waiting = {} -- player -> deeds done before the profile was there
+local writing = 0
+
+local order = { Met = {}, Deeds = {} }
+local deeds = {}
+for _, tip in Tips do
+	table.insert(order.Met, tip.Id)
+end
+for _, deed in Config.Deeds do
+	table.insert(order.Deeds, deed.Id)
+	deeds[deed.Id] = deed
+end
+
+local function store()
+	return DataStoreService:GetDataStore("Profile1")
+end
+
+local function publish(player, kind)
+	local list = {}
+	for _, id in order[kind] do
+		if profiles[player][kind][id] then
+			table.insert(list, id)
+		end
+	end
+	player:SetAttribute(kind, table.concat(list, ","))
+end
+
+-- Only ever adds to what is written, so two servers can never take something away from each other
+local function save(player)
+	local mine = profiles[player]
+	if not mine or not mine.New then
+		return
+	end
+	mine.New = false
+	if RunService:IsStudio() then
+		memory[player.UserId] = mine
+		return
+	end
+	writing += 1
+	local ok, problem = pcall(function()
+		store():UpdateAsync(tostring(player.UserId), function(old)
+			old = type(old) == "table" and old or {}
+			for _, kind in KINDS do
+				local all = {}
+				for _, id in type(old[kind]) == "table" and old[kind] or {} do
+					all[id] = true
+				end
+				for id in mine[kind] do
+					all[id] = true
+				end
+				local list = {}
+				for id in all do
+					table.insert(list, id)
+				end
+				old[kind] = list
+			end
+			old.Lang = mine.Lang or old.Lang
+			return old, { player.UserId }
+		end)
+	end)
+	writing -= 1
+	if not ok then
+		mine.New = true
+		warn("[Grimwatch] Profile not written: " .. tostring(problem))
+	end
+end
+
+-- Also for deeds from before the badge was there
+local function giveBadges(player)
+	local mine = profiles[player]
+	for id in table.clone(mine.Deeds) do -- a new deed may come while Roblox answers
+		local badge = deeds[id] and deeds[id].Badge or 0
+		if badge > 0 and not mine.Given[id] and not RunService:IsStudio() then
+			mine.Given[id] = true -- not twice at the same time
+			local ok, given = pcall(function()
+				return BadgeService:UserHasBadgeAsync(player.UserId, badge) or BadgeService:AwardBadgeAsync(player.UserId, badge)
+			end)
+			if ok and given then
+				mine.New = true
+			else
+				mine.Given[id] = nil -- the next visit tries again
+			end
+		end
+	end
+end
+
+-- Returns true when it is new. The player hears about it from whoever calls this
+function Profile.earn(player, id)
+	local mine = profiles[player]
+	if not mine then
+		waiting[player] = waiting[player] or {}
+		waiting[player][id] = true
+		return false
+	end
+	if mine.Deeds[id] then
+		return false
+	end
+	mine.Deeds[id] = true
+	mine.New = true
+	publish(player, "Deeds")
+	task.spawn(function()
+		giveBadges(player)
+		save(player)
+	end)
+	return true
+end
+
+local function load(player)
+	local found = { Met = {}, Deeds = {}, Given = {} } -- and Lang: "el" or "en"
+	if RunService:IsStudio() then
+		found = memory[player.UserId] or found
+	else
+		local ok, old = pcall(function()
+			return store():GetAsync(tostring(player.UserId))
+		end)
+		if not ok then
+			warn("[Grimwatch] Profile not read: " .. tostring(old))
+			return -- no book on this server, rather than one that shows everything again
+		end
+		for _, kind in KINDS do
+			for _, id in type(old) == "table" and type(old[kind]) == "table" and old[kind] or {} do
+				found[kind][id] = true
+			end
+		end
+		found.Lang = type(old) == "table" and old.Lang or nil
+	end
+	if not player.Parent then
+		return
+	end
+	profiles[player] = found
+	for id in waiting[player] or {} do
+		found.Deeds[id] = true
+		found.New = true
+	end
+	-- From before there were deeds
+	if not found.Deeds.FirstNight and (Records.of(player.UserId, "Nights") or 0) > 0 then
+		found.Deeds.FirstNight = true
+		found.New = true
+	end
+	if not player.Parent then
+		return
+	end
+	player:SetAttribute("Lang", player:GetAttribute("Lang") or found.Lang)
+	publish(player, "Deeds")
+	publish(player, "Met")
+	giveBadges(player)
+	save(player)
+end
+
+function Profile.start()
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "Profile"
+	remote.OnServerEvent:Connect(function(player, name, id)
+		local mine = profiles[player]
+		if name == "Met" and mine and type(id) == "string" and table.find(order.Met, id) and not mine.Met[id] then
+			mine.Met[id] = true
+			mine.New = true
+			publish(player, "Met")
+		elseif name == "Lang" and (id == "el" or id == "en") and player:GetAttribute("Lang") ~= id then
+			player:SetAttribute("Lang", id) -- also when the profile could not be read
+			if mine then
+				mine.Lang = id
+				mine.New = true
+			end
+		end
+	end)
+	remote.Parent = ReplicatedStorage
+
+	Players.PlayerAdded:Connect(load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		task.spawn(save, player) -- keeps its own hold of the profile
+		profiles[player] = nil
+		waiting[player] = nil
+	end)
+	game:BindToClose(function()
+		for player in profiles do
+			task.spawn(save, player)
+		end
+		local patience = os.clock() + 20
+		while writing > 0 and os.clock() < patience do
+			task.wait(0.2)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(EVERY)
+			for player in table.clone(profiles) do
+				save(player)
+			end
+		end
+	end)
+end
+
+return Profile
+]]></ProtectedString>
+					<string name="ScriptGuid">{E7128665-BE9D-40D7-8943-68E562B53F7E}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Profile</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00074ff2</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -202250,10 +206143,12 @@ local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
 local Records = require(modules.Records)
 local Admin = require(modules.Admin)
+local Profile = require(modules.Profile)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
 	Admin.start(nil)
+	Profile.start()
 	require(modules.Lobby).run()
 	return
 end
@@ -202337,6 +206232,9 @@ end
 
 local function onPlayer(player)
 	player:SetAttribute("Status", "Dead")
+	player:GetAttributeChangedSignal("Deeds"):Connect(function() -- a new charm on the lantern
+		guard("Players", PlayerSystem.updateHeld, player)
+	end)
 	if player.Presence == Enum.PlayerPresence.Connected then
 		task.spawn(onReady, player)
 	else
@@ -202353,6 +206251,7 @@ for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
 Records.start()
+Profile.start()
 Players.PlayerRemoving:Connect(function(player)
 	guard("Players", PlayerSystem.leave, player)
 	ready[player] = nil
@@ -202401,6 +206300,37 @@ Players.PlayerRemoving:Connect(function(player)
 	going[player] = nil
 	again[player] = nil
 end)
+
+-- Deeds ------------------------------------------------------------------
+
+-- For everyone who is in this run and not only waiting for the dawn. Not when an admin has helped
+local function honour(id)
+	if Records.spoiled() then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		if ready[player] and not player:GetAttribute("AtCard") and player:GetAttribute("Status") ~= "Dead" and Profile.earn(player, id) then
+			for _, deed in Config.Deeds do
+				if deed.Id == id then
+					State.notify(deed.Name .. "! On your lantern: " .. deed.Charm, "good", player)
+				end
+			end
+		end
+	end
+end
+
+State.run:GetAttributeChangedSignal("BeaconLevel"):Connect(function()
+	if State.isRunning() and State.get("BeaconLevel") >= 3 then
+		honour("BrightFire")
+	end
+end)
+for index in Config.Children do
+	State.run:GetAttributeChangedSignal("Child" .. index):Connect(function()
+		if State.isRunning() and State.isHome(index) then
+			honour("NotAlone")
+		end
+	end)
+end
 
 -- Bell -------------------------------------------------------------------
 
@@ -202572,6 +206502,7 @@ AdminRun.setup({
 Admin.start(AdminRun)
 
 local passing = 1 -- nights that this night counts for
+local raidHeld = false -- this night had a raid, and somebody still stands
 
 local function night()
 	setBell(false)
@@ -202613,6 +206544,7 @@ local function night()
 	end)
 	State.set("RaidWarning", false)
 	guard("King", King.leave)
+	raidHeld = raided and survived
 	return survived
 end
 
@@ -202650,6 +206582,11 @@ local function dawn()
 	State.set("Toasted", false)
 	guard("Records", Records.nights, State.get("Night"))
 	guard("Guide", Guide.dawn)
+	guard("Deeds", honour, "FirstNight")
+	if raidHeld then
+		raidHeld = false
+		guard("Deeds", honour, "TheWallHeld")
+	end
 end
 
 local function startRun()

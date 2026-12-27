@@ -51,7 +51,7 @@ local panel = make("Frame", gui, {
 })
 round(panel)
 local scale = make("UIScale", panel, {})
-make("TextLabel", panel, {
+local title = make("TextLabel", panel, {
 	Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(200, 32), BackgroundTransparency = 1, Font = Enum.Font.Fondamento,
 	Text = "Smithy", TextSize = 24, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left,
 })
@@ -59,6 +59,10 @@ local coal = make("TextLabel", panel, {
 	Position = UDim2.fromOffset(110, 12), Size = UDim2.new(1, -200, 0, 28), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
 	Text = "", TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
 })
+local function placeCoal() -- the title is longer in Greek
+	coal.Position = UDim2.fromOffset(28 + title.TextBounds.X / scale.Scale, 12)
+end
+title:GetPropertyChangedSignal("TextBounds"):Connect(placeCoal)
 local close = make("TextButton", panel, {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 34), BackgroundColor3 = CARD, BorderSizePixel = 0,
 	Font = Enum.Font.GothamMedium, Text = "X", TextSize = 14, TextColor3 = TEXT,
@@ -77,7 +81,7 @@ for index, melt in S.Melts do
 	})
 	local cost = make("TextLabel", card, {
 		Position = UDim2.fromOffset(64, 31), Size = UDim2.new(1, -220, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
-		RichText = true, Text = "", TextSize = 12, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
+		RichText = true, Text = "", TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local buttons = {}
 	for i, count in { 1, 5 } do
@@ -96,7 +100,7 @@ end
 
 local foot = make("TextLabel", panel, {
 	Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 40), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
-	Text = "", TextSize = 12, TextColor3 = DIM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "", TextSize = 13, TextColor3 = DIM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 })
 
 local function fit()
@@ -124,6 +128,7 @@ local function refresh()
 	if not panel.Visible then
 		return
 	end
+	placeCoal()
 	coal.Text = "Coal " .. stock("Coal")
 	coal.TextColor3 = stock("Coal") >= S.Coal and DIM or SHORT
 	local busy = (run:GetAttribute("SmeltOre") or "") ~= ""
@@ -131,7 +136,7 @@ local function refresh()
 	for _, row in rows do
 		local ore = row.Melt.Ore
 		row.Cost.Text = amount(ore, S.Ore) .. "   " .. amount("Coal", S.Coal)
-		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"GothamMedium\" size=\"12\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
+		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"SourceSans\" size=\"13\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
 		row.Title.RichText = true
 		local able = stock(ore) >= S.Ore and stock("Coal") >= S.Coal and inside < S.Most
 		for _, entry in row.Buttons do

@@ -299,7 +299,7 @@ local function hangLantern(character, root, dt, body)
 	for _, part in lantern:GetChildren() do
 		local weld = part:FindFirstChildOfClass("Weld")
 		if weld then
-			weld.C0 = part == cage and hang or hang * CFrame.new(0, -0.15, 0)
+			weld.C0 = hang * (part:GetAttribute("Place") or CFrame.identity)
 		end
 	end
 end

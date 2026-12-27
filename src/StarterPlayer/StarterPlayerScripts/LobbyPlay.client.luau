@@ -93,6 +93,34 @@ statusLabel.Text = ""
 statusLabel.Visible = false
 statusLabel.Parent = playButton
 
+-- The own best, over the button. The boards on the square read it (Boards.luau)
+local bestLabel = statusLabel:Clone()
+bestLabel.Name = "Best"
+bestLabel.AnchorPoint = Vector2.new(0.5, 1)
+bestLabel.Position = UDim2.new(0.5, 0, 0, -5)
+bestLabel.Size = UDim2.fromOffset(0, 26)
+bestLabel.TextSize = 18
+bestLabel.TextColor3 = GOLD_STROKE
+bestLabel.TextStrokeTransparency = 1
+bestLabel.BackgroundColor3 = DARK_TEXT
+bestLabel.BackgroundTransparency = 0.25
+bestLabel.AutomaticSize = Enum.AutomaticSize.X
+local bestPadding = Instance.new("UIPadding")
+bestPadding.PaddingLeft = UDim.new(0, 12)
+bestPadding.PaddingRight = UDim.new(0, 12)
+bestPadding.Parent = bestLabel
+local bestCorner = Instance.new("UICorner")
+bestCorner.CornerRadius = UDim.new(1, 0)
+bestCorner.Parent = bestLabel
+bestLabel.Parent = playButton
+local function showBest()
+	local best = localPlayer:GetAttribute("RecordNights") or 0
+	bestLabel.Text = if best == 1 then "Your best: 1 night" else string.format("Your best: %d nights", best)
+	bestLabel.Visible = best > 0
+end
+localPlayer:GetAttributeChangedSignal("RecordNights"):Connect(showBest)
+showBest()
+
 local isWalking = false
 local walkToken = 0
 local statusToken = 0

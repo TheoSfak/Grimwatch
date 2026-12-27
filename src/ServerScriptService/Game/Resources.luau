@@ -184,7 +184,8 @@ end
 
 -- Berry bushes. Picked bare, they are full again after a night
 local bushes = {}
-local BERRY_SPOTS = { Vector3.new(1, 2.3, 0.5), Vector3.new(-0.9, 2, 0.8), Vector3.new(0.2, 2.8, -0.8), Vector3.new(-0.5, 1.5, -1.3), Vector3.new(1.3, 1.4, -0.6), Vector3.new(0.2, 1.7, 1.5) }
+-- Where berries hang, seen from the middle of the bush: turn, height. All around, so there are some on every side
+local BERRY_SPOTS = { { 0, 0.35 }, { 38, -0.2 }, { 75, 0.6 }, { 110, 0.05 }, { 150, 0.4 }, { 185, -0.25 }, { 220, 0.55 }, { 255, 0.1 }, { 290, 0.4 }, { 325, 0 } }
 
 local function spawnBush(ground)
 	local model = Instance.new("Model")
@@ -199,9 +200,15 @@ local function spawnBush(ground)
 	end
 	model.PrimaryPart = body
 	local berries = {}
-	for _, spot in BERRY_SPOTS do
-		local berry = make(model, "Berry", Vector3.new(0.45, 0.45, 0.45), base * CFrame.new(spot * 1.15), Color3.fromRGB(214, 44, 58), Enum.Material.SmoothPlastic, false)
+	for i, spot in BERRY_SPOTS do
+		local turn, up = math.rad(spot[1]), spot[2]
+		local side = math.sqrt(1 - up * up)
+		local half = body.Size / 2 * 0.88
+		local at = body.CFrame * CFrame.new(math.cos(turn) * side * half.X, up * half.Y, math.sin(turn) * side * half.Z)
+		local size = 0.6 + i % 3 * 0.08
+		local berry = make(model, "Berry", Vector3.new(size, size, size), at, Color3.fromRGB(226, 32, 48), Enum.Material.SmoothPlastic, false)
 		berry.Shape = Enum.PartType.Ball
+		berry.CastShadow = false
 		table.insert(berries, berry)
 	end
 	local prompt = Instance.new("ProximityPrompt")

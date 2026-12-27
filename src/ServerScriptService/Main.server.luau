@@ -11,10 +11,12 @@ local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
 local Records = require(modules.Records)
 local Admin = require(modules.Admin)
+local Profile = require(modules.Profile)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
 	Admin.start(nil)
+	Profile.start()
 	require(modules.Lobby).run()
 	return
 end
@@ -98,6 +100,9 @@ end
 
 local function onPlayer(player)
 	player:SetAttribute("Status", "Dead")
+	player:GetAttributeChangedSignal("Deeds"):Connect(function() -- a new charm on the lantern
+		guard("Players", PlayerSystem.updateHeld, player)
+	end)
 	if player.Presence == Enum.PlayerPresence.Connected then
 		task.spawn(onReady, player)
 	else
@@ -114,6 +119,7 @@ for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
 Records.start()
+Profile.start()
 Players.PlayerRemoving:Connect(function(player)
 	guard("Players", PlayerSystem.leave, player)
 	ready[player] = nil
@@ -162,6 +168,37 @@ Players.PlayerRemoving:Connect(function(player)
 	going[player] = nil
 	again[player] = nil
 end)
+
+-- Deeds ------------------------------------------------------------------
+
+-- For everyone who is in this run and not only waiting for the dawn. Not when an admin has helped
+local function honour(id)
+	if Records.spoiled() then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		if ready[player] and not player:GetAttribute("AtCard") and player:GetAttribute("Status") ~= "Dead" and Profile.earn(player, id) then
+			for _, deed in Config.Deeds do
+				if deed.Id == id then
+					State.notify(deed.Name .. "! On your lantern: " .. deed.Charm, "good", player)
+				end
+			end
+		end
+	end
+end
+
+State.run:GetAttributeChangedSignal("BeaconLevel"):Connect(function()
+	if State.isRunning() and State.get("BeaconLevel") >= 3 then
+		honour("BrightFire")
+	end
+end)
+for index in Config.Children do
+	State.run:GetAttributeChangedSignal("Child" .. index):Connect(function()
+		if State.isRunning() and State.isHome(index) then
+			honour("NotAlone")
+		end
+	end)
+end
 
 -- Bell -------------------------------------------------------------------
 
@@ -333,6 +370,7 @@ AdminRun.setup({
 Admin.start(AdminRun)
 
 local passing = 1 -- nights that this night counts for
+local raidHeld = false -- this night had a raid, and somebody still stands
 
 local function night()
 	setBell(false)
@@ -374,6 +412,7 @@ local function night()
 	end)
 	State.set("RaidWarning", false)
 	guard("King", King.leave)
+	raidHeld = raided and survived
 	return survived
 end
 
@@ -411,6 +450,11 @@ local function dawn()
 	State.set("Toasted", false)
 	guard("Records", Records.nights, State.get("Night"))
 	guard("Guide", Guide.dawn)
+	guard("Deeds", honour, "FirstNight")
+	if raidHeld then
+		raidHeld = false
+		guard("Deeds", honour, "TheWallHeld")
+	end
 end
 
 local function startRun()

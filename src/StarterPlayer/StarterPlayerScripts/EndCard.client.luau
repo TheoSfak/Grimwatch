@@ -198,7 +198,7 @@ tipHeader.LayoutOrder = 1
 tipHeader.Size = UDim2.new(1, 0, 0, 14)
 tipHeader.BackgroundTransparency = 1
 tipHeader.Font = Enum.Font.GothamMedium
-tipHeader.TextSize = 12
+tipHeader.TextSize = 13
 tipHeader.TextColor3 = COLORS.GOLD
 tipHeader.Text = "Tip"
 tipHeader.TextXAlignment = Enum.TextXAlignment.Left
@@ -267,7 +267,7 @@ local function createFactColumn(order: number, heading: string): (TextLabel, Tex
 	header.Size = UDim2.new(1, 0, 0, 14)
 	header.BackgroundTransparency = 1
 	header.Font = Enum.Font.GothamMedium
-	header.TextSize = 12
+	header.TextSize = 13
 	header.TextColor3 = COLORS.DIM
 	header.Text = heading
 	header.TextXAlignment = Enum.TextXAlignment.Center
@@ -291,7 +291,7 @@ local function createFactColumn(order: number, heading: string): (TextLabel, Tex
 	subLabel.Size = UDim2.new(1, 0, 0, 13)
 	subLabel.BackgroundTransparency = 1
 	subLabel.Font = Enum.Font.GothamMedium
-	subLabel.TextSize = 11
+	subLabel.TextSize = 13
 	subLabel.TextColor3 = COLORS.DIM
 	subLabel.Text = ""
 	subLabel.TextXAlignment = Enum.TextXAlignment.Center

@@ -37,8 +37,10 @@ local function attach(character, name, limbName, parts)
 			part.Size = info.Size
 			part.Color = info.Color
 			part.Material = info.Material
+			part.Shape = info.Shape or Enum.PartType.Block
 		end
 		part.Name = info.Name
+		part:SetAttribute("Place", info.Place) -- from the middle of the lantern, for Moves.client.luau
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
@@ -228,6 +230,38 @@ local function wearCrown(player, character)
 	model.Parent = character
 end
 
+-- What somebody has done for good hangs around the foot of the lantern (Config.Deeds)
+local CHARMS = {
+	FirstNight = { { Size = Vector3.new(0.28, 0.28, 0.28), Place = CFrame.new(-0.3, -0.82, 0.3), Shape = Enum.PartType.Ball, Material = Enum.Material.Neon } },
+	BrightFire = {
+		{ Size = Vector3.new(0.22, 0.22, 0.14), Place = CFrame.new(0.3, -0.88, 0.3) * CFrame.Angles(0, 0, math.rad(45)), Material = Enum.Material.Neon },
+		{ Size = Vector3.new(0.12, 0.24, 0.12), Place = CFrame.new(0.3, -0.74, 0.3), Material = Enum.Material.Neon },
+	},
+	NotAlone = {
+		{ Size = Vector3.new(0.05, 0.7, 0.16), Place = CFrame.new(-0.5, -0.35, 0.1) * CFrame.Angles(math.rad(-12), 0, 0), Material = Enum.Material.Fabric },
+		{ Size = Vector3.new(0.05, 0.55, 0.16), Place = CFrame.new(-0.5, -0.3, -0.04) * CFrame.Angles(math.rad(14), 0, 0), Material = Enum.Material.Fabric },
+	},
+	TheWallHeld = {
+		{ Size = Vector3.new(0.09, 0.46, 0.46), Place = CFrame.new(0, -0.05, 0.5) * CFrame.Angles(0, math.rad(90), 0), Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal },
+		{ Size = Vector3.new(0.16, 0.16, 0.16), Place = CFrame.new(0, -0.05, 0.55), Shape = Enum.PartType.Ball, Material = Enum.Material.Metal },
+	},
+}
+local CAGE = CFrame.new(0, 0, -0.5) -- the lantern in the hand
+
+local function addCharms(player, parts)
+	local done = string.split(player:GetAttribute("Deeds") or "", ",")
+	for _, deed in Config.Deeds do
+		for _, piece in table.find(done, deed.Id) and CHARMS[deed.Id] or {} do
+			local part = table.clone(piece)
+			part.Name = "Charm"
+			part.Offset = CAGE * piece.Place
+			part.Color = deed.Color
+			table.insert(parts, part)
+		end
+	end
+	return parts
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
@@ -250,16 +284,17 @@ local function updateHeld(player)
 	wearShield(player, character)
 	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
-	local lantern = attach(character, "HeldLantern", "LeftHand", {
-		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
+	local lantern = attach(character, "HeldLantern", "LeftHand", addCharms(player, {
+		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CAGE },
 		{
 			Name = "Flame",
 			Size = Vector3.new(0.6, 0.55, 0.6),
-			Offset = CFrame.new(0, -0.15, -0.5),
+			Offset = CAGE * CFrame.new(0, -0.15, 0),
+			Place = CFrame.new(0, -0.15, 0),
 			Color = on and Color3.fromRGB(255, 196, 110) or Color3.fromRGB(70, 60, 50),
 			Material = on and Enum.Material.Neon or Enum.Material.Glass,
 		},
-	})
+	}))
 	local root = State.rootOf(player)
 	local beam = root and root:FindFirstChild("LanternBeam")
 	if root and not beam then

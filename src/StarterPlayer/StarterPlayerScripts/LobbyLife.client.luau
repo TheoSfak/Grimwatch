@@ -259,6 +259,11 @@ local LAMPLIGHTER_LINES = {
 	"On to the next lamp down the lane!",
 }
 
+local Greek = require(ReplicatedStorage:WaitForChild("Greek"))
+local function inLanguage(line)
+	return ReplicatedStorage:GetAttribute("Language") == "el" and Greek.Lines[line] or line
+end
+
 local localPlayer = Players.LocalPlayer
 local lobby = Workspace:WaitForChild("Lobby")
 local villagersFolder = lobby:WaitForChild("Villagers")
@@ -414,7 +419,7 @@ local function sayLine(v, text, now, playerPos, isForPlayer)
 		end
 		lastAmbientSpeech = now
 	end
-	pcall(TextChatService.DisplayBubble, TextChatService, v.head, text)
+	pcall(TextChatService.DisplayBubble, TextChatService, v.head, inLanguage(text))
 	return true
 end
 
@@ -428,7 +433,7 @@ local function makeGreeting(v)
 	if v.greetCount % 2 == 1 then
 		local lines = HELLOS[v.role]
 		local line = lines[((v.greetCount - 1) / 2 + v.slot) % #lines + 1]
-		return (line:gsub("%%s", function()
+		return (inLanguage(line):gsub("%%s", function()
 			return name
 		end))
 	end
