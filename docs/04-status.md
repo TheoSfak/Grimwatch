@@ -77,13 +77,14 @@ The list was worked out with Antigravity, which also wrote the panel ([task](tas
 | People | bring, goto, freeze, silence (minutes), kick, **ban** (days, 0 for good), **unban**, give (item, gear or thing to build), heal, revive |
 | Me | fly, speed (1 to 5), hide, god |
 | World | spawn (creature, up to 10), clear, king, raid, time (day, night), night (number), fire (level), table (level), stock (item or all), rain |
-| Talk | say (this server), **global** (every server) |
+| Talk | say (this server), global (every server) |
 | Admins | **admin**, **unadmin**, **admins**, **history** (what an admin did lately), log (this server) |
 
 In the lobby only the ones that make sense there: no give, god, heal, revive or World.
 
 **Rules**
 - The server checks everything. Who is no admin gets no answer at all, and sees no button.
+- Only the owner can make or remove an admin. An admin can send a global message (since 2026-12-27, not published yet).
 - An admin cannot kick, ban, silence or freeze the owner or another admin.
 - Whoever changes a run (all but freeze, silence, kick, ban, hide and words) takes it off the boards of the lobby. Everyone in it is told. A new run counts again, and god, fly and speed end with the old one.
 - `say` and `global` go through Roblox's text filter, at most 150 letters and one a minute for each admin. Anything the filter changes is not sent.

@@ -649,7 +649,7 @@ local function addCommands()
 		show(clean, player.DisplayName, false)
 		return true, "Said"
 	end })
-	Admin.add({ Name = "global", Args = { "text" }, Info = "To every server", Tab = "Talk", Owner = true, Do = function(player, text)
+	Admin.add({ Name = "global", Args = { "text" }, Info = "To every server", Tab = "Talk", Do = function(player, text)
 		local clean, why = cleanText(player, text)
 		if not clean then
 			return false, why
