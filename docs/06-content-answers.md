@@ -14,6 +14,8 @@ There is still no blood, wound or jump scare. The lobby of v0.11.0 adds no viole
 
 **Sent again on 2026-12-27 for v0.15.0**, with the owner's yes. One answer changed: "creatures behave like humans" is now Yes, because goblins and orcs walk on two legs, use weapons, steal and laugh. The preview kept **Mild** and the same ages everywhere. Still no blood: the powder keg gives fire, smoke and dust.
 
+**To look at before v0.20.0 is published:** the catacombs add a ghost, a stone guard, a bat and an armoured boss with a bell for a head, old bones as pale stones on shelves, and a wraith that appears behind whoever shoots it. No blood, no wounds. "Creatures behave like humans" and "dark overtones" are already Yes. Open question: does the wraith count as a jump scare? It comes with a sound and a half second of warning.
+
 ## Violence: yes
 | Question | Against humans (raiders, players) | Against non-humans (wolves, bears) |
 |---|---|---|

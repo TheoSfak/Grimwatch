@@ -686,8 +686,15 @@ local function mesh(parent, name, bottom, scale, solid)
 	error("No mesh for " .. name)
 end
 
+-- Paler than the torches above, so that the stone stays grey
+local function flame(parent, name, cframe, range, brightness)
+	local part = Models.flame(parent, name, cframe, range, brightness)
+	part.PointLight.Color = Color3.fromRGB(255, 214, 170)
+	return part
+end
+
 local function build()
-	local model, spots = CatacombKits.build({ Bones = rng:NextInteger(1, 3), Fork = rng:NextInteger(1, 3), Choir = rng:NextInteger(1, 3) }, { mesh = mesh, flame = Models.flame })
+	local model, spots = CatacombKits.build({ Bones = rng:NextInteger(1, 3), Fork = rng:NextInteger(1, 3), Choir = rng:NextInteger(1, 3) }, { mesh = mesh, flame = flame })
 	model.WorldPivot = CFrame.identity
 	model:PivotTo(ORIGIN)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic

@@ -187,13 +187,13 @@ function Rigs.sentinel(speed)
 	local joints = dress(model, "Sentinel", 1.05, -3.4, PERSON)
 	arm(model, joints, "Sword", 1.15, CFrame.new(0.2, -2.5, -1.7) * LEVEL)
 	-- A slab of stone with a bronze rim, held in front
-	for i, size in { Vector3.new(3.1, 4.4, 0.35), Vector3.new(3.4, 4.7, 0.2) } do
+	for i, size in { Vector3.new(2.4, 3.5, 0.35), Vector3.new(2.7, 3.8, 0.2) } do
 		local slab = Instance.new("Part")
 		slab.Name = "Slab"
 		slab.Size = size
 		slab.Color = i == 1 and Color3.fromRGB(122, 126, 128) or Color3.fromRGB(150, 116, 62)
 		slab.Material = i == 1 and Enum.Material.Slate or Enum.Material.Metal
-		join(model, slab, CFrame.new(-0.7, -0.6, -1.75 + i * 0.1), CFrame.new())
+		join(model, slab, CFrame.new(-0.9, -0.7, -1.75 + i * 0.1), CFrame.new())
 	end
 	return model, addHumanoid(model, 2.2, speed)
 end

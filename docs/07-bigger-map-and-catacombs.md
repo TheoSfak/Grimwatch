@@ -1,4 +1,6 @@
-# Proposal: bigger map and catacombs (2026-12-27, not decided, nothing built)
+# Proposal: bigger map and catacombs (2026-12-27)
+
+**Decided: A, 3x the land, and the Bellwarden. Built as v0.19.0 and v0.20.0**, see [04-status.md](04-status.md). His health went from 900 and 3,200 to 1,500 and 4,700 after the first test.
 
 From a brainstorm with Antigravity, checked against the code and with measurements.
 

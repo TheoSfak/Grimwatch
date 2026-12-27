@@ -102,8 +102,8 @@ local function buildTerrain(rng)
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(92, 76, 58))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(112, 108, 104))
 	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(104, 100, 104))
-	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(74, 82, 62))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(148, 134, 74))
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(42, 54, 34))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(172, 152, 78))
 	terrain:FillBlock(CFrame.new(0, -8, 0), Vector3.new(1440, 16, 1440), Enum.Material.Grass)
 
 	-- Low hills, away from landmarks. Higher in the crags, almost none in the fen
@@ -367,9 +367,8 @@ local function buildScenery(root, rng)
 	scenery.Name = "Scenery"
 	scenery.Parent = root
 	for _, bog in Land.Bogs do
-		block(scenery, "Bog", Vector3.new(0.3, bog[3] * 2, bog[3] * 2), CFrame.new(bog[1], 0.12, bog[2]) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(46, 62, 50), Enum.Material.Glass, {
+		block(scenery, "Bog", Vector3.new(0.3, bog[3] * 2, bog[3] * 2), CFrame.new(bog[1], 0.12, bog[2]) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(52, 42, 30), Enum.Material.Mud, {
 			Shape = Enum.PartType.Cylinder,
-			Transparency = 0.12,
 			CanCollide = false,
 			CanQuery = false,
 			CastShadow = false,

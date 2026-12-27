@@ -1,9 +1,53 @@
-# Status: v0.18.1 (2026-12-27)
+# Status: v0.20.0 (2026-12-27)
 
-v0.17.1 is **public since 2026-12-27**. v0.18.0 and v0.18.1 are not published yet. The server size is 50.
+v0.17.1 is **public since 2026-12-27**. v0.18.0, v0.18.1, v0.19.0 and v0.20.0 are not published yet. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The catacombs (v0.20.0)
+![The Bellwarden](images/bellwarden.jpg)
+
+Under the graveyard, in the same server, so a part of the group can go while friends keep the fire. The rooms float 950 above the graveyard and are built when somebody goes down.
+
+- **Door:** fire level 3 and 2 Oath Sigils (bag or stockpile), once in a run. It says how many nights are left until the raid.
+- **Rooms:** Stairs, Hall of Bones, Drowned Fork, Silent Choir, Sanctum. Three versions of each fight room, picked by chance. Every gate opens when the room is clear. An old coffer stands in the fork.
+- **Creatures:** Ash Wraith (jumps behind whoever shoots it), Crypt Sentinel (its slab stops shots from the front), Gloom Swarmer (puts out lanterns). Each drops something: coal, powder, iron, sigils, pelts, gold ore.
+- **The Bellwarden:** 1,500 health alone, 800 more for every friend. A ring to jump over (22), a half turn with his bell (26), falling bells (30), all announced 1.2 seconds or more before. Two lit braziers break his ward: +50% damage for 12 seconds. Below half he is faster and calls two sentinels.
+- **Loot:** 2 to 4 gold ore, 4 to 8 powder, 1 to 2 sigils, 3 Sun-Tallow Candles (45 seconds of safe light, also in the Gloom). By chance Bell-Bronze Buckler 35%, Crypt Charm 25%, Warden's Lantern 15%, only if somebody there lacks it.
+- **The way out:** the roof falls after 45 seconds. Stones are marked before they land. Whoever stays inside lies at the entrance afterwards.
+- All inside have fallen while friends stand outside: the fallen and everything they carried lie at the entrance, and the rooms start over. It opens again 10 nights after a win.
+
+Rules in `Catacombs.luau`, numbers in `Config.Catacombs`. Antigravity wrote the rooms (`CatacombKits.luau`, [task](tasks/ag-10-catacomb-rooms.md)) and what players see of the fight (`CatacombView.client.luau`, [task](tasks/ag-11-catacomb-view.md)).
+
+![The creatures](images/crypt-creatures.jpg)
+
+**Checked in Studio:** door, seal, every room, all attacks standing and jumping, braziers, second stage, loot, the way out in time. All 3 versions of the rooms: no gaps, no blocked way, no creature inside a wall. With two simulated players: one falls inside and is brought out and revived, a friend in the corridors is pulled in when the door shuts, one leaves and one stays under the roof. Picture on a small phone.
+**First number was too low:** 900 health fell in 14 seconds to a Knight's Blade that never stopped striking.
+**Not checked:** a fair fight by a real person, so 1,500 is a guess. Shots at the wraith and the sentinel, Buckler, Charm and Warden's Lantern in a fight. More than two players. A real phone.
+
+## Three times the land (v0.19.0)
+![The land from above](images/land.jpg)
+
+| Fire level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Open land, from the fire | 200 | 300 | 400 | 500 | 590 | 680 |
+| Wolves | 8 | 12 | 17 | 23 | 29 | 36 |
+| Goblin packs / orcs / bears | 1/0/0 | 2/1/1 | 2/2/1 | 3/3/2 | 4/4/3 | 5/5/4 |
+
+- **Regions** (`Land.luau`, shared by server and screen): Hearthwood in the middle, Ashen Crags in the north (iron, coal, orcs), Sunken Fen in the south-east (copper, goblins, bears, mud that slows), Gilded Ruins in the south-west (gold, Oathbroken). The name shows for a few seconds on entering, and the map (M) has their colours.
+- **Amounts:** 1,100 trees, 85 iron, 90 coal, 50 copper, 30 gold, 24 houses, 70 bushes. Three new places: Old Quarry, Sunken Chapel, Golden Court.
+- **Oathstones:** one in every outer region. 3 coal and 2 iron from the bag wake it. Then it brings each person back to the fire once a night, not with a child and not while something hunts them.
+- **Streaming is on** (radius 160 to 512). Creatures, trees and houses come whole. Players and the keep are always there, so friends stay on the map at any distance.
+- Beasts further than 190 from everybody stand still, which saves work.
+
+![Golden Court](images/golden-court.jpg)
+
+**Balance:** the simulator (200 runs with 1, 3 and 5 players) reaches most goals at the same minute or up to 4 minutes later than on the old map. Night 100 still comes after about 64 to 76 minutes.
+**Checked in Studio:** all amounts exact, 83 creatures at night with 60 steps a second on the server and 60 frames on the PC, mud, oathstone, Gloom, lobby unchanged, no script errors.
+**Not checked:** loading and memory on a real phone, and a whole run played by a person.
+
+**Trap for next time:** removing the attribute `StudioMode` alone does not mark the place as changed, so Studio's save does nothing and the file keeps it. Look into the file, or change something else too.
 
 ## Wall around the land, and a warning in the Gloom (v0.18.1)
 **The Gloom** lies around the open land and takes 6 health a second (17 seconds from full to fallen). Before, only the colours faded and nothing told why.

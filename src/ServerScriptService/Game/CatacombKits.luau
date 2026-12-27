@@ -1154,7 +1154,7 @@ local function buildSanctumRoom(parent: Instance, helpers: Helpers): { CFrame }
 		makePart(
 			room,
 			"BrassRing" .. tostring(i),
-			Vector3.new(1.3, 0.05, segLen),
+			Vector3.new(segLen, 0.05, 1.3),
 			CFrame.lookAt(Vector3.new(rx, 0.025, rz), Vector3.new(0, 0.025, centerZ)),
 			COL_BRASS,
 			Enum.Material.Metal,

@@ -313,13 +313,37 @@ makeRoundCorner(closeButton)
 makeStroke(closeButton, BORDER_COLOR, 2)
 closeButton.Parent = largeMapFrame
 
--- The names of the outer regions
+-- The regions in their colours: rows of squares, and equal neighbours are one bar
+local CELL_PX = 12
+for row = 0, math.ceil(LARGE_MAP_SIZE / CELL_PX) - 1 do
+	local from, id = 0, nil
+	for column = 0, math.ceil(LARGE_MAP_SIZE / CELL_PX) do
+		local x = ((column + 0.5) * CELL_PX - LARGE_MAP_RADIUS_PX) / LARGE_PX_PER_STUD
+		local z = ((row + 0.5) * CELL_PX - LARGE_MAP_RADIUS_PX) / LARGE_PX_PER_STUD
+		local here = if column * CELL_PX < LARGE_MAP_SIZE then Land.regionAt(x, z) else nil
+		if here ~= id then
+			if id then
+				local bar = Instance.new("Frame")
+				bar.Name = "Region"
+				bar.Position = UDim2.fromOffset(from * CELL_PX, row * CELL_PX)
+				bar.Size = UDim2.fromOffset((column - from) * CELL_PX, CELL_PX)
+				bar.BackgroundColor3 = Land.Regions[id].Color
+				bar.BackgroundTransparency = 0.62
+				bar.BorderSizePixel = 0
+				bar.ZIndex = 1
+				bar.Parent = largeCanvas
+			end
+			from, id = column, here
+		end
+	end
+end
 for _, region in Land.Regions do
-	if region.Angle then
-		local label = createLabel(largeCanvas, region.Name, Enum.Font.Fondamento, 17, region.Color, 3)
-		local turn = math.rad(region.Angle)
+	if region.Label then
+		local label = createLabel(largeCanvas, region.Name, Enum.Font.Fondamento, 18, region.Color:Lerp(Color3.new(1, 1, 1), 0.55), 3)
+		label.TextStrokeColor3 = GLOOM_COLOR
+		label.TextStrokeTransparency = 0.3
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.new(0.5, math.cos(turn) * 540 * LARGE_PX_PER_STUD, 0.5, math.sin(turn) * 540 * LARGE_PX_PER_STUD)
+		label.Position = UDim2.new(0.5, region.Label.X * LARGE_PX_PER_STUD, 0.5, region.Label.Y * LARGE_PX_PER_STUD)
 	end
 end
 

@@ -100,7 +100,7 @@ local function updateLight(dt)
 	end
 	gloomAmount += (gloom - gloomAmount) * math.min(dt * 3, 1)
 
-	Lighting.Ambient = DAY.Ambient:Lerp(NIGHT.Ambient, nightAmount)
+	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(NIGHT.Ambient, nightAmount)
 	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(NIGHT.Outdoor, nightAmount)
 	Lighting.Brightness = DAY.Brightness + (NIGHT.Brightness - DAY.Brightness) * nightAmount
 	Lighting.ExposureCompensation = DAY.Exposure + (NIGHT.Exposure - DAY.Exposure) * nightAmount
