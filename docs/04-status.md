@@ -1,11 +1,11 @@
-# Status: v0.21.0 (2026-12-27)
+# Status: v0.21.1 (2026-12-27)
 
-v0.21.0 is **public since 2026-12-27** (more admin commands, and a revive button for admins). v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.21.1 is **public since 2026-12-27** (two fixes, see below). v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
 
-## Fixes after v0.21.0 (v0.21.1, not published yet)
+## Two fixes (v0.21.1)
 
 - **Falling through the ground at the start.** On a slow device the body could come before the ground, fall out of the world and lie there "fallen" with nobody to blame. Now the body stands still until the land around it is there, and whoever still gets under the ground is put back without harm. Tested with two players, also with the ground missing on one of them for 8 seconds.
 - **The Admin button could be missing.** The role was sent before the panel listened. The panel now asks for it once. Tested with a panel that starts 5 seconds late.
