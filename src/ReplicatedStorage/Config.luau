@@ -86,7 +86,12 @@ Config.SatchelTiers = { 8, 14, 22 }
 Config.Items = {
 	Log = { Name = "Log", Color = Color3.fromRGB(134, 92, 56), Info = "Feeds the fire, and builds almost everything" },
 	Coal = { Name = "Coal", Color = Color3.fromRGB(70, 70, 82), Info = "Burns longer than a log" },
-	Iron = { Name = "Iron", Color = Color3.fromRGB(150, 158, 170), Info = "For tools, armour and guns" },
+	Iron = { Name = "Iron Ore", Color = Color3.fromRGB(150, 158, 170), Info = "For simple tools. The smithy melts it into bars" },
+	Copper = { Name = "Copper Ore", Color = Color3.fromRGB(214, 116, 62), Info = "From the middle woods. Melt it in the smithy" },
+	Gold = { Name = "Gold Ore", Color = Color3.fromRGB(250, 196, 56), Info = "Far out and rare. Goblins love it", Rare = true },
+	IronBar = { Name = "Iron Bar", Color = Color3.fromRGB(176, 186, 202), Info = "Cast in the smithy. For the best tools" },
+	CopperBar = { Name = "Copper Bar", Color = Color3.fromRGB(230, 134, 78), Info = "Cast in the smithy. For clever machines" },
+	GoldBar = { Name = "Gold Bar", Color = Color3.fromRGB(255, 208, 72), Info = "Cast in the smithy. Counts on the board in the lobby", Rare = true },
 	Pelt = { Name = "Pelt", Color = Color3.fromRGB(150, 118, 92), Info = "For bandages, bags and warm clothes" },
 	Powder = { Name = "Black Powder", Color = Color3.fromRGB(110, 96, 120), Info = "For guns. Found in old houses" },
 	Sigil = { Name = "Oath Sigil", Color = Color3.fromRGB(214, 60, 60), Info = "Dropped by the Oathbroken. For the best gear", Rare = true },
@@ -99,8 +104,27 @@ Config.Items = {
 	Bread = { Name = "Bread", Color = Color3.fromRGB(206, 156, 92), Info = "Old, but it fills you" },
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
-Config.StockItems = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
+Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil" }
+
+-- The smithy. Ore and coal come from the stockpile, and the bars go back into it
+Config.Smithy = {
+	Ore = 2, -- for one bar
+	Coal = 1,
+	Seconds = 9, -- until one bar has melted
+	Pump = 0.9, -- seconds that one push of the bellows saves
+	PumpRest = 0.35, -- between two pushes of one player
+	Hot = 7, -- how long a bar glows on the anvil and can be struck
+	Strikes = 4, -- every so many strikes give a free bar
+	Most = 12, -- bars that can wait in the furnace
+	Reach = 26,
+	Bellows = 2, -- how much faster with the Great Bellows
+	Melts = { -- in the order of the menu
+		{ Ore = "Iron", Bar = "IronBar" },
+		{ Ore = "Copper", Bar = "CopperBar" },
+		{ Ore = "Gold", Bar = "GoldBar" },
+	},
+}
 
 Config.Food = {
 	Berries = { Hunger = 10, Health = 0 },
@@ -135,8 +159,8 @@ Config.Rise = {
 Config.TableUpgrades = {
 	[2] = { Log = 6, Iron = 2 },
 	[3] = { Log = 15, Iron = 8 },
-	[4] = { Log = 30, Iron = 18, Sigil = 2 },
-	[5] = { Log = 40, Iron = 30, Sigil = 5 },
+	[4] = { Log = 30, IronBar = 6, Sigil = 2 },
+	[5] = { Log = 40, IronBar = 8, CopperBar = 5, Sigil = 5 },
 }
 -- Kind: "Kit" = used up, make as many as you like. "Gear" = one per player, After = needs that gear first.
 -- "Build" = belongs to the keep for everyone, up to Max. "Place" = put it where you want, up to Max for the whole team.
@@ -169,6 +193,14 @@ Config.Recipes = {
 	{ Id = "Larder", Level = 2, Kind = "Place", Max = 1, Name = "Larder", Info = "Stores food for everyone", Cost = { Log = 6, Iron = 4 } },
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
+	{ Id = "Pickaxe", Level = 2, Kind = "Gear", Name = "Copper Pickaxe", Info = "Breaks rocks twice as fast, and 1 more ore from each", Cost = { Log = 3, CopperBar = 2 } },
+	{ Id = "Helm", Level = 3, Kind = "Gear", Name = "Iron Helm", Info = "Take 10% less damage, with any armour", Cost = { IronBar = 3, Pelt = 1 } },
+	{ Id = "Boots", Level = 3, Kind = "Gear", Name = "Ranger Boots", Info = "Run almost twice as long", Cost = { CopperBar = 2, Pelt = 3 } },
+	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
+	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
+	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
+	{ Id = "Rooster", Level = 3, Kind = "Place", Max = 1, Name = "Weather Rooster", Info = "Points to where the next raid comes from", Cost = { Log = 2, IronBar = 1, CopperBar = 3 } },
+
 	{ Id = "CookPot", Level = 3, Kind = "Build", Max = 1, Name = "Cook Pot", Info = "Cook stew from meat and turnips", Cost = { Log = 15, Iron = 10 } },
 	{ Id = "Axe2", Level = 2, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 7 } },
 	{ Id = "Medkit", Level = 3, Kind = "Kit", Name = "Medkit", Info = "Heals all, or revives a friend strong", Cost = { Pelt = 4, Iron = 2, Coal = 1 } },
@@ -185,42 +217,48 @@ Config.Recipes = {
 	{ Id = "PowderKeg", Level = 3, Kind = "Place", Max = 6, Name = "Powder Keg", Info = "Light it or shoot it, and stay away", Cost = { Log = 4, Coal = 2, Powder = 2 } },
 	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
-	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
-	{ Id = "Axe3", Level = 4, Kind = "Gear", After = "Axe2", Name = "Black Broadaxe", Info = "Cleaves two enemies, fells trees in two blows", Cost = { Log = 10, Iron = 20, Sigil = 1 } },
-	{ Id = "Blunderbuss", Level = 4, Kind = "Gear", Name = "Blunderbuss", Info = "Five shots at once. Staggers the King", Cost = { Log = 10, Iron = 18, Powder = 4 } },
-	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
+	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { IronBar = 6, Sigil = 1 } },
+	{ Id = "Axe3", Level = 4, Kind = "Gear", After = "Axe2", Name = "Black Broadaxe", Info = "Cleaves two enemies, fells trees in two blows", Cost = { Log = 10, IronBar = 7, Sigil = 1 } },
+	{ Id = "Blunderbuss", Level = 4, Kind = "Gear", Name = "Blunderbuss", Info = "Five shots at once. Staggers the King", Cost = { Log = 10, IronBar = 5, CopperBar = 2, Powder = 4 } },
+	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { CopperBar = 4, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
-	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
-	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, Iron = 16, Pelt = 2 } },
+	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, IronBar = 4, CopperBar = 4, Sigil = 1 } },
+	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, IronBar = 6, Pelt = 2 } },
 	{ Id = "Rampart", Level = 4, Kind = "Place", Max = 60, Name = "Rampart", Info = "Twice as strong as a stone wall", Cost = { Log = 8, Iron = 10 } },
-	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, Iron = 14 } },
-	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
+	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, IronBar = 5 } },
+	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron, 2 copper and 4 coal every dawn", Cost = { Log = 25, IronBar = 7, Sigil = 1 } },
+	{ Id = "GreatBellows", Level = 4, Kind = "Build", Max = 1, Name = "Great Bellows", Info = "The smithy melts twice as fast", Cost = { Log = 8, IronBar = 3, CopperBar = 3, Pelt = 4 } },
+	{ Id = "Hammer2", Level = 4, Kind = "Gear", After = "Hammer", Name = "Master Hammer", Info = "Mending is free, and mends everything around you", Cost = { Log = 4, IronBar = 5, CopperBar = 2 } },
+	{ Id = "FeastTable", Level = 4, Kind = "Place", Max = 1, Name = "Feast Table", Info = "Toast once a day: warm, fed, and harder to hurt until dawn", Cost = { Log = 14, GoldBar = 2, Pelt = 2 } },
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
 
-	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
-	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { Iron = 30, Coal = 15, Sigil = 4 } },
-	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { Iron = 32, Sigil = 5 } },
-	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, Iron = 28, Powder = 6, Sigil = 2 } },
+	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { IronBar = 11, Pelt = 8, Sigil = 2 } },
+	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { IronBar = 9, GoldBar = 2, Coal = 15, Sigil = 4 } },
+	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { IronBar = 10, GoldBar = 2, Sigil = 5 } },
+	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, IronBar = 9, CopperBar = 2, Powder = 6, Sigil = 2 } },
+	{ Id = "SunCrown", Level = 5, Kind = "Gear", Name = "Sun Crown", Info = "Carries the light with you. Warm and safe wherever you go", Cost = { GoldBar = 5, Sigil = 2 } },
+	{ Id = "MusicBox", Level = 5, Kind = "Place", Max = 2, Name = "Golden Music Box", Info = "Wind it up: goblins must dance, and friends get well", Cost = { Log = 6, CopperBar = 3, GoldBar = 3 } },
+	{ Id = "IronKnight", Level = 5, Kind = "Place", Max = 2, Name = "Iron Knight", Info = "A clockwork guard with a great hammer", Cost = { IronBar = 14, CopperBar = 5, GoldBar = 2, Sigil = 2 } },
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
 Config.TurnipsPerPlot = 2
 Config.MeatPerSnare = 1
-Config.MineYield = { Iron = 6, Coal = 4 }
+Config.MineYield = { Iron = 6, Copper = 2, Coal = 4 }
 Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
-Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240 }
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240, IronKnight = 500, StormRod = 140 }
 -- With the hammer: what a wall turns into, and what mending costs. Paid from the stockpile
 Config.Improve = {
 	Palisade = { To = "StrongWall", Cost = { Log = 5, Iron = 4 } },
 	StrongWall = { To = "Rampart", Cost = { Log = 4, Iron = 8 } },
-	Gate = { To = "IronGate", Cost = { Log = 4, Iron = 12 } },
+	Gate = { To = "IronGate", Cost = { Log = 4, IronBar = 4 } },
 }
 Config.Repair = {
 	Palisade = { Log = 2 },
@@ -231,7 +269,20 @@ Config.Repair = {
 	StrawMan = { Log = 1 },
 	ArcherTower = { Log = 5 },
 	Ballista = { Log = 4, Iron = 2 },
+	IronKnight = { IronBar = 1 },
+	StormRod = { Log = 2 },
 }
+-- What the machines from the smithy do
+Config.HelmGuard = 0.9 -- share of the damage that gets through
+Config.BootsDrain = 0.55 -- share of the stamina that running costs
+Config.MasterMend = 26 -- how far the Master Hammer mends
+Config.WarHorn = { Reach = 60, Seconds = 12, Scare = 6, Rest = 45 }
+Config.StormRod = { Damage = 26, Every = 6, Reach = 30, Most = 3, Hold = 0.8 }
+Config.Springboard = { Up = 74, Forward = 36, Reach = 2.6, Rest = 1.2 }
+Config.FeastTable = { Reach = 18, Hunger = 40, Guard = 0.85 }
+Config.SunCrown = { Radius = 13 }
+Config.MusicBox = { Reach = 26, Seconds = 14, Heal = 3, Rest = 60 }
+Config.IronKnight = { Damage = 60, Every = 2.2, Reach = 11, Most = 3, Sight = 20 }
 -- When the light grows, what stands near its edge moves out with it, and is mended by this share
 Config.RingMend = 0.25
 
@@ -239,14 +290,14 @@ Config.RingMend = 0.25
 Config.ArcherTower = {
 	{ Damage = 11, Every = 2, Range = 48, Eyes = 1 },
 	{ Damage = 16, Every = 1.7, Range = 56, Eyes = 1, Cost = { Log = 15, Iron = 10 } },
-	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, Iron = 22, Sigil = 1 } },
+	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, IronBar = 8, Sigil = 1 } },
 }
 Config.LampSight = 1.2 -- how much farther archers see with the Ring of Lamps
 -- Alone it shoots slowly. Auto = damage of those shots. Manned: Reload and Damage. Crank = seconds a friend saves
 Config.Ballista = {
 	{ Damage = 95, Reload = 2.8, Auto = 45, Every = 6, Pierce = 3 },
-	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, Iron = 18 } },
-	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, Iron = 26, Powder = 4, Sigil = 2 } },
+	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, IronBar = 6 } },
+	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, IronBar = 9, CopperBar = 3, Powder = 4, Sigil = 2 } },
 }
 Config.BallistaSight = 70
 Config.BallistaCrank = 0.9
@@ -257,7 +308,7 @@ Config.Home = {
 	{ Name = "Timber Hut", Health = 600, Beds = 1, Gives = "a bed, a hearth and a table" },
 	{ Name = "Cottage", Health = 1000, Beds = 2, Gives = "2 beds and a craft table inside", Cost = { Log = 25, Iron = 8 } },
 	{ Name = "Oak Hall", Health = 1600, Beds = 3, Gives = "3 beds and 2 bandages every dawn", Cost = { Log = 40, Iron = 20, Pelt = 5 } },
-	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, Iron = 35, Sigil = 3 } },
+	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, IronBar = 10, GoldBar = 2, Sigil = 3 } },
 }
 Config.HomeRepair = { Log = 8 }
 Config.HomeMeal = { Stew = { Hunger = 60, Health = 25 }, CookedMeat = { Hunger = 32, Health = 8 }, Bread = { Hunger = 22, Health = 0 } } -- for everyone inside
@@ -312,14 +363,17 @@ Config.Trees = 430
 -- { kind, inner radius, outer radius, amount }: something useful in every ring
 Config.Rocks = {
 	{ "Iron", 65, 130, 7 },
-	{ "Coal", 65, 130, 7 },
+	{ "Coal", 65, 130, 8 },
+	{ "Copper", 100, 190, 8 },
 	{ "Iron", 145, 225, 10 },
-	{ "Coal", 145, 225, 9 },
+	{ "Coal", 145, 225, 11 },
+	{ "Copper", 195, 290, 10 },
+	{ "Gold", 185, 240, 3 },
 	{ "Iron", 235, 320, 12 },
-	{ "Coal", 235, 320, 10 },
+	{ "Coal", 235, 320, 12 },
+	{ "Gold", 245, 335, 10 },
 }
-Config.IronPerRock = 3
-Config.CoalPerSeam = 1
+Config.PerRock = { Iron = 3, Coal = 2, Copper = 2, Gold = 2 }
 
 Config.Vows = {
 	{

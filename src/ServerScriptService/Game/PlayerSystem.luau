@@ -126,12 +126,66 @@ local function wearShield(player, character)
 	model.Parent = character
 end
 
+-- The crown or the helm on the head, and the boots
+local function wearHat(player, character)
+	local head = character:FindFirstChild("Head")
+	local crown = player:GetAttribute("Own_SunCrown")
+	local lift = head and head.Size.Y * 0.52 or 0 -- the crown sits on the hair
+	-- What would poke through it is not seen
+	for _, own in character:GetChildren() do
+		if own:IsA("Accessory") and (own.AccessoryType == Enum.AccessoryType.Hat or own.AccessoryType == Enum.AccessoryType.Hair) then
+			local handle = own:FindFirstChild("Handle")
+			if handle then
+				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or player:GetAttribute("Own_Helm") and not crown
+				handle.Transparency = hide and 1 or 0
+				if head and not hide then
+					local top = head.CFrame:PointToObjectSpace(handle.Position).Y + handle.Size.Y / 2
+					lift = math.clamp(top - 0.4, lift, head.Size.Y * 0.52 + 0.9)
+				end
+			end
+		end
+	end
+	if not head or not (crown or player:GetAttribute("Own_Helm")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "HeldHat"
+	local look = ItemLook.make(crown and "SunCrown" or "Helm")
+	local scale = head.Size.X / 1.2 * (crown and 1.1 or 1)
+	local list = look:GetChildren()
+	table.insert(list, look)
+	local base = look.CFrame
+	for _, part in list do
+		if part:IsA("BasePart") then
+			local offset = base:ToObjectSpace(part.CFrame)
+			part.Size *= scale
+			local weld = Instance.new("Weld")
+			weld.Part0 = head
+			weld.Part1 = part
+			weld.C0 = CFrame.new(0, crown and lift or head.Size.Y * 0.24, 0) * (offset.Rotation + offset.Position * scale)
+			part.CFrame = head.CFrame * weld.C0
+			part.Anchored = false
+			part.Massless = true
+			weld.Parent = part
+			part.Parent = model
+		end
+	end
+	if crown then
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 214, 120)
+		glow.Range = Config.SunCrown.Radius + 6
+		glow.Brightness = 1.6
+		glow.Parent = look
+	end
+	model.Parent = character
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
 		return
 	end
-	for _, name in { "HeldWeapon", "HeldLantern", "HeldShield" } do
+	for _, name in { "HeldWeapon", "HeldLantern", "HeldShield", "HeldHat" } do
 		local old = character:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -145,6 +199,7 @@ local function updateHeld(player)
 	end
 	holdWeapon(player, character)
 	wearShield(player, character)
+	wearHat(player, character)
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
@@ -416,6 +471,12 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
 			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
 			or 1
+		if player:GetAttribute("Own_Helm") then
+			amount *= Config.HelmGuard
+		end
+		if player:GetAttribute("Feasted") then
+			amount *= Config.FeastTable.Guard
+		end
 		if State.brave() then
 			amount *= Config.Banner.Guard
 		end
@@ -475,6 +536,7 @@ function PlayerSystem.prepare(player)
 		Kit_Shot = 0,
 		Carrying = 0,
 		Hunted = false,
+		Feasted = false, -- at the feast table, until dawn
 		Status = "Dead",
 	}
 	for _, recipe in Config.Recipes do
@@ -738,7 +800,7 @@ local function stepStamina(player, root, dt)
 	local stamina = player:GetAttribute("Stamina") or 100
 	local velocity = root.AssemblyLinearVelocity
 	local sprinting = player:GetAttribute("Sprinting") and Vector2.new(velocity.X, velocity.Z).Magnitude > 4
-	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain or Config.Sprint.Gain) * dt, 0, 100)
+	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (player:GetAttribute("Own_Boots") and Config.BootsDrain or 1) or Config.Sprint.Gain) * dt, 0, 100)
 	if after ~= stamina then
 		player:SetAttribute("Stamina", after)
 	end
@@ -751,6 +813,7 @@ end
 
 PlayerSystem.actions = actions
 PlayerSystem.updateHeld = updateHeld
+PlayerSystem.gesture = gesture
 
 function PlayerSystem.step(dt)
 	for _, player in Players:GetPlayers() do

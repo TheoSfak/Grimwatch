@@ -341,7 +341,8 @@ local function refreshImprove()
 		local full = takeDownTarget:GetAttribute("Full") :: number?
 		local better = Config.Improve[id]
 		if health and full and health < full and Config.Repair[id] then
-			text = `Repair {math.floor(health / full * 100)}% ({costText(Config.Repair[id])})`
+			local price = player:GetAttribute("Own_Hammer2") and "free, all around" or costText(Config.Repair[id])
+			text = `Repair {math.floor(health / full * 100)}% ({price})`
 		elseif better then
 			text = `Make it a {recipeById[better.To].Name} ({costText(better.Cost)})`
 		end

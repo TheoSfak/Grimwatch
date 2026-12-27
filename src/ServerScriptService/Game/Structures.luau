@@ -343,16 +343,22 @@ function step.Kiln(piece, now)
 	end
 end
 
-function step.SwiftStone(piece, now)
+function Structures.swift(player, seconds)
+	if not swiftUntil[player] then
+		player:SetAttribute("Swift", true)
+		State.updateSpeed(player)
+	end
+	swiftUntil[player] = math.max(swiftUntil[player] or 0, os.clock() + seconds)
+end
+
+function step.SwiftStone(piece)
 	for _, player in State.alivePlayers() do
 		local at = State.rootOf(player).Position
 		if State.flatDistance(at, piece.At) < 3.4 and math.abs(at.Y - piece.At.Y) < 20 then
 			if not swiftUntil[player] then
 				State.fx("swing", piece.At)
-				player:SetAttribute("Swift", true)
-				State.updateSpeed(player)
 			end
-			swiftUntil[player] = now + Config.Swift.Seconds
+			Structures.swift(player, Config.Swift.Seconds)
 		end
 	end
 end
@@ -467,7 +473,18 @@ function Structures.improve(player, model)
 		return
 	end
 	local health, full = model:GetAttribute("Health"), model:GetAttribute("Full")
-	if health and health < full and Config.Repair[piece.Id] then
+	if health and health < full and Config.Repair[piece.Id] and player:GetAttribute("Own_Hammer2") then
+		-- The Master Hammer: everything around, for nothing
+		for _, other in pieces do
+			local whole = other.Model:GetAttribute("Full")
+			if other.Model.Parent and whole and Config.Repair[other.Id] and other.Model:GetAttribute("Health") < whole and State.flatDistance(other.At, piece.At) < Config.MasterMend then
+				other.Model:SetAttribute("Health", whole)
+				State.fx("place", other.At + Vector3.new(0, 3, 0))
+			end
+		end
+		player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		return
+	elseif health and health < full and Config.Repair[piece.Id] then
 		if State.pay(player, Config.Repair[piece.Id]) then
 			model:SetAttribute("Health", full)
 			State.fx("place", piece.At + Vector3.new(0, 3, 0))
@@ -560,7 +577,7 @@ end
 local EDGE = {
 	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true,
 	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
-	Ballista = true, EmberTrench = true,
+	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true,
 }
 local WIDEST = 13
 local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate

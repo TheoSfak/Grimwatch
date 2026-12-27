@@ -132,9 +132,9 @@
 		<Item class="Camera" referent="RBX8463A581B3F941D69CD2E2340301A501">
 			<Properties>
 				<CoordinateFrame name="CFrame">
-					<X>0</X>
-					<Y>20</Y>
-					<Z>20</Z>
+					<X>-0.530330062</X>
+					<Y>19.668705</Y>
+					<Z>19.5858822</Z>
 					<R00>1</R00>
 					<R01>0</R01>
 					<R02>-0</R02>
@@ -150,9 +150,9 @@
 				<float name="FieldOfView">70</float>
 				<token name="FieldOfViewMode">0</token>
 				<CoordinateFrame name="Focus">
-					<X>0</X>
-					<Y>0</Y>
-					<Z>-5</Z>
+					<X>-0.530330062</X>
+					<Y>18.4193153</Y>
+					<Z>18.0241451</Z>
 					<R00>1</R00>
 					<R01>0</R01>
 					<R02>0</R02>
@@ -29835,6 +29835,13 @@ local bursts = {
 	feed = { Color3.fromRGB(255, 160, 70), 26 },
 	levelUp = { Color3.fromRGB(255, 190, 100), 70 },
 	forge = { Color3.fromRGB(255, 170, 70), 24 },
+	pump = { Color3.fromRGB(226, 220, 210), 6 },
+	cast = { Color3.fromRGB(255, 150, 60), 22 },
+	strike = { Color3.fromRGB(255, 200, 90), 34 },
+	levelBar = { Color3.fromRGB(255, 224, 120), 60 },
+	zap = { Color3.fromRGB(160, 226, 255), 14 },
+	warHorn = { Color3.fromRGB(255, 220, 150), 26 },
+	toast = { Color3.fromRGB(255, 214, 110), 40 },
 	stagger = { Color3.fromRGB(180, 245, 255), 50 },
 	kingArrive = { Color3.fromRGB(120, 235, 245), 40 },
 	kingLeave = { Color3.fromRGB(120, 235, 245), 40 },
@@ -31330,6 +31337,8 @@ local STATIONS = {
 	{ Place = "Cauldron", Part = "CookCore", Uses = { "Turnip" } },
 	{ Place = "Stockpile", Part = "StockCore", Uses = Config.StockItems },
 	{ Place = "CraftTable", Part = "TableCore", Uses = {} },
+	{ Place = "Forge", Part = "Door", Uses = {} },
+	{ Place = "Forge", Part = "Bellows", Uses = {} },
 }
 
 local function enable(prompt, on)
@@ -35329,7 +35338,9 @@ local RAGE_TIME = 1.1
 -- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
 local function moodPose(rig, model, side)
 	if rig.Kind == "Goblin" then
-		if model:GetAttribute("Loot") then
+		if (model:GetAttribute("DanceUntil") or 0) > workspace:GetServerTimeNow() then
+			return 2.3 + math.sin(os.clock() * 9 + side * 1.6) * 0.6, side * 0.5, 1 -- it has to dance
+		elseif model:GetAttribute("Loot") then
 			return 2.85 + math.sin(rig.Time * 2) * 0.06, -side * 0.22, 1 -- the loot over its head
 		elseif model:GetAttribute("Scared") then
 			return 2.6 + math.sin(rig.Time * 2.4 + side) * 0.45, side * 0.35, 1 -- arms in the air
@@ -35415,6 +35426,10 @@ local function updateRig(rig, model, root, dt)
 		rig.Hunch = lerp(rig.Hunch or 0.3, if upright then 0.05 else 0.3, math.min(dt * 8, 1))
 		upperOff = CFrame.new(0, math.abs(math.sin(rig.Time)) * 0.24 * move + breath - rig.Hunch * 0.3, 0)
 			* CFrame.Angles(-rig.Hunch - 0.12 * move, math.sin(rig.Time) * 0.16 * move, math.sin(rig.Time) * 0.09 * move)
+		if (model:GetAttribute("DanceUntil") or 0) > workspace:GetServerTimeNow() then
+			local beat = os.clock() * 9
+			upperOff = CFrame.new(0, math.abs(math.sin(beat)) * 0.7, 0) * CFrame.Angles(0, math.sin(beat / 4) * 2.6, math.sin(beat) * 0.22)
+		end
 	elseif isOrc then
 		-- Heavy steps: the weight rolls from one leg to the other
 		local rage = if rig.RageAt and rig.RageAt < RAGE_TIME then math.sin(rig.RageAt / RAGE_TIME * math.pi) else 0
@@ -35893,7 +35908,8 @@ local function refreshImprove()
 		local full = takeDownTarget:GetAttribute("Full") :: number?
 		local better = Config.Improve[id]
 		if health and full and health < full and Config.Repair[id] then
-			text = `Repair {math.floor(health / full * 100)}% ({costText(Config.Repair[id])})`
+			local price = player:GetAttribute("Own_Hammer2") and "free, all around" or costText(Config.Repair[id])
+			text = `Repair {math.floor(health / full * 100)}% ({price})`
 		elseif better then
 			text = `Make it a {recipeById[better.To].Name} ({costText(better.Cost)})`
 		end
@@ -40132,6 +40148,35 @@ player:GetAttributeChangedSignal("Wagon"):Connect(function()
 	end
 end)
 
+-- The band on the stage
+task.spawn(function()
+	local info = require(ReplicatedStorage:WaitForChild("Sounds")).lobbyDance
+	local tune = Instance.new("Sound")
+	tune.Name = "Dance"
+	tune.SoundId = info.Clips[1].Asset
+	tune.Volume = info.Loud
+	tune.Looped = true
+	tune.RollOffMode = Enum.RollOffMode.InverseTapered
+	tune.RollOffMinDistance = 16
+	tune.RollOffMaxDistance = 120
+	tune.Parent = workspace.Lobby:WaitForChild("Scenery"):WaitForChild("Stage")
+	tune:Play()
+end)
+
+-- The last line of every board is your own number
+task.spawn(function()
+	local scenery = workspace.Lobby:WaitForChild("Scenery")
+	for _, kind in { "Nights", "Gold", "Kills" } do
+		local mine = scenery:WaitForChild("Board" .. kind):WaitForChild("Paper"):WaitForChild("Face"):WaitForChild("Mine")
+		local function write()
+			local amount = player:GetAttribute("Record" .. kind)
+			mine.Text = amount and `You: {amount} {mine:GetAttribute("Unit")}` or ""
+		end
+		player:GetAttributeChangedSignal("Record" .. kind):Connect(write)
+		write()
+	end
+end)
+
 local function put(wagon)
 	local shift = wagon.Forward * wagon.Rolled
 	for _, entry in wagon.Parts do
@@ -40651,6 +40696,1943 @@ end)
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba64</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXB9A19189D9814773BD5D09AAE1AC5021">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The menu of the smithy: what the furnace can melt. Also the sign over it with what melts now, and
+-- the bellows that go down when someone pumps.
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+
+local S = Config.Smithy
+local player = Players.LocalPlayer
+local run = ReplicatedStorage:WaitForChild("RunState")
+local action = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action")
+
+-- The same colours as the Craft Table
+local PANEL = Color3.fromRGB(16, 14, 18)
+local CARD = Color3.fromRGB(26, 22, 28)
+local BORDER = Color3.fromRGB(92, 74, 50)
+local TEXT = Color3.fromRGB(232, 220, 196)
+local DIM = Color3.fromRGB(148, 138, 122)
+local EMBER = Color3.fromRGB(240, 142, 52)
+local SHORT = Color3.fromRGB(255, 92, 80)
+local GOOD = Color3.fromRGB(92, 174, 102)
+local WIDTH, HEIGHT = 420, 292
+local FAR = 18
+
+local function make(class, parent, props)
+	local made = Instance.new(class)
+	for key, value in props do
+		made[key] = value
+	end
+	made.Parent = parent
+	return made
+end
+
+local function round(parent, stroke)
+	make("UICorner", parent, { CornerRadius = UDim.new(0, 6) })
+	return make("UIStroke", parent, { Color = stroke or BORDER, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), { Name = "SmithyGui", ResetOnSpawn = false, DisplayOrder = 5, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+local panel = make("Frame", gui, {
+	Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(WIDTH, HEIGHT),
+	BackgroundColor3 = PANEL, BorderSizePixel = 0, Visible = false, Active = true,
+})
+round(panel)
+local scale = make("UIScale", panel, {})
+make("TextLabel", panel, {
+	Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(200, 32), BackgroundTransparency = 1, Font = Enum.Font.Fondamento,
+	Text = "Smithy", TextSize = 24, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left,
+})
+local coal = make("TextLabel", panel, {
+	Position = UDim2.fromOffset(110, 12), Size = UDim2.new(1, -200, 0, 28), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
+	Text = "", TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
+})
+local close = make("TextButton", panel, {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(60, 34), BackgroundColor3 = CARD, BorderSizePixel = 0,
+	Font = Enum.Font.GothamMedium, Text = "X", TextSize = 14, TextColor3 = TEXT,
+})
+round(close)
+
+local rows = {}
+for index, melt in S.Melts do
+	local card = make("Frame", panel, { Name = melt.Ore, Position = UDim2.fromOffset(12, 48 + (index - 1) * 64), Size = UDim2.new(1, -24, 0, 58), BackgroundColor3 = CARD, BorderSizePixel = 0 })
+	round(card)
+	local icon = make("Frame", card, { Position = UDim2.fromOffset(6, 5), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = PANEL, BorderSizePixel = 0 })
+	make("UICorner", icon, { CornerRadius = UDim.new(0, 6) })
+	local title = make("TextLabel", card, {
+		Position = UDim2.fromOffset(64, 8), Size = UDim2.new(1, -220, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.Fondamento,
+		Text = Config.Items[melt.Bar].Name, TextSize = 18, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local cost = make("TextLabel", card, {
+		Position = UDim2.fromOffset(64, 31), Size = UDim2.new(1, -220, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
+		RichText = true, Text = "", TextSize = 12, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local buttons = {}
+	for i, count in { 1, 5 } do
+		local button = make("TextButton", card, {
+			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, i == 1 and -80 or -8, 0.5, 0), Size = UDim2.fromOffset(66, 38), BorderSizePixel = 0,
+			Font = Enum.Font.GothamMedium, Text = i == 1 and "Melt 1" or "Melt 5", TextSize = 13,
+		})
+		local stroke = round(button)
+		button.Activated:Connect(function()
+			action:FireServer("Melt", { Ore = melt.Ore, Count = count })
+		end)
+		buttons[i] = { Button = button, Stroke = stroke }
+	end
+	rows[index] = { Melt = melt, Icon = icon, Title = title, Cost = cost, Buttons = buttons }
+end
+
+local foot = make("TextLabel", panel, {
+	Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 40), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium,
+	Text = "", TextSize = 12, TextColor3 = DIM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+})
+
+local function fit()
+	local size = gui.AbsoluteSize
+	local best = size.Y < 500 and 0.98 or math.clamp(size.Y / 680, 0.9, 1.4)
+	scale.Scale = math.max(math.min(best, (size.X - 24) / WIDTH, (size.Y - 12) / HEIGHT), 0.5)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
+
+local function stock(id)
+	return run:GetAttribute("Stock_" .. id) or 0
+end
+
+local function amount(id, need)
+	local have = stock(id)
+	local color = have >= need and GOOD or SHORT
+	return `<font color="#{color:ToHex()}">{Config.Items[id].Name} {have}/{need}</font>`
+end
+
+local forge = workspace:WaitForChild("World"):WaitForChild("Forge")
+local door -- the prompt's part
+
+local function refresh()
+	if not panel.Visible then
+		return
+	end
+	coal.Text = "Coal " .. stock("Coal")
+	coal.TextColor3 = stock("Coal") >= S.Coal and DIM or SHORT
+	local busy = (run:GetAttribute("SmeltOre") or "") ~= ""
+	local inside = busy and 1 + (run:GetAttribute("SmeltWaiting") or 0) or 0
+	for _, row in rows do
+		local ore = row.Melt.Ore
+		row.Cost.Text = amount(ore, S.Ore) .. "   " .. amount("Coal", S.Coal)
+		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"GothamMedium\" size=\"12\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
+		row.Title.RichText = true
+		local able = stock(ore) >= S.Ore and stock("Coal") >= S.Coal and inside < S.Most
+		for _, entry in row.Buttons do
+			entry.Button.BackgroundColor3 = able and EMBER or PANEL
+			entry.Button.TextColor3 = able and PANEL or DIM
+			entry.Stroke.Color = able and EMBER or BORDER
+			entry.Button.Active, entry.Button.AutoButtonColor = able, able
+		end
+	end
+	foot.Text = busy and `{inside} of {S.Most} in the furnace. Pump the bellows to melt faster!`
+		or "Ore comes from the rocks: iron near, copper farther, gold far away in the dark."
+end
+
+local pictured = false
+local function show(on)
+	panel.Visible = on
+	if on and not pictured then
+		pictured = true
+		for _, row in rows do
+			ItemLook.picture(row.Icon, row.Melt.Bar)
+		end
+	end
+	refresh()
+end
+
+local function near()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local phase = run:GetAttribute("Phase")
+	return root and door and player:GetAttribute("Status") == "Alive" and (phase == "Day" or phase == "Night") and (root.Position - door.Position).Magnitude < FAR
+end
+
+close.Activated:Connect(function()
+	show(false)
+end)
+ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+	if who == player and prompt.Name == "SmithPrompt" then
+		door = prompt.Parent
+		show(not panel.Visible and near())
+	end
+end)
+run.AttributeChanged:Connect(function(name)
+	if name:sub(1, 6) == "Stock_" or name:sub(1, 5) == "Smelt" then
+		refresh()
+	end
+end)
+
+-- The sign over the furnace ------------------------------------------------------------
+
+local mouth = forge:WaitForChild("Mouth")
+local sign = make("BillboardGui", player.PlayerGui, {
+	Name = "SmithySign", Adornee = mouth, Size = UDim2.fromOffset(150, 44), StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0), MaxDistance = 60,
+	ResetOnSpawn = false, Enabled = false, LightInfluence = 0,
+})
+local label = make("TextLabel", sign, {
+	Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 14, TextColor3 = TEXT, TextStrokeTransparency = 0.4, Text = "",
+})
+local back = make("Frame", sign, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 25), Size = UDim2.fromOffset(110, 8), BackgroundColor3 = PANEL, BackgroundTransparency = 0.2, BorderSizePixel = 0 })
+make("UICorner", back, { CornerRadius = UDim.new(1, 0) })
+local bar = make("Frame", back, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = EMBER, BorderSizePixel = 0 })
+make("UICorner", bar, { CornerRadius = UDim.new(1, 0) })
+
+local barName = {}
+for _, melt in S.Melts do
+	barName[melt.Ore] = Config.Items[melt.Bar].Name
+end
+
+-- The bellows --------------------------------------------------------------------------
+
+local bellows = forge:WaitForChild("Bellows")
+local bag, grip = forge:WaitForChild("BellowsBag"), forge:WaitForChild("BellowsGrip")
+local home, bagSize, bagHome = bellows.CFrame, bag.Size, bag.CFrame
+local gripOffset = home:ToObjectSpace(grip.CFrame)
+local pumpedAt = -10
+bellows:GetAttributeChangedSignal("Pumps"):Connect(function()
+	pumpedAt = os.clock()
+end)
+local moving = false
+
+RunService.PreRender:Connect(function()
+	if panel.Visible and not near() then
+		show(false)
+	end
+	local ore = run:GetAttribute("SmeltOre") or ""
+	sign.Enabled = ore ~= ""
+	if ore ~= "" then
+		local waiting = run:GetAttribute("SmeltWaiting") or 0
+		label.Text = barName[ore] .. (waiting > 0 and "  +" .. waiting or "")
+		local left = (run:GetAttribute("SmeltEnds") or 0) - workspace:GetServerTimeNow()
+		bar.Size = UDim2.fromScale(math.clamp(1 - left / (run:GetAttribute("SmeltFor") or 1), 0, 1), 1)
+	end
+	local t = os.clock() - pumpedAt
+	if t < 0.6 or moving then
+		moving = t < 0.6
+		local down = moving and math.sin(math.clamp(t / 0.6, 0, 1) * math.pi) or 0
+		bellows.CFrame = home * CFrame.new(0, -0.5 * down, 0) * CFrame.Angles(0.24 * down, 0, 0)
+		grip.CFrame = bellows.CFrame * gripOffset
+		bag.Size = Vector3.new(bagSize.X, bagSize.Y * (1 - 0.6 * down), bagSize.Z)
+		bag.CFrame = bagHome * CFrame.new(0, -bagSize.Y * 0.3 * down, 0)
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{F6C04208-3D01-4F21-8ECD-2D1F45B298E2}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">SmithyMenu</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df75</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX96C55565E946418384AF75B8971D8473">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- What the machines of the keep do on the screen: the springboard throws you, the knight swings his
+-- hammer, the rooster turns, lightning jumps from the storm rod, and the music box plays.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Sounds = require(ReplicatedStorage:WaitForChild("Sounds"))
+
+local player = Players.LocalPlayer
+local run = ReplicatedStorage:WaitForChild("RunState")
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local fx = remotes:WaitForChild("Fx")
+local action = remotes:WaitForChild("Action")
+local built = workspace:WaitForChild("Built")
+
+local SEEN = 170 -- farther away nothing moves
+local machines = {} -- model -> what to do in every frame
+
+local function keepOffset(model, child)
+	return model:GetPivot():ToObjectSpace(child:GetPivot())
+end
+
+-- Turns to an angle by the shortest way
+local function turnTo(from, to, blend)
+	local left = (to - from + math.pi) % (2 * math.pi) - math.pi
+	return from + left * blend
+end
+
+local function yawOf(rest, point)
+	local seen = rest:PointToObjectSpace(point)
+	return math.atan2(-seen.X, -seen.Z)
+end
+
+local make = {}
+
+-- The rooster points to the side from which the next raid comes
+function make.Rooster(model)
+	local bird = model:WaitForChild("Top", 5)
+	local offset = keepOffset(model, bird)
+	local yaw = 0
+	return function(dt, now)
+		local rest = model:GetPivot() * offset
+		local way = CFrame.Angles(0, (run:GetAttribute("RaidGate") or 0) * math.pi / 2, 0) * Vector3.new(0, 0, 112)
+		yaw = turnTo(yaw, yawOf(rest, Vector3.new(way.X, rest.Y, way.Z)), 1 - math.exp(-dt * 1.6))
+		bird:PivotTo(rest * CFrame.Angles(0, yaw + math.sin(now * 1.3) * 0.1, 0))
+	end
+end
+
+function make.IronKnight(model)
+	local body = model:WaitForChild("Top", 5)
+	local arm = body:WaitForChild("Arm", 5)
+	local offset = keepOffset(model, body)
+	local armOffset = keepOffset(body, arm)
+	local yaw, swungAt, awake = 0, -10, -10
+	model:GetAttributeChangedSignal("Shots"):Connect(function()
+		swungAt = os.clock()
+	end)
+	model:GetAttributeChangedSignal("Aim"):Connect(function()
+		awake = os.clock()
+	end)
+	return function(dt, now)
+		local rest = model:GetPivot() * offset
+		local aim = model:GetAttribute("Aim")
+		local ready = aim and now - awake < 5
+		yaw = turnTo(yaw, ready and yawOf(rest, aim) or math.sin(now * 0.3) * 0.5, 1 - math.exp(-dt * (ready and 9 or 1.5)))
+		-- Up, a short wait, down with weight, and slowly back
+		local t = now - swungAt
+		local lift, lean = 0.1, 0
+		if t < 0.32 then
+			local e = 1 - (1 - t / 0.32) ^ 3
+			lift, lean = 0.1 + 2.5 * e, 0.14 * e
+		elseif t < 0.46 then
+			local e = ((t - 0.32) / 0.14) ^ 2
+			lift, lean = 2.6 - 3 * e, 0.14 - 0.4 * e
+		elseif t < 1.4 then
+			local e = (t - 0.46) / 0.94
+			e = e * e * (3 - 2 * e)
+			lift, lean = -0.4 + 0.5 * e, -0.26 * (1 - e)
+		end
+		body:PivotTo(rest * CFrame.Angles(0, yaw, 0) * CFrame.Angles(lean, 0, 0))
+		arm:PivotTo(body:GetPivot() * armOffset * CFrame.Angles(lift, 0, 0))
+	end
+end
+
+function make.Springboard(model)
+	local plate = model:WaitForChild("Plate", 5)
+	local offset = keepOffset(model, plate)
+	local board = Config.Springboard
+	local thrownAt = -10
+	local still = true
+	local flight -- the way over the ground while in the air. Without it the legs brake at once
+	return function(_, now)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if root and humanoid and now - thrownAt > board.Rest and player:GetAttribute("Status") == "Alive" and not humanoid.Sit then
+			local at = model:GetPivot():PointToObjectSpace(root.Position)
+			-- Only from above, and not while still going up
+			if math.abs(at.X) < 1.9 and math.abs(at.Z) < board.Reach and at.Y > 2.6 and at.Y < 5.4 and root.AssemblyLinearVelocity.Y < 4 then
+				thrownAt = now
+				local way = -model:GetPivot().LookVector * Vector3.new(1, 0, 1)
+				humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+				flight = way.Unit * board.Forward
+				root.AssemblyLinearVelocity = flight + Vector3.new(0, board.Up, 0)
+				action:FireServer("Sprung", model)
+			end
+		end
+		local t = now - thrownAt
+		if flight then
+			if not root or not humanoid or t > 2 or (t > 0.25 and humanoid.FloorMaterial ~= Enum.Material.Air) then
+				flight = nil
+			else -- the player can steer a little
+				local over = flight + humanoid.MoveDirection * 10
+				root.AssemblyLinearVelocity = Vector3.new(over.X, root.AssemblyLinearVelocity.Y, over.Z)
+			end
+		end
+		if t < 1 then
+			still = false
+			local angle = t < 0.08 and t / 0.08 * 0.75 or 0.75 * math.exp(-(t - 0.08) * 5) * math.cos((t - 0.08) * 16)
+			plate:PivotTo(model:GetPivot() * offset * CFrame.Angles(-angle, 0, 0))
+		elseif not still then
+			still = true
+			plate:PivotTo(model:GetPivot() * offset)
+		end
+	end
+end
+
+function make.MusicBox(model)
+	local crank, dancer = model:WaitForChild("Crank", 5), model:WaitForChild("Dancer", 5)
+	local crankOffset, dancerOffset = keepOffset(model, crank), keepOffset(model, dancer)
+	local tune = Instance.new("Sound")
+	tune.Name = "Tune"
+	tune.SoundId = Sounds.musicBox.Clips[1].Asset
+	tune.Volume = 0
+	tune.PlaybackSpeed = Sounds.musicBox.Speed
+	tune.RollOffMaxDistance = 90
+	tune.RollOffMinDistance = 14
+	tune.Looped = true
+	tune.Parent = model:FindFirstChild("Box")
+	local notes = Instance.new("ParticleEmitter")
+	notes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	notes.Color = ColorSequence.new(Color3.fromRGB(255, 222, 120))
+	notes.LightEmission = 1
+	notes.Size = NumberSequence.new(0.5, 0)
+	notes.Lifetime = NumberRange.new(1.5, 2.5)
+	notes.Speed = NumberRange.new(3, 6)
+	notes.SpreadAngle = Vector2.new(60, 60)
+	notes.Rate = 14
+	notes.Enabled = false
+	notes.Parent = model:FindFirstChild("Sun")
+	local spin = 0
+	return function(dt)
+		local plays = (model:GetAttribute("PlaysUntil") or 0) > workspace:GetServerTimeNow()
+		notes.Enabled = plays
+		if plays and not tune.IsPlaying then
+			tune:Play()
+		end
+		tune.Volume = math.clamp(tune.Volume + dt * (plays and 1 or -0.8), 0, Sounds.musicBox.Loud)
+		if not plays then
+			if tune.IsPlaying and tune.Volume == 0 then
+				tune:Stop()
+			end
+			return
+		end
+		spin += dt * 3
+		crank:PivotTo(model:GetPivot() * crankOffset * CFrame.Angles(spin, 0, 0))
+		dancer:PivotTo(model:GetPivot() * dancerOffset * CFrame.new(0, math.abs(math.sin(spin * 2)) * 0.12, 0) * CFrame.Angles(0, spin * 1.3, 0))
+	end
+end
+
+local function add(model)
+	local start = make[model:GetAttribute("Piece")]
+	if start and not machines[model] and model.Parent == built then
+		local ok, update = pcall(start, model)
+		if ok and model.Parent == built then
+			machines[model] = update
+		end
+	end
+end
+built.ChildAdded:Connect(function(model)
+	task.defer(add, model)
+end)
+built.ChildRemoved:Connect(function(model)
+	machines[model] = nil
+end)
+for _, model in built:GetChildren() do
+	task.spawn(add, model)
+end
+
+RunService.PreSimulation:Connect(function(dt)
+	local now = os.clock()
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for model, update in machines do
+		if (model:GetPivot().Position - eye).Magnitude < SEEN then
+			update(dt, now)
+		end
+	end
+end)
+
+-- Lightning ---------------------------------------------------------------------------
+
+local function bolt(from, to)
+	local folder = Instance.new("Folder")
+	folder.Name = "Lightning"
+	local way = to - from
+	local steps = math.clamp(math.floor(way.Magnitude / 3), 3, 10)
+	local last = from
+	for i = 1, steps do
+		local point = from + way * (i / steps)
+		if i < steps then
+			point += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2.4
+		end
+		local piece = Instance.new("Part")
+		piece.Anchored = true
+		piece.CanCollide, piece.CanQuery, piece.CanTouch, piece.CastShadow = false, false, false, false
+		piece.Material = Enum.Material.Neon
+		piece.Color = Color3.fromRGB(190, 236, 255)
+		piece.Size = Vector3.new(0.22, 0.22, (point - last).Magnitude + 0.1)
+		piece.CFrame = CFrame.lookAt((last + point) / 2, point)
+		piece.Parent = folder
+		TweenService:Create(piece, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1, Size = Vector3.new(0.05, 0.05, piece.Size.Z) }):Play()
+		last = point
+	end
+	local flash = Instance.new("PointLight")
+	flash.Color = Color3.fromRGB(170, 224, 255)
+	flash.Range = 26
+	flash.Brightness = 4
+	flash.Parent = folder:FindFirstChildOfClass("Part")
+	TweenService:Create(flash, TweenInfo.new(0.3), { Brightness = 0 }):Play()
+	folder.Parent = workspace
+	task.delay(0.35, folder.Destroy, folder)
+end
+
+fx.OnClientEvent:Connect(function(name, position, extra)
+	if name == "zap" and extra then
+		bolt(position, extra)
+	end
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{B7EBEA3E-BB71-4F42-BFB5-982C5244D463}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Contraptions</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df77</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBXFEF1A6F464E54FA7AAD34E27F45255E3">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[-- The villagers in the lobby: they dance, play, tell stories, court each other and talk to players.
+-- Every client plays its own show. Villagers.luau builds them. Made by Antigravity.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
+	return
+end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local Workspace = game:GetService("Workspace")
+
+local PI = math.pi
+local TAU = PI * 2
+local RAD = math.rad
+local SIN = math.sin
+local COS = math.cos
+local ATAN2 = math.atan2
+local ABS = math.abs
+local MAX = math.max
+local MIN = math.min
+local CLAMP = math.clamp
+local EXP = math.exp
+local SQRT = math.sqrt
+local CF_ID = CFrame.identity
+
+local BEAT_BPS = 112 / 60
+local BEAT_OMEGA = BEAT_BPS * TAU
+local CULL_DIST_SQ = 90 * 90
+local SPEECH_DIST_SQ = 60 * 60
+local GREET_ENTER_SQ = 9 * 9
+local GREET_EXIT_SQ = 10.5 * 10.5
+local AMBIENT_COOLDOWN = 5.0
+local PLAYER_COOLDOWN = 25.0
+
+-- Animation specs: id, looped, priority
+local ANIM_SPECS = {
+	idle = { id = "rbxassetid://507766388", looped = true, priority = Enum.AnimationPriority.Idle },
+	walk = { id = "rbxassetid://507777826", looped = true, priority = Enum.AnimationPriority.Movement },
+	run = { id = "rbxassetid://507767714", looped = true, priority = Enum.AnimationPriority.Movement },
+	sit = { id = "rbxassetid://2506281703", looped = true, priority = Enum.AnimationPriority.Core },
+	wave = { id = "rbxassetid://507770239", looped = false, priority = Enum.AnimationPriority.Action },
+	point = { id = "rbxassetid://507770453", looped = false, priority = Enum.AnimationPriority.Action },
+	laugh = { id = "rbxassetid://507770818", looped = false, priority = Enum.AnimationPriority.Action },
+	cheer = { id = "rbxassetid://507770677", looped = false, priority = Enum.AnimationPriority.Action },
+	danceA = { id = "rbxassetid://507771019", looped = true, priority = Enum.AnimationPriority.Action },
+	danceB = { id = "rbxassetid://507776043", looped = true, priority = Enum.AnimationPriority.Action },
+	danceC = { id = "rbxassetid://507777268", looped = true, priority = Enum.AnimationPriority.Action },
+}
+
+local ANIM_OBJECTS = {}
+for key, spec in ANIM_SPECS do
+	local anim = Instance.new("Animation")
+	anim.AnimationId = spec.id
+	ANIM_OBJECTS[key] = anim
+end
+
+local JOINT_NAMES = {
+	"RightShoulder",
+	"LeftShoulder",
+	"RightElbow",
+	"LeftElbow",
+	"Neck",
+	"Waist",
+	"Root",
+	"RightAnkle",
+}
+
+local CAN_GREET = {
+	Wooer = true,
+	Maiden = true,
+	Storyteller = true,
+	Listener = true,
+	Merchant = true,
+	Cook = true,
+	Guard = true,
+	Stroller = true,
+	Lamplighter = true,
+}
+
+local ROLE_FAMILY = {
+	Dancer = "Dancer",
+	Lute = "Music",
+	Drum = "Music",
+	Flute = "Music",
+	Wooer = "Romance",
+	Maiden = "Romance",
+	Storyteller = "Story",
+	Listener = "Story",
+	Runner = "Runner",
+}
+
+-- True gameplay tips (exact facts only)
+local TIPS = {
+	"Feed the fire so light and walls grow!",
+	"Every 15 nights, the Oathbroken raid.",
+	"Goblins love gold and rob the stockpile!",
+	"Smithy: 2 ore and 1 coal melt into 1 bar.",
+	"Pump the bellows together to melt faster!",
+	"Hit hot bars! Every 4th gives a free bar.",
+	"Copper is in mid-woods, gold is far out.",
+	"Enter the house and sleep to pass night.",
+	"A friend can lift you with a bandage.",
+	"The ballista is stronger with two!",
+	"First on a wagon picks 1 to 5 riders.",
+	"Remember this: the King hates light!",
+}
+
+-- What each of them says to a player who comes close. %s is the player's name
+local HELLOS = {
+	Wooer = { "Psst, %s! Say something nice about me!", "%s, do my hands shake? Be honest!", "Wish me luck, %s!" },
+	Maiden = { "He picked that flower himself, %s!", "Shh, %s! He thinks I did not notice.", "Do you like my dress, %s?" },
+	Merchant = { "Come closer, %s! Look at this shine!", "For you, %s? The best I have!", "%s! Good boots win long nights!" },
+	Cook = { "Hungry, %s? The stew is warm!", "%s, taste this! Too much salt?", "Eat first, %s. Then be brave!" },
+	Guard = { "Halt! Oh, it is you, %s. Go on!", "Welcome to the camp, %s!", "Stay close to the light, %s!" },
+	Storyteller = { "Sit down, %s! The best part comes now!", "%s! You could be in my next story!" },
+	Listener = { "Shh, %s! It gets exciting!", "%s, are you a real hero?" },
+	Stroller = { "Good evening, %s!", "Lovely night for a walk, %s!", "%s! Have you danced yet?" },
+	Lamplighter = { "Mind the lamp, %s!", "Light for you, %s!" },
+}
+
+local DANCER_LINES = {
+	{
+		{ slot = 1, text = "Watch my fancy footwork!" },
+		{ slot = 2, text = "Hey, that was my toe!" },
+		{ slot = 1, text = "Oops! Spin with me now!" },
+		{ slot = 2, text = "Look at us go, round and round!" },
+		{ slot = 1, text = "Do not get dizzy yet!" },
+		{ slot = 2, text = "Too late, the floor is moving!" },
+	},
+	{
+		{ slot = 1, text = "One, two, three, step!" },
+		{ slot = 2, text = "You count fast! Slow down!" },
+		{ slot = 1, text = "Ready for the big spin?" },
+		{ slot = 2, text = "Only if you catch my hand!" },
+		{ slot = 1, text = "Best dance of the whole week!" },
+		{ slot = 2, text = "Wait till you see my bow!" },
+	},
+	{
+		{ slot = 1, text = "I love this upbeat tune!" },
+		{ slot = 2, text = "My boots were made to dance!" },
+		{ slot = 1, text = "Here comes the big turn!" },
+		{ slot = 2, text = "Whee! Almost lost my hat!" },
+		{ slot = 1, text = "Clap along with the beat!" },
+		{ slot = 2, text = "We make a great team!" },
+	},
+}
+
+local MUSIC_LINES = {
+	{ role = "Lute", text = "Keep the beat steady, friends!" },
+	{ role = "Drum", text = "Boom! Boom! Can you hear me?" },
+	{ role = "Flute", text = "We can hear you from the woods!" },
+	{ role = "Lute", text = "My strings are singing tonight!" },
+	{ role = "Flute", text = "Wait, did I play a squeak?" },
+	{ role = "Drum", text = "Play louder, nobody will know!" },
+}
+
+local WOOER_OFFERS = {
+	"I picked this flower. Wait, is it a weed?",
+	"Your eyes shine like shiny... copper!",
+	"I practiced this line all morning!",
+	"Look! A flower almost as nice as you!",
+	"Um, hello! I forgot what to say...",
+	"Do you like flowers? I brought one!",
+}
+
+local MAIDEN_YES = {
+	"Haha, you are funny! Thank you!",
+	"Aww, a daisy! That is so sweet!",
+	"You remembered! It suits my hair!",
+	"Silly! Put it right here for me!",
+}
+
+local MAIDEN_NO = {
+	"Haha, no thank you, maybe next time!",
+	"You dropped half the petals already!",
+	"Try again when you stop blushing!",
+}
+
+local WOOER_SIGHS = {
+	"Oh dear... I will think of a better line!",
+	"Sigh... at least she smiled at me!",
+	"Okay, plan B! Just need a fresh flower.",
+}
+
+local STORY_LINES = {
+	{ role = "Storyteller", text = "Then the giant goblin sneezed!" },
+	{ role = "Listener", text = "Whoa! Did his hat fly off?" },
+	{ role = "Storyteller", text = "Right into a pot of warm soup!" },
+	{ role = "Listener", text = "Ew! Nobody ate that, right?" },
+	{ role = "Storyteller", text = "Deep in the dark, a light blinked!" },
+	{ role = "Listener", text = "Ooh! Was it a friendly owl?" },
+	{ role = "Storyteller", text = "No, a fox carrying three loaves!" },
+	{ role = "Listener", text = "Haha! What a sneaky little fox!" },
+}
+
+local MERCHANT_LINES = {
+	"Fresh goods! Shiny pots and pans!",
+	"Best boots in the whole village!",
+	"Step right up! Look at this shine!",
+	"Warm cloaks! No holes, I promise!",
+	"Fine ropes and sturdy lanterns here!",
+	"Only the finest wares for brave folk!",
+}
+
+local COOK_LINES = {
+	"Mmm, needs just one more pinch!",
+	"Hot stew! Come grab a warm bowl!",
+	"Stir, stir, do not let it stick!",
+	"Who stole my tasting spoon again?",
+	"Smells so good, even I am hungry!",
+	"Come eat before it gets cold!",
+}
+
+local GUARD_LINES = {
+	"All quiet on the village gate.",
+	"*Yawn* Standing tall is tiring work.",
+	"Left is clear... right is clear...",
+	"No goblins sneaking past my eyes!",
+	"My boots are shiny, my watch is long.",
+	"Keep safe out there, friend!",
+}
+
+local RUNNER_LINES = {
+	{ slot = 1, text = "Haha! You cannot catch me!" },
+	{ slot = 2, text = "Hey! Wait up, fast legs!" },
+	{ slot = 1, text = "Now I am chasing you! Tag!" },
+	{ slot = 2, text = "Run! Run! Do not look back!" },
+	{ slot = 1, text = "Bet I can beat you round twice!" },
+	{ slot = 2, text = "No fair, you started early!" },
+}
+
+local STROLLER_LINES = {
+	{
+		"What a lovely breeze today!",
+		"Oh, hello there! Fine day, yes?",
+		"My legs needed a good stretch.",
+		"Everything looks so peaceful here.",
+		"Did you see the clouds? Like sheep!",
+		"Slow and steady sees the whole town.",
+	},
+	{
+		"Just taking a gentle walk around.",
+		"Ah, smell that stew from the cook!",
+		"I could listen to that music all day.",
+		"Nice weather for a quiet stroll.",
+		"Always good to wave at neighbors!",
+		"One step, two steps, enjoy the view.",
+	},
+}
+
+local LAMPLIGHTER_LINES = {
+	"Every lamp needs a careful touch.",
+	"Bright and steady for the evening!",
+	"Up goes the flame, warm and bright!",
+	"Keep the dark away, one lamp at a time.",
+	"Aha, this wick was leaning crooked!",
+	"On to the next lamp down the lane!",
+}
+
+local localPlayer = Players.LocalPlayer
+local lobby = Workspace:WaitForChild("Lobby")
+local villagersFolder = lobby:WaitForChild("Villagers")
+
+local villagers = {}
+local groups = {}
+local groupOrder = {}
+local dancerGroupCount = 0
+local strollerGroupCount = 0
+local lastAmbientSpeech = -10
+local tipCursor = 1
+
+local function wrapAngle(a)
+	return (a + PI) % TAU - PI
+end
+
+local function lerpAngle(a, b, t)
+	return a + wrapAngle(b - a) * t
+end
+
+local function smoothstep(t)
+	local x = CLAMP(t, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function yawFromCFrame(cf)
+	local lv = cf.LookVector
+	return ATAN2(-lv.X, -lv.Z)
+end
+
+local function circlePoint(centre, radius, angle, y)
+	return Vector3.new(centre.X + SIN(angle) * radius, y, centre.Z - COS(angle) * radius)
+end
+
+local function findJoint(model, name)
+	local inst = model:FindFirstChild(name, true)
+	if inst and (inst:IsA("Motor6D") or inst:IsA("AnimationConstraint")) then
+		return inst
+	end
+	for _, desc in model:GetDescendants() do
+		if desc.Name == name and (desc:IsA("Motor6D") or desc:IsA("AnimationConstraint")) then
+			return desc
+		end
+	end
+	return nil
+end
+
+local function setPartVisible(obj, visible)
+	if not obj then
+		return
+	end
+	local t = visible and 0 or 1
+	if obj:IsA("BasePart") then
+		obj.Transparency = t
+	end
+	for _, desc in obj:GetDescendants() do
+		if desc:IsA("BasePart") then
+			desc.Transparency = t
+		end
+	end
+end
+
+local function getTrack(v, name)
+	local cached = v.tracks[name]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local animObj = ANIM_OBJECTS[name]
+	local spec = ANIM_SPECS[name]
+	if not animObj or not spec or not v.animator then
+		v.tracks[name] = false
+		return nil
+	end
+	local ok, track = pcall(v.animator.LoadAnimation, v.animator, animObj)
+	if not ok or not track then
+		v.tracks[name] = false
+		return nil
+	end
+	track.Looped = spec.looped
+	track.Priority = spec.priority
+	v.tracks[name] = track
+	return track
+end
+
+local function setBaseAnim(v, name, fade)
+	if v.baseAnim == name then
+		return
+	end
+	if v.baseTrack and v.baseTrack.IsPlaying then
+		v.baseTrack:Stop(fade or 0.25)
+	end
+	v.baseAnim = name
+	local track = getTrack(v, name)
+	v.baseTrack = track
+	if track then
+		track:Play(fade or 0.25)
+	end
+end
+
+local function playOneShot(v, name, fade)
+	local track = getTrack(v, name)
+	if track and not track.IsPlaying then
+		track:Play(fade or 0.15)
+	end
+end
+
+local function blendJoint(joint, targetCF, weight)
+	if not joint or weight <= 0.001 then
+		return
+	end
+	if weight >= 0.999 then
+		joint.Transform = targetCF
+	else
+		joint.Transform = joint.Transform:Lerp(targetCF, weight)
+	end
+end
+
+local function armPose(rx, ry, rz)
+	return CFrame.fromEulerAnglesYXZ(rx, ry, rz)
+end
+
+local function getPlayerPos()
+	local char = localPlayer and localPlayer.Character
+	if char then
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if root then
+			return root.Position
+		end
+	end
+	return nil
+end
+
+local function canHearAt(pos, playerPos)
+	if not playerPos then
+		return false
+	end
+	local dx = pos.X - playerPos.X
+	local dy = pos.Y - playerPos.Y
+	local dz = pos.Z - playerPos.Z
+	return (dx * dx + dy * dy + dz * dz) <= SPEECH_DIST_SQ
+end
+
+local function sayLine(v, text, now, playerPos, isForPlayer)
+	if not v.head or not text then
+		return false
+	end
+	if not canHearAt(v.pos, playerPos) then
+		return false
+	end
+	if not isForPlayer then
+		if (now - lastAmbientSpeech) < AMBIENT_COOLDOWN then
+			return false
+		end
+		lastAmbientSpeech = now
+	end
+	pcall(TextChatService.DisplayBubble, TextChatService, v.head, text)
+	return true
+end
+
+local function makeGreeting(v)
+	local name = (localPlayer and localPlayer.DisplayName) or ""
+	if name == "" then
+		name = "friend"
+	end
+	-- Alternate between greetings with name and true game tips
+	v.greetCount += 1
+	if v.greetCount % 2 == 1 then
+		local lines = HELLOS[v.role]
+		local line = lines[((v.greetCount - 1) / 2 + v.slot) % #lines + 1]
+		return (line:gsub("%%s", function()
+			return name
+		end))
+	end
+	local tip = TIPS[tipCursor]
+	tipCursor = (tipCursor % #TIPS) + 1
+	return tip
+end
+
+local function parseStops(str)
+	local list = {}
+	if type(str) == "string" then
+		for token in string.gmatch(str, "[^,%s]+") do
+			local num = tonumber(token)
+			if num then
+				table.insert(list, RAD(num))
+			end
+		end
+	end
+	return list
+end
+
+local function initDancerGroup(group)
+	local m1 = group.members[1]
+	local m2 = group.members[2]
+	if not m1 then
+		return
+	end
+	if not group.dancerIndex then
+		dancerGroupCount += 1
+		group.dancerIndex = dancerGroupCount
+		group.danceCycleOffset = (dancerGroupCount - 1) * 6.8
+	end
+	local centre = m1.centre or (m2 and m2.centre) or m1.home.Position
+	group.centre = centre
+	if m2 then
+		local p1 = m1.home.Position
+		local p2 = m2.home.Position
+		local midX = (p1.X + p2.X) * 0.5
+		local midZ = (p1.Z + p2.Z) * 0.5
+		local dx = midX - centre.X
+		local dz = midZ - centre.Z
+		group.orbitRadius = SQRT(dx * dx + dz * dz)
+		group.orbitAngle0 = ATAN2(dx, -dz)
+		local pdx = p2.X - p1.X
+		local pdz = p2.Z - p1.Z
+		group.pairRadius = CLAMP(SQRT(pdx * pdx + pdz * pdz) * 0.5, 1.5, 2.5)
+		group.pairAngle0 = ATAN2(pdz, pdx)
+	else
+		local p1 = m1.home.Position
+		local dx = p1.X - centre.X
+		local dz = p1.Z - centre.Z
+		group.orbitRadius = SQRT(dx * dx + dz * dz)
+		group.orbitAngle0 = ATAN2(dx, -dz)
+		group.pairRadius = 1.9
+		group.pairAngle0 = 0
+	end
+	local bankIdx = ((group.dancerIndex - 1) % #DANCER_LINES) + 1
+	group.lines = DANCER_LINES[bankIdx]
+end
+
+local function getOrCreateGroup(role, groupNum, fallbackId)
+	local family = ROLE_FAMILY[role] or role
+	local key = family .. ":" .. tostring(groupNum or fallbackId)
+	local g = groups[key]
+	if g then
+		return g
+	end
+	g = {
+		key = key,
+		family = family,
+		members = {},
+		lineIndex = 1,
+		nextSpeakTime = 2 + (#groupOrder % 5) * 1.4,
+		-- Romance state
+		romanceState = "Breathing",
+		romanceTimer = 0,
+		romanceYes = true,
+		wooerOfferIdx = 1,
+		maidenYesIdx = 1,
+		maidenNoIdx = 1,
+		wooerSighIdx = 1,
+		-- Runner state
+		runnerAngle1 = 0,
+		runnerAngle2 = -0.45,
+		runnerDir = 1,
+		runnerSwitchTimer = 9,
+		runnerTurnPause = 0,
+		-- Story state
+		storyTimer = 0,
+	}
+	if family == "Music" then
+		g.lines = MUSIC_LINES
+	elseif family == "Story" then
+		g.lines = STORY_LINES
+	elseif family == "Runner" then
+		g.lines = RUNNER_LINES
+	elseif role == "Merchant" then
+		g.lines = MERCHANT_LINES
+	elseif role == "Cook" then
+		g.lines = COOK_LINES
+	elseif role == "Guard" then
+		g.lines = GUARD_LINES
+	elseif role == "Stroller" then
+		strollerGroupCount += 1
+		g.lines = STROLLER_LINES[((strollerGroupCount - 1) % #STROLLER_LINES) + 1]
+	elseif role == "Lamplighter" then
+		g.lines = LAMPLIGHTER_LINES
+	end
+	groups[key] = g
+	table.insert(groupOrder, g)
+	return g
+end
+
+local function registerVillager(model)
+	if not model:IsA("Model") then
+		return
+	end
+	local root = model:WaitForChild("HumanoidRootPart", 15)
+	local humanoid = model:WaitForChild("Humanoid", 15)
+	if not root or not humanoid or not model.Parent then
+		return
+	end
+	local animator = humanoid:WaitForChild("Animator", 15)
+	if not animator or not model.Parent then
+		return
+	end
+
+	local role = model:GetAttribute("Role") or "Stroller"
+	local groupNum = model:GetAttribute("Group")
+	local slot = model:GetAttribute("Slot") or 1
+	local home = model:GetAttribute("Home")
+	if typeof(home) ~= "CFrame" then
+		home = root.CFrame
+	end
+	local centre = model:GetAttribute("Centre")
+	local radius = model:GetAttribute("Radius")
+
+	local joints = {}
+	for _, jName in JOINT_NAMES do
+		joints[jName] = findJoint(model, jName)
+	end
+
+	local homeYaw = yawFromCFrame(home)
+	local v = {
+		model = model,
+		root = root,
+		head = model:FindFirstChild("Head"),
+		animator = animator,
+		joints = joints,
+		tracks = {},
+		baseAnim = nil,
+		baseTrack = nil,
+		role = role,
+		slot = slot,
+		home = home,
+		homeY = home.Position.Y,
+		homeYaw = homeYaw,
+		pos = home.Position,
+		yaw = homeYaw,
+		centre = centre,
+		radius = radius,
+		-- Stroller arc
+		fromRad = RAD(model:GetAttribute("From") or 0),
+		toRad = RAD(model:GetAttribute("To") or 0),
+		arcAngle = RAD(model:GetAttribute("From") or 0),
+		arcDir = 1,
+		pauseTimer = 0,
+		nextPauseTimer = 5 + (slot % 3) * 1.5,
+		-- Lamplighter stops
+		stops = parseStops(model:GetAttribute("Stops")),
+		stopIdx = 1,
+		stopDir = 1,
+		lampTimer = 0,
+		-- Romance parts
+		flower = (role == "Wooer") and model:FindFirstChild("Flower", true) or nil,
+		hairFlower = (role == "Maiden") and model:FindFirstChild("HairFlower", true) or nil,
+		-- Interaction & timers
+		interacting = false,
+		lastPlayerSpeech = -PLAYER_COOLDOWN,
+		greetCount = 0,
+		saluteStart = -10,
+		headBlend = 0,
+		headYaw = 0,
+		headPitch = 0,
+		timer = (slot - 1) * 1.7,
+		alive = true,
+	}
+
+	-- Compute initial circle angle or Lamplighter radius when needed
+	if centre and (not radius) and role == "Lamplighter" then
+		local dx = home.Position.X - centre.X
+		local dz = home.Position.Z - centre.Z
+		v.radius = SQRT(dx * dx + dz * dz)
+	end
+	if role == "Stroller" and centre and radius then
+		local dx = home.Position.X - centre.X
+		local dz = home.Position.Z - centre.Z
+		v.arcAngle = ATAN2(dx, -dz)
+	end
+	if role == "Wooer" then
+		setPartVisible(v.flower, true)
+	elseif role == "Maiden" then
+		setPartVisible(v.hairFlower, false)
+	end
+
+	local group = getOrCreateGroup(role, groupNum, model)
+	v.group = group
+	table.insert(group.members, v)
+	table.sort(group.members, function(a, b)
+		return a.slot < b.slot
+	end)
+
+	if role == "Dancer" then
+		initDancerGroup(group)
+		setBaseAnim(v, "idle", 0.1)
+	elseif role == "Runner" then
+		if centre and radius and #group.members == 1 then
+			local dx = home.Position.X - centre.X
+			local dz = home.Position.Z - centre.Z
+			local startA = ATAN2(dx, -dz)
+			group.runnerAngle1 = startA
+			group.runnerAngle2 = startA - 0.45
+		end
+		setBaseAnim(v, "run", 0.1)
+	elseif role == "Storyteller" or role == "Listener" then
+		setBaseAnim(v, "sit", 0.1)
+	else
+		setBaseAnim(v, "idle", 0.1)
+	end
+
+	table.insert(villagers, v)
+end
+
+local function removeVillager(model)
+	for i = #villagers, 1, -1 do
+		local v = villagers[i]
+		if v.model == model then
+			v.alive = false
+			table.remove(villagers, i)
+			local members = v.group and v.group.members
+			if members then
+				for j = #members, 1, -1 do
+					if members[j] == v then
+						table.remove(members, j)
+					end
+				end
+			end
+			break
+		end
+	end
+end
+
+for _, child in villagersFolder:GetChildren() do
+	task.spawn(registerVillager, child)
+end
+villagersFolder.ChildAdded:Connect(function(child)
+	task.spawn(registerVillager, child)
+end)
+villagersFolder.ChildRemoved:Connect(removeVillager)
+
+-- Update group state machines once per frame
+local function updateGroups(t, dt, now, playerPos)
+	for _, g in groupOrder do
+		if #g.members == 0 then
+			continue
+		end
+
+		if g.family == "Dancer" and g.centre then
+			-- 4 phases: 8s HoldHands, 3.2s SpinUnder, 6s ApartDance, 2.2s Bow
+			local cycle = 19.4
+			local localT = (t + (g.danceCycleOffset or 0)) % cycle
+			local orbitA = (g.orbitAngle0 or 0) + t * 0.22
+			local midPos = circlePoint(g.centre, g.orbitRadius or 0, orbitA, 0)
+			local pairR = g.pairRadius or 1.9
+			local basePairA = g.pairAngle0 or 0
+
+			g.danceMidX = midPos.X
+			g.danceMidZ = midPos.Z
+			g.danceBeatBounce = ABS(SIN(t * BEAT_OMEGA * 0.5)) * 0.08
+
+			if localT < 8.0 then
+				g.dancePhase = "HoldHands"
+				g.dancePhaseT = localT / 8.0
+				g.danceSep = pairR * 0.85
+				g.dancePairA = basePairA + localT * 0.55
+				g.danceSpinExtra = 0
+			elseif localT < 11.2 then
+				local p = (localT - 8.0) / 3.2
+				g.dancePhase = "SpinUnder"
+				g.dancePhaseT = p
+				g.danceSep = pairR * 0.9
+				g.dancePairA = basePairA + 8.0 * 0.55 + p * 0.4
+				g.danceSpinExtra = smoothstep(p) * TAU
+			elseif localT < 17.2 then
+				local p = (localT - 11.2) / 6.0
+				g.dancePhase = "ApartDance"
+				g.dancePhaseT = p
+				local apartBlend = SIN(CLAMP(p, 0, 1) * PI)
+				g.danceSep = pairR * (0.9 + 0.55 * apartBlend)
+				g.dancePairA = basePairA + 8.0 * 0.55 + 0.4
+				g.danceSpinExtra = 0
+				-- Pick a dance animation per cycle
+				local animIdx = (math.floor((t + (g.danceCycleOffset or 0)) / cycle) % 3) + 1
+				g.danceAnimName = (animIdx == 1 and "danceA") or (animIdx == 2 and "danceB") or "danceC"
+			else
+				local p = (localT - 17.2) / 2.2
+				g.dancePhase = "Bow"
+				g.dancePhaseT = p
+				g.danceSep = pairR * 0.95
+				g.dancePairA = basePairA + 8.0 * 0.55 + 0.4
+				g.danceSpinExtra = 0
+			end
+
+		elseif g.family == "Romance" then
+			g.romanceTimer += dt
+			local wooer = nil
+			local maiden = nil
+			for _, m in g.members do
+				if m.role == "Wooer" then
+					wooer = m
+				elseif m.role == "Maiden" then
+					maiden = m
+				end
+			end
+			local st = g.romanceState
+			if st == "Breathing" and g.romanceTimer >= 2.2 then
+				g.romanceState = "Offering"
+				g.romanceTimer = 0
+				if wooer then
+					setPartVisible(wooer.flower, true)
+					if not wooer.interacting then
+						local line = WOOER_OFFERS[g.wooerOfferIdx]
+						g.wooerOfferIdx = (g.wooerOfferIdx % #WOOER_OFFERS) + 1
+						sayLine(wooer, line, now, playerPos, false)
+					end
+				end
+				if maiden then
+					setPartVisible(maiden.hairFlower, false)
+				end
+			elseif st == "Offering" and g.romanceTimer >= 3.2 then
+				g.romanceYes = (g.wooerOfferIdx % 3 ~= 0)
+				if g.romanceYes then
+					g.romanceState = "Accepting"
+					if maiden then
+						playOneShot(maiden, "laugh", 0.2)
+						if not maiden.interacting then
+							local line = MAIDEN_YES[g.maidenYesIdx]
+							g.maidenYesIdx = (g.maidenYesIdx % #MAIDEN_YES) + 1
+							sayLine(maiden, line, now, playerPos, false)
+						end
+					end
+				else
+					g.romanceState = "Refusing"
+					if maiden and not maiden.interacting then
+						local line = MAIDEN_NO[g.maidenNoIdx]
+						g.maidenNoIdx = (g.maidenNoIdx % #MAIDEN_NO) + 1
+						sayLine(maiden, line, now, playerPos, false)
+					end
+				end
+				g.romanceTimer = 0
+			elseif st == "Accepting" then
+				if g.romanceTimer >= 1.2 and wooer and maiden then
+					setPartVisible(wooer.flower, false)
+					setPartVisible(maiden.hairFlower, true)
+				end
+				if g.romanceTimer >= 2.8 then
+					g.romanceState = "Swaying"
+					g.romanceTimer = 0
+					if wooer then
+						playOneShot(wooer, "cheer", 0.2)
+					end
+				end
+			elseif st == "Swaying" and g.romanceTimer >= 5.0 then
+				g.romanceState = "FindFlower"
+				g.romanceTimer = 0
+			elseif st == "FindFlower" and g.romanceTimer >= 2.4 then
+				g.romanceState = "Breathing"
+				g.romanceTimer = 0
+				if wooer then
+					setPartVisible(wooer.flower, true)
+				end
+				if maiden then
+					setPartVisible(maiden.hairFlower, false)
+				end
+			elseif st == "Refusing" and g.romanceTimer >= 2.8 then
+				g.romanceState = "Sighing"
+				g.romanceTimer = 0
+				if wooer and not wooer.interacting then
+					local line = WOOER_SIGHS[g.wooerSighIdx]
+					g.wooerSighIdx = (g.wooerSighIdx % #WOOER_SIGHS) + 1
+					sayLine(wooer, line, now, playerPos, false)
+				end
+			elseif st == "Sighing" and g.romanceTimer >= 3.0 then
+				g.romanceState = "Breathing"
+				g.romanceTimer = 0
+			end
+
+		elseif g.family == "Runner" then
+			local m1 = g.members[1]
+			local r = (m1 and m1.radius) or 10
+			local angSpeed = 13.5 / MAX(r, 2)
+			g.runnerSwitchTimer -= dt
+			if g.runnerSwitchTimer <= 0 then
+				g.runnerDir = -g.runnerDir
+				g.runnerSwitchTimer = 8.5
+				g.runnerTurnPause = 0.45
+			end
+			if g.runnerTurnPause > 0 then
+				g.runnerTurnPause = MAX(0, g.runnerTurnPause - dt)
+			end
+			local speedScale = 1 - (g.runnerTurnPause / 0.45) * 0.7
+			local dA = g.runnerDir * angSpeed * speedScale * dt
+			g.runnerAngle1 += dA
+			g.runnerAngle2 += dA
+
+		elseif g.family == "Story" then
+			g.storyTimer = (g.storyTimer + dt) % 14.5
+		end
+	end
+end
+
+local function updateDancer(v, t, dt, alphaBody)
+	local g = v.group
+	if not g or not g.danceMidX then
+		return
+	end
+	local pairA = g.dancePairA or 0
+	local sep = g.danceSep or 1.8
+	local side = (v.slot == 1) and -1 or 1
+	local offX = COS(pairA) * sep * side
+	local offZ = SIN(pairA) * sep * side
+	local targetX = g.danceMidX + offX
+	local targetZ = g.danceMidZ + offZ
+	local facePartnerYaw = ATAN2(offX, offZ)
+	local phase = g.dancePhase
+	local j = v.joints
+
+	if phase == "HoldHands" then
+		setBaseAnim(v, "idle", 0.25)
+		v.yaw = lerpAngle(v.yaw, facePartnerYaw, alphaBody)
+		blendJoint(j.Root, CFrame.new(0, g.danceBeatBounce, 0), 0.7)
+		blendJoint(j.RightShoulder, armPose(RAD(68), RAD(14), RAD(4)), 0.9)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(26), 0, 0), 0.9)
+		blendJoint(j.LeftShoulder, armPose(RAD(68), RAD(-14), RAD(-4)), 0.9)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(26), 0, 0), 0.9)
+	elseif phase == "SpinUnder" then
+		setBaseAnim(v, "idle", 0.2)
+		if v.slot == 1 then
+			v.yaw = lerpAngle(v.yaw, facePartnerYaw, alphaBody)
+			blendJoint(j.RightShoulder, armPose(RAD(148), RAD(12), RAD(14)), 0.9)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(22), 0, 0), 0.9)
+		else
+			v.yaw = lerpAngle(v.yaw, facePartnerYaw + (g.danceSpinExtra or 0), 0.35)
+			blendJoint(j.LeftShoulder, armPose(RAD(150), RAD(-10), RAD(-10)), 0.9)
+			blendJoint(j.LeftElbow, CFrame.Angles(RAD(20), 0, 0), 0.9)
+		end
+	elseif phase == "ApartDance" then
+		setBaseAnim(v, g.danceAnimName or "danceA", 0.25)
+		v.yaw = lerpAngle(v.yaw, facePartnerYaw, alphaBody)
+		-- Periodic rhythmic claps on beats
+		local beatFrac = (t * BEAT_BPS) % 4
+		if beatFrac >= 2.0 then
+			local clapOpen = ABS(SIN(t * BEAT_OMEGA)) * 18
+			blendJoint(j.RightShoulder, armPose(RAD(65), RAD(35 - clapOpen), 0), 0.85)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(60), 0, 0), 0.85)
+			blendJoint(j.LeftShoulder, armPose(RAD(65), RAD(-35 + clapOpen), 0), 0.85)
+			blendJoint(j.LeftElbow, CFrame.Angles(RAD(60), 0, 0), 0.85)
+		end
+	else
+		-- Bow
+		setBaseAnim(v, "idle", 0.2)
+		v.yaw = lerpAngle(v.yaw, facePartnerYaw, alphaBody)
+		local bowAmt = SIN(CLAMP(g.dancePhaseT or 0, 0, 1) * PI)
+		blendJoint(j.Root, CFrame.Angles(RAD(-24 * bowAmt), 0, 0), 0.95)
+		blendJoint(j.Waist, CFrame.Angles(RAD(-18 * bowAmt), 0, 0), 0.95)
+		blendJoint(j.Neck, CFrame.Angles(RAD(-10 * bowAmt), 0, 0), 0.9)
+		blendJoint(j.RightShoulder, armPose(RAD(42 * bowAmt), RAD(45 * bowAmt), 0), 0.9)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(68 * bowAmt), 0, 0), 0.9)
+		blendJoint(j.LeftShoulder, armPose(RAD(-12 * bowAmt), 0, RAD(-18 * bowAmt)), 0.9)
+	end
+
+	v.pos = Vector3.new(targetX, v.homeY, targetZ)
+	v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+end
+
+local function updateMusician(v, t)
+	local j = v.joints
+	local beatWave = SIN(t * BEAT_OMEGA)
+	local sway = SIN(t * BEAT_OMEGA * 0.5) * 0.08
+	local tap = MAX(0, SIN(t * BEAT_OMEGA * 2)) * 0.25
+
+	-- Subtle beat sway and foot tap
+	blendJoint(j.Waist, CFrame.Angles(0, 0, sway), 0.75)
+	blendJoint(j.RightAnkle, CFrame.Angles(tap, 0, 0), 0.85)
+
+	-- Sometimes nod toward another bandmate
+	local nodCycle = (t + v.slot * 2.1) % 7.5
+	if nodCycle < 1.6 then
+		local nodYaw = (v.slot == 1 and -0.35 or 0.35) * SIN((nodCycle / 1.6) * PI)
+		local nodPitch = -0.14 * ABS(SIN(t * BEAT_OMEGA))
+		blendJoint(j.Neck, CFrame.Angles(nodPitch, nodYaw, 0), 0.85)
+	else
+		blendJoint(j.Neck, CFrame.Angles(-0.08 * ABS(beatWave), 0, 0), 0.6)
+	end
+
+	if v.role == "Lute" then
+		local strum = SIN(t * BEAT_OMEGA * 2)
+		blendJoint(j.LeftShoulder, armPose(RAD(52), RAD(-32), RAD(-10)), 1)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(68), 0, 0), 1)
+		blendJoint(j.RightShoulder, armPose(RAD(46 + strum * 8), RAD(35), 0), 1)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(76 + strum * 20), 0, 0), 1)
+	elseif v.role == "Drum" then
+		local hitR = MAX(0, SIN(t * BEAT_OMEGA * 2))
+		local hitL = MAX(0, -SIN(t * BEAT_OMEGA * 2))
+		blendJoint(j.RightShoulder, armPose(RAD(45 + hitR * 16), RAD(20), RAD(12)), 1)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(62 - hitR * 22), 0, 0), 1)
+		blendJoint(j.LeftShoulder, armPose(RAD(45 + hitL * 16), RAD(-20), RAD(-12)), 1)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(62 - hitL * 22), 0, 0), 1)
+	elseif v.role == "Flute" then
+		local melody = SIN(t * BEAT_OMEGA)
+		blendJoint(j.RightShoulder, armPose(RAD(92), RAD(38), RAD(22)), 1)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(96 + melody * 5), 0, 0), 1)
+		blendJoint(j.LeftShoulder, armPose(RAD(88), RAD(-12), RAD(-18)), 1)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(92 - melody * 5), 0, 0), 1)
+	end
+end
+
+local function updateRomance(v, t)
+	local g = v.group
+	local j = v.joints
+	if not g or v.interacting then
+		return
+	end
+	local st = g.romanceState
+	local rt = g.romanceTimer
+
+	if v.role == "Wooer" then
+		if st == "Breathing" then
+			local breath = SIN(CLAMP(rt / 2.2, 0, 1) * PI)
+			blendJoint(j.Waist, CFrame.Angles(RAD(6 * breath), 0, 0), 0.7)
+			blendJoint(j.RightShoulder, armPose(RAD(12 * breath), 0, RAD(8 * breath)), 0.7)
+		elseif st == "Offering" or st == "Accepting" then
+			blendJoint(j.Waist, CFrame.Angles(RAD(-10), 0, 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(78), RAD(8), RAD(4)), 0.95)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(18), 0, 0), 0.95)
+		elseif st == "Swaying" then
+			local sway = SIN(t * 2.6) * 0.1
+			blendJoint(j.Waist, CFrame.Angles(0, 0, sway), 0.8)
+		elseif st == "FindFlower" then
+			local bend = SIN(CLAMP(rt / 2.4, 0, 1) * PI)
+			blendJoint(j.Waist, CFrame.Angles(RAD(-20 * bend), RAD(22 * bend), 0), 0.85)
+			blendJoint(j.Neck, CFrame.Angles(RAD(-18 * bend), 0, 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(42 * bend), 0, 0), 0.85)
+		elseif st == "Sighing" then
+			local sigh = SIN(CLAMP(rt / 3.0, 0, 1) * PI)
+			blendJoint(j.Root, CFrame.Angles(RAD(-6 * sigh), 0, 0), 0.85)
+			blendJoint(j.Waist, CFrame.Angles(RAD(-12 * sigh), 0, 0), 0.85)
+			blendJoint(j.Neck, CFrame.Angles(RAD(-20 * sigh), 0, 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(8), 0, RAD(10 * sigh)), 0.8)
+			blendJoint(j.LeftShoulder, armPose(RAD(8), 0, RAD(-10 * sigh)), 0.8)
+		end
+	elseif v.role == "Maiden" then
+		if st == "Accepting" then
+			local reach = SIN(CLAMP(rt / 2.0, 0, 1) * PI)
+			blendJoint(j.RightShoulder, armPose(RAD(64 * reach), RAD(16 * reach), 0), 0.85)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(28 * reach), 0, 0), 0.85)
+		elseif st == "Swaying" then
+			local sway = SIN(t * 2.6 + 0.6) * 0.1
+			blendJoint(j.Waist, CFrame.Angles(0, 0, sway), 0.8)
+			blendJoint(j.Neck, CFrame.Angles(0, 0, sway * 0.8), 0.7)
+		elseif st == "Refusing" then
+			local shake = SIN(rt * 7.5) * 0.32
+			blendJoint(j.Neck, CFrame.Angles(0, shake, 0), 0.9)
+			blendJoint(j.RightShoulder, armPose(RAD(52), RAD(18), RAD(10)), 0.85)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(75 + SIN(rt * 8) * 15), 0, 0), 0.85)
+		end
+	end
+end
+
+local function updateStory(v, t)
+	local g = v.group
+	local j = v.joints
+	if not g then
+		return
+	end
+	local st = g.storyTimer
+
+	if v.role == "Storyteller" then
+		if st < 6.0 then
+			local wave = SIN(t * 3.4)
+			blendJoint(j.Waist, CFrame.Angles(RAD(-10), RAD(wave * 16), 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(68 + wave * 30), RAD(-12 + wave * 20), RAD(24)), 0.9)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(38), 0, 0), 0.9)
+			blendJoint(j.LeftShoulder, armPose(RAD(62 - wave * 26), RAD(12 - wave * 20), RAD(-24)), 0.9)
+			blendJoint(j.LeftElbow, CFrame.Angles(RAD(40), 0, 0), 0.9)
+		elseif st < 8.5 then
+			local p = smoothstep((st - 6.0) / 1.0)
+			blendJoint(j.Waist, CFrame.Angles(RAD(8 * p), 0, 0), 0.9)
+			blendJoint(j.RightShoulder, armPose(RAD(125 * p), RAD(-25 * p), RAD(40 * p)), 0.95)
+			blendJoint(j.LeftShoulder, armPose(RAD(125 * p), RAD(25 * p), RAD(-40 * p)), 0.95)
+		elseif st < 13.5 then
+			local bounce = SIN(t * 22) * 0.1
+			blendJoint(j.Waist, CFrame.Angles(RAD(10) + bounce, 0, 0), 0.85)
+			blendJoint(j.Neck, CFrame.Angles(RAD(14) + bounce, 0, 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(30), 0, RAD(12)), 0.7)
+			blendJoint(j.LeftShoulder, armPose(RAD(30), 0, RAD(-12)), 0.7)
+		end
+	else
+		-- Listener
+		if st < 6.0 then
+			blendJoint(j.Waist, CFrame.Angles(RAD(-18), 0, 0), 0.85)
+		elseif st < 10.2 then
+			-- Gasp together
+			blendJoint(j.Waist, CFrame.Angles(RAD(8), 0, 0), 0.9)
+			blendJoint(j.Neck, CFrame.Angles(RAD(10), 0, 0), 0.85)
+			blendJoint(j.RightShoulder, armPose(RAD(78), RAD(34), 0), 0.95)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(108), 0, 0), 0.95)
+			blendJoint(j.LeftShoulder, armPose(RAD(78), RAD(-34), 0), 0.95)
+			blendJoint(j.LeftElbow, CFrame.Angles(RAD(108), 0, 0), 0.95)
+		elseif st < 13.5 then
+			-- Laugh together
+			local bounce = SIN(t * 23) * 0.11
+			blendJoint(j.Waist, CFrame.Angles(RAD(8) + bounce, 0, 0), 0.85)
+			blendJoint(j.Neck, CFrame.Angles(RAD(16) + bounce, 0, 0), 0.85)
+		end
+	end
+end
+
+local function updateMerchant(v, dt)
+	v.timer = (v.timer + dt) % 12.0
+	local m = v.timer
+	local j = v.joints
+	if v.interacting then
+		return
+	end
+	if m < 3.5 then
+		-- Call out
+		local wave = SIN(m * 6) * 0.12
+		blendJoint(j.Waist, CFrame.Angles(RAD(-8), 0, 0), 0.8)
+		blendJoint(j.RightShoulder, armPose(RAD(96), RAD(32), RAD(10 + wave * 20)), 0.9)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(112), 0, 0), 0.9)
+	elseif m < 7.5 then
+		-- Hold things up proudly
+		blendJoint(j.RightShoulder, armPose(RAD(86), RAD(18), RAD(8)), 0.9)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(28), 0, 0), 0.9)
+		blendJoint(j.LeftShoulder, armPose(RAD(68), RAD(-18), RAD(-8)), 0.9)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(46), 0, 0), 0.9)
+	else
+		-- Point at goods
+		if m < 8.0 then
+			playOneShot(v, "point", 0.2)
+		end
+		blendJoint(j.Neck, CFrame.Angles(RAD(-12), RAD(-22), 0), 0.7)
+	end
+end
+
+local function updateCook(v, dt)
+	v.timer = (v.timer + dt) % 12.0
+	local c = v.timer
+	local j = v.joints
+	if v.interacting then
+		return
+	end
+	if c < 6.5 then
+		-- Stir pot
+		local sx = COS(c * 4.2)
+		local sz = SIN(c * 4.2)
+		blendJoint(j.Waist, CFrame.Angles(RAD(-10), RAD(sx * 6), 0), 0.8)
+		blendJoint(j.RightShoulder, armPose(RAD(58 + sz * 8), RAD(22 + sx * 16), RAD(8)), 0.95)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(58 + sz * 10), 0, 0), 0.95)
+		blendJoint(j.LeftShoulder, armPose(RAD(42), RAD(-24), RAD(-6)), 0.9)
+		blendJoint(j.LeftElbow, CFrame.Angles(RAD(45), 0, 0), 0.9)
+	elseif c < 9.0 then
+		-- Taste
+		local taste = SIN(((c - 6.5) / 2.5) * PI)
+		blendJoint(j.RightShoulder, armPose(RAD(82 * taste), RAD(32 * taste), RAD(10 * taste)), 0.95)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(115 * taste), 0, 0), 0.95)
+		blendJoint(j.Neck, CFrame.Angles(RAD(10 * taste), 0, 0), 0.8)
+	else
+		-- Wave people over
+		if c < 9.5 then
+			playOneShot(v, "wave", 0.2)
+		end
+	end
+end
+
+local function updateGuard(v, dt, now)
+	v.timer = (v.timer + dt) % 14.0
+	local gTime = v.timer
+	local j = v.joints
+
+	if v.interacting then
+		if (now - v.saluteStart) < 2.6 then
+			blendJoint(j.RightShoulder, armPose(RAD(95), RAD(12), RAD(32)), 0.95)
+			blendJoint(j.RightElbow, CFrame.Angles(RAD(118), 0, 0), 0.95)
+		end
+		return
+	end
+
+	if gTime < 9.0 then
+		-- Look left and right
+		local lookYaw = SIN((gTime / 9.0) * TAU) * RAD(34)
+		blendJoint(j.Neck, CFrame.Angles(0, lookYaw, 0), 0.85)
+	elseif gTime < 12.5 then
+		-- Yawn
+		local yawn = SIN(((gTime - 9.0) / 3.5) * PI)
+		blendJoint(j.Neck, CFrame.Angles(RAD(18 * yawn), 0, 0), 0.9)
+		blendJoint(j.RightShoulder, armPose(RAD(75 * yawn), RAD(28 * yawn), 0), 0.9)
+		blendJoint(j.RightElbow, CFrame.Angles(RAD(112 * yawn), 0, 0), 0.9)
+	end
+end
+
+local function updateRunner(v, alphaBody)
+	local g = v.group
+	if not g or not v.centre or not v.radius then
+		return
+	end
+	local a = (v.slot == 1) and g.runnerAngle1 or g.runnerAngle2
+	v.pos = circlePoint(v.centre, v.radius, a, v.homeY)
+	-- Tangent along circle in run direction
+	local tx = COS(a) * g.runnerDir
+	local tz = SIN(a) * g.runnerDir
+	local targetYaw = ATAN2(-tx, -tz)
+	v.yaw = lerpAngle(v.yaw, targetYaw, alphaBody)
+	v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+end
+
+local function updateStroller(v, dt, alphaBody)
+	if v.interacting or not v.centre or not v.radius then
+		setBaseAnim(v, "idle", 0.25)
+		return
+	end
+
+	if v.pauseTimer > 0 then
+		v.pauseTimer -= dt
+		setBaseAnim(v, "idle", 0.25)
+		if v.strollWave then
+			if not v.strollWaved then
+				v.strollWaved = true
+				playOneShot(v, "wave", 0.2)
+			end
+		else
+			local lookYaw = SIN(v.pauseTimer * 2.1) * RAD(32)
+			blendJoint(v.joints.Neck, CFrame.Angles(0, lookYaw, 0), 0.8)
+		end
+		return
+	end
+
+	setBaseAnim(v, "walk", 0.25)
+	v.nextPauseTimer -= dt
+	local angSpeed = 5.4 / MAX(v.radius, 1.5)
+	local minA = MIN(v.fromRad, v.toRad)
+	local maxA = MAX(v.fromRad, v.toRad)
+	v.arcAngle += v.arcDir * angSpeed * dt
+
+	if v.arcAngle >= maxA then
+		v.arcAngle = maxA
+		v.arcDir = -1
+		v.pauseTimer = 2.6
+		v.strollWave = true
+		v.strollWaved = false
+		v.nextPauseTimer = 6.0
+	elseif v.arcAngle <= minA then
+		v.arcAngle = minA
+		v.arcDir = 1
+		v.pauseTimer = 2.6
+		v.strollWave = false
+		v.nextPauseTimer = 6.0
+	elseif v.nextPauseTimer <= 0 then
+		v.pauseTimer = 2.4
+		v.strollWave = (math.floor(v.arcAngle * 10) % 2 == 0)
+		v.strollWaved = false
+		v.nextPauseTimer = 6.5
+	end
+
+	v.pos = circlePoint(v.centre, v.radius, v.arcAngle, v.homeY)
+	local tx = COS(v.arcAngle) * v.arcDir
+	local tz = SIN(v.arcAngle) * v.arcDir
+	local targetYaw = ATAN2(-tx, -tz)
+	v.yaw = lerpAngle(v.yaw, targetYaw, alphaBody)
+	v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+end
+
+local function updateLamplighter(v, dt, alphaBody)
+	local stops = v.stops
+	if v.interacting or #stops == 0 or not v.centre or not v.radius then
+		setBaseAnim(v, "idle", 0.25)
+		return
+	end
+
+	if v.lampTimer > 0 then
+		v.lampTimer -= dt
+		setBaseAnim(v, "idle", 0.2)
+		local lift = SIN(CLAMP(1 - (v.lampTimer / 2.0), 0, 1) * PI)
+		local hold = CLAMP(lift * 1.6, 0, 1)
+		blendJoint(v.joints.RightShoulder, armPose(RAD(142 * hold), RAD(10 * hold), RAD(14 * hold)), 0.95)
+		blendJoint(v.joints.RightElbow, CFrame.Angles(RAD(18 * hold), 0, 0), 0.95)
+		blendJoint(v.joints.Neck, CFrame.Angles(RAD(20 * hold), 0, 0), 0.85)
+		if v.lampTimer <= 0 and #stops > 1 then
+			if v.stopIdx >= #stops then
+				v.stopDir = -1
+			elseif v.stopIdx <= 1 then
+				v.stopDir = 1
+			end
+			v.stopIdx += v.stopDir
+		end
+		return
+	end
+
+	setBaseAnim(v, "walk", 0.25)
+	local targetA = stops[v.stopIdx]
+	local diff = wrapAngle(targetA - v.arcAngle)
+	local angSpeed = 5.2 / MAX(v.radius, 1.5)
+	local step = angSpeed * dt
+
+	if ABS(diff) <= step then
+		v.arcAngle = targetA
+		v.lampTimer = 2.0
+	else
+		local dir = (diff >= 0) and 1 or -1
+		v.arcAngle += dir * step
+		local tx = COS(v.arcAngle) * dir
+		local tz = SIN(v.arcAngle) * dir
+		v.yaw = lerpAngle(v.yaw, ATAN2(-tx, -tz), alphaBody)
+	end
+
+	v.pos = circlePoint(v.centre, v.radius, v.arcAngle, v.homeY)
+	v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+end
+
+local function updateGreeting(v, dt, now, playerPos, alphaBody)
+	if not CAN_GREET[v.role] then
+		return
+	end
+	local distSq = math.huge
+	if playerPos then
+		local dx = playerPos.X - v.pos.X
+		local dy = playerPos.Y - v.pos.Y
+		local dz = playerPos.Z - v.pos.Z
+		distSq = dx * dx + dy * dy + dz * dz
+	end
+
+	if not v.interacting and distSq <= GREET_ENTER_SQ then
+		v.interacting = true
+		local group = v.group
+		if (now - v.lastPlayerSpeech) >= PLAYER_COOLDOWN and now - (group.greetedAt or -10) > 3 then
+			v.lastPlayerSpeech = now
+			group.greetedAt = now -- one of them speaks, not all at once
+			if v.role == "Guard" then
+				v.saluteStart = now
+			elseif v.role ~= "Storyteller" and v.role ~= "Listener" then
+				playOneShot(v, "wave", 0.2)
+			end
+			sayLine(v, makeGreeting(v), now, playerPos, true)
+		end
+	elseif v.interacting and distSq > GREET_EXIT_SQ then
+		v.interacting = false
+	end
+
+	if v.interacting and playerPos then
+		local dx = playerPos.X - v.pos.X
+		local dz = playerPos.Z - v.pos.Z
+		local targetYaw = ATAN2(-dx, -dz)
+		v.yaw = lerpAngle(v.yaw, targetYaw, alphaBody)
+		v.headYaw = CLAMP(wrapAngle(targetYaw - v.yaw), -RAD(50), RAD(50))
+		local horiz = MAX(SQRT(dx * dx + dz * dz), 0.1)
+		v.headPitch = CLAMP(ATAN2(playerPos.Y - v.pos.Y, horiz), -RAD(20), RAD(22))
+		v.headBlend = MIN(1, v.headBlend + dt * 5)
+		v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+		blendJoint(v.joints.Neck, CFrame.Angles(v.headPitch, v.headYaw, 0), v.headBlend)
+	else
+		if v.role ~= "Stroller" and v.role ~= "Lamplighter" then
+			local diffYaw = ABS(wrapAngle(v.homeYaw - v.yaw))
+			if diffYaw > 0.005 then
+				v.yaw = lerpAngle(v.yaw, v.homeYaw, alphaBody)
+				v.model:PivotTo(CFrame.new(v.pos) * CFrame.Angles(0, v.yaw, 0))
+			end
+		end
+		if v.headBlend > 0.001 then
+			v.headBlend = MAX(0, v.headBlend - dt * 4)
+			blendJoint(v.joints.Neck, CFrame.Angles(v.headPitch, v.headYaw, 0), v.headBlend)
+		end
+	end
+end
+
+local function updateAmbientSpeech(now, playerPos)
+	if not playerPos or (now - lastAmbientSpeech) < AMBIENT_COOLDOWN then
+		return
+	end
+	for _, g in groupOrder do
+		if g.family == "Romance" or not g.lines or #g.members == 0 then
+			continue
+		end
+		if now < g.nextSpeakTime then
+			continue
+		end
+		local entry = g.lines[g.lineIndex]
+		local speaker = nil
+		local text = nil
+		if type(entry) == "string" then
+			speaker = g.members[1]
+			text = entry
+		else
+			text = entry.text
+			for _, m in g.members do
+				if (entry.slot and m.slot == entry.slot) or (entry.role and m.role == entry.role) then
+					speaker = m
+					break
+				end
+			end
+			if not speaker then
+				speaker = g.members[1]
+			end
+		end
+		if speaker and not speaker.interacting and sayLine(speaker, text, now, playerPos, false) then
+			g.lineIndex = (g.lineIndex % #g.lines) + 1
+			-- Answer quickly within multi-member groups, wait longer between full exchanges
+			local isGroup = (#g.members > 1)
+			g.nextSpeakTime = now + (isGroup and 5.5 or 12.0)
+			break
+		end
+	end
+end
+
+RunService.PreSimulation:Connect(function(dt)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local playerPos = getPlayerPos()
+	local now = os.clock()
+	local t = now
+	local alphaBody = 1 - EXP(-6 * dt)
+
+	updateGroups(t, dt, now, playerPos)
+
+	for _, v in villagers do
+		local dx = v.pos.X - camPos.X
+		local dy = v.pos.Y - camPos.Y
+		local dz = v.pos.Z - camPos.Z
+		if (dx * dx + dy * dy + dz * dz) > CULL_DIST_SQ then
+			continue
+		end
+
+		local role = v.role
+		if role == "Dancer" then
+			updateDancer(v, t, dt, alphaBody)
+		elseif role == "Lute" or role == "Drum" or role == "Flute" then
+			updateMusician(v, t)
+		elseif role == "Wooer" or role == "Maiden" then
+			updateRomance(v, t)
+		elseif role == "Storyteller" or role == "Listener" then
+			updateStory(v, t)
+		elseif role == "Merchant" then
+			updateMerchant(v, dt)
+		elseif role == "Cook" then
+			updateCook(v, dt)
+		elseif role == "Guard" then
+			updateGuard(v, dt, now)
+		elseif role == "Runner" then
+			updateRunner(v, alphaBody)
+		elseif role == "Stroller" then
+			updateStroller(v, dt, alphaBody)
+		elseif role == "Lamplighter" then
+			updateLamplighter(v, dt, alphaBody)
+		end
+
+		updateGreeting(v, dt, now, playerPos, alphaBody)
+	end
+
+	updateAmbientSpeech(now, playerPos)
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{70E77C70-9273-4828-9175-CBE4C34AF64C}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">LobbyLife</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df79</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -41337,7 +43319,12 @@ Config.SatchelTiers = { 8, 14, 22 }
 Config.Items = {
 	Log = { Name = "Log", Color = Color3.fromRGB(134, 92, 56), Info = "Feeds the fire, and builds almost everything" },
 	Coal = { Name = "Coal", Color = Color3.fromRGB(70, 70, 82), Info = "Burns longer than a log" },
-	Iron = { Name = "Iron", Color = Color3.fromRGB(150, 158, 170), Info = "For tools, armour and guns" },
+	Iron = { Name = "Iron Ore", Color = Color3.fromRGB(150, 158, 170), Info = "For simple tools. The smithy melts it into bars" },
+	Copper = { Name = "Copper Ore", Color = Color3.fromRGB(214, 116, 62), Info = "From the middle woods. Melt it in the smithy" },
+	Gold = { Name = "Gold Ore", Color = Color3.fromRGB(250, 196, 56), Info = "Far out and rare. Goblins love it", Rare = true },
+	IronBar = { Name = "Iron Bar", Color = Color3.fromRGB(176, 186, 202), Info = "Cast in the smithy. For the best tools" },
+	CopperBar = { Name = "Copper Bar", Color = Color3.fromRGB(230, 134, 78), Info = "Cast in the smithy. For clever machines" },
+	GoldBar = { Name = "Gold Bar", Color = Color3.fromRGB(255, 208, 72), Info = "Cast in the smithy. Counts on the board in the lobby", Rare = true },
 	Pelt = { Name = "Pelt", Color = Color3.fromRGB(150, 118, 92), Info = "For bandages, bags and warm clothes" },
 	Powder = { Name = "Black Powder", Color = Color3.fromRGB(110, 96, 120), Info = "For guns. Found in old houses" },
 	Sigil = { Name = "Oath Sigil", Color = Color3.fromRGB(214, 60, 60), Info = "Dropped by the Oathbroken. For the best gear", Rare = true },
@@ -41350,8 +43337,27 @@ Config.Items = {
 	Bread = { Name = "Bread", Color = Color3.fromRGB(206, 156, 92), Info = "Old, but it fills you" },
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
-Config.StockItems = { "Log", "Coal", "Iron", "Pelt", "Powder", "Sigil" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew" }
+Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil" }
+
+-- The smithy. Ore and coal come from the stockpile, and the bars go back into it
+Config.Smithy = {
+	Ore = 2, -- for one bar
+	Coal = 1,
+	Seconds = 9, -- until one bar has melted
+	Pump = 0.9, -- seconds that one push of the bellows saves
+	PumpRest = 0.35, -- between two pushes of one player
+	Hot = 7, -- how long a bar glows on the anvil and can be struck
+	Strikes = 4, -- every so many strikes give a free bar
+	Most = 12, -- bars that can wait in the furnace
+	Reach = 26,
+	Bellows = 2, -- how much faster with the Great Bellows
+	Melts = { -- in the order of the menu
+		{ Ore = "Iron", Bar = "IronBar" },
+		{ Ore = "Copper", Bar = "CopperBar" },
+		{ Ore = "Gold", Bar = "GoldBar" },
+	},
+}
 
 Config.Food = {
 	Berries = { Hunger = 10, Health = 0 },
@@ -41386,8 +43392,8 @@ Config.Rise = {
 Config.TableUpgrades = {
 	[2] = { Log = 6, Iron = 2 },
 	[3] = { Log = 15, Iron = 8 },
-	[4] = { Log = 30, Iron = 18, Sigil = 2 },
-	[5] = { Log = 40, Iron = 30, Sigil = 5 },
+	[4] = { Log = 30, IronBar = 6, Sigil = 2 },
+	[5] = { Log = 40, IronBar = 8, CopperBar = 5, Sigil = 5 },
 }
 -- Kind: "Kit" = used up, make as many as you like. "Gear" = one per player, After = needs that gear first.
 -- "Build" = belongs to the keep for everyone, up to Max. "Place" = put it where you want, up to Max for the whole team.
@@ -41420,6 +43426,14 @@ Config.Recipes = {
 	{ Id = "Larder", Level = 2, Kind = "Place", Max = 1, Name = "Larder", Info = "Stores food for everyone", Cost = { Log = 6, Iron = 4 } },
 	{ Id = "Sundial", Level = 2, Kind = "Place", Max = 1, Name = "Sun Dial", Info = "Counts the nights to the next raid", Cost = { Iron = 5 } },
 
+	{ Id = "Pickaxe", Level = 2, Kind = "Gear", Name = "Copper Pickaxe", Info = "Breaks rocks twice as fast, and 1 more ore from each", Cost = { Log = 3, CopperBar = 2 } },
+	{ Id = "Helm", Level = 3, Kind = "Gear", Name = "Iron Helm", Info = "Take 10% less damage, with any armour", Cost = { IronBar = 3, Pelt = 1 } },
+	{ Id = "Boots", Level = 3, Kind = "Gear", Name = "Ranger Boots", Info = "Run almost twice as long", Cost = { CopperBar = 2, Pelt = 3 } },
+	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
+	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
+	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
+	{ Id = "Rooster", Level = 3, Kind = "Place", Max = 1, Name = "Weather Rooster", Info = "Points to where the next raid comes from", Cost = { Log = 2, IronBar = 1, CopperBar = 3 } },
+
 	{ Id = "CookPot", Level = 3, Kind = "Build", Max = 1, Name = "Cook Pot", Info = "Cook stew from meat and turnips", Cost = { Log = 15, Iron = 10 } },
 	{ Id = "Axe2", Level = 2, Kind = "Gear", Name = "Steel Axe", Info = "Fells trees twice as fast", Cost = { Log = 5, Iron = 7 } },
 	{ Id = "Medkit", Level = 3, Kind = "Kit", Name = "Medkit", Info = "Heals all, or revives a friend strong", Cost = { Pelt = 4, Iron = 2, Coal = 1 } },
@@ -41436,42 +43450,48 @@ Config.Recipes = {
 	{ Id = "PowderKeg", Level = 3, Kind = "Place", Max = 6, Name = "Powder Keg", Info = "Light it or shoot it, and stay away", Cost = { Log = 4, Coal = 2, Powder = 2 } },
 	{ Id = "SwiftStone", Level = 3, Kind = "Place", Max = 8, Name = "Swift Stone", Info = "Step on it to run faster", Cost = { Log = 15, Iron = 10 } },
 
-	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { Iron = 16, Sigil = 1 } },
-	{ Id = "Axe3", Level = 4, Kind = "Gear", After = "Axe2", Name = "Black Broadaxe", Info = "Cleaves two enemies, fells trees in two blows", Cost = { Log = 10, Iron = 20, Sigil = 1 } },
-	{ Id = "Blunderbuss", Level = 4, Kind = "Gear", Name = "Blunderbuss", Info = "Five shots at once. Staggers the King", Cost = { Log = 10, Iron = 18, Powder = 4 } },
-	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { Iron = 8, Coal = 3 } },
+	{ Id = "Sword2", Level = 4, Kind = "Gear", After = "Sword", Name = "Knight's Blade", Info = "The strongest sword", Cost = { IronBar = 6, Sigil = 1 } },
+	{ Id = "Axe3", Level = 4, Kind = "Gear", After = "Axe2", Name = "Black Broadaxe", Info = "Cleaves two enemies, fells trees in two blows", Cost = { Log = 10, IronBar = 7, Sigil = 1 } },
+	{ Id = "Blunderbuss", Level = 4, Kind = "Gear", Name = "Blunderbuss", Info = "Five shots at once. Staggers the King", Cost = { Log = 10, IronBar = 5, CopperBar = 2, Powder = 4 } },
+	{ Id = "Lantern2", Level = 4, Kind = "Gear", Name = "Great Lantern", Info = "Burns half as fast", Cost = { CopperBar = 4, Coal = 3 } },
 	{ Id = "BedRoyal", Level = 4, Kind = "Place", Max = 1, Name = "Royal Bed", Info = "Every dawn counts 1 more night", Cost = { Log = 30, Pelt = 10, Sigil = 2 } },
-	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, Iron = 25, Sigil = 1 } },
-	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, Iron = 16, Pelt = 2 } },
+	{ Id = "Waystone", Level = 4, Kind = "Place", Max = 4, Name = "Waystone", Info = "Travel between two or more of them", Cost = { Log = 15, IronBar = 4, CopperBar = 4, Sigil = 1 } },
+	{ Id = "Ballista", Level = 4, Kind = "Place", Max = 3, Name = "Ballista", Info = "Shoots by itself, and far better when you man it", Cost = { Log = 20, IronBar = 6, Pelt = 2 } },
 	{ Id = "Rampart", Level = 4, Kind = "Place", Max = 60, Name = "Rampart", Info = "Twice as strong as a stone wall", Cost = { Log = 8, Iron = 10 } },
-	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, Iron = 14 } },
-	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron and 4 coal every dawn", Cost = { Log = 25, Iron = 20, Sigil = 1 } },
+	{ Id = "IronGate", Level = 4, Kind = "Place", Max = 8, Name = "Iron Gate", Info = "Three times as strong as a gate", Cost = { Log = 8, IronBar = 5 } },
+	{ Id = "Mine", Level = 4, Kind = "Place", Max = 2, Name = "Mine Shaft", Info = "Digs 6 iron, 2 copper and 4 coal every dawn", Cost = { Log = 25, IronBar = 7, Sigil = 1 } },
+	{ Id = "GreatBellows", Level = 4, Kind = "Build", Max = 1, Name = "Great Bellows", Info = "The smithy melts twice as fast", Cost = { Log = 8, IronBar = 3, CopperBar = 3, Pelt = 4 } },
+	{ Id = "Hammer2", Level = 4, Kind = "Gear", After = "Hammer", Name = "Master Hammer", Info = "Mending is free, and mends everything around you", Cost = { Log = 4, IronBar = 5, CopperBar = 2 } },
+	{ Id = "FeastTable", Level = 4, Kind = "Place", Max = 1, Name = "Feast Table", Info = "Toast once a day: warm, fed, and harder to hurt until dawn", Cost = { Log = 14, GoldBar = 2, Pelt = 2 } },
 
 	{ Id = "Banner", Level = 4, Kind = "Place", Max = 1, Name = "Oath Banner", Info = "Burn a sigil at it: everyone fights harder for 90 seconds", Cost = { Log = 6, Iron = 6, Pelt = 6, Sigil = 1 } },
 
-	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { Iron = 30, Pelt = 8, Sigil = 2 } },
-	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { Iron = 30, Coal = 15, Sigil = 4 } },
-	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { Iron = 32, Sigil = 5 } },
-	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, Iron = 28, Powder = 6, Sigil = 2 } },
+	{ Id = "Armor2", Level = 5, Kind = "Gear", After = "Armor", Name = "Plate Armour", Info = "Take 45% less damage", Cost = { IronBar = 11, Pelt = 8, Sigil = 2 } },
+	{ Id = "Axe4", Level = 5, Kind = "Gear", After = "Axe3", Name = "Sunfire Axe", Info = "Burning steel. One blow, one tree", Cost = { IronBar = 9, GoldBar = 2, Coal = 15, Sigil = 4 } },
+	{ Id = "Sword3", Level = 5, Kind = "Gear", After = "Sword2", Name = "Oathbreaker", Info = "Cuts through two at a time", Cost = { IronBar = 10, GoldBar = 2, Sigil = 5 } },
+	{ Id = "Musket", Level = 5, Kind = "Gear", Name = "Long Musket", Info = "One shot from very far. Staggers the King", Cost = { Log = 15, IronBar = 9, CopperBar = 2, Powder = 6, Sigil = 2 } },
+	{ Id = "SunCrown", Level = 5, Kind = "Gear", Name = "Sun Crown", Info = "Carries the light with you. Warm and safe wherever you go", Cost = { GoldBar = 5, Sigil = 2 } },
+	{ Id = "MusicBox", Level = 5, Kind = "Place", Max = 2, Name = "Golden Music Box", Info = "Wind it up: goblins must dance, and friends get well", Cost = { Log = 6, CopperBar = 3, GoldBar = 3 } },
+	{ Id = "IronKnight", Level = 5, Kind = "Place", Max = 2, Name = "Iron Knight", Info = "A clockwork guard with a great hammer", Cost = { IronBar = 14, CopperBar = 5, GoldBar = 2, Sigil = 2 } },
 	{ Id = "LifeCandle", Level = 5, Kind = "Kit", Name = "Life Candle", Info = "Brings every fallen friend back at once", Cost = { Log = 20, Coal = 10, Sigil = 1 } },
 }
 Config.Beds = { "BedStraw", "BedWood", "BedGood", "BedRoyal" }
 Config.Armor = { Armor = 0.75, Armor2 = 0.55 } -- share of the damage that gets through
 Config.TurnipsPerPlot = 2
 Config.MeatPerSnare = 1
-Config.MineYield = { Iron = 6, Coal = 4 }
+Config.MineYield = { Iron = 6, Copper = 2, Coal = 4 }
 Config.Kiln = { Logs = 2, Seconds = 12 } -- logs for one coal, and how long a load burns
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
-Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240 }
+Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240, IronKnight = 500, StormRod = 140 }
 -- With the hammer: what a wall turns into, and what mending costs. Paid from the stockpile
 Config.Improve = {
 	Palisade = { To = "StrongWall", Cost = { Log = 5, Iron = 4 } },
 	StrongWall = { To = "Rampart", Cost = { Log = 4, Iron = 8 } },
-	Gate = { To = "IronGate", Cost = { Log = 4, Iron = 12 } },
+	Gate = { To = "IronGate", Cost = { Log = 4, IronBar = 4 } },
 }
 Config.Repair = {
 	Palisade = { Log = 2 },
@@ -41482,7 +43502,20 @@ Config.Repair = {
 	StrawMan = { Log = 1 },
 	ArcherTower = { Log = 5 },
 	Ballista = { Log = 4, Iron = 2 },
+	IronKnight = { IronBar = 1 },
+	StormRod = { Log = 2 },
 }
+-- What the machines from the smithy do
+Config.HelmGuard = 0.9 -- share of the damage that gets through
+Config.BootsDrain = 0.55 -- share of the stamina that running costs
+Config.MasterMend = 26 -- how far the Master Hammer mends
+Config.WarHorn = { Reach = 60, Seconds = 12, Scare = 6, Rest = 45 }
+Config.StormRod = { Damage = 26, Every = 6, Reach = 30, Most = 3, Hold = 0.8 }
+Config.Springboard = { Up = 74, Forward = 36, Reach = 2.6, Rest = 1.2 }
+Config.FeastTable = { Reach = 18, Hunger = 40, Guard = 0.85 }
+Config.SunCrown = { Radius = 13 }
+Config.MusicBox = { Reach = 26, Seconds = 14, Heal = 3, Rest = 60 }
+Config.IronKnight = { Damage = 60, Every = 2.2, Reach = 11, Most = 3, Sight = 20 }
 -- When the light grows, what stands near its edge moves out with it, and is mended by this share
 Config.RingMend = 0.25
 
@@ -41490,14 +43523,14 @@ Config.RingMend = 0.25
 Config.ArcherTower = {
 	{ Damage = 11, Every = 2, Range = 48, Eyes = 1 },
 	{ Damage = 16, Every = 1.7, Range = 56, Eyes = 1, Cost = { Log = 15, Iron = 10 } },
-	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, Iron = 22, Sigil = 1 } },
+	{ Damage = 20, Every = 1.6, Range = 64, Eyes = 2, Cost = { Log = 20, IronBar = 8, Sigil = 1 } },
 }
 Config.LampSight = 1.2 -- how much farther archers see with the Ring of Lamps
 -- Alone it shoots slowly. Auto = damage of those shots. Manned: Reload and Damage. Crank = seconds a friend saves
 Config.Ballista = {
 	{ Damage = 95, Reload = 2.8, Auto = 45, Every = 6, Pierce = 3 },
-	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, Iron = 18 } },
-	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, Iron = 26, Powder = 4, Sigil = 2 } },
+	{ Damage = 135, Reload = 2.4, Auto = 65, Every = 5, Pierce = 4, Cost = { Log = 15, IronBar = 6 } },
+	{ Damage = 180, Reload = 2, Auto = 90, Every = 4.2, Pierce = 5, Cost = { Log = 20, IronBar = 9, CopperBar = 3, Powder = 4, Sigil = 2 } },
 }
 Config.BallistaSight = 70
 Config.BallistaCrank = 0.9
@@ -41508,7 +43541,7 @@ Config.Home = {
 	{ Name = "Timber Hut", Health = 600, Beds = 1, Gives = "a bed, a hearth and a table" },
 	{ Name = "Cottage", Health = 1000, Beds = 2, Gives = "2 beds and a craft table inside", Cost = { Log = 25, Iron = 8 } },
 	{ Name = "Oak Hall", Health = 1600, Beds = 3, Gives = "3 beds and 2 bandages every dawn", Cost = { Log = 40, Iron = 20, Pelt = 5 } },
-	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, Iron = 35, Sigil = 3 } },
+	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, IronBar = 10, GoldBar = 2, Sigil = 3 } },
 }
 Config.HomeRepair = { Log = 8 }
 Config.HomeMeal = { Stew = { Hunger = 60, Health = 25 }, CookedMeat = { Hunger = 32, Health = 8 }, Bread = { Hunger = 22, Health = 0 } } -- for everyone inside
@@ -41563,14 +43596,17 @@ Config.Trees = 430
 -- { kind, inner radius, outer radius, amount }: something useful in every ring
 Config.Rocks = {
 	{ "Iron", 65, 130, 7 },
-	{ "Coal", 65, 130, 7 },
+	{ "Coal", 65, 130, 8 },
+	{ "Copper", 100, 190, 8 },
 	{ "Iron", 145, 225, 10 },
-	{ "Coal", 145, 225, 9 },
+	{ "Coal", 145, 225, 11 },
+	{ "Copper", 195, 290, 10 },
+	{ "Gold", 185, 240, 3 },
 	{ "Iron", 235, 320, 12 },
-	{ "Coal", 235, 320, 10 },
+	{ "Coal", 235, 320, 12 },
+	{ "Gold", 245, 335, 10 },
 }
-Config.IronPerRock = 3
-Config.CoalPerSeam = 1
+Config.PerRock = { Iron = 3, Coal = 2, Copper = 2, Gold = 2 }
 
 Config.Vows = {
 	{
@@ -41704,6 +43740,11 @@ return {
 	fell = { Clips = { clip(9120799987, 0.45, 0.201) }, Loud = 0.2, Length = 5, Reach = 150 },
 	mine = { Clips = { ROCK, ROCK_SCRAPE }, Loud = 0.2, Length = 1.2 },
 	forge = { Clips = { ANVIL_LONG }, Loud = 0.17, Length = 1.6 },
+	-- The smithy
+	pump = { Clips = { WHOOSH }, Loud = 0.12, Speed = 0.6, Length = 0.9, Reach = 55 },
+	cast = { Clips = { SEAR_LONG }, Loud = 0.16, Speed = 0.8, Length = 2, Reach = 80, Also = "strike" },
+	strike = { Clips = { ANVIL_LONG }, Loud = 0.2, Speed = 1.15, Length = 1.8, Reach = 90 },
+	levelBar = { Clips = { BELL }, Loud = 0.12, Speed = 2, Length = 2.4, Reach = 90, Also = "strike" },
 	place = { Clips = { WOOD_THUD }, Loud = 0.18, Length = 1 },
 	pickup = { Clips = { WOOD_TAP }, Loud = 0.08, Speed = 1.7, Length = 0.6, Reach = 60 },
 	chest = { Clips = { clip(9126263691, 0.12, 0.04) }, Loud = 0.13, Length = 1.9, Reach = 70 },
@@ -41818,6 +43859,11 @@ return {
 	-- Walls that grind over the ground to their new place
 	ringMove = { Clips = { ROCK_SCRAPE }, Loud = 0.24, Speed = 0.45, Length = 2.6, Everywhere = true, Again = 1.5, Also = "slam" },
 	ballista = { Clips = { clip(9114001369, 0.03, 0.196) }, Loud = 0.34, Speed = 0.6, Length = 1.4, Reach = 190, Also = "place" },
+	warHorn = { Clips = { clip(9113892075, 0.24, 0.413) }, Loud = 0.3, Speed = 0.95, Length = 3, Reach = 300 },
+	zap = { Clips = { clip(9120828053, 0, 0.284) }, Loud = 0.3, Speed = 2.3, Length = 0.6, Reach = 170, Also = "zapTail" },
+	zapTail = { Clips = { SEAR_LONG }, Loud = 0.12, Speed = 2, Length = 0.6, Reach = 90 },
+	spring = { Clips = { WOOD_THUD }, Loud = 0.2, Speed = 1.7, Length = 0.6, Reach = 80, Also = "pump" },
+	toast = { Clips = { BELL }, Loud = 0.12, Speed = 2.6, Length = 1.6, Reach = 70 },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },
@@ -41833,6 +43879,9 @@ return {
 	DayLoop = { Clips = { clip(9112749254, 0, 0.002) }, Loud = 0.012 },
 	NightLoop = { Clips = { clip(9114057104, 0, 0.005) }, Loud = 0.016, Speed = 0.7 },
 	RainLoop = { Clips = { clip(9112856553, 0.3, 0.012) }, Loud = 0.035 },
+	-- Played by Sound objects at the stage in the lobby and in the music box
+	lobbyDance = { Clips = { clip(1839906422, 0, 0.1) }, Loud = 0.32 },
+	musicBox = { Clips = { clip(9043210085, 0, 0.1) }, Loud = 0.5, Speed = 1.12 },
 	HuntLoop = { Clips = { clip(1843866957, 0, 0.119) }, Loud = 0.06 },
 	FireLoop = { Clips = { clip(90958708122471, 0, 0.017) }, Loud = 0.045, Reach = 75 },
 	SmallFire = { Share = 0.4, Reach = 26 }, -- torches and hearths, fed by FireLoop
@@ -61618,6 +63667,176 @@ local function emberTrench(model)
 	end
 end
 
+local COPPER = Color3.fromRGB(202, 112, 66)
+local GOLD = Color3.fromRGB(240, 186, 62)
+local RED = Color3.fromRGB(158, 34, 40)
+
+-- A long horn that lies in a wooden fork
+local function warHorn(model)
+	for _, x in { -1.3, 1.1 } do
+		block(model, "Leg", Vector3.new(0.4, 3.6, 0.4), CFrame.new(x, 1.7, 0) * CFrame.Angles(0, 0, x * 0.06), WOOD, M.Wood, true)
+		block(model, "Fork", Vector3.new(0.4, 0.4, 1.5), CFrame.new(x, 3.4, 0), WOOD, M.Wood, false)
+	end
+	block(model, "Foot", Vector3.new(3.8, 0.4, 1.6), CFrame.new(0, 0.2, 0), WOOD, M.Wood, true)
+	local along = CFrame.new(0, 3.9, 0) * CFrame.Angles(0, 0, 0.16)
+	for i, wide in { 0.34, 0.46, 0.62, 0.86, 1.2, 1.7 } do
+		local ring = block(model, "Horn", Vector3.new(0.95, wide, wide), along * CFrame.new(-2.9 + i * 0.9, (i - 3) ^ 2 * 0.045, 0) * CFrame.Angles(0, 0, (i - 3) * 0.1), COPPER, M.Metal, false)
+		ring.Shape = Enum.PartType.Cylinder
+	end
+	local mouth = block(model, "Lip", Vector3.new(0.2, 2.1, 2.1), along * CFrame.new(2.95, 0.42, 0) * CFrame.Angles(0, 0, 0.3), BRASS, M.Metal, false)
+	mouth.Shape = Enum.PartType.Cylinder
+	block(model, "Cloth", Vector3.new(1.3, 1.6, 0.1), CFrame.new(0, 2.7, -0.4), RED, M.Fabric, false)
+end
+
+local function stormRod(model)
+	tube(model, "Stand", 0.6, 2.4, CFrame.new(0, 0.3, 0), STONE, M.Slate, true)
+	for i = 0, 2 do
+		block(model, "Strut", Vector3.new(0.3, 3.4, 0.3), CFrame.Angles(0, i * math.pi * 2 / 3, 0) * CFrame.new(0, 1.7, -0.9) * CFrame.Angles(math.rad(24), 0, 0), WOOD, M.Wood, false)
+	end
+	tube(model, "Mast", 9.6, 0.42, CFrame.new(0, 5.2, 0), COPPER, M.Metal, true)
+	for i = 0, 4 do
+		tube(model, "Coil", 0.2, 1.3 - i * 0.12, CFrame.new(0, 5.4 + i * 0.62, 0), i % 2 == 0 and COPPER or BRASS, M.Metal, false)
+	end
+	for i = 0, 2 do
+		block(model, "Fork", Vector3.new(0.18, 1.7, 0.18), CFrame.Angles(0, i * math.pi * 2 / 3, 0) * CFrame.new(0, 10.3, -0.55) * CFrame.Angles(math.rad(-24), 0, 0), COPPER, M.Metal, false)
+	end
+	local orb = block(model, "Orb", Vector3.new(0.95, 0.95, 0.95), CFrame.new(0, 10.9, 0), Color3.fromRGB(140, 220, 255), M.Neon, false)
+	orb.Shape = Enum.PartType.Ball
+	local glow = Instance.new("PointLight")
+	glow.Color = orb.Color
+	glow.Range = 12
+	glow.Parent = orb
+end
+
+local function springboard(model)
+	block(model, "Base", Vector3.new(4.2, 0.4, 4.6), CFrame.new(0, 0.2, 0), WOOD, M.WoodPlanks, true)
+	for _, x in { -1.3, 1.3 } do
+		for i = 0, 2 do
+			tube(model, "Spring", 0.14, 0.95, CFrame.new(x, 0.5 + i * 0.24, 0.9) * CFrame.Angles(0.14, 0, 0), IRON, M.Metal, false)
+		end
+	end
+	block(model, "Hinge", Vector3.new(4, 0.4, 0.4), CFrame.new(0, 0.55, -1.9), IRON, M.Metal, false)
+	local board = top(model, CFrame.new(0, 0.6, -1.9))
+	board.Name = "Plate"
+	block(board, "Board", Vector3.new(3.8, 0.3, 4.2), CFrame.new(0, 0.95, 0.2) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, M.WoodPlanks, true)
+	block(board, "Edge", Vector3.new(3.9, 0.36, 0.3), CFrame.new(0, 1.32, 2.2) * CFrame.Angles(math.rad(-10), 0, 0), IRON, M.Metal, false)
+	for _, side in { -1, 1 } do
+		block(board, "Arrow", Vector3.new(1.5, 0.08, 0.4), CFrame.new(0.5 * side, 1.13, 0.1) * CFrame.Angles(math.rad(-10), math.rad(40) * -side, 0), EMBER, M.Neon, false)
+	end
+end
+
+local function rooster(model)
+	tube(model, "Stand", 0.6, 2.2, CFrame.new(0, 0.3, 0), STONE, M.Slate, true)
+	tube(model, "Pole", 7.6, 0.34, CFrame.new(0, 4, 0), IRON, M.Metal, true)
+	block(model, "Cross", Vector3.new(3, 0.18, 0.18), CFrame.new(0, 6.2, 0), IRON, M.Metal, false)
+	block(model, "Cross", Vector3.new(0.18, 0.18, 3), CFrame.new(0, 6.2, 0), IRON, M.Metal, false)
+	for i = 0, 3 do
+		block(model, "Tip", Vector3.new(0.36, 0.36, 0.36), CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 6.2, -1.6) * CFrame.Angles(0.8, 0, 0.8), BRASS, M.Metal, false)
+	end
+	local at = CFrame.new(0, 7.9, 0)
+	local bird = top(model, at) -- looks to -Z
+	block(bird, "Arrow", Vector3.new(0.2, 0.24, 4.6), at * CFrame.new(0, -0.1, 0), BRASS, M.Metal, false)
+	block(bird, "Head", Vector3.new(0.22, 0.8, 0.8), at * CFrame.new(0, -0.1, -2.5) * CFrame.Angles(math.pi / 4, 0, 0), GOLD, M.Metal, false)
+	block(bird, "Body", Vector3.new(0.5, 1.3, 1.8), at * CFrame.new(0, 0.9, 0) * CFrame.Angles(0.2, 0, 0), COPPER, M.Metal, false)
+	block(bird, "Neck", Vector3.new(0.44, 1.5, 0.8), at * CFrame.new(0, 1.8, -0.75) * CFrame.Angles(0.25, 0, 0), COPPER, M.Metal, false)
+	block(bird, "Beak", Vector3.new(0.2, 0.26, 0.55), at * CFrame.new(0, 2.25, -1.35), GOLD, M.Metal, false)
+	block(bird, "Comb", Vector3.new(0.16, 0.6, 0.9), at * CFrame.new(0, 2.75, -0.8), RED, M.SmoothPlastic, false)
+	for i = 0, 3 do
+		block(bird, "Tail", Vector3.new(0.14, 1.9, 0.44), at * CFrame.new(0, 1.7 - i * 0.24, 1.1 + i * 0.16) * CFrame.Angles(0.35 + i * 0.32, 0, 0), i % 2 == 0 and COPPER or GOLD, M.Metal, false)
+	end
+end
+
+local function feastTable(model)
+	block(model, "Table", Vector3.new(9, 0.4, 3.4), CFrame.new(0, 2.9, 0), WOOD, M.WoodPlanks, true)
+	block(model, "Runner", Vector3.new(9.1, 0.08, 1.2), CFrame.new(0, 3.14, 0), RED, M.Fabric, false)
+	for _, x in { -3.6, 3.6 } do
+		block(model, "Leg", Vector3.new(0.5, 2.8, 2.6), CFrame.new(x, 1.4, 0), WOOD, M.Wood, true)
+		block(model, "Trim", Vector3.new(0.6, 0.3, 2.8), CFrame.new(x, 2.5, 0), GOLD, M.Metal, false)
+	end
+	for _, z in { -2.8, 2.8 } do
+		block(model, "Bench", Vector3.new(8, 0.35, 1.1), CFrame.new(0, 1.6, z), WOOD, M.WoodPlanks, true)
+		for _, x in { -3, 3 } do
+			block(model, "BenchLeg", Vector3.new(0.4, 1.5, 0.9), CFrame.new(x, 0.75, z), WOOD, M.Wood, false)
+		end
+	end
+	for i = -2, 2 do -- a golden cup for each of the five
+		local at = CFrame.new(i * 1.75, 3.2, i % 2 == 0 and 1.1 or -1.1)
+		tube(model, "Cup", 0.5, 0.5, at * CFrame.new(0, 0.5, 0), GOLD, M.Metal, false)
+		tube(model, "Stem", 0.4, 0.14, at * CFrame.new(0, 0.15, 0), GOLD, M.Metal, false)
+	end
+	tube(model, "Plate", 0.12, 2, CFrame.new(0, 3.24, 0), GOLD, M.Metal, false)
+	block(model, "Roast", Vector3.new(1.3, 0.9, 0.9), CFrame.new(0, 3.7, 0), Color3.fromRGB(166, 92, 46), M.SmoothPlastic, false).Shape = Enum.PartType.Ball
+	for _, x in { -2.4, 2.4 } do
+		tube(model, "Candle", 0.9, 0.22, CFrame.new(x, 3.6, 0), Color3.fromRGB(236, 226, 200), M.SmoothPlastic, false)
+		block(model, "Wick", Vector3.new(0.18, 0.34, 0.18), CFrame.new(x, 4.2, 0), EMBER, M.Neon, false)
+	end
+end
+
+local function musicBox(model)
+	block(model, "Foot", Vector3.new(3.4, 0.5, 2.8), CFrame.new(0, 0.25, 0), WOOD, M.Wood, true)
+	block(model, "Box", Vector3.new(3, 2, 2.4), CFrame.new(0, 1.5, 0), Color3.fromRGB(110, 44, 48), M.Wood, true)
+	for _, y in { 0.65, 2.4 } do
+		block(model, "Rim", Vector3.new(3.14, 0.2, 2.54), CFrame.new(0, y, 0), GOLD, M.Metal, false)
+	end
+	for _, x in { -1, 0, 1 } do
+		tube(model, "Pipe", 1.5 + (x == 0 and 0.7 or 0), 0.4, CFrame.new(x * 0.8, 3.2 + (x == 0 and 0.35 or 0), 0.7), GOLD, M.Metal, false)
+	end
+	local sun = tube(model, "Sun", 0.12, 1.1, CFrame.new(0, 1.5, -1.24) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	sun.Name = "Sun"
+	local wheel = top(model, CFrame.new(1.65, 1.5, 0))
+	wheel.Name = "Crank"
+	block(wheel, "Axle", Vector3.new(0.6, 0.2, 0.2), CFrame.new(1.7, 1.5, 0), IRON, M.Metal, false)
+	block(wheel, "Arm", Vector3.new(0.16, 1.1, 0.2), CFrame.new(1.95, 1.9, 0), GOLD, M.Metal, false)
+	block(wheel, "Knob", Vector3.new(0.6, 0.26, 0.26), CFrame.new(2.2, 2.4, 0), WOOD, M.Wood, false)
+	local dancer = top(model, CFrame.new(0, 2.5, -0.4))
+	dancer.Name = "Dancer"
+	block(dancer, "Skirt", Vector3.new(0.9, 0.7, 0.9), CFrame.new(0, 2.9, -0.4), Color3.fromRGB(240, 226, 190), M.Fabric, false).Shape = Enum.PartType.Ball
+	tube(dancer, "Waist", 0.6, 0.34, CFrame.new(0, 3.4, -0.4), GOLD, M.Metal, false)
+	block(dancer, "Arms", Vector3.new(1, 0.12, 0.12), CFrame.new(0, 3.6, -0.4) * CFrame.Angles(0, 0, 0.4), GOLD, M.Metal, false)
+	block(dancer, "Head", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 3.9, -0.4), GOLD, M.Metal, false).Shape = Enum.PartType.Ball
+end
+
+-- A clockwork knight. The whole of it turns, and its arm with the hammer swings (Contraptions.client.luau)
+local function ironKnight(model)
+	tube(model, "Stand", 0.8, 5, CFrame.new(0, 0.4, 0), STONE, M.Cobblestone, true)
+	tube(model, "Ring", 0.2, 5.2, CFrame.new(0, 0.8, 0), GOLD, M.Metal, false)
+	local steel = Color3.fromRGB(150, 158, 172)
+	local at = CFrame.new(0, 0.9, 0)
+	local body = top(model, at)
+	block(model, "Core", Vector3.new(2.6, 7, 2), CFrame.new(0, 4.2, 0), steel, M.Metal, true).Transparency = 1
+	for _, side in { -1, 1 } do
+		block(body, "Foot", Vector3.new(1, 0.5, 1.6), at * CFrame.new(0.75 * side, 0.25, -0.2), IRON, M.Metal, false)
+		block(body, "Leg", Vector3.new(0.9, 2.2, 1), at * CFrame.new(0.75 * side, 1.5, 0), steel, M.Metal, false)
+		block(body, "Knee", Vector3.new(1.05, 0.5, 1.2), at * CFrame.new(0.75 * side, 1.7, -0.08), GOLD, M.Metal, false)
+		block(body, "Shoulder", Vector3.new(1.5, 1.5, 1.5), at * CFrame.new(1.7 * side, 5, 0), steel, M.Metal, false).Shape = Enum.PartType.Ball
+	end
+	block(body, "Skirt", Vector3.new(2.7, 1, 1.7), at * CFrame.new(0, 2.8, 0), RED, M.Fabric, false)
+	block(body, "Chest", Vector3.new(2.7, 2.4, 1.8), at * CFrame.new(0, 4.4, 0), steel, M.Metal, false)
+	block(body, "Belt", Vector3.new(2.8, 0.35, 1.9), at * CFrame.new(0, 3.3, 0), GOLD, M.Metal, false)
+	tube(body, "Heart", 0.16, 1.2, at * CFrame.new(0, 4.5, -0.94) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	tube(body, "Glow", 0.2, 0.7, at * CFrame.new(0, 4.5, -0.96) * CFrame.Angles(math.pi / 2, 0, 0), EMBER, M.Neon, false)
+	tube(body, "Helm", 1.5, 1.5, at * CFrame.new(0, 6.4, 0), steel, M.Metal, false)
+	tube(body, "HelmTop", 0.3, 1.1, at * CFrame.new(0, 7.2, 0), steel, M.Metal, false)
+	block(body, "Slit", Vector3.new(1, 0.2, 0.3), at * CFrame.new(0, 6.6, -0.64), EMBER, M.Neon, false)
+	block(body, "Plume", Vector3.new(0.3, 0.9, 1.5), at * CFrame.new(0, 7.7, 0.2), RED, M.Fabric, false)
+	block(body, "LeftArm", Vector3.new(0.8, 2.6, 0.9), at * CFrame.new(-1.9, 3.7, 0), steel, M.Metal, false)
+	tube(body, "Shield", 0.3, 2.8, at * CFrame.new(-2, 3.4, -0.8) * CFrame.Angles(math.pi / 2, 0, 0), RED, M.Metal, false)
+	tube(body, "Boss", 0.34, 1, at * CFrame.new(-2, 3.4, -0.84) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	block(body, "Key", Vector3.new(0.3, 1.1, 0.3), at * CFrame.new(0, 4.6, 1.3), GOLD, M.Metal, false)
+	block(body, "Key", Vector3.new(1.5, 0.5, 0.2), at * CFrame.new(0, 4.6, 1.6), GOLD, M.Metal, false)
+	-- The arm hangs from the shoulder
+	local arm = Instance.new("Model")
+	arm.Name = "Arm"
+	arm.WorldPivot = at * CFrame.new(1.9, 4.9, 0)
+	arm.Parent = body
+	block(arm, "Upper", Vector3.new(0.8, 2.6, 0.9), at * CFrame.new(1.9, 3.7, 0), steel, M.Metal, false)
+	block(arm, "Fist", Vector3.new(0.9, 0.7, 1), at * CFrame.new(1.9, 2.3, 0), IRON, M.Metal, false)
+	block(arm, "Shaft", Vector3.new(0.3, 0.3, 4.6), at * CFrame.new(1.9, 2.3, -1.6), WOOD, M.Wood, false)
+	block(arm, "Hammer", Vector3.new(1.3, 2.2, 1.3), at * CFrame.new(1.9, 2.3, -3.9), IRON, M.Metal, false)
+	block(arm, "Band", Vector3.new(1.4, 0.3, 1.4), at * CFrame.new(1.9, 3, -3.9), GOLD, M.Metal, false)
+	block(arm, "Band", Vector3.new(1.4, 0.3, 1.4), at * CFrame.new(1.9, 1.6, -3.9), GOLD, M.Metal, false)
+end
+
 -- The house from outside. Every level stands on the same ground, so an upgrade always fits
 local HOUSE_WIDTH, HOUSE_DEPTH = 14, 12
 local HOUSES = {
@@ -61738,6 +63957,13 @@ local PIECES = {
 	EmberTrench = { Width = 8.4, Depth = 3.2, Make = emberTrench },
 	Rampart = { Width = 10.4, Depth = 3.2, Wall = true, Make = rampart },
 	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
+	WarHorn = { Width = 4.4, Depth = 2.2, Make = warHorn },
+	StormRod = { Width = 2.6, Depth = 2.6, Make = stormRod },
+	Springboard = { Width = 4.4, Depth = 4.8, Make = springboard },
+	Rooster = { Width = 2.6, Depth = 2.6, Make = rooster },
+	FeastTable = { Width = 9.4, Depth = 7, Make = feastTable },
+	MusicBox = { Width = 3.8, Depth = 3.2, Make = musicBox },
+	IronKnight = { Width = 5.4, Depth = 5.4, Make = ironKnight },
 	TorchStake = { Width = 1, Depth = 1, Make = torchStake },
 	Snare = { Width = 3.2, Depth = 3.2, Make = single("Snare", 3.3, 2.4, 3.3, false) },
 	Palisade = { Width = 10.4, Depth = 2.2, Wall = true, Make = wall("Palisade", 10.44, 8.36, 2.4, 0.4) },
@@ -62317,6 +64543,115 @@ function BLOCKS.RingLamps()
 	return list
 end
 
+-- Ore: rough stone with metal in it
+local function ore(vein, material)
+	return function()
+		local stone = Color3.fromRGB(112, 106, 106)
+		local list = {
+			part(Block, Vector3.new(1.2, 0.9, 1), at(0, 0, 0) * tilt(12, 24, 8), stone, M.Slate),
+			part(Block, Vector3.new(0.8, 0.7, 0.8), at(0.55, -0.1, 0.25) * tilt(30, 60, 20), stone, M.Slate),
+		}
+		for i, spot in { Vector3.new(-0.3, 0.35, 0.2), Vector3.new(0.25, 0.42, -0.2), Vector3.new(0.7, 0.2, 0.3), Vector3.new(-0.1, 0.1, 0.55), Vector3.new(0.45, -0.05, -0.45), Vector3.new(-0.55, 0, -0.2) } do
+			table.insert(list, part(Block, Vector3.new(0.42, 0.42, 0.42), CFrame.new(spot) * tilt(i * 37, i * 51, i * 23), vein, material))
+		end
+		return list
+	end
+end
+BLOCKS.Copper = ore(Color3.fromRGB(222, 118, 62), M.Metal)
+BLOCKS.Gold = ore(Color3.fromRGB(255, 200, 58), M.Foil)
+
+-- A cast bar: wide below, narrower on top
+local function ingot(color, edge)
+	return function()
+		return {
+			part(Block, Vector3.new(1.9, 0.34, 0.95), at(), color, M.Metal),
+			part(Block, Vector3.new(1.7, 0.28, 0.76), at(0, 0.3, 0), color, M.Metal),
+			part(Block, Vector3.new(1.1, 0.06, 0.4), at(0, 0.45, 0), edge, M.Metal),
+		}
+	end
+end
+BLOCKS.IronBar = ingot(Color3.fromRGB(158, 168, 186), Color3.fromRGB(208, 216, 230))
+BLOCKS.CopperBar = ingot(Color3.fromRGB(214, 116, 66), Color3.fromRGB(248, 170, 118))
+BLOCKS.GoldBar = ingot(Color3.fromRGB(244, 186, 48), Color3.fromRGB(255, 228, 130))
+
+function BLOCKS.Pickaxe()
+	local copper = Color3.fromRGB(222, 122, 70)
+	return {
+		post(2.4, 0.24, at(0, -0.3, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.5, 0.44, 0.44), at(0, 0.85, 0), DARK_IRON, M.Metal),
+		part(Block, Vector3.new(1.1, 0.3, 0.3), at(0.62, 0.78, 0) * tilt(0, 0, -14), copper, M.Metal),
+		part(Block, Vector3.new(1.1, 0.3, 0.3), at(-0.62, 0.78, 0) * tilt(0, 0, 14), copper, M.Metal),
+		part(Block, Vector3.new(0.6, 0.2, 0.22), at(1.3, 0.54, 0) * tilt(0, 0, -30), copper, M.Metal),
+		part(Block, Vector3.new(0.6, 0.2, 0.22), at(-1.3, 0.54, 0) * tilt(0, 0, 30), copper, M.Metal),
+	}
+end
+
+-- Open below, so that it fits on a head. It looks to -Z
+function BLOCKS.Helm()
+	local steel = Color3.fromRGB(150, 158, 172)
+	local list = {
+		part(Ball, Vector3.new(1.5, 1.5, 1.5), at(0, 0.12, 0.03), steel, M.Metal),
+		post(0.2, 1.6, at(0, 0.06, 0.02), BRASS, M.Metal),
+		part(Block, Vector3.new(0.18, 0.75, 0.14), at(0, -0.12, -0.72), BRASS, M.Metal),
+		part(Block, Vector3.new(0.14, 0.24, 1.3), at(0, 0.84, 0.05), Color3.fromRGB(168, 44, 42), M.Fabric),
+	}
+	for _, side in { -1, 1 } do
+		table.insert(list, part(Block, Vector3.new(0.12, 0.7, 0.6), at(0.72 * side, -0.35, -0.02), steel, M.Metal))
+	end
+	return list
+end
+
+function BLOCKS.Boots()
+	local list = {}
+	for _, side in { -1, 1 } do
+		local x = 0.5 * side
+		table.insert(list, part(Block, Vector3.new(0.62, 1.2, 0.7), at(x, 0.2, 0.1), Color3.fromRGB(122, 78, 46), M.Leather))
+		table.insert(list, part(Block, Vector3.new(0.64, 0.46, 1.2), at(x, -0.5, -0.16), Color3.fromRGB(104, 64, 38), M.Leather))
+		table.insert(list, part(Block, Vector3.new(0.7, 0.16, 1.26), at(x, -0.78, -0.16), Color3.fromRGB(222, 122, 70), M.Metal))
+		table.insert(list, part(Block, Vector3.new(0.72, 0.24, 0.8), at(x, 0.78, 0.1), Color3.fromRGB(190, 164, 134), M.Fabric))
+		table.insert(list, part(Block, Vector3.new(0.68, 0.14, 0.76), at(x, 0.1, 0.1), Color3.fromRGB(222, 122, 70), M.Metal))
+	end
+	return list
+end
+
+function BLOCKS.Hammer2()
+	return {
+		post(2.3, 0.28, at(0, -0.4, 0), DARK_WOOD, M.Wood),
+		part(Block, Vector3.new(1.5, 0.7, 0.7), at(0, 0.8, 0), Color3.fromRGB(158, 168, 186), M.Metal),
+		part(Block, Vector3.new(0.2, 0.84, 0.84), at(0.72, 0.8, 0), Color3.fromRGB(222, 122, 70), M.Metal),
+		part(Block, Vector3.new(0.2, 0.84, 0.84), at(-0.72, 0.8, 0), Color3.fromRGB(222, 122, 70), M.Metal),
+		part(Block, Vector3.new(0.3, 0.3, 0.76), at(0, 0.8, 0) * tilt(0, 0, 45), Color3.fromRGB(255, 170, 80), M.Neon),
+		post(0.2, 0.4, at(0, -1.5, 0), BRASS, M.Metal),
+	}
+end
+
+-- A ring of gold with rays. The middle is empty
+function BLOCKS.SunCrown()
+	local gold = Color3.fromRGB(248, 194, 58)
+	local list = {
+		part(Block, Vector3.new(0.1, 0.1, 0.1), at(), gold, M.Metal), -- the first part is what the head holds, so it is straight and in the middle
+		part(Block, Vector3.new(0.3, 0.3, 0.12), at(0, 0.12, -0.72) * tilt(0, 0, 45), Color3.fromRGB(255, 150, 60), M.Neon),
+	}
+	for i = 0, 9 do
+		local turn = CFrame.Angles(0, i * math.pi / 5, 0)
+		table.insert(list, part(Block, Vector3.new(0.5, 0.36, 0.12), turn * at(0, 0, -0.68), gold, M.Metal))
+		table.insert(list, part(Block, Vector3.new(0.16, i % 2 == 0 and 0.8 or 0.46, 0.1), turn * at(0, i % 2 == 0 and 0.5 or 0.34, -0.7) * tilt(-8, 0, 0), i % 2 == 0 and gold or Color3.fromRGB(255, 224, 130), i % 2 == 0 and M.Metal or M.Neon))
+	end
+	return list
+end
+
+function BLOCKS.GreatBellows()
+	local leather = Color3.fromRGB(140, 84, 52)
+	return {
+		part(Block, Vector3.new(1.8, 0.2, 2.4), at(0, -0.5, 0), WOOD, M.WoodPlanks),
+		part(Block, Vector3.new(1.5, 0.7, 2.1), at(0, -0.05, 0.05) * tilt(-8, 0, 0), leather, M.Leather),
+		part(Block, Vector3.new(1.8, 0.2, 2.4), at(0, 0.48, 0.05) * tilt(-14, 0, 0), WOOD, M.WoodPlanks),
+		barrel(0.9, 0.3, at(0, -0.4, -1.5), BRASS, M.Metal),
+		part(Block, Vector3.new(0.24, 0.24, 1), at(0, 0.8, 1.5) * tilt(-14, 0, 0), DARK_WOOD, M.Wood),
+		part(Tube, Vector3.new(0.2, 1.1, 1.1), at(1.1, 0, 0), BRASS, M.Metal),
+	}
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()
@@ -62608,6 +64943,12 @@ function Beacon.isSafe(position)
 			return true
 		end
 	end
+	-- Whoever wears the Sun Crown carries light
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Own_SunCrown") and State.isAlive(player) and State.flatDistance(position, State.rootOf(player).Position) <= Config.SunCrown.Radius then
+			return true
+		end
+	end
 	return false
 end
 
@@ -62844,6 +65185,7 @@ local Defences = require(script.Parent.Defences)
 local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
+local Smithy = require(script.Parent.Smithy)
 
 local Camp = {}
 
@@ -62890,7 +65232,7 @@ local function land(player, weapon)
 		end
 	elseif work then
 		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
-		Resources.hit(work, weapon.Tree)
+		Resources.hit(work, weapon.Tree, player)
 	end
 end
 
@@ -62910,6 +65252,14 @@ end
 
 actions.Craft = Crafting.craft
 actions.UpgradeTable = Crafting.upgrade
+actions.Melt = Smithy.melt
+-- A player was thrown by a springboard: the others hear it
+function actions.Sprung(player, model)
+	local root = State.rootOf(player)
+	if root and typeof(model) == "Instance" and model.Parent == workspace.Built and model:GetAttribute("Piece") == "Springboard" and State.flatDistance(root.Position, model:GetPivot().Position) < 14 then
+		State.fx("spring", model:GetPivot().Position)
+	end
+end
 
 actions.Place = Structures.place
 actions.TakeDown = Structures.takeDown
@@ -62954,6 +65304,7 @@ function Camp.setup()
 	store.Parent = workspace.World.Stockpile.StockCore
 
 	Crafting.setup()
+	Smithy.setup()
 
 	State.remotes.Action.OnServerEvent:Connect(function(player, name, argument)
 		if name == "Ping" then
@@ -62973,10 +65324,12 @@ function Camp.forget(player)
 	Structures.forget(player)
 	Defences.forget(player)
 	Home.forget(player)
+	Smithy.forget(player)
 end
 
 function Camp.reset()
 	Crafting.reset()
+	Smithy.reset()
 end
 
 return Camp
@@ -63004,6 +65357,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
+local Records = require(script.Parent.Records)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -63212,7 +65566,7 @@ end
 
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
-local POCKETS = { "Coal", "Iron", "Berries", "Iron", "Coal", "Powder" } -- what goblins carry around
+local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
 	local animal = LOOT[enemy.Kind]
@@ -63220,11 +65574,14 @@ local function dropLoot(enemy, at)
 		Items.drop("RawMeat", at, animal[1])
 		Items.drop("Pelt", at, animal[2])
 	elseif enemy.Kind == "Goblin" then
-		if rng:NextNumber() < 0.6 then
+		if rng:NextNumber() < 0.08 then
+			Items.drop("Gold", at, 1)
+		elseif rng:NextNumber() < 0.6 then
 			Items.drop(POCKETS[rng:NextInteger(1, #POCKETS)], at, 1)
 		end
 	elseif enemy.Kind == "Orc" then
-		Items.drop("Iron", at, 3)
+		Items.drop("Iron", at, 2)
+		Items.drop("Copper", at, 2)
 		Items.drop("Pelt", at, 1)
 		if rng:NextNumber() < 0.4 then
 			Items.drop("Powder", at, 1)
@@ -63306,8 +65663,14 @@ function Enemies.damage(model, amount, attacker, force)
 		end
 	end
 	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
+	if attacker then
+		enemy.LastFoe = attacker
+	end
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
+		if enemy.LastFoe and enemy.LastFoe.Parent then
+			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
+		end
 		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
 		dropStolen(enemy)
 		dropLoot(enemy, at)
@@ -63626,8 +65989,9 @@ local function stepThief(enemy)
 		enemy.LeaveAt = 0
 		return
 	end
-	local id = found[rng:NextInteger(1, #found)]
-	local amount = math.min(Config.Thieves.Take, State.get("Stock_" .. id))
+	-- Gold before anything else
+	local id = State.get("Stock_GoldBar") > 0 and "GoldBar" or State.get("Stock_Gold") > 0 and "Gold" or found[rng:NextInteger(1, #found)]
+	local amount = math.min(id:find("Bar") and 1 or Config.Thieves.Take, State.get("Stock_" .. id))
 	State.set("Stock_" .. id, State.get("Stock_" .. id) - amount)
 	enemy.Loot = { Id = id, Amount = amount }
 	enemy.Model:SetAttribute("Loot", id)
@@ -63759,7 +66123,8 @@ function Enemies.spawnRaid(amount, toughness, number)
 	end
 	local orcs = math.min(number // Config.RaidOrcs + (number >= 2 and 1 or 0), amount // 3)
 	amount -= orcs -- an orc takes the place of two
-	local gate = rng:NextInteger(0, 3)
+	local gate = State.get("RaidGate") -- the weather rooster points there
+	State.set("RaidGate", rng:NextInteger(0, 3))
 	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
 		local kind = i <= orcs and "Orc" or (number >= 2 and i % Config.RaidGoblins == 0) and "Goblin" or "Oathbroken"
@@ -63846,6 +66211,46 @@ function Enemies.threat(position, reach)
 		end
 	end
 	return best
+end
+
+-- The same, but several of them, the nearest first
+function Enemies.threats(position, reach, most)
+	local list = {}
+	for model, enemy in active do
+		if enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") then
+			local distance = State.flatDistance(enemy.Root.Position, position)
+			if distance < reach then
+				table.insert(list, { Model = model, Distance = distance })
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Distance < b.Distance
+	end)
+	local models = {}
+	for i = 1, math.min(#list, most) do
+		models[i] = list[i].Model
+	end
+	return models
+end
+
+function Enemies.stun(model, seconds)
+	local enemy = active[model]
+	if enemy then
+		enemy.HeldUntil = math.max(enemy.HeldUntil or 0, os.clock() + seconds)
+	end
+end
+
+-- Goblins cannot resist music. They let go of what they carry and hop on the spot
+function Enemies.dance(position, reach)
+	for model, enemy in active do
+		if enemy.Kind == "Goblin" and State.flatDistance(enemy.Root.Position, position) < reach then
+			dropStolen(enemy)
+			enemy.HeldUntil = os.clock() + 0.6
+			enemy.LeaveAt = enemy.LeaveAt and os.clock() + 5
+			model:SetAttribute("DanceUntil", workspace:GetServerTimeNow() + 0.6)
+		end
+	end
 end
 
 -- Everyone on a line, the nearest first, not more than `most`. Returns them and how far the last one is
@@ -63940,6 +66345,7 @@ function Enemies.reset()
 	table.clear(active)
 	table.clear(campCleared)
 	thievesAt = nil
+	State.set("RaidGate", rng:NextInteger(0, 3))
 	Enemies.fillWilds()
 	Enemies.fillGuards()
 end
@@ -64541,12 +66947,66 @@ local function wearShield(player, character)
 	model.Parent = character
 end
 
+-- The crown or the helm on the head, and the boots
+local function wearHat(player, character)
+	local head = character:FindFirstChild("Head")
+	local crown = player:GetAttribute("Own_SunCrown")
+	local lift = head and head.Size.Y * 0.52 or 0 -- the crown sits on the hair
+	-- What would poke through it is not seen
+	for _, own in character:GetChildren() do
+		if own:IsA("Accessory") and (own.AccessoryType == Enum.AccessoryType.Hat or own.AccessoryType == Enum.AccessoryType.Hair) then
+			local handle = own:FindFirstChild("Handle")
+			if handle then
+				local hide = own.AccessoryType == Enum.AccessoryType.Hat and crown or player:GetAttribute("Own_Helm") and not crown
+				handle.Transparency = hide and 1 or 0
+				if head and not hide then
+					local top = head.CFrame:PointToObjectSpace(handle.Position).Y + handle.Size.Y / 2
+					lift = math.clamp(top - 0.4, lift, head.Size.Y * 0.52 + 0.9)
+				end
+			end
+		end
+	end
+	if not head or not (crown or player:GetAttribute("Own_Helm")) then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "HeldHat"
+	local look = ItemLook.make(crown and "SunCrown" or "Helm")
+	local scale = head.Size.X / 1.2 * (crown and 1.1 or 1)
+	local list = look:GetChildren()
+	table.insert(list, look)
+	local base = look.CFrame
+	for _, part in list do
+		if part:IsA("BasePart") then
+			local offset = base:ToObjectSpace(part.CFrame)
+			part.Size *= scale
+			local weld = Instance.new("Weld")
+			weld.Part0 = head
+			weld.Part1 = part
+			weld.C0 = CFrame.new(0, crown and lift or head.Size.Y * 0.24, 0) * (offset.Rotation + offset.Position * scale)
+			part.CFrame = head.CFrame * weld.C0
+			part.Anchored = false
+			part.Massless = true
+			weld.Parent = part
+			part.Parent = model
+		end
+	end
+	if crown then
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 214, 120)
+		glow.Range = Config.SunCrown.Radius + 6
+		glow.Brightness = 1.6
+		glow.Parent = look
+	end
+	model.Parent = character
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
 		return
 	end
-	for _, name in { "HeldWeapon", "HeldLantern", "HeldShield" } do
+	for _, name in { "HeldWeapon", "HeldLantern", "HeldShield", "HeldHat" } do
 		local old = character:FindFirstChild(name)
 		if old then
 			old:Destroy()
@@ -64560,6 +67020,7 @@ local function updateHeld(player)
 	end
 	holdWeapon(player, character)
 	wearShield(player, character)
+	wearHat(player, character)
 	local on = player:GetAttribute("LanternOn")
 	local lantern = attach(character, "HeldLantern", "LeftHand", {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CFrame.new(0, 0, -0.5) },
@@ -64831,6 +67292,12 @@ function PlayerSystem.damage(player, amount, position, from, push)
 		amount *= (player:GetAttribute("Own_Armor2") and Config.Armor.Armor2)
 			or (player:GetAttribute("Own_Armor") and Config.Armor.Armor)
 			or 1
+		if player:GetAttribute("Own_Helm") then
+			amount *= Config.HelmGuard
+		end
+		if player:GetAttribute("Feasted") then
+			amount *= Config.FeastTable.Guard
+		end
 		if State.brave() then
 			amount *= Config.Banner.Guard
 		end
@@ -64890,6 +67357,7 @@ function PlayerSystem.prepare(player)
 		Kit_Shot = 0,
 		Carrying = 0,
 		Hunted = false,
+		Feasted = false, -- at the feast table, until dawn
 		Status = "Dead",
 	}
 	for _, recipe in Config.Recipes do
@@ -65153,7 +67621,7 @@ local function stepStamina(player, root, dt)
 	local stamina = player:GetAttribute("Stamina") or 100
 	local velocity = root.AssemblyLinearVelocity
 	local sprinting = player:GetAttribute("Sprinting") and Vector2.new(velocity.X, velocity.Z).Magnitude > 4
-	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain or Config.Sprint.Gain) * dt, 0, 100)
+	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (player:GetAttribute("Own_Boots") and Config.BootsDrain or 1) or Config.Sprint.Gain) * dt, 0, 100)
 	if after ~= stamina then
 		player:SetAttribute("Stamina", after)
 	end
@@ -65166,6 +67634,7 @@ end
 
 PlayerSystem.actions = actions
 PlayerSystem.updateHeld = updateHeld
+PlayerSystem.gesture = gesture
 
 function PlayerSystem.step(dt)
 	for _, player in Players:GetPlayers() do
@@ -65333,7 +67802,7 @@ local function spawnRock(kind, ground)
 			Vector3.new(0.8, 1.5, 0.8),
 			base * CFrame.new(math.cos(angle) * 1.7, 1.3 + i * 0.4, math.sin(angle) * 1.5) * CFrame.Angles(i, i, 0),
 			vein,
-			kind == "Iron" and Enum.Material.Metal or Enum.Material.Slate,
+			kind == "Coal" and Enum.Material.Slate or kind == "Gold" and Enum.Material.Foil or Enum.Material.Metal,
 			false
 		)
 	end
@@ -65515,15 +67984,16 @@ function Resources.reset()
 	end
 end
 
--- Called when an axe hits a tree or rock
-function Resources.hit(model, damage)
+-- Called when an axe hits a tree or rock. player: nobody when the light clears its way
+function Resources.hit(model, damage, player)
 	local hits = model:GetAttribute("Hits")
 	if not hits or hits <= 0 then
 		return
 	end
-	hits -= damage
-	model:SetAttribute("Hits", hits)
 	local kind = model:GetAttribute("Kind")
+	local pick = kind ~= "Tree" and player and player:GetAttribute("Own_Pickaxe")
+	hits -= damage * (pick and 2 or 1)
+	model:SetAttribute("Hits", hits)
 	local at = model.PrimaryPart.Position
 	State.fx(kind == "Tree" and "chop" or "mine", at)
 	if hits > 0 then
@@ -65551,7 +68021,7 @@ function Resources.hit(model, damage)
 		end)
 	else
 		model:Destroy()
-		Items.drop(kind, ground, kind == "Iron" and Config.IronPerRock or Config.CoalPerSeam)
+		Items.drop(kind, ground, Config.PerRock[kind] + (pick and 1 or 0))
 	end
 end
 
@@ -65929,6 +68399,13 @@ function State.resetRun()
 		HomeLevel = 0, -- how far the house has been built. It stays when the house is moved
 		HomeStands = false,
 		HomeBandages = 0,
+		RaidGate = 0, -- the side from which the next raid comes
+		SmeltOre = "", -- what melts in the smithy, until when, and how many wait behind it
+		SmeltEnds = 0,
+		SmeltFor = 1,
+		SmeltWaiting = 0,
+		Strikes = 0,
+		Toasted = false, -- the feast table has been used today
 	}
 	for index in Config.Children do
 		defaults["Child" .. index] = "Hidden"
@@ -66577,6 +69054,8 @@ local Structures = require(script.Parent.Structures)
 local Defences = require(script.Parent.Defences)
 local Home = require(script.Parent.Home)
 local Ring = require(script.Parent.Ring)
+local Smithy = require(script.Parent.Smithy)
+require(script.Parent.Machines) -- adds its pieces to Structures
 
 local Crafting = {}
 
@@ -66641,6 +69120,10 @@ function build.CookPot()
 end
 
 function build.Map() end
+
+function build.GreatBellows()
+	Smithy.dress()
+end
 
 function build.RingLamps()
 	Ring.light()
@@ -66732,6 +69215,7 @@ function Crafting.step()
 	Structures.step()
 	Defences.step()
 	Home.step()
+	Smithy.step()
 	countPieces()
 end
 
@@ -67508,16 +69992,22 @@ function step.Kiln(piece, now)
 	end
 end
 
-function step.SwiftStone(piece, now)
+function Structures.swift(player, seconds)
+	if not swiftUntil[player] then
+		player:SetAttribute("Swift", true)
+		State.updateSpeed(player)
+	end
+	swiftUntil[player] = math.max(swiftUntil[player] or 0, os.clock() + seconds)
+end
+
+function step.SwiftStone(piece)
 	for _, player in State.alivePlayers() do
 		local at = State.rootOf(player).Position
 		if State.flatDistance(at, piece.At) < 3.4 and math.abs(at.Y - piece.At.Y) < 20 then
 			if not swiftUntil[player] then
 				State.fx("swing", piece.At)
-				player:SetAttribute("Swift", true)
-				State.updateSpeed(player)
 			end
-			swiftUntil[player] = now + Config.Swift.Seconds
+			Structures.swift(player, Config.Swift.Seconds)
 		end
 	end
 end
@@ -67632,7 +70122,18 @@ function Structures.improve(player, model)
 		return
 	end
 	local health, full = model:GetAttribute("Health"), model:GetAttribute("Full")
-	if health and health < full and Config.Repair[piece.Id] then
+	if health and health < full and Config.Repair[piece.Id] and player:GetAttribute("Own_Hammer2") then
+		-- The Master Hammer: everything around, for nothing
+		for _, other in pieces do
+			local whole = other.Model:GetAttribute("Full")
+			if other.Model.Parent and whole and Config.Repair[other.Id] and other.Model:GetAttribute("Health") < whole and State.flatDistance(other.At, piece.At) < Config.MasterMend then
+				other.Model:SetAttribute("Health", whole)
+				State.fx("place", other.At + Vector3.new(0, 3, 0))
+			end
+		end
+		player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+		return
+	elseif health and health < full and Config.Repair[piece.Id] then
 		if State.pay(player, Config.Repair[piece.Id]) then
 			model:SetAttribute("Health", full)
 			State.fx("place", piece.At + Vector3.new(0, 3, 0))
@@ -67725,7 +70226,7 @@ end
 local EDGE = {
 	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true,
 	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
-	Ballista = true, EmberTrench = true,
+	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true,
 }
 local WIDEST = 13
 local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate
@@ -68028,10 +70529,10 @@ end
 -- Item, how often. Better houses use the later lists
 local COMMON = {
 	{ Bread = 4, Log = 3, Berries = 2, Coal = 2, Iron = 2, Pelt = 2, Turnip = 2 },
-	{ Bread = 3, Iron = 4, Coal = 3, Pelt = 2, Bandage = 2, Powder = 1, Turnip = 1 },
-	{ Bread = 2, Iron = 5, Coal = 3, Powder = 3, Bandage = 2, CookedMeat = 1 },
-	{ Iron = 6, Coal = 3, Powder = 4, Bandage = 2, Medkit = 1, Sigil = 1, Stew = 1 },
-	{ Iron = 6, Powder = 4, Medkit = 2, Sigil = 2, Stew = 1 },
+	{ Bread = 3, Iron = 4, Coal = 3, Pelt = 2, Bandage = 2, Powder = 1, Turnip = 1, Copper = 2 },
+	{ Bread = 2, Iron = 5, Coal = 3, Powder = 3, Bandage = 2, CookedMeat = 1, Copper = 3, Gold = 1 },
+	{ Iron = 6, Coal = 3, Powder = 4, Bandage = 2, Medkit = 1, Sigil = 1, Stew = 1, Copper = 2, Gold = 2 },
+	{ Iron = 6, Powder = 4, Medkit = 2, Sigil = 2, Stew = 1, Gold = 3 },
 }
 -- What is always in a chest
 local CHEST = {
@@ -69525,7 +72026,7 @@ return Guns
 			<Item class="ModuleScript" referent="RBX296167DEB0264F7FB2F44645A30E86E1">
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
-					<ProtectedString name="Source"><![CDATA[-- The lobby: ten wagons, and each of them is a room. The first to climb on is the host and picks
+					<ProtectedString name="Source"><![CDATA[-- The lobby: five wagons, and each of them is a room. The first to climb on is the host and picks
 -- how many ride, 1 to 5. When the seats are taken, the time is up, or the host says so, the wagon
 -- rolls away and its riders wake up in a keep of their own.
 
@@ -69534,6 +72035,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Boards = require(script.Parent.Boards)
 local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
 
@@ -69849,6 +72351,7 @@ function Lobby.run()
 	run.Parent = ReplicatedStorage
 	shared.Parent = ReplicatedStorage
 	own.Parent = ReplicatedStorage
+	Boards.run()
 
 	remotes.Action.OnServerEvent:Connect(function(player, name, ...)
 		local room = rides[player]
@@ -69910,19 +72413,21 @@ return Lobby
 			<Item class="ModuleScript" referent="RBX2739E03F6DED48438D3E62C10917CAC2">
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
-					<ProtectedString name="Source"><![CDATA[-- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, ten wagons
--- around it with their backs to the fire, an inn, a market, and the keep on its hill far away.
+					<ProtectedString name="Source"><![CDATA[-- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, five wagons
+-- on one side with their backs to the fire, a village on the other, and the keep on its hill far away.
 -- Only lobby servers have it. It takes the place of the world that a run is played in.
 
 local Lighting = game:GetService("Lighting")
 
 local Models = require(script.Parent.Models)
+local Boards = require(script.Parent.Boards)
+local Villagers = require(script.Parent.Villagers)
 
 local LobbyBuilder = {}
 
 local GROUND = 1.8 -- terrain smooths its top edge, so this is where people walk
-local WAGONS = 10 -- five seats each, so a full lobby of 50 can ride
-local APART = 20 -- degrees between two wagons
+local WAGONS = 5 -- five seats each
+local APART = 24 -- degrees between two wagons
 local FIRST = -APART * (WAGONS - 1) / 2
 local RING = 42 -- from the fire to the middle of a wagon
 local FLOOR = 2.7 -- height of a wagon's floor
@@ -69940,11 +72445,6 @@ local CLOTHS = {
 	Color3.fromRGB(196, 146, 48),
 	Color3.fromRGB(58, 110, 66),
 	Color3.fromRGB(112, 62, 126),
-	Color3.fromRGB(190, 94, 40),
-	Color3.fromRGB(52, 128, 130),
-	Color3.fromRGB(176, 88, 118),
-	Color3.fromRGB(120, 128, 60),
-	Color3.fromRGB(92, 96, 112),
 }
 
 local function block(parent, name, size, cframe, color, material, extra)
@@ -70018,6 +72518,11 @@ local function buildGround(rng)
 	terrain:FillCylinder(CFrame.new(0, -4, 50), 8, 15, Enum.Material.Ground)
 	terrain:FillCylinder(spot(118, 45) * CFrame.new(0, -GROUND - 4, 0), 8, 12, Enum.Material.Ground)
 	terrain:FillCylinder(spot(-122, 41) * CFrame.new(0, -GROUND - 4, 0), 8, 13, Enum.Material.Ground)
+	-- The boards, the dance floor and where the children run
+	for _, yard in { { 78, 42, 13 }, { 96, 42, 13 }, { -82, 43, 17 }, { -112, 44, 13 }, { 134, 40, 13 }, { 150, 42, 11 } } do
+		local at = spot(yard[1], yard[2]).Position
+		terrain:FillCylinder(CFrame.new(at.X, -4, at.Z), 8, yard[3], Enum.Material.Ground)
+	end
 	-- Hills close the view on every side
 	for step = 0, 23 do
 		local angle = step * 15 + rng:NextNumber(-4, 4)
@@ -70325,6 +72830,107 @@ local function buildForest(parent, rng)
 	end
 end
 
+-- Boards for the best players, a dance floor with a stage, and a pot of stew
+local DANCE = -82
+local function buildVillage(parent)
+	Boards.build(parent, {
+		Nights = spot(68, 45),
+		Gold = spot(87, 46),
+		Kills = spot(106, 44),
+	})
+
+	local floor = spot(DANCE, 40)
+	local boards = block(parent, "DanceFloor", Vector3.new(1, 19, 19), floor * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD, Enum.Material.WoodPlanks)
+	boards.Shape = Enum.PartType.Cylinder
+	local rim = block(parent, "DanceRim", Vector3.new(0.9, 20, 20), floor * CFrame.new(0, -0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood)
+	rim.Shape = Enum.PartType.Cylinder
+	local stage = spot(DANCE, 53)
+	block(parent, "Stage", Vector3.new(15, 1.2, 6), stage * CFrame.new(0, 0.6, 0), WOOD, Enum.Material.WoodPlanks)
+	block(parent, "StageStep", Vector3.new(5, 0.6, 1.4), stage * CFrame.new(0, 0.3, -3.6), WOOD_DARK, Enum.Material.WoodPlanks)
+	block(parent, "StageCloth", Vector3.new(14, 7, 0.2), stage * CFrame.new(0, 4.6, 2.8), CLOTHS[1], Enum.Material.Fabric)
+	-- Little flags over the dancers
+	local tops = {}
+	for index, offset in { Vector3.new(-9.6, 0, 3), Vector3.new(-9.6, 0, -9), Vector3.new(9.6, 0, -9), Vector3.new(9.6, 0, 3) } do
+		local at = floor * CFrame.new(offset * Vector3.new(1, 1, -1))
+		block(parent, "FlagPole", Vector3.new(0.4, 11, 0.4), at * CFrame.new(0, 5.4, 0), WOOD_DARK)
+		lantern(parent, at * CFrame.new(0, 9.8, -0.7), index % 2 == 0 and 20 or nil)
+		tops[index] = (at * CFrame.new(0, 10.8, 0)).Position
+	end
+	for index, from in tops do
+		local to = tops[index % 4 + 1]
+		local last = from
+		for step = 1, 7 do
+			local along = step / 7
+			local point = from:Lerp(to, along) - Vector3.new(0, 6 * along * (1 - along), 0)
+			beam(parent, "Rope", last, point, 0.08, ROPE, SMOOTH)
+			if step < 7 then
+				local flag = block(parent, "Flag", Vector3.new(0.9, 1.1, 0.08), CFrame.lookAt(point - Vector3.new(0, 0.6, 0), point - Vector3.new(0, 0.6, 0) + (to - from).Unit:Cross(Vector3.yAxis)), CLOTHS[(step + index) % #CLOTHS + 1], Enum.Material.Fabric, AIR)
+				flag.CastShadow = false
+			end
+			last = point
+		end
+	end
+
+	-- Stumps for the storyteller and the children
+	for index, at in { spot(106, 25), spot(97, 19), spot(106, 19), spot(115, 19) } do
+		local tall, wide = index == 1 and 1.95 or 1.35, index == 1 and 2.4 or 1.8
+		block(parent, "Stump", Vector3.new(tall, wide, wide), at * CFrame.new(0, tall / 2, index == 1 and 0.2 or 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood).Shape = Enum.PartType.Cylinder
+	end
+
+	Models.place(parent, "Cauldron", spot(128, 43), 1)
+	Models.flame(parent, "StewFire", spot(128, 43) * CFrame.new(0, 0.6, 0), 14, 1)
+end
+
+-- Who lives here. Angles and distances like everything else in the camp
+local function peopleOf()
+	local list = {}
+	local around = Vector3.new(0, GROUND, 0)
+	local function add(role, at, more)
+		more = more or {}
+		more.Role, more.At = role, at
+		table.insert(list, more)
+	end
+	local floor = spot(DANCE, 40)
+	local centre = floor.Position
+	for pair = 1, 3 do
+		local middle = floor * CFrame.Angles(0, pair * math.pi * 2 / 3, 0) * CFrame.new(0, 0.55, -5.4)
+		for slot = 1, 2 do
+			local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
+			add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = pair, Slot = slot, Look = { Dress = slot == 2, Long = pair == 2, Bun = pair ~= 2, Hat = slot == 1 and pair ~= 2 and "cap" or nil }, Extra = { Centre = centre } })
+		end
+	end
+	for slot, role in { "Lute", "Drum", "Flute" } do
+		add(role, spot(DANCE, 53) * CFrame.new((slot - 2) * 4, 1.2, 0), { Group = 1, Slot = slot, Look = { Hat = slot ~= 2 and "cap" or nil, Beard = slot == 2, Dress = slot == 3, Long = slot == 3 } })
+	end
+	for group, at in { spot(141, 34), spot(-105, 43) } do
+		add("Wooer", at * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = group, Slot = 1, Look = { Hat = group == 1 and "cap" or nil } })
+		add("Maiden", at * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = group, Slot = 2, Look = { Dress = true, Long = group == 1, Bun = group == 2 } })
+	end
+	add("Storyteller", spot(106, 25) * CFrame.Angles(0, 0, 0), { Group = 1, Slot = 1, Look = { Beard = true, Hair = Color3.fromRGB(206, 204, 200), Cloth = Color3.fromRGB(96, 84, 124) } })
+	for slot = 1, 3 do
+		local at = spot(88 + slot * 9, 19)
+		add("Listener", CFrame.lookAt(at.Position, spot(106, 25).Position), { Group = 1, Slot = slot + 1, Scale = 0.7, Look = { Dress = false, Long = slot == 2, Bun = slot == 3 } })
+	end
+	add("Merchant", spot(-113, 54), { Look = { Beard = true, Hat = "cap" } })
+	add("Merchant", spot(-131, 54), { Group = 2, Look = { Dress = true, Bun = true } })
+	local pot = spot(128, 47.5)
+	add("Cook", pot, { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
+	for side = -1, 1, 2 do
+		local at = Vector3.new(side * 8.5, GROUND, 38)
+		add("Guard", CFrame.lookAt(at, Vector3.new(0, GROUND, 52)), { Group = side, Look = { Hat = "helm", Cloth = Color3.fromRGB(70, 82, 110), Beard = side == 1 } })
+	end
+	local yard = spot(150, 42).Position
+	for slot = 1, 2 do
+		local at = yard + Vector3.new(0, 0, -6)
+		add("Runner", CFrame.new(at), { Group = 1, Slot = slot, Scale = 0.68, Look = { Long = slot == 2 }, Extra = { Centre = yard, Radius = 6 } })
+	end
+	for index, walk in { { 33, 44, 130 }, { 34, -150, -100 } } do
+		add("Stroller", spot(walk[2], walk[1]), { Group = index, Slot = index, Look = { Dress = index == 1, Bun = index == 1, Hat = index == 2 and "straw" or nil, Beard = index == 2 }, Extra = { Centre = around, Radius = walk[1], From = walk[2], To = walk[3] } })
+	end
+	add("Lamplighter", spot(-80, 26), { Look = { Hat = "straw" }, Extra = { Centre = around, Radius = 26, Stops = "-80,-40,0,40,80" } })
+	return list
+end
+
 -- Nobody walks out of the camp
 local function buildEdge(parent)
 	for step = 0, 23 do
@@ -70374,6 +72980,7 @@ function LobbyBuilder.build()
 	buildInn(scenery)
 	buildMarket(scenery)
 	buildBoard(scenery)
+	buildVillage(scenery)
 	buildEdge(scenery)
 	for index = -2, 2 do
 		local spawnPoint = Instance.new("SpawnLocation")
@@ -70397,6 +73004,7 @@ function LobbyBuilder.build()
 	lobby.Parent = workspace
 	task.wait()
 	buildForest(scenery, rng)
+	task.spawn(Villagers.build, lobby, peopleOf())
 	return models
 end
 
@@ -72932,6 +75540,1162 @@ return Defences
 					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40007ba62</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXE34A180A51AA4F1EA255887C63D9EACF">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The smithy in the keep: ore and coal from the stockpile become bars. Pumping the bellows melts them
+-- faster, and a bar that is struck while it glows on the anvil brings a free one every few strikes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local State = require(script.Parent.State)
+local Records = require(script.Parent.Records)
+
+local S = Config.Smithy
+local Smithy = {}
+
+local WOOD = Color3.fromRGB(104, 70, 46)
+local LEATHER = Color3.fromRGB(122, 74, 48)
+local BRASS = Color3.fromRGB(206, 160, 84)
+
+local queue = {} -- ores that wait, the first one melts
+local left = 0 -- seconds until it has melted
+local last = nil
+local hot = nil -- { Part, Bar, Until }
+local nextPump = {}
+local forge, base, mouth, strikePrompt, bellows
+
+local melts = {}
+for _, melt in S.Melts do
+	melts[melt.Ore] = melt.Bar
+end
+
+local function speed()
+	return State.get("Built_GreatBellows") > 0 and S.Bellows or 1
+end
+
+-- For the screen: what melts, when it is done and how many wait behind it
+local function show()
+	local ore = queue[1]
+	State.set("SmeltOre", ore or "")
+	State.set("SmeltWaiting", math.max(#queue - 1, 0))
+	State.set("SmeltEnds", ore and workspace:GetServerTimeNow() + left / speed() or 0)
+	State.set("SmeltFor", S.Seconds / speed())
+	mouth.Fire.Size = ore and 5 or 3
+	mouth.Fire.Heat = ore and 9 or 6
+	mouth.PointLight.Range = ore and 24 or 16
+	mouth.PointLight.Brightness = ore and 2.6 or 1.5
+	forge.Smoke.Smoke.Enabled = ore ~= nil
+end
+
+local function near(player)
+	return State.flatDistance(State.rootOf(player).Position, base.Position) <= S.Reach
+end
+
+local function store(bar, amount)
+	State.set("Stock_" .. bar, State.get("Stock_" .. bar) + amount)
+	if bar == "GoldBar" then
+		Records.gold(amount)
+	end
+end
+
+local function cool()
+	if hot then
+		hot.Part:Destroy()
+		hot = nil
+		strikePrompt.Enabled = false
+	end
+end
+
+-- The bar is in the stockpile at once. What glows on the anvil is there to be struck
+local function cast(bar)
+	cool()
+	store(bar, 1)
+	local part = ItemLook.make(bar)
+	part.CFrame = forge.ForgeCore.CFrame * CFrame.new(0, 0.35 + part.Size.Y / 2, 0)
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(255, 132, 48)
+	part:ClearAllChildren()
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 150, 70)
+	glow.Range = 10
+	glow.Brightness = 2
+	glow.Parent = part
+	part.Parent = forge
+	hot = { Part = part, Bar = bar, Until = os.clock() + S.Hot }
+	strikePrompt.ObjectText = "Hot " .. Config.Items[bar].Name
+	strikePrompt.Enabled = true
+	State.fx("cast", part.Position)
+end
+
+local function strike(player)
+	if not hot or not State.isAlive(player) or not State.isRunning() then
+		return
+	end
+	local bar, at = hot.Bar, hot.Part.Position
+	cool()
+	local strikes = State.get("Strikes") + 1
+	State.fx("strike", at)
+	player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
+	if strikes >= S.Strikes then
+		strikes = 0
+		store(bar, 1)
+		State.fx("levelBar", at)
+		State.notify("A perfect strike! One more " .. Config.Items[bar].Name, "good")
+	else
+		local more = S.Strikes - strikes
+		State.notify("Good strike. " .. more .. " more for a free bar", "good", player)
+	end
+	State.set("Strikes", strikes)
+end
+
+local function pump(player)
+	if not State.isAlive(player) or not State.isRunning() or os.clock() < (nextPump[player] or 0) then
+		return
+	end
+	nextPump[player] = os.clock() + S.PumpRest
+	player:SetAttribute("Picks", (player:GetAttribute("Picks") or 0) + 1)
+	bellows:SetAttribute("Pumps", (bellows:GetAttribute("Pumps") or 0) + 1)
+	State.fx("pump", bellows.Position)
+	if queue[1] then
+		left -= S.Pump
+		show()
+	else
+		State.notify("Nothing is melting. Put ore in the furnace first", "info", player)
+	end
+end
+
+-- order: { Ore, Count }
+function Smithy.melt(player, order)
+	if type(order) ~= "table" or not near(player) then
+		return
+	end
+	local ore, count = order.Ore, order.Count
+	if not melts[ore] or type(count) ~= "number" or count ~= count then
+		return
+	end
+	local room = S.Most - #queue
+	if room <= 0 then
+		State.notify("The furnace is full. Pump the bellows!", "info", player)
+		return
+	end
+	local able = math.min(State.get("Stock_" .. ore) // S.Ore, State.get("Stock_Coal") // S.Coal)
+	count = math.clamp(math.floor(count), 1, math.max(math.min(room, able), 1))
+	if not State.pay(player, { [ore] = S.Ore * count, Coal = S.Coal * count }) then
+		return
+	end
+	if #queue == 0 then
+		left = S.Seconds
+	end
+	for _ = 1, count do
+		table.insert(queue, ore)
+	end
+	show()
+	State.fx("feed", mouth.Position)
+	player:SetAttribute("Picks", (player:GetAttribute("Picks") or 0) + 1)
+end
+
+function Smithy.step()
+	local now = os.clock()
+	local dt = math.min(now - (last or now), 1)
+	last = now
+	if hot and now > hot.Until then
+		cool()
+	end
+	if not queue[1] then
+		return
+	end
+	left -= dt * speed()
+	if left <= 0 then
+		local ore = table.remove(queue, 1)
+		left = S.Seconds
+		cast(melts[ore])
+		show()
+	end
+end
+
+local function prompt(part, name, action, object, callback)
+	local made = Instance.new("ProximityPrompt")
+	made.Name = name
+	made.ActionText = action
+	made.ObjectText = object
+	made.RequiresLineOfSight = false
+	made.MaxActivationDistance = 10
+	if callback then
+		made.Triggered:Connect(callback)
+	end
+	made.Parent = part
+	return made
+end
+
+local function block(name, size, cframe, color, material, shape)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanTouch = false
+	part.Parent = forge
+	return part
+end
+
+-- A big pair of bellows for the Great Bellows. Without them: the small ones
+function Smithy.dress()
+	for _, child in forge:GetChildren() do
+		if child:GetAttribute("Extra") then
+			child:Destroy()
+		end
+	end
+	if State.get("Built_GreatBellows") == 0 then
+		return
+	end
+	local at = base * CFrame.new(-6.4, 0, -2.6)
+	for i, info in {
+		{ Vector3.new(2.6, 0.4, 5), CFrame.new(0, 1, 0), WOOD, Enum.Material.WoodPlanks },
+		{ Vector3.new(2.2, 1.5, 4.2), CFrame.new(0, 1.9, 0.2) * CFrame.Angles(-0.12, 0, 0), LEATHER, Enum.Material.Leather },
+		{ Vector3.new(2.6, 0.4, 5), CFrame.new(0, 2.9, 0.1) * CFrame.Angles(-0.22, 0, 0), WOOD, Enum.Material.WoodPlanks },
+		{ Vector3.new(0.4, 6, 0.4), CFrame.new(1.7, 3, 0), WOOD, Enum.Material.Wood },
+		{ Vector3.new(4, 0.35, 0.35), CFrame.new(0.4, 5.7, 0) * CFrame.Angles(0, 0, 0.16), WOOD, Enum.Material.Wood },
+		{ Vector3.new(0.3, 2.6, 0.3), CFrame.new(-1.1, 4.2, 0), BRASS, Enum.Material.Metal },
+	} do
+		block("Great" .. i, info[1], at * info[2], info[3], info[4]):SetAttribute("Extra", true)
+	end
+	local wheel = block("GreatWheel", Vector3.new(0.4, 3.4, 3.4), at * CFrame.new(2.1, 3.4, 0), BRASS, Enum.Material.Metal, Enum.PartType.Cylinder)
+	wheel:SetAttribute("Extra", true)
+end
+
+function Smithy.setup()
+	forge = workspace.World.Forge
+	mouth = forge.Mouth
+	base = forge.ForgeCore.CFrame * CFrame.new(0, -2.45, -4) -- the ground in front of the furnace
+
+	local door = block("Door", Vector3.new(4, 4, 1), base * CFrame.new(0, 3, 0.4), WOOD, Enum.Material.Wood)
+	door.Transparency = 1
+	door.CanCollide, door.CanQuery, door.CastShadow = false, false, false
+	prompt(door, "SmithPrompt", "Melt ore", "Smithy") -- the client opens the menu
+
+	-- The bellows at the side: two boards and leather between them
+	local side = base * CFrame.new(-4.6, 0, 1.4) * CFrame.Angles(0, 0.5, 0)
+	block("BellowsLeg", Vector3.new(0.4, 1.7, 0.4), side * CFrame.new(-0.6, 0.85, 0.8), WOOD, Enum.Material.Wood)
+	block("BellowsLeg", Vector3.new(0.4, 1.7, 0.4), side * CFrame.new(0.6, 0.85, 0.8), WOOD, Enum.Material.Wood)
+	block("BellowsLeg", Vector3.new(0.4, 1.7, 0.4), side * CFrame.new(0, 0.85, -0.9), WOOD, Enum.Material.Wood)
+	block("BellowsBoard", Vector3.new(1.9, 0.22, 2.9), side * CFrame.new(0, 1.75, 0), WOOD, Enum.Material.WoodPlanks)
+	block("BellowsNose", Vector3.new(1.2, 0.34, 0.34), side * CFrame.new(0, 2, -1.9) * CFrame.Angles(0, math.pi / 2, 0), BRASS, Enum.Material.Metal, Enum.PartType.Cylinder)
+	block("BellowsBag", Vector3.new(1.6, 0.8, 2.4), side * CFrame.new(0, 2.2, 0.1), LEATHER, Enum.Material.Leather)
+	bellows = block("Bellows", Vector3.new(1.9, 0.22, 3), side * CFrame.new(0, 2.75, 0.1) * CFrame.Angles(-0.12, 0, 0), WOOD, Enum.Material.WoodPlanks)
+	block("BellowsGrip", Vector3.new(0.3, 0.3, 1.2), side * CFrame.new(0, 2.98, 2), WOOD, Enum.Material.Wood)
+	prompt(bellows, "PumpPrompt", "Pump", "Bellows", pump)
+
+	strikePrompt = prompt(forge.ForgeCore, "StrikePrompt", "Strike!", "Hot bar", strike)
+	strikePrompt.KeyboardKeyCode = Enum.KeyCode.T
+	strikePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	strikePrompt.MaxActivationDistance = 13
+	strikePrompt.UIOffset = Vector2.new(0, 40)
+	strikePrompt.Enabled = false
+
+	local chimney = block("Smoke", Vector3.one, base * CFrame.new(-3.4, 13, -5), WOOD, Enum.Material.Wood)
+	chimney.Transparency = 1
+	chimney.CanCollide, chimney.CanQuery = false, false
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(110, 104, 104)
+	smoke.Opacity = 0.18
+	smoke.Size = 2
+	smoke.RiseVelocity = 6
+	smoke.Enabled = false
+	smoke.Parent = chimney
+	show()
+end
+
+function Smithy.forget(player)
+	nextPump[player] = nil
+end
+
+function Smithy.reset()
+	table.clear(queue)
+	left = 0
+	cool()
+	State.set("Strikes", 0)
+	Smithy.dress()
+	show()
+end
+
+return Smithy
+]]></ProtectedString>
+					<string name="ScriptGuid">{A7CE46FE-5986-4ACD-8023-C5BFCB21B6AF}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Smithy</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df6b</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX1DA3021362834AF0840C32644D8DB000">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- What people build from copper, iron and gold bars: horn, storm rod, weather rooster, feast table,
+-- music box and the iron knight. The springboard works on the client (Contraptions.client.luau).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Enemies = require(script.Parent.Enemies)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Structures = require(script.Parent.Structures)
+
+local Machines = {}
+
+local kinds = Structures.kinds
+local setup, step, dawn = kinds.setup, kinds.step, kinds.dawn
+
+-- A prompt that needs a rest after it was used
+local function rest(piece, seconds)
+	Structures.setIdle(piece.Prompt, true)
+	piece.RestUntil = os.clock() + seconds
+end
+local function wake(piece, now)
+	if piece.RestUntil and now >= piece.RestUntil then
+		piece.RestUntil = nil
+		Structures.setIdle(piece.Prompt, false)
+	end
+end
+
+local function friendsNear(at, reach)
+	local list = {}
+	for _, player in State.alivePlayers() do
+		if State.flatDistance(State.rootOf(player).Position, at) <= reach then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+-- War horn ----------------------------------------------------------------------------
+
+function setup.WarHorn(piece)
+	piece.Prompt = Structures.addPrompt(piece, "Blow", "War Horn", 0.3, function(player)
+		local horn = Config.WarHorn
+		rest(piece, horn.Rest)
+		for _, friend in friendsNear(piece.At, horn.Reach) do
+			Structures.swift(friend, horn.Seconds)
+			friend:SetAttribute("Stamina", 100)
+		end
+		Enemies.scareNear(piece.At, horn.Reach, horn.Scare)
+		State.fx("warHorn", piece.At + Vector3.new(0, 4, 0))
+		State.notify(player.DisplayName .. " blows the war horn. Run!", "good")
+	end)
+end
+step.WarHorn = wake
+
+-- Storm rod ---------------------------------------------------------------------------
+
+function step.StormRod(piece, now)
+	if now < (piece.Next or 0) then
+		return
+	end
+	local rod = Config.StormRod
+	local targets = Enemies.threats(piece.At, rod.Reach, rod.Most)
+	if #targets == 0 then
+		piece.Next = now + 0.4
+		return
+	end
+	piece.Next = now + rod.Every * (State.get("Raining") and 0.5 or 1)
+	local from = piece.CFrame * Vector3.new(0, 11, 0)
+	for _, target in targets do
+		local at = target.PrimaryPart.Position
+		State.fx("zap", from, at)
+		Enemies.stun(target, rod.Hold)
+		Enemies.damage(target, rod.Damage)
+		from = at -- it jumps from one to the next
+	end
+end
+
+-- Feast table -------------------------------------------------------------------------
+
+function setup.FeastTable(piece)
+	piece.Prompt = Structures.addPrompt(piece, "Raise a toast", "Feast Table", 0.6, function(player)
+		local feast = Config.FeastTable
+		State.set("Toasted", true)
+		Structures.setIdle(piece.Prompt, true)
+		for _, friend in friendsNear(piece.At, feast.Reach) do
+			friend:SetAttribute("Hunger", math.min(friend:GetAttribute("Hunger") + feast.Hunger, Config.Player.MaxHunger))
+			friend:SetAttribute("Cold", 0)
+			friend:SetAttribute("Feasted", true)
+			PlayerSystem.gesture(friend, "Eat", "Stew")
+			State.fx("eat", State.rootOf(friend).Position)
+		end
+		State.fx("toast", piece.At + Vector3.new(0, 4, 0))
+		State.notify(player.DisplayName .. " raises a toast. Everyone at the table is harder to hurt until dawn", "good")
+	end)
+	if State.get("Toasted") then
+		Structures.setIdle(piece.Prompt, true)
+	end
+end
+
+function dawn.FeastTable(piece)
+	Structures.setIdle(piece.Prompt, false)
+end
+
+-- Music box ---------------------------------------------------------------------------
+
+function setup.MusicBox(piece)
+	piece.Prompt = Structures.addPrompt(piece, "Wind it up", "Golden Music Box", 0.8, function()
+		local box = Config.MusicBox
+		rest(piece, box.Rest)
+		piece.PlaysUntil = os.clock() + box.Seconds
+		piece.Model:SetAttribute("PlaysUntil", workspace:GetServerTimeNow() + box.Seconds)
+		State.fx("click", piece.At + Vector3.new(0, 3, 0))
+	end)
+end
+
+function step.MusicBox(piece, now)
+	wake(piece, now)
+	if now >= (piece.PlaysUntil or 0) then
+		return
+	end
+	local box = Config.MusicBox
+	Enemies.dance(piece.At, box.Reach)
+	for _, friend in friendsNear(piece.At, box.Reach) do
+		if friend:GetAttribute("Health") < Config.Player.MaxHealth then
+			PlayerSystem.heal(friend, box.Heal * 0.2)
+		end
+	end
+end
+
+-- Iron knight -------------------------------------------------------------------------
+
+function step.IronKnight(piece, now)
+	if now < (piece.Next or 0) then
+		return
+	end
+	local knight = Config.IronKnight
+	local seen = Enemies.threats(piece.At, knight.Sight, knight.Most)
+	if #seen == 0 then
+		piece.Next = now + 0.4
+		return
+	end
+	piece.Model:SetAttribute("Aim", seen[1].PrimaryPart.Position)
+	if State.flatDistance(seen[1].PrimaryPart.Position, piece.At) > knight.Reach then
+		piece.Next = now + 0.2
+		return
+	end
+	piece.Next = now + knight.Every
+	piece.Model:SetAttribute("Shots", (piece.Model:GetAttribute("Shots") or 0) + 1)
+	State.fx("orcSwing", piece.At + Vector3.new(0, 5, 0))
+	task.delay(0.45, function() -- when the hammer comes down
+		if not piece.Model.Parent then
+			return
+		end
+		State.fx("slam", seen[1].Parent and seen[1].PrimaryPart.Position or piece.At)
+		for _, target in Enemies.threats(piece.At, knight.Reach + 2, knight.Most) do
+			Enemies.damage(target, knight.Damage)
+		end
+	end)
+end
+
+return Machines
+]]></ProtectedString>
+					<string name="ScriptGuid">{B77F5856-6B60-4C78-A8D9-99748E7496F5}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Machines</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df6d</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX2E3F21B6796E4EA7944E17F5C7FBC86A">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- What players are remembered for: the most nights in one run, gold bars cast and enemies beaten.
+-- Runs write them down, and the boards in the lobby show the best (Boards.luau).
+-- In Studio nothing is written: the numbers live only until the game stops.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Records = {}
+
+Records.Kinds = { "Nights", "Gold", "Kills" }
+local STORES = { Nights = "TopNights1", Gold = "TopGold1", Kills = "TopKills1" }
+local BEST = { Nights = true } -- the highest counts. The others add up
+
+local pending = {} -- userId -> { Kind = amount } not written yet
+local saving = {}
+local began = {} -- player -> the night on which they joined this run
+local memory = { Nights = {}, Gold = {}, Kills = {} }
+Records.memory = memory -- for tests in Studio
+
+local function store(kind)
+	return DataStoreService:GetOrderedDataStore(STORES[kind])
+end
+
+local function note(userId, kind, amount)
+	local mine = pending[userId] or {}
+	pending[userId] = mine
+	mine[kind] = BEST[kind] and math.max(mine[kind] or 0, amount) or (mine[kind] or 0) + amount
+end
+
+local function write(userId, kind, amount)
+	if RunService:IsStudio() then
+		local old = memory[kind][userId] or 0
+		memory[kind][userId] = BEST[kind] and math.max(old, amount) or old + amount
+		return true
+	end
+	local ok, message = pcall(function()
+		local key = tostring(userId)
+		if BEST[kind] then
+			store(kind):UpdateAsync(key, function(old)
+				return (old or 0) < amount and amount or nil
+			end)
+		else
+			store(kind):IncrementAsync(key, amount)
+		end
+	end)
+	if not ok then
+		warn("[Grimwatch] " .. kind .. " not written: " .. tostring(message))
+	end
+	return ok
+end
+
+-- Writes down what is new. What fails is kept for the next time
+function Records.save(userId)
+	local mine = pending[userId]
+	if not mine or saving[userId] then
+		return
+	end
+	pending[userId] = nil
+	saving[userId] = true
+	for kind, amount in mine do
+		if amount > 0 and not write(userId, kind, amount) then
+			note(userId, kind, amount)
+		end
+	end
+	saving[userId] = nil
+end
+
+function Records.saveAll()
+	for userId in pending do
+		task.spawn(Records.save, userId)
+	end
+end
+
+function Records.kill(player)
+	note(player.UserId, "Kills", 1)
+	player:SetAttribute("Kills", (player:GetAttribute("Kills") or 0) + 1)
+end
+
+-- A gold bar counts for everyone who is in the run
+function Records.gold(bars)
+	for _, player in Players:GetPlayers() do
+		note(player.UserId, "Gold", bars)
+		player:SetAttribute("GoldCast", (player:GetAttribute("GoldCast") or 0) + bars)
+	end
+end
+
+function Records.begin(player, night)
+	began[player] = night
+	player:SetAttribute("Kills", 0)
+	player:SetAttribute("GoldCast", 0)
+end
+
+-- After every dawn, so that nothing is lost when someone leaves. Only nights they were there for
+function Records.nights(night)
+	for _, player in Players:GetPlayers() do
+		if began[player] and night > began[player] then
+			note(player.UserId, "Nights", night - began[player])
+		end
+	end
+	Records.saveAll()
+end
+
+function Records.start()
+	Players.PlayerRemoving:Connect(function(player)
+		began[player] = nil
+		Records.save(player.UserId)
+	end)
+	game:BindToClose(function()
+		Records.saveAll()
+		local patience = os.clock() + 20
+		while (next(saving) or next(pending)) and os.clock() < patience do
+			task.wait(0.2)
+		end
+	end)
+end
+
+-- For the lobby -----------------------------------------------------------------------
+
+-- The best ones: { { UserId, Amount } }, or nil when Roblox does not answer
+function Records.top(kind, most)
+	local list = {}
+	if RunService:IsStudio() then
+		for userId, amount in memory[kind] do
+			table.insert(list, { UserId = userId, Amount = amount })
+		end
+		table.sort(list, function(a, b)
+			return a.Amount > b.Amount
+		end)
+		for i = #list, most + 1, -1 do
+			list[i] = nil
+		end
+		return list
+	end
+	local ok, page = pcall(function()
+		return store(kind):GetSortedAsync(false, most):GetCurrentPage()
+	end)
+	if not ok then
+		return nil
+	end
+	for _, entry in page do
+		table.insert(list, { UserId = tonumber(entry.key), Amount = entry.value })
+	end
+	return list
+end
+
+function Records.of(userId, kind)
+	if RunService:IsStudio() then
+		return memory[kind][userId] or 0
+	end
+	local ok, amount = pcall(function()
+		return store(kind):GetAsync(tostring(userId))
+	end)
+	return ok and (amount or 0) or nil
+end
+
+return Records
+]]></ProtectedString>
+					<string name="ScriptGuid">{0B20276B-E044-4651-A0CD-672E35CAD3A3}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Records</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df6f</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBXE39AD990660A42F3A60B3C5517407BFB">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The three boards in the lobby: most nights, most gold bars, most enemies beaten. The best player of
+-- each stands next to it. LobbyView.client.luau adds the line with your own number.
+
+local Players = game:GetService("Players")
+local UserService = game:GetService("UserService")
+
+local Records = require(script.Parent.Records)
+
+local Boards = {}
+
+local EVERY = 90 -- seconds between two looks at the numbers
+local ROWS = 8
+local WOOD, DARK = Color3.fromRGB(112, 92, 74), Color3.fromRGB(70, 58, 50)
+local INK = Color3.fromRGB(44, 28, 20)
+local PAPER = Color3.fromRGB(150, 128, 94) -- the evening light makes it paler
+local M = Enum.Material
+
+local INFO = {
+	Nights = { Title = "Most Nights", Unit = "nights", Color = Color3.fromRGB(70, 92, 150), Empty = "Who will last the longest?" },
+	Gold = { Title = "Most Gold", Unit = "bars", Color = Color3.fromRGB(206, 150, 40), Empty = "Who will cast the first gold bar?" },
+	Kills = { Title = "Most Kills", Unit = "kills", Color = Color3.fromRGB(160, 48, 44), Empty = "Who will fight the hardest?" },
+}
+local MEDALS = { Color3.fromRGB(236, 184, 62), Color3.fromRGB(176, 182, 194), Color3.fromRGB(196, 124, 72) }
+
+local boards = {} -- kind -> { Rows, Stand, Shown }
+local names = {}
+
+local function part(parent, name, size, cframe, color, material, solid)
+	local made = Instance.new("Part")
+	made.Name = name
+	made.Size = size
+	made.CFrame = cframe
+	made.Color = color
+	made.Material = material
+	made.Anchored = true
+	made.CanCollide = solid == true
+	made.CanTouch = false
+	made.Parent = parent
+	return made
+end
+
+local function text(parent, size, color, font, align)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = font
+	label.TextSize = size
+	label.TextColor3 = color
+	label.TextXAlignment = align
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+-- at: on the ground, looking to where people stand
+local function buildOne(parent, kind, at)
+	local info = INFO[kind]
+	local model = Instance.new("Model")
+	model.Name = "Board" .. kind
+	for _, x in { -5, 5 } do
+		part(model, "Post", Vector3.new(0.7, 12.4, 0.7), at * CFrame.new(x, 6.2, 0), DARK, M.Wood, true)
+		part(model, "Foot", Vector3.new(1.3, 0.8, 1.6), at * CFrame.new(x, 0.4, 0), Color3.fromRGB(110, 106, 104), M.Cobblestone, true)
+	end
+	part(model, "Back", Vector3.new(10.2, 8.8, 0.4), at * CFrame.new(0, 6.6, 0), WOOD, M.WoodPlanks, true)
+	for _, side in { -1, 1 } do
+		part(model, "Roof", Vector3.new(6.6, 0.4, 2.6), at * CFrame.new(side * 3, 12.4, 0) * CFrame.Angles(0, 0, side * -0.32), DARK, M.WoodPlanks)
+	end
+	part(model, "Banner", Vector3.new(10.2, 1.5, 0.2), at * CFrame.new(0, 10.6, -0.3), info.Color, M.Fabric)
+	local paper = part(model, "Paper", Vector3.new(9.4, 9.2, 0.1), at * CFrame.new(0, 6.65, -0.44), PAPER, M.SmoothPlastic)
+	paper.Transparency = 1
+	local sheet = part(model, "Sheet", Vector3.new(9.4, 7.5, 0.1), at * CFrame.new(0, 5.95, -0.26), PAPER, M.SmoothPlastic)
+	sheet.CastShadow = false
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Face"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0.2
+	gui.MaxDistance = 110
+	gui.Parent = paper -- 470 x 460
+	local title = text(gui, 58, Color3.fromRGB(250, 240, 214), Enum.Font.Fondamento, Enum.TextXAlignment.Center)
+	title.Size = UDim2.fromOffset(470, 74)
+	title.Text = info.Title
+	local rows = {}
+	for i = 1, ROWS do
+		local row = Instance.new("Frame")
+		row.Position = UDim2.fromOffset(14, 84 + (i - 1) * 39)
+		row.Size = UDim2.fromOffset(442, 36)
+		row.BackgroundColor3 = INK
+		row.BackgroundTransparency = i % 2 == 1 and 0.92 or 1
+		row.BorderSizePixel = 0
+		row.Parent = gui
+		local place = text(row, 26, MEDALS[i] or INK, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+		place.Size = UDim2.fromOffset(40, 36)
+		place.Text = tostring(i)
+		if MEDALS[i] then
+			place.TextColor3 = Color3.new(1, 1, 1)
+			place.BackgroundTransparency = 0
+			place.BackgroundColor3 = MEDALS[i]
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(1, 0)
+			corner.Parent = place
+			place.Position = UDim2.fromOffset(3, 1)
+			place.Size = UDim2.fromOffset(34, 34)
+		end
+		local face = Instance.new("ImageLabel")
+		face.Position = UDim2.fromOffset(46, 2)
+		face.Size = UDim2.fromOffset(32, 32)
+		face.BackgroundTransparency = 1
+		face.Parent = row
+		local name = text(row, 25, INK, Enum.Font.GothamMedium, Enum.TextXAlignment.Left)
+		name.Position = UDim2.fromOffset(88, 0)
+		name.Size = UDim2.fromOffset(240, 36)
+		local amount = text(row, 27, INK, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		amount.Position = UDim2.fromOffset(330, 0)
+		amount.Size = UDim2.fromOffset(104, 36)
+		row.Visible = false
+		rows[i] = { Row = row, Face = face, Name = name, Amount = amount }
+	end
+	local nobody = text(gui, 40, INK, Enum.Font.Fondamento, Enum.TextXAlignment.Center)
+	nobody.Name = "Nobody"
+	nobody.Position = UDim2.fromOffset(20, 190)
+	nobody.Size = UDim2.fromOffset(430, 110)
+	nobody.TextWrapped = true
+	nobody.Text = info.Empty
+	local mine = text(gui, 30, INK, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+	mine.Name = "Mine"
+	mine.Position = UDim2.fromOffset(14, 404)
+	mine.Size = UDim2.fromOffset(442, 40)
+	mine:SetAttribute("Kind", kind)
+	mine:SetAttribute("Unit", info.Unit)
+
+	-- Where the best one stands
+	local stand = at * CFrame.new(8, 0, -1.4)
+	local stone = part(model, "Stand", Vector3.new(1.4, 4, 4), stand * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(122, 118, 116), M.Cobblestone, true)
+	stone.Shape = Enum.PartType.Cylinder
+	local rim = part(model, "Rim", Vector3.new(0.24, 4.3, 4.3), stand * CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0, math.pi / 2), info.Color, M.Metal)
+	rim.Shape = Enum.PartType.Cylinder
+	local lamp = part(model, "Lamp", Vector3.new(0.6, 0.9, 0.6), at * CFrame.new(0, 11.7, -1.4), Color3.fromRGB(255, 196, 110), M.Neon)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 206, 140)
+	light.Range = 14
+	light.Brightness = 0.6
+	light.Parent = lamp
+	model.Parent = parent
+	boards[kind] = { Rows = rows, Nobody = nobody, Stand = stand * CFrame.new(0, 1.42, 0), Model = model }
+end
+
+local function learnNames(list)
+	local unknown = {}
+	for _, entry in list do
+		if not names[entry.UserId] then
+			table.insert(unknown, entry.UserId)
+		end
+	end
+	if #unknown > 0 then
+		local ok, found = pcall(UserService.GetUserInfosByUserIdsAsync, UserService, unknown)
+		for _, info in ok and found or {} do
+			names[info.Id] = info.DisplayName
+		end
+	end
+end
+
+-- The best one as a figure on the stone
+local function showBest(board, best)
+	if not best or board.Best == best.UserId then
+		return
+	end
+	local ok, rig = pcall(Players.CreateHumanoidModelFromUserIdAsync, Players, best.UserId)
+	if not ok then
+		return
+	end
+	if board.Figure then
+		board.Figure:Destroy()
+	end
+	board.Best = best.UserId
+	board.Figure = rig
+	rig.Name = "Best"
+	local humanoid = rig.Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	for _, piece in rig:GetDescendants() do
+		if piece:IsA("BasePart") then
+			piece.CanCollide, piece.CanQuery, piece.CanTouch = false, false, false
+		elseif piece:IsA("LuaSourceContainer") then
+			piece:Destroy()
+		end
+	end
+	local root = rig.HumanoidRootPart
+	root.Anchored = true
+	rig:PivotTo(board.Stand * CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
+	rig.Parent = board.Model
+	-- It breathes, and is glad now and then
+	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	local function track(id, looped)
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. id
+		local made = animator:LoadAnimation(animation)
+		made.Looped = looped
+		made.Priority = looped and Enum.AnimationPriority.Idle or Enum.AnimationPriority.Action
+		return made
+	end
+	track(507766388, true):Play()
+	local cheer = track(507770677, false)
+	task.spawn(function()
+		while rig.Parent do
+			task.wait(9 + math.random() * 8)
+			if rig.Parent then
+				cheer:Play()
+			end
+		end
+	end)
+end
+
+function Boards.refresh()
+	for _, kind in Records.Kinds do
+		local board = boards[kind]
+		local list = Records.top(kind, ROWS)
+		if not list then
+			continue -- the old numbers stay
+		end
+		learnNames(list)
+		board.Nobody.Visible = #list == 0
+		for i, row in board.Rows do
+			local entry = list[i]
+			row.Row.Visible = entry ~= nil
+			if entry then
+				row.Name.Text = names[entry.UserId] or "A watcher"
+				row.Amount.Text = tostring(entry.Amount)
+				row.Face.Image = `rbxthumb://type=AvatarHeadShot&id={entry.UserId}&w=48&h=48`
+			end
+		end
+		task.spawn(showBest, board, list[1])
+	end
+end
+
+local function readOwn(player)
+	for _, kind in Records.Kinds do
+		local amount = Records.of(player.UserId, kind)
+		if amount and player.Parent then
+			player:SetAttribute("Record" .. kind, amount)
+		end
+	end
+end
+
+-- places: kind -> CFrame on the ground
+function Boards.build(parent, places)
+	for kind, at in places do
+		buildOne(parent, kind, at)
+	end
+end
+
+function Boards.run()
+	Players.PlayerAdded:Connect(readOwn)
+	for _, player in Players:GetPlayers() do
+		task.spawn(readOwn, player)
+	end
+	task.spawn(function()
+		while true do
+			local ok, message = pcall(Boards.refresh)
+			if not ok then
+				warn("[Grimwatch] The boards stay as they are: " .. tostring(message))
+			end
+			task.wait(EVERY)
+		end
+	end)
+end
+
+return Boards
+]]></ProtectedString>
+					<string name="ScriptGuid">{BD8B1341-2E53-4C41-AB72-61CB88EA86AB}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Boards</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df71</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX8017651A79A9411595D7FA80EC04A1E0">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The people of the lobby village. Here they are only built and put in their places, with attributes
+-- that say who they are. LobbyLife.client.luau brings them to life.
+
+local Players = game:GetService("Players")
+
+local Villagers = {}
+
+local C = Color3.fromRGB
+local M = Enum.Material
+local Block, Tube, Ball = Enum.PartType.Block, Enum.PartType.Cylinder, Enum.PartType.Ball
+local UP = CFrame.Angles(0, 0, math.pi / 2)
+local WOOD = C(112, 74, 44)
+local BRASS = C(206, 160, 84)
+
+local SKINS = { C(204, 150, 112), C(214, 164, 126), C(150, 98, 66), C(122, 78, 52), C(188, 134, 96) } -- the evening light makes them paler
+local HAIRS = { C(110, 66, 36), C(206, 150, 70), C(44, 30, 26), C(156, 72, 40), C(78, 52, 38) }
+local CLOTHS = { C(158, 58, 52), C(70, 110, 150), C(96, 118, 66), C(150, 84, 120), C(196, 140, 60), C(74, 120, 116), C(110, 90, 130) }
+local TRIMS = { C(228, 214, 180), C(238, 200, 110), C(160, 60, 50), C(232, 222, 200) }
+
+local function add(rig, limb, shape, size, offset, color, material, name)
+	local part = Instance.new("Part")
+	part.Name = name or "Cloth"
+	part.Shape = shape
+	part.Size = size
+	part.Color = color
+	part.Material = material or M.Fabric
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.Massless = true
+	part.CastShadow = false
+	local body = rig[limb]
+	part.CFrame = body.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = body, part
+	weld.Parent = part
+	part.Parent = rig
+	return part
+end
+
+-- look: Cloth, Trim, Skin, Hair, Legs, Dress, Long, Bun, Beard, Hat ("cap", "straw", "helm")
+local function dress(rig, look, scale)
+	local colors = rig:FindFirstChildOfClass("BodyColors")
+	if colors then
+		colors:Destroy()
+	end
+	for _, limb in rig:GetChildren() do
+		if limb:IsA("MeshPart") then
+			local name = limb.Name
+			if name == "Head" or name:find("Hand") then
+				limb.Color = look.Skin
+			elseif name:find("Foot") then
+				limb.Color = C(70, 48, 34)
+			else
+				limb.Material = M.Fabric
+				limb.Color = name:find("Leg") and look.Legs or look.Cloth
+			end
+			limb.CanCollide, limb.CanQuery, limb.CanTouch = false, false, false
+		end
+	end
+	-- Roblox paints the hands like the sleeves, so they get a skin of their own
+	for _, side in { "Left", "Right" } do
+		local hand = rig[side .. "Hand"]
+		hand.Transparency = 1
+		add(rig, hand.Name, Block, hand.Size * 1.04, CFrame.new(), look.Skin, M.SmoothPlastic, "Skin")
+	end
+	local function put(limb, shape, size, offset, color, material, name)
+		return add(rig, limb, shape, size * scale, offset.Rotation + offset.Position * scale, color, material, name)
+	end
+	if look.Dress then
+		for i, wide in { 1.7, 2.15, 2.55 } do
+			put("LowerTorso", Tube, Vector3.new(0.75, wide + 0.35, wide), CFrame.new(0, 0.55 - i * 0.62, 0) * UP, look.Cloth)
+		end
+		put("LowerTorso", Tube, Vector3.new(0.14, 2.96, 2.6), CFrame.new(0, -1.62, 0) * UP, look.Trim)
+		put("LowerTorso", Block, Vector3.new(1.1, 1.6, 0.1), CFrame.new(0, -0.75, -1.16) * CFrame.Angles(-0.13, 0, 0), C(232, 222, 200))
+	else
+		put("LowerTorso", Block, Vector3.new(2.1, 0.9, 1.2), CFrame.new(0, -0.4, 0), look.Cloth)
+	end
+	put("LowerTorso", Block, Vector3.new(2.14, 0.24, 1.26), CFrame.new(0, 0.12, 0), C(84, 54, 34), M.Leather)
+	put("UpperTorso", Block, Vector3.new(1.1, 0.22, 1.14), CFrame.new(0, rig.UpperTorso.Size.Y / scale / 2 - 0.05, 0), look.Trim)
+	if look.Hair then
+		put("Head", Ball, Vector3.new(1.36, 1.36, 1.36), CFrame.new(0, 0.22, 0.15), look.Hair, M.SmoothPlastic)
+		if look.Long then
+			put("Head", Block, Vector3.new(1.14, 1.3, 0.42), CFrame.new(0, -0.35, 0.52), look.Hair, M.SmoothPlastic)
+		elseif look.Bun then
+			put("Head", Ball, Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, 0.62, 0.6), look.Hair, M.SmoothPlastic)
+		end
+	end
+	if look.Beard then
+		put("Head", Ball, Vector3.new(1, 1, 0.6), CFrame.new(0, -0.6, -0.36), look.Hair, M.SmoothPlastic)
+	end
+	if look.Hat == "straw" then
+		put("Head", Tube, Vector3.new(0.12, 2.5, 2.5), CFrame.new(0, 0.52, 0) * UP, C(214, 178, 98))
+		put("Head", Tube, Vector3.new(0.6, 1.35, 1.35), CFrame.new(0, 0.8, 0) * UP, C(214, 178, 98))
+		put("Head", Tube, Vector3.new(0.16, 1.4, 1.4), CFrame.new(0, 0.62, 0) * UP, look.Trim)
+	elseif look.Hat == "cap" then
+		put("Head", Ball, Vector3.new(1.6, 1.6, 1.6) * Vector3.new(1, 0.98, 1), CFrame.new(0.05, 0.36, 0.14), look.Trim)
+		put("Head", Block, Vector3.new(0.08, 0.8, 0.2), CFrame.new(0.72, 1, 0.2) * CFrame.Angles(0.4, 0, -0.4), C(236, 232, 220))
+	elseif look.Hat == "helm" then
+		put("Head", Ball, Vector3.new(1.46, 1.46, 1.46), CFrame.new(0, 0.3, 0.06), C(150, 156, 168), M.Metal)
+		put("Head", Tube, Vector3.new(0.14, 1.9, 1.9), CFrame.new(0, 0.36, 0) * UP, C(120, 126, 138), M.Metal)
+	end
+	return put
+end
+
+local DRESSES = {} -- what somebody holds, by role
+
+function DRESSES.Lute(put)
+	put("UpperTorso", Tube, Vector3.new(0.45, 1.5, 1.5), CFrame.new(0.35, -0.75, -0.95) * CFrame.Angles(0, math.pi / 2, 0), C(196, 128, 62), M.Wood, "Instrument")
+	put("UpperTorso", Tube, Vector3.new(0.48, 0.45, 0.45), CFrame.new(0.3, -0.72, -0.96) * CFrame.Angles(0, math.pi / 2, 0), C(60, 38, 26), M.Wood, "Instrument")
+	put("UpperTorso", Block, Vector3.new(1.9, 0.22, 0.2), CFrame.new(-0.95, -0.25, -0.98) * CFrame.Angles(0, 0, -0.38), WOOD, M.Wood, "Instrument")
+end
+
+function DRESSES.Drum(put)
+	put("LowerTorso", Tube, Vector3.new(1.1, 1.5, 1.5), CFrame.new(0, 0.2, -1.35) * CFrame.Angles(0.25, 0, 0) * UP, C(170, 60, 52), M.Wood, "Instrument")
+	put("LowerTorso", Tube, Vector3.new(0.12, 1.56, 1.56), CFrame.new(0, 0.74, -1.2) * CFrame.Angles(0.25, 0, 0) * UP, C(236, 224, 196), M.Fabric, "Instrument")
+end
+
+function DRESSES.Flute(put)
+	put("Head", Tube, Vector3.new(1.9, 0.18, 0.18), CFrame.new(0.55, -0.34, -0.74), BRASS, M.Metal, "Instrument")
+end
+
+function DRESSES.Wooer(put)
+	local stem = put("RightHand", Block, Vector3.new(0.08, 0.08, 1), CFrame.new(0, -0.15, -0.5), C(82, 130, 62), M.Grass, "Stem")
+	stem.Parent = put("RightHand", Ball, Vector3.new(0.42, 0.42, 0.42), CFrame.new(0, -0.15, -1), C(246, 120, 150), M.SmoothPlastic, "Flower")
+end
+
+function DRESSES.Maiden(put)
+	put("Head", Ball, Vector3.new(0.46, 0.46, 0.46), CFrame.new(0.58, 0.42, -0.32), C(246, 120, 150), M.SmoothPlastic, "HairFlower").Transparency = 1
+end
+
+function DRESSES.Cook(put)
+	put("RightHand", Tube, Vector3.new(2.2, 0.14, 0.14), CFrame.new(0, -0.8, -0.2) * UP, WOOD, M.Wood, "Spoon")
+	put("Head", Ball, Vector3.new(1.5, 1.5, 1.5), CFrame.new(0, 0.62, 0.05), C(240, 236, 226))
+end
+
+function DRESSES.Guard(put)
+	put("LeftHand", Tube, Vector3.new(7.4, 0.2, 0.2), CFrame.new(0, 1.2, -0.3) * UP, WOOD, M.Wood, "Spear")
+	put("LeftHand", Block, Vector3.new(0.5, 0.5, 0.12), CFrame.new(0, 5, -0.3) * CFrame.Angles(0, 0, math.pi / 4), C(180, 186, 198), M.Metal, "Spear")
+	put("UpperTorso", Block, Vector3.new(1.3, 1.5, 0.12), CFrame.new(0, -0.1, -0.6), C(232, 176, 70))
+	put("UpperTorso", Ball, Vector3.new(0.66, 0.66, 0.2), CFrame.new(0, 0, -0.66), C(200, 60, 44))
+end
+
+function DRESSES.Lamplighter(put)
+	put("RightHand", Tube, Vector3.new(4.6, 0.14, 0.14), CFrame.new(0, 0, -1.6) * CFrame.Angles(0, math.pi / 2, 0), BRASS, M.Metal, "Pole")
+	put("RightHand", Ball, Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 0, -3.9), C(255, 196, 110), M.Neon, "Pole")
+end
+
+function DRESSES.Storyteller(put)
+	put("LeftHand", Tube, Vector3.new(4.8, 0.2, 0.2), CFrame.new(0, 0.8, 0) * UP, WOOD, M.Wood, "Staff")
+end
+
+-- list: { Role, Group, Slot, At = CFrame on the ground, Scale, Look, Extra = attributes }
+function Villagers.build(parent, list)
+	local folder = Instance.new("Folder")
+	folder.Name = "Villagers"
+	folder.Parent = parent
+	for index, person in list do
+		local size = person.Scale or 1
+		local look = person.Look or {}
+		local female = look.Dress
+		look.Cloth = look.Cloth or CLOTHS[index % #CLOTHS + 1]
+		look.Trim = look.Trim or TRIMS[index % #TRIMS + 1]
+		look.Skin = look.Skin or SKINS[index % #SKINS + 1]
+		look.Hair = look.Hair or HAIRS[index * 2 % #HAIRS + 1]
+		look.Legs = look.Legs or (female and look.Skin or C(80, 62, 48))
+		local shape = Instance.new("HumanoidDescription")
+		shape.HeightScale = (female and 0.95 or 1.02) * size
+		shape.WidthScale = (female and 0.8 or 0.9) * size
+		shape.DepthScale = 0.9 * size
+		shape.HeadScale = size < 0.9 and size * 1.2 or size
+		local ok, rig = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, shape, Enum.HumanoidRigType.R15)
+		if not ok then
+			warn("[Grimwatch] A villager stayed at home: " .. tostring(rig))
+			continue
+		end
+		rig.Name = person.Role
+		local root = rig.HumanoidRootPart
+		root.Anchored = true
+		root.CanCollide, root.CanQuery, root.CanTouch = false, false, false
+		local humanoid = rig.Humanoid
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.EvaluateStateMachine = false
+		local put = dress(rig, look, size)
+		if DRESSES[person.Role] then
+			DRESSES[person.Role](put)
+		end
+		local home = person.At * CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2 + (person.Up or 0), 0)
+		rig:PivotTo(home)
+		rig:SetAttribute("Role", person.Role)
+		rig:SetAttribute("Group", person.Group)
+		rig:SetAttribute("Slot", person.Slot or 1)
+		rig:SetAttribute("Home", home)
+		for name, value in person.Extra or {} do
+			rig:SetAttribute(name, value)
+		end
+		rig.Parent = folder
+		if index % 4 == 0 then
+			task.wait()
+		end
+	end
+	return folder
+end
+
+return Villagers
+]]></ProtectedString>
+					<string name="ScriptGuid">{08F6E045-B425-4C33-B4BF-26DD2354187C}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Villagers</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">5f15ce3c9ee81f8d0b4140d40008df73</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -72946,6 +76710,7 @@ Players.CharacterAutoLoads = false
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
+local Records = require(modules.Records)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
@@ -72998,6 +76763,7 @@ local function onReady(player)
 	end
 	ready[player] = true
 	PlayerSystem.prepare(player)
+	Records.begin(player, State.get("Night"))
 	-- Joining at night means arriving with the dawn
 	if State.get("Phase") == "Day" then
 		PlayerSystem.spawn(player)
@@ -73021,6 +76787,7 @@ Players.PlayerAdded:Connect(onPlayer)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
+Records.start()
 Players.PlayerRemoving:Connect(function(player)
 	guard("Players", PlayerSystem.leave, player)
 	ready[player] = nil
@@ -73273,6 +77040,11 @@ local function dawn()
 	guard("Children", Children.dawn)
 	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("Feasted", false)
+	end
+	State.set("Toasted", false)
+	guard("Records", Records.nights, State.get("Night"))
 end
 
 local function startRun()
@@ -73303,6 +77075,7 @@ local function startRun()
 		if found then
 			started[found] = true
 			guard("Players", PlayerSystem.prepare, found)
+			Records.begin(found, 0)
 			guard("Players", PlayerSystem.spawn, found)
 		end
 	until not found
@@ -73310,6 +77083,7 @@ end
 
 local function finish()
 	setBell(false)
+	guard("Records", Records.saveAll)
 	State.set("Phase", "Ended")
 	State.set("VowOffer", 0)
 	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay

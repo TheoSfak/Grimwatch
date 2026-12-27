@@ -1,16 +1,18 @@
--- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, ten wagons
--- around it with their backs to the fire, an inn, a market, and the keep on its hill far away.
+-- Builds the lobby: a camp at dusk on the road to Grimwatch. A great fire in the middle, five wagons
+-- on one side with their backs to the fire, a village on the other, and the keep on its hill far away.
 -- Only lobby servers have it. It takes the place of the world that a run is played in.
 
 local Lighting = game:GetService("Lighting")
 
 local Models = require(script.Parent.Models)
+local Boards = require(script.Parent.Boards)
+local Villagers = require(script.Parent.Villagers)
 
 local LobbyBuilder = {}
 
 local GROUND = 1.8 -- terrain smooths its top edge, so this is where people walk
-local WAGONS = 10 -- five seats each, so a full lobby of 50 can ride
-local APART = 20 -- degrees between two wagons
+local WAGONS = 5 -- five seats each
+local APART = 24 -- degrees between two wagons
 local FIRST = -APART * (WAGONS - 1) / 2
 local RING = 42 -- from the fire to the middle of a wagon
 local FLOOR = 2.7 -- height of a wagon's floor
@@ -28,11 +30,6 @@ local CLOTHS = {
 	Color3.fromRGB(196, 146, 48),
 	Color3.fromRGB(58, 110, 66),
 	Color3.fromRGB(112, 62, 126),
-	Color3.fromRGB(190, 94, 40),
-	Color3.fromRGB(52, 128, 130),
-	Color3.fromRGB(176, 88, 118),
-	Color3.fromRGB(120, 128, 60),
-	Color3.fromRGB(92, 96, 112),
 }
 
 local function block(parent, name, size, cframe, color, material, extra)
@@ -106,6 +103,11 @@ local function buildGround(rng)
 	terrain:FillCylinder(CFrame.new(0, -4, 50), 8, 15, Enum.Material.Ground)
 	terrain:FillCylinder(spot(118, 45) * CFrame.new(0, -GROUND - 4, 0), 8, 12, Enum.Material.Ground)
 	terrain:FillCylinder(spot(-122, 41) * CFrame.new(0, -GROUND - 4, 0), 8, 13, Enum.Material.Ground)
+	-- The boards, the dance floor and where the children run
+	for _, yard in { { 78, 42, 13 }, { 96, 42, 13 }, { -82, 43, 17 }, { -112, 44, 13 }, { 134, 40, 13 }, { 150, 42, 11 } } do
+		local at = spot(yard[1], yard[2]).Position
+		terrain:FillCylinder(CFrame.new(at.X, -4, at.Z), 8, yard[3], Enum.Material.Ground)
+	end
 	-- Hills close the view on every side
 	for step = 0, 23 do
 		local angle = step * 15 + rng:NextNumber(-4, 4)
@@ -413,6 +415,107 @@ local function buildForest(parent, rng)
 	end
 end
 
+-- Boards for the best players, a dance floor with a stage, and a pot of stew
+local DANCE = -82
+local function buildVillage(parent)
+	Boards.build(parent, {
+		Nights = spot(68, 45),
+		Gold = spot(87, 46),
+		Kills = spot(106, 44),
+	})
+
+	local floor = spot(DANCE, 40)
+	local boards = block(parent, "DanceFloor", Vector3.new(1, 19, 19), floor * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD, Enum.Material.WoodPlanks)
+	boards.Shape = Enum.PartType.Cylinder
+	local rim = block(parent, "DanceRim", Vector3.new(0.9, 20, 20), floor * CFrame.new(0, -0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood)
+	rim.Shape = Enum.PartType.Cylinder
+	local stage = spot(DANCE, 53)
+	block(parent, "Stage", Vector3.new(15, 1.2, 6), stage * CFrame.new(0, 0.6, 0), WOOD, Enum.Material.WoodPlanks)
+	block(parent, "StageStep", Vector3.new(5, 0.6, 1.4), stage * CFrame.new(0, 0.3, -3.6), WOOD_DARK, Enum.Material.WoodPlanks)
+	block(parent, "StageCloth", Vector3.new(14, 7, 0.2), stage * CFrame.new(0, 4.6, 2.8), CLOTHS[1], Enum.Material.Fabric)
+	-- Little flags over the dancers
+	local tops = {}
+	for index, offset in { Vector3.new(-9.6, 0, 3), Vector3.new(-9.6, 0, -9), Vector3.new(9.6, 0, -9), Vector3.new(9.6, 0, 3) } do
+		local at = floor * CFrame.new(offset * Vector3.new(1, 1, -1))
+		block(parent, "FlagPole", Vector3.new(0.4, 11, 0.4), at * CFrame.new(0, 5.4, 0), WOOD_DARK)
+		lantern(parent, at * CFrame.new(0, 9.8, -0.7), index % 2 == 0 and 20 or nil)
+		tops[index] = (at * CFrame.new(0, 10.8, 0)).Position
+	end
+	for index, from in tops do
+		local to = tops[index % 4 + 1]
+		local last = from
+		for step = 1, 7 do
+			local along = step / 7
+			local point = from:Lerp(to, along) - Vector3.new(0, 6 * along * (1 - along), 0)
+			beam(parent, "Rope", last, point, 0.08, ROPE, SMOOTH)
+			if step < 7 then
+				local flag = block(parent, "Flag", Vector3.new(0.9, 1.1, 0.08), CFrame.lookAt(point - Vector3.new(0, 0.6, 0), point - Vector3.new(0, 0.6, 0) + (to - from).Unit:Cross(Vector3.yAxis)), CLOTHS[(step + index) % #CLOTHS + 1], Enum.Material.Fabric, AIR)
+				flag.CastShadow = false
+			end
+			last = point
+		end
+	end
+
+	-- Stumps for the storyteller and the children
+	for index, at in { spot(106, 25), spot(97, 19), spot(106, 19), spot(115, 19) } do
+		local tall, wide = index == 1 and 1.95 or 1.35, index == 1 and 2.4 or 1.8
+		block(parent, "Stump", Vector3.new(tall, wide, wide), at * CFrame.new(0, tall / 2, index == 1 and 0.2 or 0) * CFrame.Angles(0, 0, math.rad(90)), WOOD_DARK, Enum.Material.Wood).Shape = Enum.PartType.Cylinder
+	end
+
+	Models.place(parent, "Cauldron", spot(128, 43), 1)
+	Models.flame(parent, "StewFire", spot(128, 43) * CFrame.new(0, 0.6, 0), 14, 1)
+end
+
+-- Who lives here. Angles and distances like everything else in the camp
+local function peopleOf()
+	local list = {}
+	local around = Vector3.new(0, GROUND, 0)
+	local function add(role, at, more)
+		more = more or {}
+		more.Role, more.At = role, at
+		table.insert(list, more)
+	end
+	local floor = spot(DANCE, 40)
+	local centre = floor.Position
+	for pair = 1, 3 do
+		local middle = floor * CFrame.Angles(0, pair * math.pi * 2 / 3, 0) * CFrame.new(0, 0.55, -5.4)
+		for slot = 1, 2 do
+			local at = middle * CFrame.new(slot == 1 and -1.9 or 1.9, 0, 0)
+			add("Dancer", CFrame.lookAt(at.Position, middle.Position), { Group = pair, Slot = slot, Look = { Dress = slot == 2, Long = pair == 2, Bun = pair ~= 2, Hat = slot == 1 and pair ~= 2 and "cap" or nil }, Extra = { Centre = centre } })
+		end
+	end
+	for slot, role in { "Lute", "Drum", "Flute" } do
+		add(role, spot(DANCE, 53) * CFrame.new((slot - 2) * 4, 1.2, 0), { Group = 1, Slot = slot, Look = { Hat = slot ~= 2 and "cap" or nil, Beard = slot == 2, Dress = slot == 3, Long = slot == 3 } })
+	end
+	for group, at in { spot(141, 34), spot(-105, 43) } do
+		add("Wooer", at * CFrame.new(-1.8, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), { Group = group, Slot = 1, Look = { Hat = group == 1 and "cap" or nil } })
+		add("Maiden", at * CFrame.new(1.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Group = group, Slot = 2, Look = { Dress = true, Long = group == 1, Bun = group == 2 } })
+	end
+	add("Storyteller", spot(106, 25) * CFrame.Angles(0, 0, 0), { Group = 1, Slot = 1, Look = { Beard = true, Hair = Color3.fromRGB(206, 204, 200), Cloth = Color3.fromRGB(96, 84, 124) } })
+	for slot = 1, 3 do
+		local at = spot(88 + slot * 9, 19)
+		add("Listener", CFrame.lookAt(at.Position, spot(106, 25).Position), { Group = 1, Slot = slot + 1, Scale = 0.7, Look = { Dress = false, Long = slot == 2, Bun = slot == 3 } })
+	end
+	add("Merchant", spot(-113, 54), { Look = { Beard = true, Hat = "cap" } })
+	add("Merchant", spot(-131, 54), { Group = 2, Look = { Dress = true, Bun = true } })
+	local pot = spot(128, 47.5)
+	add("Cook", pot, { Look = { Cloth = Color3.fromRGB(232, 226, 212), Hair = Color3.fromRGB(110, 66, 36) } })
+	for side = -1, 1, 2 do
+		local at = Vector3.new(side * 8.5, GROUND, 38)
+		add("Guard", CFrame.lookAt(at, Vector3.new(0, GROUND, 52)), { Group = side, Look = { Hat = "helm", Cloth = Color3.fromRGB(70, 82, 110), Beard = side == 1 } })
+	end
+	local yard = spot(150, 42).Position
+	for slot = 1, 2 do
+		local at = yard + Vector3.new(0, 0, -6)
+		add("Runner", CFrame.new(at), { Group = 1, Slot = slot, Scale = 0.68, Look = { Long = slot == 2 }, Extra = { Centre = yard, Radius = 6 } })
+	end
+	for index, walk in { { 33, 44, 130 }, { 34, -150, -100 } } do
+		add("Stroller", spot(walk[2], walk[1]), { Group = index, Slot = index, Look = { Dress = index == 1, Bun = index == 1, Hat = index == 2 and "straw" or nil, Beard = index == 2 }, Extra = { Centre = around, Radius = walk[1], From = walk[2], To = walk[3] } })
+	end
+	add("Lamplighter", spot(-80, 26), { Look = { Hat = "straw" }, Extra = { Centre = around, Radius = 26, Stops = "-80,-40,0,40,80" } })
+	return list
+end
+
 -- Nobody walks out of the camp
 local function buildEdge(parent)
 	for step = 0, 23 do
@@ -462,6 +565,7 @@ function LobbyBuilder.build()
 	buildInn(scenery)
 	buildMarket(scenery)
 	buildBoard(scenery)
+	buildVillage(scenery)
 	buildEdge(scenery)
 	for index = -2, 2 do
 		local spawnPoint = Instance.new("SpawnLocation")
@@ -485,6 +589,7 @@ function LobbyBuilder.build()
 	lobby.Parent = workspace
 	task.wait()
 	buildForest(scenery, rng)
+	task.spawn(Villagers.build, lobby, peopleOf())
 	return models
 end
 

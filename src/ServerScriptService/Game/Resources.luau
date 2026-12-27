@@ -110,7 +110,7 @@ local function spawnRock(kind, ground)
 			Vector3.new(0.8, 1.5, 0.8),
 			base * CFrame.new(math.cos(angle) * 1.7, 1.3 + i * 0.4, math.sin(angle) * 1.5) * CFrame.Angles(i, i, 0),
 			vein,
-			kind == "Iron" and Enum.Material.Metal or Enum.Material.Slate,
+			kind == "Coal" and Enum.Material.Slate or kind == "Gold" and Enum.Material.Foil or Enum.Material.Metal,
 			false
 		)
 	end
@@ -292,15 +292,16 @@ function Resources.reset()
 	end
 end
 
--- Called when an axe hits a tree or rock
-function Resources.hit(model, damage)
+-- Called when an axe hits a tree or rock. player: nobody when the light clears its way
+function Resources.hit(model, damage, player)
 	local hits = model:GetAttribute("Hits")
 	if not hits or hits <= 0 then
 		return
 	end
-	hits -= damage
-	model:SetAttribute("Hits", hits)
 	local kind = model:GetAttribute("Kind")
+	local pick = kind ~= "Tree" and player and player:GetAttribute("Own_Pickaxe")
+	hits -= damage * (pick and 2 or 1)
+	model:SetAttribute("Hits", hits)
 	local at = model.PrimaryPart.Position
 	State.fx(kind == "Tree" and "chop" or "mine", at)
 	if hits > 0 then
@@ -328,7 +329,7 @@ function Resources.hit(model, damage)
 		end)
 	else
 		model:Destroy()
-		Items.drop(kind, ground, kind == "Iron" and Config.IronPerRock or Config.CoalPerSeam)
+		Items.drop(kind, ground, Config.PerRock[kind] + (pick and 1 or 0))
 	end
 end
 

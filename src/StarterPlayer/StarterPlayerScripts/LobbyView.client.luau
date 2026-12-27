@@ -82,6 +82,35 @@ player:GetAttributeChangedSignal("Wagon"):Connect(function()
 	end
 end)
 
+-- The band on the stage
+task.spawn(function()
+	local info = require(ReplicatedStorage:WaitForChild("Sounds")).lobbyDance
+	local tune = Instance.new("Sound")
+	tune.Name = "Dance"
+	tune.SoundId = info.Clips[1].Asset
+	tune.Volume = info.Loud
+	tune.Looped = true
+	tune.RollOffMode = Enum.RollOffMode.InverseTapered
+	tune.RollOffMinDistance = 16
+	tune.RollOffMaxDistance = 120
+	tune.Parent = workspace.Lobby:WaitForChild("Scenery"):WaitForChild("Stage")
+	tune:Play()
+end)
+
+-- The last line of every board is your own number
+task.spawn(function()
+	local scenery = workspace.Lobby:WaitForChild("Scenery")
+	for _, kind in { "Nights", "Gold", "Kills" } do
+		local mine = scenery:WaitForChild("Board" .. kind):WaitForChild("Paper"):WaitForChild("Face"):WaitForChild("Mine")
+		local function write()
+			local amount = player:GetAttribute("Record" .. kind)
+			mine.Text = amount and `You: {amount} {mine:GetAttribute("Unit")}` or ""
+		end
+		player:GetAttributeChangedSignal("Record" .. kind):Connect(write)
+		write()
+	end
+end)
+
 local function put(wagon)
 	local shift = wagon.Forward * wagon.Rolled
 	for _, entry in wagon.Parts do

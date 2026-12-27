@@ -34,6 +34,11 @@ return {
 	fell = { Clips = { clip(9120799987, 0.45, 0.201) }, Loud = 0.2, Length = 5, Reach = 150 },
 	mine = { Clips = { ROCK, ROCK_SCRAPE }, Loud = 0.2, Length = 1.2 },
 	forge = { Clips = { ANVIL_LONG }, Loud = 0.17, Length = 1.6 },
+	-- The smithy
+	pump = { Clips = { WHOOSH }, Loud = 0.12, Speed = 0.6, Length = 0.9, Reach = 55 },
+	cast = { Clips = { SEAR_LONG }, Loud = 0.16, Speed = 0.8, Length = 2, Reach = 80, Also = "strike" },
+	strike = { Clips = { ANVIL_LONG }, Loud = 0.2, Speed = 1.15, Length = 1.8, Reach = 90 },
+	levelBar = { Clips = { BELL }, Loud = 0.12, Speed = 2, Length = 2.4, Reach = 90, Also = "strike" },
 	place = { Clips = { WOOD_THUD }, Loud = 0.18, Length = 1 },
 	pickup = { Clips = { WOOD_TAP }, Loud = 0.08, Speed = 1.7, Length = 0.6, Reach = 60 },
 	chest = { Clips = { clip(9126263691, 0.12, 0.04) }, Loud = 0.13, Length = 1.9, Reach = 70 },
@@ -148,6 +153,11 @@ return {
 	-- Walls that grind over the ground to their new place
 	ringMove = { Clips = { ROCK_SCRAPE }, Loud = 0.24, Speed = 0.45, Length = 2.6, Everywhere = true, Again = 1.5, Also = "slam" },
 	ballista = { Clips = { clip(9114001369, 0.03, 0.196) }, Loud = 0.34, Speed = 0.6, Length = 1.4, Reach = 190, Also = "place" },
+	warHorn = { Clips = { clip(9113892075, 0.24, 0.413) }, Loud = 0.3, Speed = 0.95, Length = 3, Reach = 300 },
+	zap = { Clips = { clip(9120828053, 0, 0.284) }, Loud = 0.3, Speed = 2.3, Length = 0.6, Reach = 170, Also = "zapTail" },
+	zapTail = { Clips = { SEAR_LONG }, Loud = 0.12, Speed = 2, Length = 0.6, Reach = 90 },
+	spring = { Clips = { WOOD_THUD }, Loud = 0.2, Speed = 1.7, Length = 0.6, Reach = 80, Also = "pump" },
+	toast = { Clips = { BELL }, Loud = 0.12, Speed = 2.6, Length = 1.6, Reach = 70 },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },
@@ -163,6 +173,9 @@ return {
 	DayLoop = { Clips = { clip(9112749254, 0, 0.002) }, Loud = 0.012 },
 	NightLoop = { Clips = { clip(9114057104, 0, 0.005) }, Loud = 0.016, Speed = 0.7 },
 	RainLoop = { Clips = { clip(9112856553, 0.3, 0.012) }, Loud = 0.035 },
+	-- Played by Sound objects at the stage in the lobby and in the music box
+	lobbyDance = { Clips = { clip(1839906422, 0, 0.1) }, Loud = 0.32 },
+	musicBox = { Clips = { clip(9043210085, 0, 0.1) }, Loud = 0.5, Speed = 1.12 },
 	HuntLoop = { Clips = { clip(1843866957, 0, 0.119) }, Loud = 0.06 },
 	FireLoop = { Clips = { clip(90958708122471, 0, 0.017) }, Loud = 0.045, Reach = 75 },
 	SmallFire = { Share = 0.4, Reach = 26 }, -- torches and hearths, fed by FireLoop

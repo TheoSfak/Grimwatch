@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
+local Records = require(script.Parent.Records)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -214,7 +215,7 @@ end
 
 -- Meat and pelts from each animal
 local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 } }
-local POCKETS = { "Coal", "Iron", "Berries", "Iron", "Coal", "Powder" } -- what goblins carry around
+local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
 	local animal = LOOT[enemy.Kind]
@@ -222,11 +223,14 @@ local function dropLoot(enemy, at)
 		Items.drop("RawMeat", at, animal[1])
 		Items.drop("Pelt", at, animal[2])
 	elseif enemy.Kind == "Goblin" then
-		if rng:NextNumber() < 0.6 then
+		if rng:NextNumber() < 0.08 then
+			Items.drop("Gold", at, 1)
+		elseif rng:NextNumber() < 0.6 then
 			Items.drop(POCKETS[rng:NextInteger(1, #POCKETS)], at, 1)
 		end
 	elseif enemy.Kind == "Orc" then
-		Items.drop("Iron", at, 3)
+		Items.drop("Iron", at, 2)
+		Items.drop("Copper", at, 2)
 		Items.drop("Pelt", at, 1)
 		if rng:NextNumber() < 0.4 then
 			Items.drop("Powder", at, 1)
@@ -308,8 +312,14 @@ function Enemies.damage(model, amount, attacker, force)
 		end
 	end
 	enemy.Model:SetAttribute("Hurt", (enemy.Model:GetAttribute("Hurt") or 0) + 1)
+	if attacker then
+		enemy.LastFoe = attacker
+	end
 	if enemy.Health <= 0 then
 		local at = enemy.Root.Position
+		if enemy.LastFoe and enemy.LastFoe.Parent then
+			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
+		end
 		State.fx(DOWN[enemy.Kind] or "wolfDown", at)
 		dropStolen(enemy)
 		dropLoot(enemy, at)
@@ -628,8 +638,9 @@ local function stepThief(enemy)
 		enemy.LeaveAt = 0
 		return
 	end
-	local id = found[rng:NextInteger(1, #found)]
-	local amount = math.min(Config.Thieves.Take, State.get("Stock_" .. id))
+	-- Gold before anything else
+	local id = State.get("Stock_GoldBar") > 0 and "GoldBar" or State.get("Stock_Gold") > 0 and "Gold" or found[rng:NextInteger(1, #found)]
+	local amount = math.min(id:find("Bar") and 1 or Config.Thieves.Take, State.get("Stock_" .. id))
 	State.set("Stock_" .. id, State.get("Stock_" .. id) - amount)
 	enemy.Loot = { Id = id, Amount = amount }
 	enemy.Model:SetAttribute("Loot", id)
@@ -761,7 +772,8 @@ function Enemies.spawnRaid(amount, toughness, number)
 	end
 	local orcs = math.min(number // Config.RaidOrcs + (number >= 2 and 1 or 0), amount // 3)
 	amount -= orcs -- an orc takes the place of two
-	local gate = rng:NextInteger(0, 3)
+	local gate = State.get("RaidGate") -- the weather rooster points there
+	State.set("RaidGate", rng:NextInteger(0, 3))
 	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
 		local kind = i <= orcs and "Orc" or (number >= 2 and i % Config.RaidGoblins == 0) and "Goblin" or "Oathbroken"
@@ -848,6 +860,46 @@ function Enemies.threat(position, reach)
 		end
 	end
 	return best
+end
+
+-- The same, but several of them, the nearest first
+function Enemies.threats(position, reach, most)
+	local list = {}
+	for model, enemy in active do
+		if enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") then
+			local distance = State.flatDistance(enemy.Root.Position, position)
+			if distance < reach then
+				table.insert(list, { Model = model, Distance = distance })
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Distance < b.Distance
+	end)
+	local models = {}
+	for i = 1, math.min(#list, most) do
+		models[i] = list[i].Model
+	end
+	return models
+end
+
+function Enemies.stun(model, seconds)
+	local enemy = active[model]
+	if enemy then
+		enemy.HeldUntil = math.max(enemy.HeldUntil or 0, os.clock() + seconds)
+	end
+end
+
+-- Goblins cannot resist music. They let go of what they carry and hop on the spot
+function Enemies.dance(position, reach)
+	for model, enemy in active do
+		if enemy.Kind == "Goblin" and State.flatDistance(enemy.Root.Position, position) < reach then
+			dropStolen(enemy)
+			enemy.HeldUntil = os.clock() + 0.6
+			enemy.LeaveAt = enemy.LeaveAt and os.clock() + 5
+			model:SetAttribute("DanceUntil", workspace:GetServerTimeNow() + 0.6)
+		end
+	end
 end
 
 -- Everyone on a line, the nearest first, not more than `most`. Returns them and how far the last one is
@@ -942,6 +994,7 @@ function Enemies.reset()
 	table.clear(active)
 	table.clear(campCleared)
 	thievesAt = nil
+	State.set("RaidGate", rng:NextInteger(0, 3))
 	Enemies.fillWilds()
 	Enemies.fillGuards()
 end

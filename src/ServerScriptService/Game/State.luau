@@ -59,6 +59,13 @@ function State.resetRun()
 		HomeLevel = 0, -- how far the house has been built. It stays when the house is moved
 		HomeStands = false,
 		HomeBandages = 0,
+		RaidGate = 0, -- the side from which the next raid comes
+		SmeltOre = "", -- what melts in the smithy, until when, and how many wait behind it
+		SmeltEnds = 0,
+		SmeltFor = 1,
+		SmeltWaiting = 0,
+		Strikes = 0,
+		Toasted = false, -- the feast table has been used today
 	}
 	for index in Config.Children do
 		defaults["Child" .. index] = "Hidden"

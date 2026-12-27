@@ -1,4 +1,4 @@
--- The lobby: ten wagons, and each of them is a room. The first to climb on is the host and picks
+-- The lobby: five wagons, and each of them is a room. The first to climb on is the host and picks
 -- how many ride, 1 to 5. When the seats are taken, the time is up, or the host says so, the wagon
 -- rolls away and its riders wake up in a keep of their own.
 
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Boards = require(script.Parent.Boards)
 local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
 
@@ -322,6 +323,7 @@ function Lobby.run()
 	run.Parent = ReplicatedStorage
 	shared.Parent = ReplicatedStorage
 	own.Parent = ReplicatedStorage
+	Boards.run()
 
 	remotes.Action.OnServerEvent:Connect(function(player, name, ...)
 		local room = rides[player]

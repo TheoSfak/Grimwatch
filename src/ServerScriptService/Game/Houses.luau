@@ -61,10 +61,10 @@ end
 -- Item, how often. Better houses use the later lists
 local COMMON = {
 	{ Bread = 4, Log = 3, Berries = 2, Coal = 2, Iron = 2, Pelt = 2, Turnip = 2 },
-	{ Bread = 3, Iron = 4, Coal = 3, Pelt = 2, Bandage = 2, Powder = 1, Turnip = 1 },
-	{ Bread = 2, Iron = 5, Coal = 3, Powder = 3, Bandage = 2, CookedMeat = 1 },
-	{ Iron = 6, Coal = 3, Powder = 4, Bandage = 2, Medkit = 1, Sigil = 1, Stew = 1 },
-	{ Iron = 6, Powder = 4, Medkit = 2, Sigil = 2, Stew = 1 },
+	{ Bread = 3, Iron = 4, Coal = 3, Pelt = 2, Bandage = 2, Powder = 1, Turnip = 1, Copper = 2 },
+	{ Bread = 2, Iron = 5, Coal = 3, Powder = 3, Bandage = 2, CookedMeat = 1, Copper = 3, Gold = 1 },
+	{ Iron = 6, Coal = 3, Powder = 4, Bandage = 2, Medkit = 1, Sigil = 1, Stew = 1, Copper = 2, Gold = 2 },
+	{ Iron = 6, Powder = 4, Medkit = 2, Sigil = 2, Stew = 1, Gold = 3 },
 }
 -- What is always in a chest
 local CHEST = {

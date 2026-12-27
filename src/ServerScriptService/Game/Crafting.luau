@@ -12,6 +12,8 @@ local Structures = require(script.Parent.Structures)
 local Defences = require(script.Parent.Defences)
 local Home = require(script.Parent.Home)
 local Ring = require(script.Parent.Ring)
+local Smithy = require(script.Parent.Smithy)
+require(script.Parent.Machines) -- adds its pieces to Structures
 
 local Crafting = {}
 
@@ -76,6 +78,10 @@ function build.CookPot()
 end
 
 function build.Map() end
+
+function build.GreatBellows()
+	Smithy.dress()
+end
 
 function build.RingLamps()
 	Ring.light()
@@ -167,6 +173,7 @@ function Crafting.step()
 	Structures.step()
 	Defences.step()
 	Home.step()
+	Smithy.step()
 	countPieces()
 end
 

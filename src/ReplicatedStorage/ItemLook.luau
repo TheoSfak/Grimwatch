@@ -376,6 +376,115 @@ function BLOCKS.RingLamps()
 	return list
 end
 
+-- Ore: rough stone with metal in it
+local function ore(vein, material)
+	return function()
+		local stone = Color3.fromRGB(112, 106, 106)
+		local list = {
+			part(Block, Vector3.new(1.2, 0.9, 1), at(0, 0, 0) * tilt(12, 24, 8), stone, M.Slate),
+			part(Block, Vector3.new(0.8, 0.7, 0.8), at(0.55, -0.1, 0.25) * tilt(30, 60, 20), stone, M.Slate),
+		}
+		for i, spot in { Vector3.new(-0.3, 0.35, 0.2), Vector3.new(0.25, 0.42, -0.2), Vector3.new(0.7, 0.2, 0.3), Vector3.new(-0.1, 0.1, 0.55), Vector3.new(0.45, -0.05, -0.45), Vector3.new(-0.55, 0, -0.2) } do
+			table.insert(list, part(Block, Vector3.new(0.42, 0.42, 0.42), CFrame.new(spot) * tilt(i * 37, i * 51, i * 23), vein, material))
+		end
+		return list
+	end
+end
+BLOCKS.Copper = ore(Color3.fromRGB(222, 118, 62), M.Metal)
+BLOCKS.Gold = ore(Color3.fromRGB(255, 200, 58), M.Foil)
+
+-- A cast bar: wide below, narrower on top
+local function ingot(color, edge)
+	return function()
+		return {
+			part(Block, Vector3.new(1.9, 0.34, 0.95), at(), color, M.Metal),
+			part(Block, Vector3.new(1.7, 0.28, 0.76), at(0, 0.3, 0), color, M.Metal),
+			part(Block, Vector3.new(1.1, 0.06, 0.4), at(0, 0.45, 0), edge, M.Metal),
+		}
+	end
+end
+BLOCKS.IronBar = ingot(Color3.fromRGB(158, 168, 186), Color3.fromRGB(208, 216, 230))
+BLOCKS.CopperBar = ingot(Color3.fromRGB(214, 116, 66), Color3.fromRGB(248, 170, 118))
+BLOCKS.GoldBar = ingot(Color3.fromRGB(244, 186, 48), Color3.fromRGB(255, 228, 130))
+
+function BLOCKS.Pickaxe()
+	local copper = Color3.fromRGB(222, 122, 70)
+	return {
+		post(2.4, 0.24, at(0, -0.3, 0), WOOD, M.Wood),
+		part(Block, Vector3.new(0.5, 0.44, 0.44), at(0, 0.85, 0), DARK_IRON, M.Metal),
+		part(Block, Vector3.new(1.1, 0.3, 0.3), at(0.62, 0.78, 0) * tilt(0, 0, -14), copper, M.Metal),
+		part(Block, Vector3.new(1.1, 0.3, 0.3), at(-0.62, 0.78, 0) * tilt(0, 0, 14), copper, M.Metal),
+		part(Block, Vector3.new(0.6, 0.2, 0.22), at(1.3, 0.54, 0) * tilt(0, 0, -30), copper, M.Metal),
+		part(Block, Vector3.new(0.6, 0.2, 0.22), at(-1.3, 0.54, 0) * tilt(0, 0, 30), copper, M.Metal),
+	}
+end
+
+-- Open below, so that it fits on a head. It looks to -Z
+function BLOCKS.Helm()
+	local steel = Color3.fromRGB(150, 158, 172)
+	local list = {
+		part(Ball, Vector3.new(1.5, 1.5, 1.5), at(0, 0.12, 0.03), steel, M.Metal),
+		post(0.2, 1.6, at(0, 0.06, 0.02), BRASS, M.Metal),
+		part(Block, Vector3.new(0.18, 0.75, 0.14), at(0, -0.12, -0.72), BRASS, M.Metal),
+		part(Block, Vector3.new(0.14, 0.24, 1.3), at(0, 0.84, 0.05), Color3.fromRGB(168, 44, 42), M.Fabric),
+	}
+	for _, side in { -1, 1 } do
+		table.insert(list, part(Block, Vector3.new(0.12, 0.7, 0.6), at(0.72 * side, -0.35, -0.02), steel, M.Metal))
+	end
+	return list
+end
+
+function BLOCKS.Boots()
+	local list = {}
+	for _, side in { -1, 1 } do
+		local x = 0.5 * side
+		table.insert(list, part(Block, Vector3.new(0.62, 1.2, 0.7), at(x, 0.2, 0.1), Color3.fromRGB(122, 78, 46), M.Leather))
+		table.insert(list, part(Block, Vector3.new(0.64, 0.46, 1.2), at(x, -0.5, -0.16), Color3.fromRGB(104, 64, 38), M.Leather))
+		table.insert(list, part(Block, Vector3.new(0.7, 0.16, 1.26), at(x, -0.78, -0.16), Color3.fromRGB(222, 122, 70), M.Metal))
+		table.insert(list, part(Block, Vector3.new(0.72, 0.24, 0.8), at(x, 0.78, 0.1), Color3.fromRGB(190, 164, 134), M.Fabric))
+		table.insert(list, part(Block, Vector3.new(0.68, 0.14, 0.76), at(x, 0.1, 0.1), Color3.fromRGB(222, 122, 70), M.Metal))
+	end
+	return list
+end
+
+function BLOCKS.Hammer2()
+	return {
+		post(2.3, 0.28, at(0, -0.4, 0), DARK_WOOD, M.Wood),
+		part(Block, Vector3.new(1.5, 0.7, 0.7), at(0, 0.8, 0), Color3.fromRGB(158, 168, 186), M.Metal),
+		part(Block, Vector3.new(0.2, 0.84, 0.84), at(0.72, 0.8, 0), Color3.fromRGB(222, 122, 70), M.Metal),
+		part(Block, Vector3.new(0.2, 0.84, 0.84), at(-0.72, 0.8, 0), Color3.fromRGB(222, 122, 70), M.Metal),
+		part(Block, Vector3.new(0.3, 0.3, 0.76), at(0, 0.8, 0) * tilt(0, 0, 45), Color3.fromRGB(255, 170, 80), M.Neon),
+		post(0.2, 0.4, at(0, -1.5, 0), BRASS, M.Metal),
+	}
+end
+
+-- A ring of gold with rays. The middle is empty
+function BLOCKS.SunCrown()
+	local gold = Color3.fromRGB(248, 194, 58)
+	local list = {
+		part(Block, Vector3.new(0.1, 0.1, 0.1), at(), gold, M.Metal), -- the first part is what the head holds, so it is straight and in the middle
+		part(Block, Vector3.new(0.3, 0.3, 0.12), at(0, 0.12, -0.72) * tilt(0, 0, 45), Color3.fromRGB(255, 150, 60), M.Neon),
+	}
+	for i = 0, 9 do
+		local turn = CFrame.Angles(0, i * math.pi / 5, 0)
+		table.insert(list, part(Block, Vector3.new(0.5, 0.36, 0.12), turn * at(0, 0, -0.68), gold, M.Metal))
+		table.insert(list, part(Block, Vector3.new(0.16, i % 2 == 0 and 0.8 or 0.46, 0.1), turn * at(0, i % 2 == 0 and 0.5 or 0.34, -0.7) * tilt(-8, 0, 0), i % 2 == 0 and gold or Color3.fromRGB(255, 224, 130), i % 2 == 0 and M.Metal or M.Neon))
+	end
+	return list
+end
+
+function BLOCKS.GreatBellows()
+	local leather = Color3.fromRGB(140, 84, 52)
+	return {
+		part(Block, Vector3.new(1.8, 0.2, 2.4), at(0, -0.5, 0), WOOD, M.WoodPlanks),
+		part(Block, Vector3.new(1.5, 0.7, 2.1), at(0, -0.05, 0.05) * tilt(-8, 0, 0), leather, M.Leather),
+		part(Block, Vector3.new(1.8, 0.2, 2.4), at(0, 0.48, 0.05) * tilt(-14, 0, 0), WOOD, M.WoodPlanks),
+		barrel(0.9, 0.3, at(0, -0.4, -1.5), BRASS, M.Metal),
+		part(Block, Vector3.new(0.24, 0.24, 1), at(0, 0.8, 1.5) * tilt(-14, 0, 0), DARK_WOOD, M.Wood),
+		part(Tube, Vector3.new(0.2, 1.1, 1.1), at(1.1, 0, 0), BRASS, M.Metal),
+	}
+end
+
 -- Better axes while their own mesh is missing: the first axe, bigger, with a new edge
 local function axeWith(scale, color, material)
 	return function()

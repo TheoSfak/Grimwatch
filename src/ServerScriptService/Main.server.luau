@@ -9,6 +9,7 @@ Players.CharacterAutoLoads = false
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local modules = script.Parent:WaitForChild("Game")
 local Rise = require(modules.Rise)
+local Records = require(modules.Records)
 
 if require(ReplicatedStorage:WaitForChild("Mode")).decide() == "Lobby" then
 	Rise.start(nil)
@@ -61,6 +62,7 @@ local function onReady(player)
 	end
 	ready[player] = true
 	PlayerSystem.prepare(player)
+	Records.begin(player, State.get("Night"))
 	-- Joining at night means arriving with the dawn
 	if State.get("Phase") == "Day" then
 		PlayerSystem.spawn(player)
@@ -84,6 +86,7 @@ Players.PlayerAdded:Connect(onPlayer)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
+Records.start()
 Players.PlayerRemoving:Connect(function(player)
 	guard("Players", PlayerSystem.leave, player)
 	ready[player] = nil
@@ -336,6 +339,11 @@ local function dawn()
 	guard("Children", Children.dawn)
 	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("Feasted", false)
+	end
+	State.set("Toasted", false)
+	guard("Records", Records.nights, State.get("Night"))
 end
 
 local function startRun()
@@ -366,6 +374,7 @@ local function startRun()
 		if found then
 			started[found] = true
 			guard("Players", PlayerSystem.prepare, found)
+			Records.begin(found, 0)
 			guard("Players", PlayerSystem.spawn, found)
 		end
 	until not found
@@ -373,6 +382,7 @@ end
 
 local function finish()
 	setBell(false)
+	guard("Records", Records.saveAll)
 	State.set("Phase", "Ended")
 	State.set("VowOffer", 0)
 	local restartAt = workspace:GetServerTimeNow() + Config.RestartDelay

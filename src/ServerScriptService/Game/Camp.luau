@@ -15,6 +15,7 @@ local Defences = require(script.Parent.Defences)
 local Home = require(script.Parent.Home)
 local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
+local Smithy = require(script.Parent.Smithy)
 
 local Camp = {}
 
@@ -61,7 +62,7 @@ local function land(player, weapon)
 		end
 	elseif work then
 		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
-		Resources.hit(work, weapon.Tree)
+		Resources.hit(work, weapon.Tree, player)
 	end
 end
 
@@ -81,6 +82,14 @@ end
 
 actions.Craft = Crafting.craft
 actions.UpgradeTable = Crafting.upgrade
+actions.Melt = Smithy.melt
+-- A player was thrown by a springboard: the others hear it
+function actions.Sprung(player, model)
+	local root = State.rootOf(player)
+	if root and typeof(model) == "Instance" and model.Parent == workspace.Built and model:GetAttribute("Piece") == "Springboard" and State.flatDistance(root.Position, model:GetPivot().Position) < 14 then
+		State.fx("spring", model:GetPivot().Position)
+	end
+end
 
 actions.Place = Structures.place
 actions.TakeDown = Structures.takeDown
@@ -125,6 +134,7 @@ function Camp.setup()
 	store.Parent = workspace.World.Stockpile.StockCore
 
 	Crafting.setup()
+	Smithy.setup()
 
 	State.remotes.Action.OnServerEvent:Connect(function(player, name, argument)
 		if name == "Ping" then
@@ -144,10 +154,12 @@ function Camp.forget(player)
 	Structures.forget(player)
 	Defences.forget(player)
 	Home.forget(player)
+	Smithy.forget(player)
 end
 
 function Camp.reset()
 	Crafting.reset()
+	Smithy.reset()
 end
 
 return Camp

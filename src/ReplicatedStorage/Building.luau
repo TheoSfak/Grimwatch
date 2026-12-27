@@ -314,6 +314,176 @@ local function emberTrench(model)
 	end
 end
 
+local COPPER = Color3.fromRGB(202, 112, 66)
+local GOLD = Color3.fromRGB(240, 186, 62)
+local RED = Color3.fromRGB(158, 34, 40)
+
+-- A long horn that lies in a wooden fork
+local function warHorn(model)
+	for _, x in { -1.3, 1.1 } do
+		block(model, "Leg", Vector3.new(0.4, 3.6, 0.4), CFrame.new(x, 1.7, 0) * CFrame.Angles(0, 0, x * 0.06), WOOD, M.Wood, true)
+		block(model, "Fork", Vector3.new(0.4, 0.4, 1.5), CFrame.new(x, 3.4, 0), WOOD, M.Wood, false)
+	end
+	block(model, "Foot", Vector3.new(3.8, 0.4, 1.6), CFrame.new(0, 0.2, 0), WOOD, M.Wood, true)
+	local along = CFrame.new(0, 3.9, 0) * CFrame.Angles(0, 0, 0.16)
+	for i, wide in { 0.34, 0.46, 0.62, 0.86, 1.2, 1.7 } do
+		local ring = block(model, "Horn", Vector3.new(0.95, wide, wide), along * CFrame.new(-2.9 + i * 0.9, (i - 3) ^ 2 * 0.045, 0) * CFrame.Angles(0, 0, (i - 3) * 0.1), COPPER, M.Metal, false)
+		ring.Shape = Enum.PartType.Cylinder
+	end
+	local mouth = block(model, "Lip", Vector3.new(0.2, 2.1, 2.1), along * CFrame.new(2.95, 0.42, 0) * CFrame.Angles(0, 0, 0.3), BRASS, M.Metal, false)
+	mouth.Shape = Enum.PartType.Cylinder
+	block(model, "Cloth", Vector3.new(1.3, 1.6, 0.1), CFrame.new(0, 2.7, -0.4), RED, M.Fabric, false)
+end
+
+local function stormRod(model)
+	tube(model, "Stand", 0.6, 2.4, CFrame.new(0, 0.3, 0), STONE, M.Slate, true)
+	for i = 0, 2 do
+		block(model, "Strut", Vector3.new(0.3, 3.4, 0.3), CFrame.Angles(0, i * math.pi * 2 / 3, 0) * CFrame.new(0, 1.7, -0.9) * CFrame.Angles(math.rad(24), 0, 0), WOOD, M.Wood, false)
+	end
+	tube(model, "Mast", 9.6, 0.42, CFrame.new(0, 5.2, 0), COPPER, M.Metal, true)
+	for i = 0, 4 do
+		tube(model, "Coil", 0.2, 1.3 - i * 0.12, CFrame.new(0, 5.4 + i * 0.62, 0), i % 2 == 0 and COPPER or BRASS, M.Metal, false)
+	end
+	for i = 0, 2 do
+		block(model, "Fork", Vector3.new(0.18, 1.7, 0.18), CFrame.Angles(0, i * math.pi * 2 / 3, 0) * CFrame.new(0, 10.3, -0.55) * CFrame.Angles(math.rad(-24), 0, 0), COPPER, M.Metal, false)
+	end
+	local orb = block(model, "Orb", Vector3.new(0.95, 0.95, 0.95), CFrame.new(0, 10.9, 0), Color3.fromRGB(140, 220, 255), M.Neon, false)
+	orb.Shape = Enum.PartType.Ball
+	local glow = Instance.new("PointLight")
+	glow.Color = orb.Color
+	glow.Range = 12
+	glow.Parent = orb
+end
+
+local function springboard(model)
+	block(model, "Base", Vector3.new(4.2, 0.4, 4.6), CFrame.new(0, 0.2, 0), WOOD, M.WoodPlanks, true)
+	for _, x in { -1.3, 1.3 } do
+		for i = 0, 2 do
+			tube(model, "Spring", 0.14, 0.95, CFrame.new(x, 0.5 + i * 0.24, 0.9) * CFrame.Angles(0.14, 0, 0), IRON, M.Metal, false)
+		end
+	end
+	block(model, "Hinge", Vector3.new(4, 0.4, 0.4), CFrame.new(0, 0.55, -1.9), IRON, M.Metal, false)
+	local board = top(model, CFrame.new(0, 0.6, -1.9))
+	board.Name = "Plate"
+	block(board, "Board", Vector3.new(3.8, 0.3, 4.2), CFrame.new(0, 0.95, 0.2) * CFrame.Angles(math.rad(-10), 0, 0), WOOD, M.WoodPlanks, true)
+	block(board, "Edge", Vector3.new(3.9, 0.36, 0.3), CFrame.new(0, 1.32, 2.2) * CFrame.Angles(math.rad(-10), 0, 0), IRON, M.Metal, false)
+	for _, side in { -1, 1 } do
+		block(board, "Arrow", Vector3.new(1.5, 0.08, 0.4), CFrame.new(0.5 * side, 1.13, 0.1) * CFrame.Angles(math.rad(-10), math.rad(40) * -side, 0), EMBER, M.Neon, false)
+	end
+end
+
+local function rooster(model)
+	tube(model, "Stand", 0.6, 2.2, CFrame.new(0, 0.3, 0), STONE, M.Slate, true)
+	tube(model, "Pole", 7.6, 0.34, CFrame.new(0, 4, 0), IRON, M.Metal, true)
+	block(model, "Cross", Vector3.new(3, 0.18, 0.18), CFrame.new(0, 6.2, 0), IRON, M.Metal, false)
+	block(model, "Cross", Vector3.new(0.18, 0.18, 3), CFrame.new(0, 6.2, 0), IRON, M.Metal, false)
+	for i = 0, 3 do
+		block(model, "Tip", Vector3.new(0.36, 0.36, 0.36), CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 6.2, -1.6) * CFrame.Angles(0.8, 0, 0.8), BRASS, M.Metal, false)
+	end
+	local at = CFrame.new(0, 7.9, 0)
+	local bird = top(model, at) -- looks to -Z
+	block(bird, "Arrow", Vector3.new(0.2, 0.24, 4.6), at * CFrame.new(0, -0.1, 0), BRASS, M.Metal, false)
+	block(bird, "Head", Vector3.new(0.22, 0.8, 0.8), at * CFrame.new(0, -0.1, -2.5) * CFrame.Angles(math.pi / 4, 0, 0), GOLD, M.Metal, false)
+	block(bird, "Body", Vector3.new(0.5, 1.3, 1.8), at * CFrame.new(0, 0.9, 0) * CFrame.Angles(0.2, 0, 0), COPPER, M.Metal, false)
+	block(bird, "Neck", Vector3.new(0.44, 1.5, 0.8), at * CFrame.new(0, 1.8, -0.75) * CFrame.Angles(0.25, 0, 0), COPPER, M.Metal, false)
+	block(bird, "Beak", Vector3.new(0.2, 0.26, 0.55), at * CFrame.new(0, 2.25, -1.35), GOLD, M.Metal, false)
+	block(bird, "Comb", Vector3.new(0.16, 0.6, 0.9), at * CFrame.new(0, 2.75, -0.8), RED, M.SmoothPlastic, false)
+	for i = 0, 3 do
+		block(bird, "Tail", Vector3.new(0.14, 1.9, 0.44), at * CFrame.new(0, 1.7 - i * 0.24, 1.1 + i * 0.16) * CFrame.Angles(0.35 + i * 0.32, 0, 0), i % 2 == 0 and COPPER or GOLD, M.Metal, false)
+	end
+end
+
+local function feastTable(model)
+	block(model, "Table", Vector3.new(9, 0.4, 3.4), CFrame.new(0, 2.9, 0), WOOD, M.WoodPlanks, true)
+	block(model, "Runner", Vector3.new(9.1, 0.08, 1.2), CFrame.new(0, 3.14, 0), RED, M.Fabric, false)
+	for _, x in { -3.6, 3.6 } do
+		block(model, "Leg", Vector3.new(0.5, 2.8, 2.6), CFrame.new(x, 1.4, 0), WOOD, M.Wood, true)
+		block(model, "Trim", Vector3.new(0.6, 0.3, 2.8), CFrame.new(x, 2.5, 0), GOLD, M.Metal, false)
+	end
+	for _, z in { -2.8, 2.8 } do
+		block(model, "Bench", Vector3.new(8, 0.35, 1.1), CFrame.new(0, 1.6, z), WOOD, M.WoodPlanks, true)
+		for _, x in { -3, 3 } do
+			block(model, "BenchLeg", Vector3.new(0.4, 1.5, 0.9), CFrame.new(x, 0.75, z), WOOD, M.Wood, false)
+		end
+	end
+	for i = -2, 2 do -- a golden cup for each of the five
+		local at = CFrame.new(i * 1.75, 3.2, i % 2 == 0 and 1.1 or -1.1)
+		tube(model, "Cup", 0.5, 0.5, at * CFrame.new(0, 0.5, 0), GOLD, M.Metal, false)
+		tube(model, "Stem", 0.4, 0.14, at * CFrame.new(0, 0.15, 0), GOLD, M.Metal, false)
+	end
+	tube(model, "Plate", 0.12, 2, CFrame.new(0, 3.24, 0), GOLD, M.Metal, false)
+	block(model, "Roast", Vector3.new(1.3, 0.9, 0.9), CFrame.new(0, 3.7, 0), Color3.fromRGB(166, 92, 46), M.SmoothPlastic, false).Shape = Enum.PartType.Ball
+	for _, x in { -2.4, 2.4 } do
+		tube(model, "Candle", 0.9, 0.22, CFrame.new(x, 3.6, 0), Color3.fromRGB(236, 226, 200), M.SmoothPlastic, false)
+		block(model, "Wick", Vector3.new(0.18, 0.34, 0.18), CFrame.new(x, 4.2, 0), EMBER, M.Neon, false)
+	end
+end
+
+local function musicBox(model)
+	block(model, "Foot", Vector3.new(3.4, 0.5, 2.8), CFrame.new(0, 0.25, 0), WOOD, M.Wood, true)
+	block(model, "Box", Vector3.new(3, 2, 2.4), CFrame.new(0, 1.5, 0), Color3.fromRGB(110, 44, 48), M.Wood, true)
+	for _, y in { 0.65, 2.4 } do
+		block(model, "Rim", Vector3.new(3.14, 0.2, 2.54), CFrame.new(0, y, 0), GOLD, M.Metal, false)
+	end
+	for _, x in { -1, 0, 1 } do
+		tube(model, "Pipe", 1.5 + (x == 0 and 0.7 or 0), 0.4, CFrame.new(x * 0.8, 3.2 + (x == 0 and 0.35 or 0), 0.7), GOLD, M.Metal, false)
+	end
+	local sun = tube(model, "Sun", 0.12, 1.1, CFrame.new(0, 1.5, -1.24) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	sun.Name = "Sun"
+	local wheel = top(model, CFrame.new(1.65, 1.5, 0))
+	wheel.Name = "Crank"
+	block(wheel, "Axle", Vector3.new(0.6, 0.2, 0.2), CFrame.new(1.7, 1.5, 0), IRON, M.Metal, false)
+	block(wheel, "Arm", Vector3.new(0.16, 1.1, 0.2), CFrame.new(1.95, 1.9, 0), GOLD, M.Metal, false)
+	block(wheel, "Knob", Vector3.new(0.6, 0.26, 0.26), CFrame.new(2.2, 2.4, 0), WOOD, M.Wood, false)
+	local dancer = top(model, CFrame.new(0, 2.5, -0.4))
+	dancer.Name = "Dancer"
+	block(dancer, "Skirt", Vector3.new(0.9, 0.7, 0.9), CFrame.new(0, 2.9, -0.4), Color3.fromRGB(240, 226, 190), M.Fabric, false).Shape = Enum.PartType.Ball
+	tube(dancer, "Waist", 0.6, 0.34, CFrame.new(0, 3.4, -0.4), GOLD, M.Metal, false)
+	block(dancer, "Arms", Vector3.new(1, 0.12, 0.12), CFrame.new(0, 3.6, -0.4) * CFrame.Angles(0, 0, 0.4), GOLD, M.Metal, false)
+	block(dancer, "Head", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 3.9, -0.4), GOLD, M.Metal, false).Shape = Enum.PartType.Ball
+end
+
+-- A clockwork knight. The whole of it turns, and its arm with the hammer swings (Contraptions.client.luau)
+local function ironKnight(model)
+	tube(model, "Stand", 0.8, 5, CFrame.new(0, 0.4, 0), STONE, M.Cobblestone, true)
+	tube(model, "Ring", 0.2, 5.2, CFrame.new(0, 0.8, 0), GOLD, M.Metal, false)
+	local steel = Color3.fromRGB(150, 158, 172)
+	local at = CFrame.new(0, 0.9, 0)
+	local body = top(model, at)
+	block(model, "Core", Vector3.new(2.6, 7, 2), CFrame.new(0, 4.2, 0), steel, M.Metal, true).Transparency = 1
+	for _, side in { -1, 1 } do
+		block(body, "Foot", Vector3.new(1, 0.5, 1.6), at * CFrame.new(0.75 * side, 0.25, -0.2), IRON, M.Metal, false)
+		block(body, "Leg", Vector3.new(0.9, 2.2, 1), at * CFrame.new(0.75 * side, 1.5, 0), steel, M.Metal, false)
+		block(body, "Knee", Vector3.new(1.05, 0.5, 1.2), at * CFrame.new(0.75 * side, 1.7, -0.08), GOLD, M.Metal, false)
+		block(body, "Shoulder", Vector3.new(1.5, 1.5, 1.5), at * CFrame.new(1.7 * side, 5, 0), steel, M.Metal, false).Shape = Enum.PartType.Ball
+	end
+	block(body, "Skirt", Vector3.new(2.7, 1, 1.7), at * CFrame.new(0, 2.8, 0), RED, M.Fabric, false)
+	block(body, "Chest", Vector3.new(2.7, 2.4, 1.8), at * CFrame.new(0, 4.4, 0), steel, M.Metal, false)
+	block(body, "Belt", Vector3.new(2.8, 0.35, 1.9), at * CFrame.new(0, 3.3, 0), GOLD, M.Metal, false)
+	tube(body, "Heart", 0.16, 1.2, at * CFrame.new(0, 4.5, -0.94) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	tube(body, "Glow", 0.2, 0.7, at * CFrame.new(0, 4.5, -0.96) * CFrame.Angles(math.pi / 2, 0, 0), EMBER, M.Neon, false)
+	tube(body, "Helm", 1.5, 1.5, at * CFrame.new(0, 6.4, 0), steel, M.Metal, false)
+	tube(body, "HelmTop", 0.3, 1.1, at * CFrame.new(0, 7.2, 0), steel, M.Metal, false)
+	block(body, "Slit", Vector3.new(1, 0.2, 0.3), at * CFrame.new(0, 6.6, -0.64), EMBER, M.Neon, false)
+	block(body, "Plume", Vector3.new(0.3, 0.9, 1.5), at * CFrame.new(0, 7.7, 0.2), RED, M.Fabric, false)
+	block(body, "LeftArm", Vector3.new(0.8, 2.6, 0.9), at * CFrame.new(-1.9, 3.7, 0), steel, M.Metal, false)
+	tube(body, "Shield", 0.3, 2.8, at * CFrame.new(-2, 3.4, -0.8) * CFrame.Angles(math.pi / 2, 0, 0), RED, M.Metal, false)
+	tube(body, "Boss", 0.34, 1, at * CFrame.new(-2, 3.4, -0.84) * CFrame.Angles(math.pi / 2, 0, 0), GOLD, M.Metal, false)
+	block(body, "Key", Vector3.new(0.3, 1.1, 0.3), at * CFrame.new(0, 4.6, 1.3), GOLD, M.Metal, false)
+	block(body, "Key", Vector3.new(1.5, 0.5, 0.2), at * CFrame.new(0, 4.6, 1.6), GOLD, M.Metal, false)
+	-- The arm hangs from the shoulder
+	local arm = Instance.new("Model")
+	arm.Name = "Arm"
+	arm.WorldPivot = at * CFrame.new(1.9, 4.9, 0)
+	arm.Parent = body
+	block(arm, "Upper", Vector3.new(0.8, 2.6, 0.9), at * CFrame.new(1.9, 3.7, 0), steel, M.Metal, false)
+	block(arm, "Fist", Vector3.new(0.9, 0.7, 1), at * CFrame.new(1.9, 2.3, 0), IRON, M.Metal, false)
+	block(arm, "Shaft", Vector3.new(0.3, 0.3, 4.6), at * CFrame.new(1.9, 2.3, -1.6), WOOD, M.Wood, false)
+	block(arm, "Hammer", Vector3.new(1.3, 2.2, 1.3), at * CFrame.new(1.9, 2.3, -3.9), IRON, M.Metal, false)
+	block(arm, "Band", Vector3.new(1.4, 0.3, 1.4), at * CFrame.new(1.9, 3, -3.9), GOLD, M.Metal, false)
+	block(arm, "Band", Vector3.new(1.4, 0.3, 1.4), at * CFrame.new(1.9, 1.6, -3.9), GOLD, M.Metal, false)
+end
+
 -- The house from outside. Every level stands on the same ground, so an upgrade always fits
 local HOUSE_WIDTH, HOUSE_DEPTH = 14, 12
 local HOUSES = {
@@ -434,6 +604,13 @@ local PIECES = {
 	EmberTrench = { Width = 8.4, Depth = 3.2, Make = emberTrench },
 	Rampart = { Width = 10.4, Depth = 3.2, Wall = true, Make = rampart },
 	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
+	WarHorn = { Width = 4.4, Depth = 2.2, Make = warHorn },
+	StormRod = { Width = 2.6, Depth = 2.6, Make = stormRod },
+	Springboard = { Width = 4.4, Depth = 4.8, Make = springboard },
+	Rooster = { Width = 2.6, Depth = 2.6, Make = rooster },
+	FeastTable = { Width = 9.4, Depth = 7, Make = feastTable },
+	MusicBox = { Width = 3.8, Depth = 3.2, Make = musicBox },
+	IronKnight = { Width = 5.4, Depth = 5.4, Make = ironKnight },
 	TorchStake = { Width = 1, Depth = 1, Make = torchStake },
 	Snare = { Width = 3.2, Depth = 3.2, Make = single("Snare", 3.3, 2.4, 3.3, false) },
 	Palisade = { Width = 10.4, Depth = 2.2, Wall = true, Make = wall("Palisade", 10.44, 8.36, 2.4, 0.4) },

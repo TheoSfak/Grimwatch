@@ -1,9 +1,45 @@
-# Status: v0.15.0 (2026-12-27)
+# Status: v0.16.0 (2026-12-27)
 
-v0.15.0 is **the public game** since 2026-12-27, with a server size of 50. It also brought v0.14.0 to the players.
+v0.16.0 is finished in `Grimwatch.rbxlx` and **not published yet**. The public game is v0.15.0, with a server size of 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The smithy, the boards and a livelier camp (v0.16.0)
+**The smithy works.** Bring ore and coal to the stockpile, open the furnace (E), choose a bar. One bar takes 2 ore, 1 coal and 9 seconds, and up to 12 can wait. Pushing the bellows makes it faster. A new bar glows on the anvil for 7 seconds: strike it (T), and every 4th strike gives a free bar. Everybody can help.
+New ores: copper in the middle woods, gold far out and rare. A few pieces also lie in the houses.
+Bars are now part of the price of craft table levels 4 and 5 and of what is made there.
+
+| Table level | New item | What it does |
+|---|---|---|
+| 2 | Copper Pickaxe | rocks break twice as fast and give 1 more ore |
+| 3 | Iron Helm | 10% less damage, with any armour |
+| 3 | Ranger Boots | run almost twice as long |
+| 3 | War Horn | friends run faster, beasts and goblins flee |
+| 3 | Storm Rod | lightning strikes attackers, twice as fast in the rain |
+| 3 | Springboard | throws you over a wall |
+| 3 | Weather Rooster | points to where the next raid comes from |
+| 4 | Great Bellows | the smithy melts twice as fast |
+| 4 | Master Hammer | mends everything around you for free |
+| 4 | Feast Table | one toast a day: warm, fed and harder to hurt |
+| 5 | Sun Crown | carries a safe light with you |
+| 5 | Golden Music Box | goblins must dance and drop their loot, friends heal |
+| 5 | Iron Knight | a clockwork guard with a great hammer |
+
+Goblin thieves take gold first.
+Code: `Smithy`, `Machines`, `SmithyMenu`, `Contraptions`. Numbers: `Config.Smithy` and the block after `Config.HelmGuard`.
+
+**Three boards in the lobby:** most nights in one run, most gold bars, most kills. Each shows the best eight and your own number, and the first one stands on a pedestal as a figure. Gold bars count for everybody in the run. A kill counts for the last player who hit the enemy.
+Code: `Records` (ordered data stores `TopNights1`, `TopGold1`, `TopKills1`), `Boards`. In Studio the numbers are kept in memory only, so tests never reach the real boards.
+
+**The camp:** 5 wagons instead of 10, and 27 villagers: dancers and a band on a dance floor, two couples (he offers a flower, she decides), a storyteller with children, a cook, merchants, guards, a lamplighter, people on a walk, children playing tag. They greet players by name.
+Code: `Villagers` (the bodies), `LobbyLife` (by Antigravity: how they move and what they say), `LobbyBuilder.buildVillage`.
+
+**Ideas from Antigravity, not built:** ore cart on rails, grappling hook, bolas, spyglass, speaking tube, a prism that throws sunlight, golden fire.
+
+**Checked in Studio:** melting, queue, bellows, strikes and the free bar; every new item; the pictures of all 18 new things; thieves and gold; dancing goblins; the boards with sample numbers; a seat in a wagon. With two players: one melts and the other strikes, gold and the night count for both. On a simulated Galaxy A16: smithy menu, craft table, boards. No script errors, 60 frames per second in the lobby on the development PC.
+
+**Not checked:** the boards with the real data stores (only a published server has them), a full run with the new prices, gamepad, a real phone, the sounds by ear.
 
 ## The keep grows (v0.15.0)
 **Walls follow the light.** When the fire gains a level, everything on the edge of the light slides out to the new edge in 3 seconds, together with the light. Rows of walls stay closed: they get longer, and new sections rise between them for free. What moves is mended by a quarter. The old ruins of the keep move too, and more of them rise. Trees and rocks in the way fall and leave their logs and stone. A section that would stand inside an old house is left out.
@@ -101,7 +137,7 @@ The owner found the screen overwhelming, and on a phone it hid the game. The rul
 
 ## The lobby (v0.11.0)
 Players no longer land in a run with strangers. Everyone arrives in a camp on the road to Grimwatch, with a great fire, an inn, a market and the keep on its hill.
-Ten wagons with five seats each stand around the fire, and each wagon is a room.
+Five wagons (ten until v0.15.0) with five seats each stand around the fire, and each wagon is a room.
 
 1. Walk into the ring behind a wagon. The first one on is the host and has 40 s to choose how many play: 1 to 5, and "Friends only" if they like.
 2. Others climb on until the seats are taken. A Roblox party of the host counts as friends.

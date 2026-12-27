@@ -25,6 +25,12 @@ function Beacon.isSafe(position)
 			return true
 		end
 	end
+	-- Whoever wears the Sun Crown carries light
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Own_SunCrown") and State.isAlive(player) and State.flatDistance(position, State.rootOf(player).Position) <= Config.SunCrown.Radius then
+			return true
+		end
+	end
 	return false
 end
 

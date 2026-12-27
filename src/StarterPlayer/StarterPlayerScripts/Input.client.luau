@@ -184,6 +184,8 @@ local STATIONS = {
 	{ Place = "Cauldron", Part = "CookCore", Uses = { "Turnip" } },
 	{ Place = "Stockpile", Part = "StockCore", Uses = Config.StockItems },
 	{ Place = "CraftTable", Part = "TableCore", Uses = {} },
+	{ Place = "Forge", Part = "Door", Uses = {} },
+	{ Place = "Forge", Part = "Bellows", Uses = {} },
 }
 
 local function enable(prompt, on)

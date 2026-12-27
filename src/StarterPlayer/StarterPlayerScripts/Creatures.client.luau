@@ -321,7 +321,9 @@ local RAGE_TIME = 1.1
 -- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
 local function moodPose(rig, model, side)
 	if rig.Kind == "Goblin" then
-		if model:GetAttribute("Loot") then
+		if (model:GetAttribute("DanceUntil") or 0) > workspace:GetServerTimeNow() then
+			return 2.3 + math.sin(os.clock() * 9 + side * 1.6) * 0.6, side * 0.5, 1 -- it has to dance
+		elseif model:GetAttribute("Loot") then
 			return 2.85 + math.sin(rig.Time * 2) * 0.06, -side * 0.22, 1 -- the loot over its head
 		elseif model:GetAttribute("Scared") then
 			return 2.6 + math.sin(rig.Time * 2.4 + side) * 0.45, side * 0.35, 1 -- arms in the air
@@ -407,6 +409,10 @@ local function updateRig(rig, model, root, dt)
 		rig.Hunch = lerp(rig.Hunch or 0.3, if upright then 0.05 else 0.3, math.min(dt * 8, 1))
 		upperOff = CFrame.new(0, math.abs(math.sin(rig.Time)) * 0.24 * move + breath - rig.Hunch * 0.3, 0)
 			* CFrame.Angles(-rig.Hunch - 0.12 * move, math.sin(rig.Time) * 0.16 * move, math.sin(rig.Time) * 0.09 * move)
+		if (model:GetAttribute("DanceUntil") or 0) > workspace:GetServerTimeNow() then
+			local beat = os.clock() * 9
+			upperOff = CFrame.new(0, math.abs(math.sin(beat)) * 0.7, 0) * CFrame.Angles(0, math.sin(beat / 4) * 2.6, math.sin(beat) * 0.22)
+		end
 	elseif isOrc then
 		-- Heavy steps: the weight rolls from one leg to the other
 		local rage = if rig.RageAt and rig.RageAt < RAGE_TIME then math.sin(rig.RageAt / RAGE_TIME * math.pi) else 0
