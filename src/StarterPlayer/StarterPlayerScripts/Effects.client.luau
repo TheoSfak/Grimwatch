@@ -84,10 +84,21 @@ local SPECIAL = {
 		Tint = Color3.fromRGB(214, 230, 255),
 	},
 }
+-- After the false dawn: hardly any light but the fire
+local ASHEN = {
+	Ambient = Color3.fromRGB(34, 34, 46),
+	Outdoor = Color3.fromRGB(48, 46, 66),
+	Brightness = 0.7,
+	Exposure = 0.6,
+	Density = 0.42,
+	Fog = Color3.fromRGB(16, 12, 20),
+	Tint = Color3.fromRGB(226, 214, 255),
+}
 local dark = table.clone(NIGHT) -- the night that is shown now
 local function mixNight(dt, below)
-	local wanted = not below and SPECIAL[run:GetAttribute("Special")] or NIGHT
-	local share = math.min(dt * 0.8, 1)
+	local ashen = run:GetAttribute("FalseDawn") == "Dark"
+	local wanted = not below and (ashen and ASHEN or SPECIAL[run:GetAttribute("Special")]) or NIGHT
+	local share = math.min(dt * (ashen and 4 or 0.8), 1)
 	for name, value in wanted do
 		dark[name] = type(value) == "number" and dark[name] + (value - dark[name]) * share or dark[name]:Lerp(value, share)
 	end
@@ -116,6 +127,12 @@ local function updateLight(dt)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
+	local lie = phase == "Night" and run:GetAttribute("FalseDawn") or ""
+	if lie == "Glow" then -- the sky of a morning, a little too red
+		clock, target = 6.7, 0.12
+	elseif lie == "Dark" then
+		clock, target = 1, left < 4 and 0.6 or 1
+	end
 	local watchedId = player:GetAttribute("Spectating") -- an admin sees the light of whoever is watched
 	local seen = watchedId and Players:GetPlayerByUserId(watchedId) or player
 	local below = seen:GetAttribute("Below") == true
@@ -124,7 +141,7 @@ local function updateLight(dt)
 	end
 	Lighting.ClockTime = clock
 	mixNight(dt, below)
-	nightAmount += (target - nightAmount) * math.min(dt * 1.2, 1)
+	nightAmount += (target - nightAmount) * math.min(dt * (lie == "Dark" and 5 or 1.2), 1)
 
 	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
 	-- 0 = far from it, 1 = close, 2 = in it and losing health. "GloomDepth" = steps back to the edge
@@ -150,7 +167,7 @@ local function updateLight(dt)
 	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
 	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
-	golden = phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
+	golden = lie == "Glow" and 1.5 or phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
 	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
@@ -448,6 +465,7 @@ local bursts = {
 	blast = { Color3.fromRGB(255, 170, 70), 90 },
 	banner = { Color3.fromRGB(255, 190, 80), 60 },
 	milestone = { Color3.fromRGB(255, 200, 110), 100 },
+	echoRest = { Color3.fromRGB(255, 214, 130), 60 },
 	wraithBlink = { Color3.fromRGB(120, 116, 124), 26 },
 	wraithDown = { Color3.fromRGB(120, 116, 124), 34 },
 	bossFall = { Color3.fromRGB(196, 170, 120), 90 },
@@ -488,7 +506,7 @@ fx.OnClientEvent:Connect(function(name, position)
 		shake = math.max(shake, 0.18)
 	elseif name == "stagger" and distance < 60 then
 		whiteFlash, shake = 0.8, 0.6
-	elseif name == "kingArrive" then
+	elseif name == "kingArrive" or name == "sunDies" then
 		shake = 1
 	elseif name == "blast" and distance < 90 then
 		whiteFlash, shake = distance < 45 and 0.5 or 0.2, 1

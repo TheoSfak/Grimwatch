@@ -36,11 +36,15 @@ local function setHunted(target)
 	end
 end
 
-local function create()
+-- Who has just stopped him with light or a shot (FalseDawn.luau)
+function King.onStagger() end
+
+-- at: where, or somewhere beyond the light
+local function create(at)
 	local model, root = Rigs.king()
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local radius = State.get("SafeRadius") + 45
-	local ground = Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
+	local ground = at or Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
 	model:PivotTo(CFrame.lookAt(ground + Vector3.new(0, FLOAT, 0), Vector3.new(0, FLOAT, 0)))
 
 	local attachment = Instance.new("Attachment")
@@ -82,7 +86,7 @@ local function create()
 		Orbit = angle,
 	}
 	State.fx("kingArrive", root.Position)
-	if duel then
+	if duel or at then
 		return
 	end
 	State.notify(watching and "Something is watching from beyond the light..." or "The Hollow King walks", "danger")
@@ -96,6 +100,21 @@ function King.nightBegins(watchOnly, bellRung)
 	watching = watchOnly
 	enraged = bellRung
 	spawnAt = os.clock() + 8
+end
+
+-- Beaten on his own night, he stays away for a while
+function King.rests()
+	return State.get("Night") < restUntil
+end
+
+-- He stands there at once. harm: his blow, grace: seconds before the first one
+function King.appear(position, harm, grace)
+	King.leave()
+	duel, watching, enraged = nil, false, false
+	create(position)
+	king.Harm = harm
+	king.NextAttack = os.clock() + grace
+	king.ImmuneUntil = os.clock() + grace / 2
 end
 
 -- His own night
@@ -177,7 +196,8 @@ local function lanternHits()
 			offset = Vector3.new(offset.X, 0, offset.Z)
 			local look = root.CFrame.LookVector
 			look = Vector3.new(look.X, 0, look.Z)
-			if offset.Magnitude < stats.StaggerRange and offset.Magnitude > 0.1 and look.Magnitude > 0.1 then
+			local reach = stats.StaggerRange * (player:GetAttribute("Own_Dawnglass") and Config.Dawnglass.Reach or 1)
+			if offset.Magnitude < reach and offset.Magnitude > 0.1 and look.Magnitude > 0.1 then
 				if look.Unit:Dot(offset.Unit) > 0.72 then
 					return player
 				end
@@ -223,6 +243,7 @@ function King.shot(from, way, range, damage, attacker)
 		end
 		stagger(from)
 		State.notify("The shot staggers him!", "good")
+		King.onStagger(attacker)
 	end
 end
 
@@ -365,6 +386,7 @@ function King.step()
 		stagger(State.rootOf(holder).Position)
 		holder:SetAttribute("Lantern", math.max(holder:GetAttribute("Lantern") - Config.Player.LanternStaggerCost, 0))
 		State.notify("The light staggers him. Run!", "good", holder)
+		King.onStagger(holder)
 		return
 	end
 
@@ -396,7 +418,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
+					PlayerSystem.damage(target, (striker.Harm or stats.Damage) * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
 				end
 			end)
 		end

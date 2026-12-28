@@ -1,6 +1,6 @@
 -- What stays with a player for good: which things they have met (the "?" book, Tips) and their deeds
 -- (Config.Deeds). A deed gives a badge on Roblox and a charm on the lantern, only for looks.
--- Also the language they chose. Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
+-- Also the language they chose, and how they last fell (Echo.luau). Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
 
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -76,6 +76,7 @@ local function save(player)
 				old[kind] = list
 			end
 			old.Lang = mine.Lang or old.Lang
+			old.Last = mine.Last or old.Last
 			return old, { player.UserId }
 		end)
 	end)
@@ -103,6 +104,19 @@ local function giveBadges(player)
 			end
 		end
 	end
+end
+
+-- How they last fell, for Echo.luau
+function Profile.setLast(player, last)
+	local mine = profiles[player]
+	if mine then
+		mine.Last = last
+		mine.New = true
+	end
+end
+
+function Profile.last(player)
+	return profiles[player] and profiles[player].Last
 end
 
 -- Returns true when it is new. The player hears about it from whoever calls this
@@ -144,6 +158,7 @@ local function load(player)
 			end
 		end
 		found.Lang = type(old) == "table" and old.Lang or nil
+		found.Last = type(old) == "table" and old.Last or nil
 	end
 	if not player.Parent then
 		return

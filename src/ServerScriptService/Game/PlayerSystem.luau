@@ -265,6 +265,14 @@ local function addCharms(player, parts)
 	return parts
 end
 
+-- For the echo of a player (Echo.luau). wearer: answers GetAttribute like a player
+function PlayerSystem.dress(wearer, character)
+	wearArmour(wearer, character)
+	holdWeapon(wearer, character)
+	wearShield(wearer, character)
+	wearCrown(wearer, character)
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
@@ -287,6 +295,7 @@ local function updateHeld(player)
 	wearShield(player, character)
 	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
+	local glass = player:GetAttribute("Own_Dawnglass") -- a splinter of the false sun burns in it
 	local lantern = attach(character, "HeldLantern", "LeftHand", addCharms(player, {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CAGE },
 		{
@@ -294,7 +303,7 @@ local function updateHeld(player)
 			Size = Vector3.new(0.6, 0.55, 0.6),
 			Offset = CAGE * CFrame.new(0, -0.15, 0),
 			Place = CFrame.new(0, -0.15, 0),
-			Color = on and Color3.fromRGB(255, 196, 110) or Color3.fromRGB(70, 60, 50),
+			Color = on and (glass and Color3.fromRGB(255, 176, 236) or Color3.fromRGB(255, 196, 110)) or Color3.fromRGB(70, 60, 50),
 			Material = on and Enum.Material.Neon or Enum.Material.Glass,
 		},
 	}))
@@ -313,12 +322,14 @@ local function updateHeld(player)
 	end
 	if beam then
 		beam.Enabled = on == true
+		beam.Range = glass and 60 or 46
+		beam.Color = glass and Color3.fromRGB(255, 206, 186) or Color3.fromRGB(255, 208, 140)
 	end
 	if on and lantern then
 		local glow = Instance.new("PointLight")
-		glow.Range = 14
+		glow.Range = glass and 18 or 14
 		glow.Brightness = 1
-		glow.Color = Color3.fromRGB(255, 196, 110)
+		glow.Color = glass and Color3.fromRGB(255, 170, 214) or Color3.fromRGB(255, 196, 110)
 		glow.Parent = lantern.Flame
 	end
 end
@@ -524,7 +535,13 @@ local function layDown(player)
 	prompt.Parent = root
 end
 
+-- Echo.luau remembers how somebody fell
+function PlayerSystem.onFall() end
+
 local function down(player)
+	if not player:GetAttribute("DownedAt") or player:GetAttribute("Status") == "Alive" then
+		PlayerSystem.onFall(player)
+	end
 	fellInRun[player.UserId] = true
 	player:SetAttribute("Filming", nil) -- first, so that an admin sees the scene of the fall
 	player:SetAttribute("Spectating", nil)
@@ -760,6 +777,9 @@ function PlayerSystem.prepare(player)
 		elseif recipe.Kind == "Place" then
 			defaults["Kit_" .. recipe.Id] = 0
 		end
+	end
+	for _, relic in Config.Relics do
+		defaults["Own_" .. relic.Id] = false
 	end
 	for name, value in defaults do
 		player:SetAttribute(name, value)
@@ -1143,6 +1163,9 @@ function PlayerSystem.step(dt)
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
 				local share = player:GetAttribute("Own_WardenLantern") and 1 / 3 or player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				if player:GetAttribute("Own_Dawnglass") then
+					share *= Config.Dawnglass.Drain
+				end
 				charge -= P.LanternDrain * State.mods.LanternDrain * share * dt
 				if charge <= 0 then
 					player:SetAttribute("LanternOn", false)

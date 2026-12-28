@@ -194,6 +194,10 @@ local function buildPickers()
 		{ Id = "blood", Name = "The Blood Moon" },
 		{ Id = "king", Name = "The King's Night" },
 		{ Id = "long", Name = "The Long Night" },
+		{ Id = "falsedawn", Name = "The False Dawn" },
+		{ Id = "stranger", Name = "The Stranger (honest)" },
+		{ Id = "traitor", Name = "The Stranger (false)" },
+		{ Id = "echo", Name = "The Echo" },
 	}
 
 	return {

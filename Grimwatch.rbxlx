@@ -139172,10 +139172,21 @@ local SPECIAL = {
 		Tint = Color3.fromRGB(214, 230, 255),
 	},
 }
+-- After the false dawn: hardly any light but the fire
+local ASHEN = {
+	Ambient = Color3.fromRGB(34, 34, 46),
+	Outdoor = Color3.fromRGB(48, 46, 66),
+	Brightness = 0.7,
+	Exposure = 0.6,
+	Density = 0.42,
+	Fog = Color3.fromRGB(16, 12, 20),
+	Tint = Color3.fromRGB(226, 214, 255),
+}
 local dark = table.clone(NIGHT) -- the night that is shown now
 local function mixNight(dt, below)
-	local wanted = not below and SPECIAL[run:GetAttribute("Special")] or NIGHT
-	local share = math.min(dt * 0.8, 1)
+	local ashen = run:GetAttribute("FalseDawn") == "Dark"
+	local wanted = not below and (ashen and ASHEN or SPECIAL[run:GetAttribute("Special")]) or NIGHT
+	local share = math.min(dt * (ashen and 4 or 0.8), 1)
 	for name, value in wanted do
 		dark[name] = type(value) == "number" and dark[name] + (value - dark[name]) * share or dark[name]:Lerp(value, share)
 	end
@@ -139204,6 +139215,12 @@ local function updateLight(dt)
 		clock = (18.6 + progress * 11) % 24
 		target = progress > 0.93 and 0.6 or 1
 	end
+	local lie = phase == "Night" and run:GetAttribute("FalseDawn") or ""
+	if lie == "Glow" then -- the sky of a morning, a little too red
+		clock, target = 6.7, 0.12
+	elseif lie == "Dark" then
+		clock, target = 1, left < 4 and 0.6 or 1
+	end
 	local watchedId = player:GetAttribute("Spectating") -- an admin sees the light of whoever is watched
 	local seen = watchedId and Players:GetPlayerByUserId(watchedId) or player
 	local below = seen:GetAttribute("Below") == true
@@ -139212,7 +139229,7 @@ local function updateLight(dt)
 	end
 	Lighting.ClockTime = clock
 	mixNight(dt, below)
-	nightAmount += (target - nightAmount) * math.min(dt * 1.2, 1)
+	nightAmount += (target - nightAmount) * math.min(dt * (lie == "Dark" and 5 or 1.2), 1)
 
 	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
 	-- 0 = far from it, 1 = close, 2 = in it and losing health. "GloomDepth" = steps back to the edge
@@ -139238,7 +139255,7 @@ local function updateLight(dt)
 	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
 	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
-	golden = phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
+	golden = lie == "Glow" and 1.5 or phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
 	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
@@ -139536,6 +139553,7 @@ local bursts = {
 	blast = { Color3.fromRGB(255, 170, 70), 90 },
 	banner = { Color3.fromRGB(255, 190, 80), 60 },
 	milestone = { Color3.fromRGB(255, 200, 110), 100 },
+	echoRest = { Color3.fromRGB(255, 214, 130), 60 },
 	wraithBlink = { Color3.fromRGB(120, 116, 124), 26 },
 	wraithDown = { Color3.fromRGB(120, 116, 124), 34 },
 	bossFall = { Color3.fromRGB(196, 170, 120), 90 },
@@ -139576,7 +139594,7 @@ fx.OnClientEvent:Connect(function(name, position)
 		shake = math.max(shake, 0.18)
 	elseif name == "stagger" and distance < 60 then
 		whiteFlash, shake = 0.8, 0.6
-	elseif name == "kingArrive" then
+	elseif name == "kingArrive" or name == "sunDies" then
 		shake = 1
 	elseif name == "blast" and distance < 90 then
 		whiteFlash, shake = distance < 45 and 0.5 or 0.2, 1
@@ -141302,9 +141320,11 @@ end
 local function updateLoops(dt)
 	local below = player:GetAttribute("Below") == true
 	local night = run:GetAttribute("Phase") == "Night" or run:GetAttribute("Phase") == "Lobby"
+	local lie = run:GetAttribute("FalseDawn") -- birds for a few seconds, and then not even an owl
+	night = night and lie ~= "Glow"
 	local goals = {
-		DayLoop = (night or below) and 0 or 1,
-		NightLoop = below and 0.12 or night and 1 or 0.25,
+		DayLoop = (night or below) and 0 or lie == "Glow" and 1.6 or 1,
+		NightLoop = below and 0.12 or lie == "Dark" and 0 or night and 1 or 0.25,
 		HuntLoop = (player:GetAttribute("Hunted") or below and (run:GetAttribute("CryptState") == "Boss" or run:GetAttribute("CryptState") == "Collapse")) and 1 or 0,
 		FireLoop = 1,
 		RainLoop = run:GetAttribute("Raining") and 1 or 0,
@@ -141477,7 +141497,7 @@ end
 task.spawn(function()
 	while true do
 		task.wait(rng:NextNumber(14, 32))
-		if run:GetAttribute("Phase") == "Night" then
+		if run:GetAttribute("Phase") == "Night" and (run:GetAttribute("FalseDawn") or "") == "" then
 			local angle = rng:NextNumber(0, math.pi * 2)
 			local offset = Vector3.new(math.cos(angle) * 70, 12, math.sin(angle) * 70)
 			play(rng:NextNumber() < 0.65 and "owl" or "howl", workspace.CurrentCamera.CFrame.Position + offset)
@@ -154888,6 +154908,10 @@ local function buildPickers()
 		{ Id = "blood", Name = "The Blood Moon" },
 		{ Id = "king", Name = "The King's Night" },
 		{ Id = "long", Name = "The Long Night" },
+		{ Id = "falsedawn", Name = "The False Dawn" },
+		{ Id = "stranger", Name = "The Stranger (honest)" },
+		{ Id = "traitor", Name = "The Stranger (false)" },
+		{ Id = "echo", Name = "The Echo" },
 	}
 
 	return {
@@ -165180,6 +165204,1621 @@ end)
 					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f140000bd07</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="LocalScript" referent="RBXF692ED6020CE4BFDAEDAD4F5AB125809">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local ANIM_IDLE = "rbxassetid://507766388"
+local ANIM_WALK = "rbxassetid://507777826"
+local ANIM_RUN = "rbxassetid://507767714"
+local ANIM_SIT = "rbxassetid://2506281703"
+local ANIM_WAVE = "rbxassetid://507770239"
+local ANIM_TOOLSLASH = "rbxassetid://522635514"
+local ANIM_TOOLNONE = "rbxassetid://507768375"
+
+local EYE_RED = Color3.fromRGB(255, 50, 30)
+local GHOST_BLUE = Color3.fromRGB(170, 215, 235)
+local ECHO_LIGHT_BLUE = Color3.fromRGB(170, 215, 255)
+local BEAM_BLUE = Color3.fromRGB(185, 225, 255)
+local WARM_GOLD = Color3.fromRGB(255, 208, 110)
+
+local rng = Random.new()
+
+local strangers = {}
+local echoes = {}
+local transients = {}
+local falseDawn = nil
+
+local preSimConn = nil
+local preRenderConn = nil
+
+local function makeFxPart(className, size, color, material, transparency)
+	local p = Instance.new(className)
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Transparency = transparency or 0
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	return p
+end
+
+-- Newer bodies have AnimationConstraints where older ones have Motor6Ds. Both have a Transform
+local function isJoint(object)
+	return object:IsA("Motor6D") or object:IsA("AnimationConstraint")
+end
+
+local function clamp01(x)
+	if x < 0 then
+		return 0
+	elseif x > 1 then
+		return 1
+	end
+	return x
+end
+
+local function smoothstep(t)
+	t = clamp01(t)
+	return t * t * (3 - 2 * t)
+end
+
+local function ensureAnimator(rig)
+	local controller = rig:FindFirstChildOfClass("Humanoid") or rig:FindFirstChildOfClass("AnimationController")
+	if not controller then
+		return nil
+	end
+	local animator = controller:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = controller
+	end
+	return animator
+end
+
+local function getTrack(state, key, animId, looped, priority)
+	local existing = state.tracks[key]
+	if existing then
+		return existing
+	end
+	local animator = ensureAnimator(state.model)
+	if not animator then
+		return nil
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animId
+	local track = animator:LoadAnimation(anim)
+	anim:Destroy()
+	track.Looped = looped
+	if priority then
+		track.Priority = priority
+	end
+	state.tracks[key] = track
+	return track
+end
+
+local function stopOtherTracks(state, keepA, keepB)
+	for key, track in pairs(state.tracks) do
+		if key ~= keepA and key ~= keepB and track.IsPlaying then
+			track:Stop(0.15)
+		end
+	end
+end
+
+local function anyTrackPlaying(state)
+	for _, track in pairs(state.tracks) do
+		if track.IsPlaying then
+			return true
+		end
+	end
+	return false
+end
+
+local function applyOffset(motor, offset, hasAnim)
+	if not motor then
+		return
+	end
+	if hasAnim then
+		motor.Transform = motor.Transform * offset
+	else
+		motor.Transform = offset
+	end
+end
+
+local function getHorizontalSpeed(state, dt)
+	local root = state.root
+	if not root then
+		return 0
+	end
+	local vel = root.AssemblyLinearVelocity
+	local physSpeed = root.Anchored and 0 or Vector3.new(vel.X, 0, vel.Z).Magnitude
+	local pos = root.Position
+	local movedSpeed = 0
+	if state.lastPos and dt > 0 then
+		local dx = pos.X - state.lastPos.X
+		local dz = pos.Z - state.lastPos.Z
+		local dist = math.sqrt(dx * dx + dz * dz)
+		if dist < 40 then
+			movedSpeed = dist / dt
+		end
+	end
+	state.lastPos = pos
+	if physSpeed > movedSpeed then
+		return physSpeed
+	end
+	return movedSpeed
+end
+
+local function getNearestPlayerRoot(origin, maxDist)
+	local bestRoot = nil
+	local bestDist = maxDist
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local d = (hrp.Position - origin).Magnitude
+			if d <= bestDist then
+				bestDist = d
+				bestRoot = hrp
+			end
+		end
+	end
+	return bestRoot
+end
+
+local updateLoopState
+
+-- Shared PreSimulation & PreRender orchestration
+
+local function stepPreSim(dt)
+	local now = os.clock()
+
+	for _, s in pairs(strangers) do
+		local pose = s.pose
+		local hasAnim = anyTrackPlaying(s)
+		local motors = s.motors
+
+		if pose == "Walk" or pose == "Stand" then
+			local speed = getHorizontalSpeed(s, dt)
+			if speed > 1 then
+				local walk = getTrack(s, "walk", ANIM_WALK, true, Enum.AnimationPriority.Movement)
+				stopOtherTracks(s, "walk", "toolnone")
+				if walk then
+					if not walk.IsPlaying then
+						walk:Play(0.15)
+					end
+					walk:AdjustSpeed(math.clamp(speed / 12, 0.45, 1.8))
+				end
+			else
+				local idle = getTrack(s, "idle", ANIM_IDLE, true, Enum.AnimationPriority.Idle)
+				stopOtherTracks(s, "idle", "toolnone")
+				if idle and not idle.IsPlaying then
+					idle:Play(0.15)
+				end
+			end
+			local tool = getTrack(s, "toolnone", ANIM_TOOLNONE, true, Enum.AnimationPriority.Action)
+			if tool and not tool.IsPlaying then
+				tool:Play(0.15)
+			end
+			applyOffset(motors.Waist, CFrame.Angles(-math.rad(22), 0, 0), hasAnim)
+			applyOffset(motors.Neck, CFrame.Angles(math.rad(14), 0, 0), hasAnim)
+			applyOffset(motors.RightShoulder, CFrame.Angles(math.rad(22), 0, 0), hasAnim) -- the staff stays upright
+		elseif pose == "Sit" then
+			local sit = getTrack(s, "sit", ANIM_SIT, true, Enum.AnimationPriority.Action)
+			stopOtherTracks(s, "sit")
+			if sit and not sit.IsPlaying then
+				sit:Play(0.2)
+			end
+			local breath = math.sin(now * 1.6)
+			applyOffset(motors.Waist, CFrame.Angles(-math.rad(10) - breath * 0.025, 0, 0), hasAnim)
+			if motors.RightShoulder then
+				motors.RightShoulder.Transform = CFrame.Angles(math.rad(55) + breath * 0.02, 0, -math.rad(12))
+			end
+			if motors.LeftShoulder then
+				motors.LeftShoulder.Transform = CFrame.Angles(math.rad(55) + breath * 0.02, 0, math.rad(12))
+			end
+			if motors.RightElbow then
+				motors.RightElbow.Transform = CFrame.Angles(math.rad(25), 0, 0)
+			end
+			if motors.LeftElbow then
+				motors.LeftElbow.Transform = CFrame.Angles(math.rad(25), 0, 0)
+			end
+		elseif pose == "Trade" then
+			local idle = getTrack(s, "idle", ANIM_IDLE, true, Enum.AnimationPriority.Idle)
+			stopOtherTracks(s, "idle", "wave")
+			if idle and not idle.IsPlaying then
+				idle:Play(0.2)
+			end
+			if now >= s.nextWaveTime then
+				s.nextWaveTime = now + rng:NextNumber(6, 10)
+				local wave = getTrack(s, "wave", ANIM_WAVE, false, Enum.AnimationPriority.Action)
+				if wave then
+					wave:Play(0.1)
+				end
+			end
+		end
+
+		if now < s.headJerkUntil then
+			local t = clamp01((now - s.headJerkStart) / 0.5)
+			local env = math.sin(t * math.pi)
+			applyOffset(motors.Neck, CFrame.Angles(math.rad(8) * env, s.headJerkDir * math.rad(22) * env, 0), true)
+		end
+
+		if now < s.shadeUntil then
+			local t = clamp01((now - s.shadeStart) / 1.0)
+			local env
+			if t < 0.2 then
+				env = smoothstep(t / 0.2)
+			elseif t > 0.72 then
+				env = 1 - smoothstep((t - 0.72) / 0.28)
+			else
+				env = 1
+			end
+			if motors.LeftShoulder then
+				motors.LeftShoulder.Transform = CFrame.Angles(math.rad(80) * env, 0, math.rad(16) * env)
+			end
+			if motors.LeftElbow then
+				motors.LeftElbow.Transform = CFrame.Angles(math.rad(55) * env, 0, 0)
+			end
+		end
+
+		if now < s.coughUntil then
+			local t = clamp01((now - s.coughStart) / 0.8)
+			local shake = math.abs(math.sin(t * math.pi * 2)) * (1 - 0.25 * t)
+			local jitter = math.sin(t * math.pi * 4) * math.rad(3) * (1 - t)
+			applyOffset(motors.Waist, CFrame.Angles(-math.rad(18) * shake, 0, jitter), true)
+			applyOffset(motors.Neck, CFrame.Angles(-math.rad(10) * shake, 0, 0), true)
+		end
+	end
+
+	for _, e in pairs(echoes) do
+		local motors = e.motors
+		if e.folderType == "Guests" then
+			local pose = e.pose
+			if pose == "Kneel" then
+				stopOtherTracks(e)
+				local legDrop = e.legDrop or 1.05
+				local breath = math.sin(now * 1.5)
+				local headPitch = -math.rad(35) * (1 - e.calm)
+
+				local desiredYaw = 0
+				if e.root then
+					local target = getNearestPlayerRoot(e.root.Position, 24)
+					if target then
+						local localDir = e.root.CFrame:VectorToObjectSpace(target.Position - e.root.Position)
+						desiredYaw = math.clamp(math.atan2(-localDir.X, -localDir.Z), -math.rad(55), math.rad(55))
+					end
+				end
+				e.headYaw = e.headYaw + (desiredYaw - e.headYaw) * (1 - math.exp(-dt * 2.2))
+
+				if motors.Root then
+					motors.Root.Transform = CFrame.new(0, -legDrop, 0) * CFrame.Angles(-math.rad(6), 0, 0)
+				end
+				if motors.LeftHip then
+					motors.LeftHip.Transform = CFrame.Angles(-math.rad(10), 0, 0)
+				end
+				if motors.LeftKnee then
+					motors.LeftKnee.Transform = CFrame.Angles(-math.rad(85), 0, 0)
+				end
+				if motors.RightHip then
+					motors.RightHip.Transform = CFrame.Angles(math.rad(78), 0, 0)
+				end
+				if motors.RightKnee then
+					motors.RightKnee.Transform = CFrame.Angles(-math.rad(85), 0, 0)
+				end
+				if motors.RightAnkle then
+					motors.RightAnkle.Transform = CFrame.Angles(math.rad(7), 0, 0)
+				end
+				if motors.Waist then
+					motors.Waist.Transform = CFrame.Angles(-math.rad(18) - breath * 0.02, 0, 0)
+				end
+				if motors.Neck then
+					motors.Neck.Transform = CFrame.Angles(headPitch, e.headYaw, 0)
+				end
+				if motors.RightShoulder then
+					motors.RightShoulder.Transform = CFrame.Angles(math.rad(42), 0, math.rad(14))
+				end
+				if motors.RightElbow then
+					motors.RightElbow.Transform = CFrame.Angles(math.rad(10), 0, 0)
+				end
+				if motors.LeftShoulder then
+					motors.LeftShoulder.Transform = CFrame.Angles(math.rad(12), 0, -math.rad(8))
+				end
+			elseif pose == "Rest" then
+				stopOtherTracks(e)
+				local elapsed = now - e.restStart
+				local legDrop = e.legDrop or 1.05
+				if elapsed < 0.8 then
+					local u = smoothstep(elapsed / 0.8)
+					local inv = 1 - u
+					if motors.Root then
+						motors.Root.Transform = CFrame.new(0, -legDrop * inv, 0) * CFrame.Angles(-math.rad(6) * inv, 0, 0)
+					end
+					if motors.LeftHip then
+						motors.LeftHip.Transform = CFrame.Angles(-math.rad(10) * inv, 0, 0)
+					end
+					if motors.LeftKnee then
+						motors.LeftKnee.Transform = CFrame.Angles(-math.rad(85) * inv, 0, 0)
+					end
+					if motors.RightHip then
+						motors.RightHip.Transform = CFrame.Angles(math.rad(78) * inv, 0, 0)
+					end
+					if motors.RightKnee then
+						motors.RightKnee.Transform = CFrame.Angles(-math.rad(85) * inv, 0, 0)
+					end
+					if motors.RightAnkle then
+						motors.RightAnkle.Transform = CFrame.Angles(math.rad(7) * inv, 0, 0)
+					end
+					if motors.Waist then
+						motors.Waist.Transform = CFrame.Angles(-math.rad(18) * inv, 0, 0)
+					end
+					if motors.Neck then
+						motors.Neck.Transform = CFrame.Angles(e.restStartPitch * inv, e.headYaw * inv, 0)
+					end
+					if motors.RightShoulder then
+						motors.RightShoulder.Transform = CFrame.Angles(math.rad(42) * inv, 0, math.rad(14) * inv)
+					end
+					if motors.RightElbow then
+						motors.RightElbow.Transform = CFrame.Angles(math.rad(10) * inv, 0, 0)
+					end
+					if motors.LeftShoulder then
+						motors.LeftShoulder.Transform = CFrame.Angles(math.rad(12) * inv, 0, -math.rad(8) * inv)
+					end
+				else
+					local bowAlpha = smoothstep(math.min((elapsed - 0.8) / 0.5, 1))
+					if motors.Root then
+						motors.Root.Transform = CFrame.identity
+					end
+					if motors.LeftHip then
+						motors.LeftHip.Transform = CFrame.identity
+					end
+					if motors.LeftKnee then
+						motors.LeftKnee.Transform = CFrame.identity
+					end
+					if motors.RightHip then
+						motors.RightHip.Transform = CFrame.identity
+					end
+					if motors.RightKnee then
+						motors.RightKnee.Transform = CFrame.identity
+					end
+					if motors.RightAnkle then
+						motors.RightAnkle.Transform = CFrame.identity
+					end
+					if motors.Waist then
+						motors.Waist.Transform = CFrame.Angles(-math.rad(48) * bowAlpha, 0, 0)
+					end
+					if motors.Neck then
+						motors.Neck.Transform = CFrame.Angles(-math.rad(20) * bowAlpha, 0, 0)
+					end
+					if motors.RightShoulder then
+						motors.RightShoulder.Transform = CFrame.Angles(-math.rad(10) * bowAlpha, 0, 0)
+					end
+					if motors.RightElbow then
+						motors.RightElbow.Transform = CFrame.identity
+					end
+					if motors.LeftShoulder then
+						motors.LeftShoulder.Transform = CFrame.Angles(-math.rad(10) * bowAlpha, 0, 0)
+					end
+				end
+			end
+		else
+			if e.dead then
+				stopOtherTracks(e)
+			else
+				local speed = getHorizontalSpeed(e, dt)
+				if speed > 13 then
+					local run = getTrack(e, "run", ANIM_RUN, true, Enum.AnimationPriority.Movement)
+					stopOtherTracks(e, "run", "toolslash")
+					if run then
+						if not run.IsPlaying then
+							run:Play(0.15)
+						end
+						run:AdjustSpeed(math.clamp(speed / 16, 0.75, 1.5))
+					end
+				elseif speed > 1 then
+					local walk = getTrack(e, "walk", ANIM_WALK, true, Enum.AnimationPriority.Movement)
+					stopOtherTracks(e, "walk", "toolslash")
+					if walk then
+						if not walk.IsPlaying then
+							walk:Play(0.15)
+						end
+						walk:AdjustSpeed(math.clamp(speed / 12, 0.5, 1.4))
+					end
+				else
+					local idle = getTrack(e, "idle", ANIM_IDLE, true, Enum.AnimationPriority.Idle)
+					stopOtherTracks(e, "idle", "toolslash")
+					if idle and not idle.IsPlaying then
+						idle:Play(0.15)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function stepPreRender(dt)
+	local now = os.clock()
+
+	for _, e in pairs(echoes) do
+		if e.folderType == "Guests" and e.pose == "Rest" then
+			local elapsed = now - e.restStart
+			local u = clamp01((elapsed - 1.6) / 1.4)
+			if u > 0 and e.root then
+				local baseY = e.root.Position.Y
+				local minY = baseY - 3.0
+				local maxY = baseY + 2.6
+				local cutoffY = minY + (maxY - minY) * u
+				if e.restSparks then
+					e.restSparks.Enabled = u < 1
+					e.restSparks.Parent.Position = Vector3.new(0, cutoffY - baseY, 0)
+				end
+				for part in pairs(e.parts) do
+					local partAlpha = clamp01((cutoffY - part.Position.Y) / 0.9)
+					local targetAlpha = 0.35 + 0.65 * partAlpha
+					if part.LocalTransparencyModifier ~= targetAlpha then
+						part.LocalTransparencyModifier = targetAlpha
+					end
+					if part.Name == "Head" then
+						for decal, origTrans in pairs(e.headDecals) do
+							decal.Transparency = origTrans + (1 - origTrans) * partAlpha
+						end
+					end
+				end
+				if e.light then
+					e.light.Brightness = 1.2 * (1 - u)
+				end
+				if e.smoke then
+					e.smoke.Enabled = false
+				end
+			else
+				for part in pairs(e.parts) do
+					if part.LocalTransparencyModifier ~= 0.35 then
+						part.LocalTransparencyModifier = 0.35
+					end
+				end
+			end
+		elseif e.dead then
+			local u = clamp01((now - e.deadStart) / 1.0)
+			local targetAlpha = 0.35 + 0.65 * u
+			for part in pairs(e.parts) do
+				if part.LocalTransparencyModifier ~= targetAlpha then
+					part.LocalTransparencyModifier = targetAlpha
+				end
+			end
+			for decal, origTrans in pairs(e.headDecals) do
+				decal.Transparency = origTrans + (1 - origTrans) * u
+			end
+			if e.light then
+				e.light.Brightness = 1.2 * (1 - u)
+			end
+		else
+			local targetAlpha = 0.35
+			if now < e.hurtUntil then
+				targetAlpha = 0.78 + 0.08 * math.sin(now * 90)
+			end
+			for part in pairs(e.parts) do
+				if part.LocalTransparencyModifier ~= targetAlpha then
+					part.LocalTransparencyModifier = targetAlpha
+				end
+			end
+		end
+	end
+
+	for i = #transients, 1, -1 do
+		local item = transients[i]
+		if not item.update(now, dt) then
+			table.remove(transients, i)
+		end
+	end
+
+	if falseDawn then
+		if not falseDawn.update(now, dt) then
+			falseDawn = nil
+		end
+	end
+
+	updateLoopState()
+end
+
+updateLoopState = function()
+	local needPreSim = next(strangers) ~= nil or next(echoes) ~= nil
+	if needPreSim and not preSimConn then
+		preSimConn = RunService.PreSimulation:Connect(stepPreSim)
+	elseif not needPreSim and preSimConn then
+		preSimConn:Disconnect()
+		preSimConn = nil
+	end
+
+	local needPreRender = next(echoes) ~= nil or #transients > 0 or falseDawn ~= nil
+	if needPreRender and not preRenderConn then
+		preRenderConn = RunService.PreRender:Connect(stepPreRender)
+	elseif not needPreRender and preRenderConn then
+		preRenderConn:Disconnect()
+		preRenderConn = nil
+	end
+end
+
+-- Stranger setup & FX
+
+local function updateStrangerBillboard(s)
+	local show = (s.pose == "Stand") and s.asks and (s.head ~= nil)
+	if show and not s.billboard then
+		local gui = Instance.new("BillboardGui")
+		gui.AlwaysOnTop = true
+		gui.Size = UDim2.fromOffset(30, 30)
+		gui.MaxDistance = 260
+		gui.StudsOffset = Vector3.new(0, 2.3, 0)
+		gui.Adornee = s.head
+
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(22, 20, 26)
+		bg.BackgroundTransparency = 0.15
+		bg.BorderSizePixel = 0
+		bg.Parent = gui
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = bg
+
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = "?"
+		label.TextColor3 = Color3.fromRGB(235, 190, 75)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.Parent = bg
+
+		gui.Parent = s.head
+		s.billboard = gui
+	elseif s.billboard then
+		s.billboard.Adornee = s.head
+		s.billboard.Enabled = show
+	end
+end
+
+local function applyStrangerEyes(s, val)
+	s.eyes = val
+	local now = os.clock()
+	if val == "red" then
+		s.eyeFlashToken = s.eyeFlashToken + 1
+		local token = s.eyeFlashToken
+		s.eyeRedUntil = now + 0.45
+		for eye in pairs(s.eyeParts) do
+			eye.Color = EYE_RED
+			eye.Transparency = 0
+		end
+		s.headJerkStart = now
+		s.headJerkUntil = now + 0.5
+		s.headJerkDir = 1
+		if s.root then
+			local target = getNearestPlayerRoot(s.root.Position, 64)
+			if not target and workspace.CurrentCamera then
+				local camOffset = s.root.CFrame:VectorToObjectSpace(workspace.CurrentCamera.CFrame.Position - s.root.Position)
+				s.headJerkDir = camOffset.X >= 0 and 1 or -1
+			elseif target then
+				local localOffset = s.root.CFrame:VectorToObjectSpace(target.Position - s.root.Position)
+				s.headJerkDir = localOffset.X >= 0 and 1 or -1
+			end
+		end
+		task.delay(0.45, function()
+			if s.cleaned or s.eyeFlashToken ~= token then
+				return
+			end
+			for eye in pairs(s.eyeParts) do
+				eye.Transparency = 1
+			end
+		end)
+	elseif val == "kind" then
+		s.eyeFlashToken = s.eyeFlashToken + 1
+		s.eyeRedUntil = 0
+		for eye in pairs(s.eyeParts) do
+			eye.Transparency = 1
+		end
+		s.shadeStart = now
+		s.shadeUntil = now + 1.0
+	else
+		s.eyeFlashToken = s.eyeFlashToken + 1
+		s.eyeRedUntil = 0
+		for eye in pairs(s.eyeParts) do
+			eye.Transparency = 1
+		end
+	end
+end
+
+local function setupStranger(model)
+	if strangers[model] then
+		return
+	end
+	local s = {
+		model = model,
+		cleaned = false,
+		conns = {},
+		tracks = {},
+		motors = {},
+		eyeParts = {},
+		root = nil,
+		head = nil,
+		billboard = nil,
+		pose = model:GetAttribute("Pose") or "Stand",
+		asks = model:GetAttribute("Asks") == true,
+		eyes = nil,
+		eyeFlashToken = 0,
+		eyeRedUntil = 0,
+		headJerkStart = 0,
+		headJerkUntil = 0,
+		headJerkDir = 1,
+		shadeStart = 0,
+		shadeUntil = 0,
+		coughStart = 0,
+		coughUntil = 0,
+		nextWaveTime = os.clock() + rng:NextNumber(6, 10),
+		lastPos = nil,
+	}
+	strangers[model] = s
+
+	local function registerDescendant(d)
+		if isJoint(d) then
+			s.motors[d.Name] = d
+		elseif d:IsA("BasePart") then
+			if d.Name == "HumanoidRootPart" then
+				s.root = d
+			elseif d.Name == "Head" then
+				s.head = d
+				updateStrangerBillboard(s)
+			elseif d.Name == "Eye" then
+				s.eyeParts[d] = true
+				if os.clock() < s.eyeRedUntil then
+					d.Color = EYE_RED
+					d.Transparency = 0
+				else
+					d.Transparency = 1
+				end
+			end
+		elseif d:IsA("Humanoid") or d:IsA("AnimationController") then
+			ensureAnimator(model)
+		end
+	end
+
+	local function unregisterDescendant(d)
+		if isJoint(d) then
+			if s.motors[d.Name] == d then
+				s.motors[d.Name] = nil
+			end
+		elseif d == s.root then
+			s.root = nil
+		elseif d == s.head then
+			s.head = nil
+			updateStrangerBillboard(s)
+		elseif s.eyeParts[d] then
+			s.eyeParts[d] = nil
+		end
+	end
+
+	for _, d in ipairs(model:GetDescendants()) do
+		registerDescendant(d)
+	end
+
+	table.insert(s.conns, model.DescendantAdded:Connect(registerDescendant))
+	table.insert(s.conns, model.DescendantRemoving:Connect(unregisterDescendant))
+	table.insert(s.conns, model:GetAttributeChangedSignal("Pose"):Connect(function()
+		s.pose = model:GetAttribute("Pose") or "Stand"
+		if s.pose == "Trade" then
+			s.nextWaveTime = os.clock() + rng:NextNumber(6, 10)
+		end
+		updateStrangerBillboard(s)
+	end))
+	table.insert(s.conns, model:GetAttributeChangedSignal("Asks"):Connect(function()
+		s.asks = model:GetAttribute("Asks") == true
+		updateStrangerBillboard(s)
+	end))
+	table.insert(s.conns, model:GetAttributeChangedSignal("Eyes"):Connect(function()
+		applyStrangerEyes(s, model:GetAttribute("Eyes"))
+	end))
+
+	local function cleanup()
+		if s.cleaned then
+			return
+		end
+		s.cleaned = true
+		strangers[model] = nil
+		for _, c in ipairs(s.conns) do
+			c:Disconnect()
+		end
+		if s.billboard then
+			s.billboard:Destroy()
+			s.billboard = nil
+		end
+		updateLoopState()
+	end
+
+	table.insert(s.conns, model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			cleanup()
+		end
+	end))
+	table.insert(s.conns, model.Destroying:Connect(cleanup))
+
+	updateStrangerBillboard(s)
+	local initialEyes = model:GetAttribute("Eyes")
+	if initialEyes ~= nil then
+		applyStrangerEyes(s, initialEyes)
+	end
+	updateLoopState()
+end
+
+local function fxStrangerCough(position)
+	local now = os.clock()
+	for _, s in pairs(strangers) do
+		local pos = s.root and s.root.Position or s.model:GetPivot().Position
+		if (pos - position).Magnitude <= 6 then
+			s.coughStart = now
+			s.coughUntil = now + 0.8
+		end
+	end
+end
+
+local function fxStrangerClink(position)
+	local att = Instance.new("Attachment")
+	att.WorldPosition = position
+	att.Parent = workspace.Terrain
+
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Enabled = false
+	sparks.Lifetime = NumberRange.new(0.2, 0.3)
+	sparks.Size = NumberSequence.new(0.12, 0)
+	sparks.Speed = NumberRange.new(1.5, 3)
+	sparks.SpreadAngle = Vector2.new(60, 60)
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 215, 130), Color3.fromRGB(255, 160, 70))
+	sparks.LightEmission = 0.8
+	sparks.Parent = att
+
+	sparks:Emit(3)
+	task.delay(0.4, function()
+		att:Destroy()
+	end)
+end
+
+local function fxHoodOff(position)
+	local start = os.clock()
+	local anchor = makeFxPart("Part", Vector3.new(0.2, 0.2, 0.2), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+	anchor.Position = position
+	anchor.Parent = workspace
+
+	local dust = Instance.new("ParticleEmitter")
+	dust.Enabled = false
+	dust.Lifetime = NumberRange.new(0.5, 0.9)
+	dust.Size = NumberSequence.new(0.6, 2.2)
+	dust.Transparency = NumberSequence.new(0.3, 1)
+	dust.Speed = NumberRange.new(4, 9)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Drag = 4
+	dust.Color = ColorSequence.new(Color3.fromRGB(130, 120, 110))
+	dust.Parent = anchor
+	dust:Emit(18)
+
+	local flash = Instance.new("PointLight")
+	flash.Color = EYE_RED
+	flash.Range = 16
+	flash.Brightness = 3.2
+	flash.Shadows = false
+	flash.Parent = anchor
+
+	local brown = Color3.fromRGB(88, 64, 46)
+	local greyGreen = Color3.fromRGB(76, 88, 72)
+	local pieces = {}
+	for i = 1, 7 do
+		local ang = (i / 7) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local p = makeFxPart("Part", Vector3.new(0.85, 0.08, 0.6), (i % 2 == 0) and brown or greyGreen, Enum.Material.Fabric, 0)
+		p.Position = position
+		p.Parent = workspace
+		pieces[i] = {
+			part = p,
+			dir = Vector3.new(math.cos(ang), 0, math.sin(ang)),
+			speed = rng:NextNumber(5, 9),
+			upVel = rng:NextNumber(7, 11),
+			spin = Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8)),
+		}
+	end
+
+	table.insert(transients, {
+		update = function(now)
+			local elapsed = now - start
+			if elapsed >= 1.1 then
+				for _, info in ipairs(pieces) do
+					info.part:Destroy()
+				end
+				anchor:Destroy()
+				return false
+			end
+			local u = elapsed / 1.1
+			if elapsed < 0.4 then
+				flash.Brightness = 3.2 * (1 - elapsed / 0.4)
+			elseif flash.Enabled then
+				flash.Enabled = false
+			end
+			for _, info in ipairs(pieces) do
+				local swirl = elapsed * 3.5
+				local cs, sn = math.cos(swirl), math.sin(swirl)
+				local dx = info.dir.X * cs - info.dir.Z * sn
+				local dz = info.dir.X * sn + info.dir.Z * cs
+				local r = info.speed * elapsed
+				local y = info.upVel * elapsed - 7.5 * elapsed * elapsed
+				local pos = position + Vector3.new(dx * r, y, dz * r)
+				info.part.CFrame = CFrame.new(pos) * CFrame.Angles(info.spin.X * elapsed, info.spin.Y * elapsed, info.spin.Z * elapsed)
+				info.part.Transparency = u * u
+			end
+			return true
+		end,
+	})
+	updateLoopState()
+end
+
+-- Echo setup & FX
+
+local function updateEchoCalmVisuals(e)
+	local calm = e.calm
+	for part, info in pairs(e.parts) do
+		part.Color = info.ghostColor:Lerp(WARM_GOLD, calm * 0.85)
+	end
+	if e.light then
+		e.light.Color = ECHO_LIGHT_BLUE:Lerp(WARM_GOLD, calm)
+	end
+	if e.smoke then
+		e.smoke.Color = ColorSequence.new(GHOST_BLUE:Lerp(WARM_GOLD, calm))
+	end
+	if e.beam then
+		e.beam.Color = BEAM_BLUE:Lerp(WARM_GOLD, calm)
+	end
+end
+
+local function updateEchoBeam(e)
+	local wantBeam = (e.folderType == "Guests") and (e.pose ~= "Rest") and (e.root ~= nil)
+	if wantBeam and not e.beam then
+		local beam = makeFxPart("Part", Vector3.new(130, 1.2, 1.2), BEAM_BLUE:Lerp(WARM_GOLD, e.calm), Enum.Material.Neon, 0.72)
+		beam.Shape = Enum.PartType.Cylinder
+		beam.CFrame = CFrame.new(e.root.Position + Vector3.new(0, 71, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		beam.Parent = e.model
+		e.beam = beam
+	elseif not wantBeam and e.beam then
+		e.beam:Destroy()
+		e.beam = nil
+	elseif e.beam and e.root then
+		e.beam.CFrame = CFrame.new(e.root.Position + Vector3.new(0, 71, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	end
+end
+
+local function triggerEchoRest(e)
+	if e.restStarted then
+		return
+	end
+	e.restStarted = true
+	e.restStart = os.clock()
+	e.restStartPitch = -math.rad(35) * (1 - e.calm)
+	if e.beam then
+		e.beam:Destroy()
+		e.beam = nil
+	end
+	if e.root then
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(0, -2.8, 0)
+		att.Parent = e.root
+
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Enabled = false
+		sparks.Rate = 36
+		sparks.Lifetime = NumberRange.new(0.6, 1.2)
+		sparks.Speed = NumberRange.new(1.5, 4)
+		sparks.Acceleration = Vector3.new(0, 6, 0)
+		sparks.SpreadAngle = Vector2.new(60, 60)
+		sparks.Size = NumberSequence.new(0.22, 0)
+		sparks.Color = ColorSequence.new(WARM_GOLD)
+		sparks.LightEmission = 0.9
+		sparks.Parent = att
+		e.restSparks = sparks
+	end
+end
+
+local function triggerEchoDead(e)
+	if e.dead then
+		return
+	end
+	e.dead = true
+	e.deadStart = os.clock()
+	if e.smoke then
+		e.smoke.Enabled = false
+	end
+	if e.root then
+		local att = Instance.new("Attachment")
+		att.Parent = e.root
+		local burst = Instance.new("ParticleEmitter")
+		burst.Enabled = false
+		burst.Lifetime = NumberRange.new(0.7, 1.2)
+		burst.Size = NumberSequence.new(0.9, 2.5)
+		burst.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		burst.Speed = NumberRange.new(2.5, 6.5)
+		burst.SpreadAngle = Vector2.new(180, 180)
+		burst.Drag = 3
+		burst.Color = ColorSequence.new(GHOST_BLUE)
+		burst.Parent = att
+		burst:Emit(28)
+		e.deadBurstAtt = att
+	end
+end
+
+local function setupEcho(model, folderType)
+	if echoes[model] then
+		return
+	end
+	local e = {
+		model = model,
+		folderType = folderType,
+		cleaned = false,
+		conns = {},
+		tracks = {},
+		motors = {},
+		parts = {},
+		headDecals = {},
+		root = nil,
+		smokeAtt = nil,
+		smoke = nil,
+		light = nil,
+		beam = nil,
+		restSparks = nil,
+		deadBurstAtt = nil,
+		pose = model:GetAttribute("Pose") or "Kneel",
+		calm = clamp01(model:GetAttribute("Calm") or 0),
+		headYaw = 0,
+		legDrop = nil,
+		restStarted = false,
+		restStart = 0,
+		restStartPitch = 0,
+		lastAttack = model:GetAttribute("Attack") or 0,
+		lastHurt = model:GetAttribute("Hurt") or 0,
+		hurtUntil = 0,
+		dead = false,
+		deadStart = 0,
+		lastPos = nil,
+	}
+	echoes[model] = e
+
+	local function registerDescendant(d)
+		if isJoint(d) then
+			e.motors[d.Name] = d
+		elseif d:IsA("BasePart") then
+			if d.Name == "HumanoidRootPart" then
+				e.root = d
+				if not e.smokeAtt then
+					local att = Instance.new("Attachment")
+					att.Position = Vector3.new(0, -2.8, 0)
+					att.Parent = d
+					e.smokeAtt = att
+
+					local smoke = Instance.new("ParticleEmitter")
+					smoke.Rate = 6
+					smoke.Lifetime = NumberRange.new(1.5, 2.5)
+					smoke.Speed = NumberRange.new(0.4, 1.0)
+					smoke.SpreadAngle = Vector2.new(35, 35)
+					smoke.Size = NumberSequence.new(0.8, 1.8)
+					smoke.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 1),
+						NumberSequenceKeypoint.new(0.25, 0.72),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					smoke.Color = ColorSequence.new(GHOST_BLUE:Lerp(WARM_GOLD, e.calm))
+					smoke.Parent = att
+					e.smoke = smoke
+				end
+				if not e.light then
+					local light = Instance.new("PointLight")
+					light.Color = ECHO_LIGHT_BLUE:Lerp(WARM_GOLD, e.calm)
+					light.Range = 12
+					light.Brightness = 1.2
+					light.Shadows = false
+					light.Parent = d
+					e.light = light
+				end
+				updateEchoBeam(e)
+				if e.pose == "Rest" and not e.restStarted then
+					triggerEchoRest(e)
+				end
+			else
+				local ghostColor = d.Color:Lerp(GHOST_BLUE, 0.65)
+				e.parts[d] = {
+					origColor = d.Color,
+					ghostColor = ghostColor,
+				}
+				d.Color = ghostColor:Lerp(WARM_GOLD, e.calm * 0.85)
+				d.Material = Enum.Material.SmoothPlastic
+				d.CastShadow = false
+				d.LocalTransparencyModifier = 0.35
+				if d.Name == "LeftLowerLeg" then
+					e.legDrop = d.Size.Y
+				end
+			end
+		elseif d:IsA("Decal") then
+			if d.Parent and d.Parent.Name == "Head" then
+				e.headDecals[d] = d.Transparency
+			end
+		elseif d:IsA("Humanoid") or d:IsA("AnimationController") then
+			ensureAnimator(model)
+		end
+	end
+
+	local function unregisterDescendant(d)
+		if isJoint(d) then
+			if e.motors[d.Name] == d then
+				e.motors[d.Name] = nil
+			end
+		elseif d == e.root then
+			e.root = nil
+		elseif e.parts[d] then
+			e.parts[d] = nil
+		elseif e.headDecals[d] then
+			e.headDecals[d] = nil
+		end
+	end
+
+	for _, d in ipairs(model:GetDescendants()) do
+		registerDescendant(d)
+	end
+
+	table.insert(e.conns, model.DescendantAdded:Connect(registerDescendant))
+	table.insert(e.conns, model.DescendantRemoving:Connect(unregisterDescendant))
+
+	if folderType == "Guests" then
+		table.insert(e.conns, model:GetAttributeChangedSignal("Pose"):Connect(function()
+			e.pose = model:GetAttribute("Pose") or "Kneel"
+			if e.pose == "Rest" then
+				triggerEchoRest(e)
+			else
+				updateEchoBeam(e)
+			end
+		end))
+		table.insert(e.conns, model:GetAttributeChangedSignal("Calm"):Connect(function()
+			e.calm = clamp01(model:GetAttribute("Calm") or 0)
+			updateEchoCalmVisuals(e)
+		end))
+	else
+		table.insert(e.conns, model:GetAttributeChangedSignal("Attack"):Connect(function()
+			local val = model:GetAttribute("Attack") or 0
+			if val > e.lastAttack then
+				e.lastAttack = val
+				local slash = getTrack(e, "toolslash", ANIM_TOOLSLASH, false, Enum.AnimationPriority.Action)
+				if slash then
+					local windup = model:GetAttribute("Windup") or 0.45
+					local len = slash.Length > 0 and slash.Length or 0.75
+					local speed = math.clamp((len * 0.6) / math.max(windup, 0.1), 0.35, 3.0)
+					slash:Play(0.08, 1, speed)
+				end
+			else
+				e.lastAttack = val
+			end
+		end))
+		table.insert(e.conns, model:GetAttributeChangedSignal("Hurt"):Connect(function()
+			local val = model:GetAttribute("Hurt") or 0
+			if val > e.lastHurt then
+				e.hurtUntil = os.clock() + 0.15
+			end
+			e.lastHurt = val
+		end))
+		table.insert(e.conns, model:GetAttributeChangedSignal("Dead"):Connect(function()
+			if model:GetAttribute("Dead") == true then
+				triggerEchoDead(e)
+			end
+		end))
+	end
+
+	local function cleanup()
+		if e.cleaned then
+			return
+		end
+		e.cleaned = true
+		echoes[model] = nil
+		for _, c in ipairs(e.conns) do
+			c:Disconnect()
+		end
+		if e.beam then
+			e.beam:Destroy()
+		end
+		if e.smokeAtt then
+			e.smokeAtt:Destroy()
+		end
+		if e.light then
+			e.light:Destroy()
+		end
+		if e.restSparks and e.restSparks.Parent then
+			e.restSparks.Parent:Destroy()
+		end
+		if e.deadBurstAtt then
+			e.deadBurstAtt:Destroy()
+		end
+		updateLoopState()
+	end
+
+	table.insert(e.conns, model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			cleanup()
+		end
+	end))
+	table.insert(e.conns, model.Destroying:Connect(cleanup))
+
+	if folderType == "Guests" and e.pose == "Rest" then
+		triggerEchoRest(e)
+	elseif folderType == "Enemies" and model:GetAttribute("Dead") == true then
+		triggerEchoDead(e)
+	end
+	updateLoopState()
+end
+
+local function fxEchoWake(position)
+	local start = os.clock()
+	local segCount = 16
+	local segs = {}
+	for i = 1, segCount do
+		local p = makeFxPart("Part", Vector3.new(1, 0.16, 0.25), BEAM_BLUE, Enum.Material.Neon, 0.15)
+		p.Parent = workspace
+		segs[i] = p
+	end
+
+	local flashPart = makeFxPart("Part", Vector3.new(0.2, 0.2, 0.2), BEAM_BLUE, Enum.Material.SmoothPlastic, 1)
+	flashPart.Position = position + Vector3.new(0, 1.5, 0)
+	flashPart.Parent = workspace
+
+	local light = Instance.new("PointLight")
+	light.Color = BEAM_BLUE
+	light.Range = 18
+	light.Brightness = 3.5
+	light.Shadows = false
+	light.Parent = flashPart
+
+	table.insert(transients, {
+		update = function(now)
+			local elapsed = now - start
+			if elapsed >= 0.6 then
+				for _, p in ipairs(segs) do
+					p:Destroy()
+				end
+				flashPart:Destroy()
+				return false
+			end
+			local u = elapsed / 0.6
+			local radius = 0.5 + 11.5 * (1 - (1 - u) * (1 - u))
+			local segLen = (2 * math.pi * radius) / segCount * 1.08
+			local trans = 0.15 + 0.85 * u
+			for i = 1, segCount do
+				local ang = (i / segCount) * math.pi * 2
+				local p = segs[i]
+				p.Size = Vector3.new(segLen, 0.16, 0.25)
+				p.Transparency = trans
+				local pos = position + Vector3.new(math.cos(ang) * radius, 0.12, math.sin(ang) * radius)
+				p.CFrame = CFrame.new(pos) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
+			end
+			if elapsed < 0.35 then
+				light.Brightness = 3.5 * (1 - elapsed / 0.35)
+			else
+				light.Brightness = 0
+			end
+			return true
+		end,
+	})
+	updateLoopState()
+end
+
+-- False dawn
+
+local function destroyFalseDawnVisuals(fd)
+	if fd.sunCore then
+		fd.sunCore:Destroy()
+	end
+	if fd.sunHalo1 then
+		fd.sunHalo1:Destroy()
+	end
+	if fd.sunHalo2 then
+		fd.sunHalo2:Destroy()
+	end
+	for _, b in ipairs(fd.birds) do
+		b.leftWing:Destroy()
+		b.rightWing:Destroy()
+	end
+	if fd.ashPart then
+		fd.ashPart:Destroy()
+	end
+end
+
+local function spawnBirdAsh(pos)
+	local att = Instance.new("Attachment")
+	att.WorldPosition = pos
+	att.Parent = workspace.Terrain
+
+	local ash = Instance.new("ParticleEmitter")
+	ash.Enabled = false
+	ash.Lifetime = NumberRange.new(0.8, 1.3)
+	ash.Speed = NumberRange.new(0.8, 2.2)
+	ash.Acceleration = Vector3.new(0, -4, 0)
+	ash.SpreadAngle = Vector2.new(120, 120)
+	ash.Size = NumberSequence.new(0.22, 0)
+	ash.Color = ColorSequence.new(Color3.fromRGB(32, 30, 34))
+	ash.Transparency = NumberSequence.new(0.2, 1)
+	ash.Parent = att
+	ash:Emit(8)
+
+	task.delay(1.5, function()
+		att:Destroy()
+	end)
+end
+
+local function spawnEmberWisp(pos)
+	local att = Instance.new("Attachment")
+	att.WorldPosition = pos
+	att.Parent = workspace.Terrain
+
+	local wisp = Instance.new("ParticleEmitter")
+	wisp.Enabled = false
+	wisp.Lifetime = NumberRange.new(1.5, 2.5)
+	wisp.Speed = NumberRange.new(4, 10)
+	wisp.Acceleration = Vector3.new(0, 6, 0)
+	wisp.SpreadAngle = Vector2.new(30, 30)
+	wisp.Size = NumberSequence.new(12, 32)
+	wisp.Color = ColorSequence.new(Color3.fromRGB(55, 50, 52))
+	wisp.Transparency = NumberSequence.new(0.4, 1)
+	wisp.Parent = att
+	wisp:Emit(10)
+
+	task.delay(2.8, function()
+		att:Destroy()
+	end)
+end
+
+local function startFalseDawnGlow()
+	if falseDawn then
+		destroyFalseDawnVisuals(falseDawn)
+		falseDawn = nil
+	end
+
+	local start = os.clock()
+	local sunCore = makeFxPart("Part", Vector3.new(60, 60, 60), WARM_GOLD, Enum.Material.Neon, 0.05)
+	sunCore.Shape = Enum.PartType.Ball
+	sunCore.Parent = workspace
+
+	local sunHalo1 = makeFxPart("Part", Vector3.new(86, 86, 86), Color3.fromRGB(255, 195, 90), Enum.Material.Neon, 0.72)
+	sunHalo1.Shape = Enum.PartType.Ball
+	sunHalo1.Parent = workspace
+
+	local sunHalo2 = makeFxPart("Part", Vector3.new(120, 120, 120), Color3.fromRGB(255, 175, 80), Enum.Material.Neon, 0.88)
+	sunHalo2.Shape = Enum.PartType.Ball
+	sunHalo2.Parent = workspace
+
+	local birds = {}
+	local birdColor = Color3.fromRGB(16, 16, 20)
+	for i = 1, 9 do
+		local lw = makeFxPart("WedgePart", Vector3.new(1.1, 0.08, 0.55), birdColor, Enum.Material.SmoothPlastic, 0)
+		local rw = makeFxPart("WedgePart", Vector3.new(1.1, 0.08, 0.55), birdColor, Enum.Material.SmoothPlastic, 0)
+		lw.Parent = workspace
+		rw.Parent = workspace
+		birds[i] = {
+			leftWing = lw,
+			rightWing = rw,
+			radius = rng:NextNumber(60, 90),
+			theta0 = (i / 9) * math.pi * 2 + rng:NextNumber(-0.25, 0.25),
+			angSpeed = rng:NextNumber(0.35, 0.55),
+			startY = rng:NextNumber(12, 20),
+			topY = rng:NextNumber(38, 56),
+			phase = rng:NextNumber(0, math.pi * 2),
+		}
+	end
+
+	local fd
+	fd = {
+		mode = "Glow",
+		start = start,
+		sunCore = sunCore,
+		sunHalo1 = sunHalo1,
+		sunHalo2 = sunHalo2,
+		sunWay = Vector3.new(0.99, 0.1, 0),
+		birds = birds,
+		birdsCleared = false,
+		ashPart = nil,
+		update = function(now)
+			local cam = workspace.CurrentCamera
+			local camPos = cam and cam.CFrame.Position or Vector3.new(0, 10, 0)
+			local elapsed = now - fd.start
+
+			if fd.mode == "Glow" then
+				local fadeIn = clamp01(elapsed / 0.6)
+				-- Over the sun of the sky, so that there is only one, and it rises with it
+				local way = Lighting:GetSunDirection()
+				if way.Y > 0 then
+					fd.sunWay = way
+				end
+				local sunPos = camPos + fd.sunWay * 420
+				sunCore.Position = sunPos
+				sunHalo1.Position = sunPos
+				sunHalo2.Position = sunPos
+				sunCore.Transparency = 1 - 0.95 * fadeIn
+				sunHalo1.Transparency = 1 - 0.28 * fadeIn
+				sunHalo2.Transparency = 1 - 0.12 * fadeIn
+
+				if not fd.birdsCleared then
+					if elapsed >= 6 then
+						fd.birdsCleared = true
+						for _, b in ipairs(fd.birds) do
+							spawnBirdAsh(b.leftWing.Position)
+							b.leftWing:Destroy()
+							b.rightWing:Destroy()
+						end
+						table.clear(fd.birds)
+					else
+						local flightTime = math.min(elapsed, 5)
+						local climbU = smoothstep(math.min(flightTime / 2.6, 1))
+						local flapping = elapsed < 5
+						for _, b in ipairs(fd.birds) do
+							local theta = b.theta0 + b.angSpeed * flightTime
+							local bx = camPos.X + math.cos(theta) * b.radius
+							local bz = camPos.Z + math.sin(theta) * b.radius
+							local by = camPos.Y + b.startY + (b.topY - b.startY) * climbU
+							local pos = Vector3.new(bx, by, bz)
+							local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
+							local cf = CFrame.lookAt(pos, pos + tangent)
+							local flap = flapping and (math.sin(elapsed * 14 + b.phase) * 0.65) or 0
+							b.leftWing.CFrame = cf * CFrame.Angles(0, 0, flap) * CFrame.new(-0.55, 0, 0)
+							b.rightWing.CFrame = cf * CFrame.Angles(0, 0, -flap) * CFrame.new(0.55, 0, 0)
+						end
+					end
+				end
+				return true
+			else
+				local darkElapsed = now - fd.darkStart
+				local sunPos = camPos + fd.sunWay * 420
+				if fd.sunCore then
+					if darkElapsed < 0.5 then
+						local u = darkElapsed / 0.5
+						local sz = 60 - 55 * u
+						fd.sunCore.Size = Vector3.new(sz, sz, sz)
+						fd.sunCore.Color = WARM_GOLD:Lerp(Color3.fromRGB(220, 45, 25), u)
+						fd.sunCore.Position = sunPos
+						if fd.sunHalo1 then
+							local h1 = 86 * (1 - 0.8 * u)
+							fd.sunHalo1.Size = Vector3.new(h1, h1, h1)
+							fd.sunHalo1.Transparency = 0.72 + 0.28 * u
+							fd.sunHalo1.Position = sunPos
+						end
+						if fd.sunHalo2 then
+							local h2 = 120 * (1 - 0.8 * u)
+							fd.sunHalo2.Size = Vector3.new(h2, h2, h2)
+							fd.sunHalo2.Transparency = 0.88 + 0.12 * u
+							fd.sunHalo2.Position = sunPos
+						end
+					elseif darkElapsed < 0.75 then
+						local u = (darkElapsed - 0.5) / 0.25
+						local flare = math.sin(u * math.pi)
+						local sz = 5 + 12 * flare
+						fd.sunCore.Size = Vector3.new(sz, sz, sz)
+						fd.sunCore.Color = Color3.fromRGB(255, 80, 35)
+						fd.sunCore.Transparency = 0.1 + 0.35 * u
+						fd.sunCore.Position = sunPos
+						if fd.sunHalo1 then
+							fd.sunHalo1:Destroy()
+							fd.sunHalo1 = nil
+						end
+						if fd.sunHalo2 then
+							fd.sunHalo2:Destroy()
+							fd.sunHalo2 = nil
+						end
+					elseif darkElapsed < 1.0 then
+						local u = (darkElapsed - 0.75) / 0.25
+						local sz = math.max(5 * (1 - u), 0.2)
+						fd.sunCore.Size = Vector3.new(sz, sz, sz)
+						fd.sunCore.Transparency = 0.45 + 0.55 * u
+						fd.sunCore.Position = sunPos
+					else
+						spawnEmberWisp(sunPos)
+						fd.sunCore:Destroy()
+						fd.sunCore = nil
+					end
+				end
+
+				if fd.ashPart then
+					fd.ashPart.Position = camPos + Vector3.new(0, 16, 0)
+					if darkElapsed >= 6 and fd.ashEmitter.Enabled then
+						fd.ashEmitter.Enabled = false
+					end
+				end
+
+				if darkElapsed >= 12 then
+					destroyFalseDawnVisuals(fd)
+					return false
+				end
+				return true
+			end
+		end,
+	}
+
+	falseDawn = fd
+	updateLoopState()
+end
+
+local function triggerFalseDawnDark()
+	if not falseDawn then
+		falseDawn = {
+			mode = "Dark",
+			darkStart = os.clock(),
+			sunCore = nil,
+			sunHalo1 = nil,
+			sunHalo2 = nil,
+			birds = {},
+			birdsCleared = true,
+			ashPart = nil,
+			ashEmitter = nil,
+			update = nil,
+		}
+		local fd = falseDawn
+		fd.update = function(now)
+			local cam = workspace.CurrentCamera
+			local camPos = cam and cam.CFrame.Position or Vector3.new(0, 10, 0)
+			local darkElapsed = now - fd.darkStart
+			if fd.ashPart then
+				fd.ashPart.Position = camPos + Vector3.new(0, 16, 0)
+				if darkElapsed >= 6 and fd.ashEmitter.Enabled then
+					fd.ashEmitter.Enabled = false
+				end
+			end
+			if darkElapsed >= 12 then
+				destroyFalseDawnVisuals(fd)
+				return false
+			end
+			return true
+		end
+	else
+		for _, b in ipairs(falseDawn.birds) do
+			b.leftWing:Destroy()
+			b.rightWing:Destroy()
+		end
+		table.clear(falseDawn.birds)
+		falseDawn.birdsCleared = true
+		falseDawn.mode = "Dark"
+		falseDawn.darkStart = os.clock()
+	end
+
+	local ashPart = makeFxPart("Part", Vector3.new(48, 4, 48), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, 1)
+	ashPart.Parent = workspace
+
+	local ash = Instance.new("ParticleEmitter")
+	ash.Rate = 14
+	ash.Lifetime = NumberRange.new(4, 6)
+	ash.Speed = NumberRange.new(0.5, 1.5)
+	ash.Acceleration = Vector3.new(0.4, -2.5, 0.2)
+	ash.Size = NumberSequence.new(0.18, 0.12)
+	ash.Color = ColorSequence.new(Color3.fromRGB(35, 32, 34))
+	ash.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.2),
+		NumberSequenceKeypoint.new(0.85, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ash.RotSpeed = NumberRange.new(-90, 90)
+	ash.Drag = 1.5
+	ash.Parent = ashPart
+
+	falseDawn.ashPart = ashPart
+	falseDawn.ashEmitter = ash
+	updateLoopState()
+end
+
+local function clearFalseDawn()
+	if falseDawn then
+		destroyFalseDawnVisuals(falseDawn)
+		falseDawn = nil
+		updateLoopState()
+	end
+end
+
+-- Folder & remote wiring
+
+local function onFolderChildAdded(child, folderType)
+	if not child:IsA("Model") then
+		return
+	end
+	if child.Name == "Stranger" and folderType == "Guests" then
+		setupStranger(child)
+	elseif child.Name == "Echo" then
+		setupEcho(child, folderType)
+	end
+end
+
+local guests = workspace:WaitForChild("Guests")
+for _, child in ipairs(guests:GetChildren()) do
+	onFolderChildAdded(child, "Guests")
+end
+guests.ChildAdded:Connect(function(child)
+	onFolderChildAdded(child, "Guests")
+end)
+
+local function hookEnemiesFolder(folder)
+	for _, child in ipairs(folder:GetChildren()) do
+		onFolderChildAdded(child, "Enemies")
+	end
+	folder.ChildAdded:Connect(function(child)
+		onFolderChildAdded(child, "Enemies")
+	end)
+end
+
+local enemies = workspace:FindFirstChild("Enemies")
+if enemies then
+	hookEnemiesFolder(enemies)
+else
+	local conn
+	conn = workspace.ChildAdded:Connect(function(child)
+		if child.Name == "Enemies" then
+			conn:Disconnect()
+			hookEnemiesFolder(child)
+		end
+	end)
+end
+
+task.spawn(function()
+	local runState = ReplicatedStorage:WaitForChild("RunState")
+	local initial = runState:GetAttribute("FalseDawn")
+	if initial == "Glow" then
+		startFalseDawnGlow()
+	end
+	runState:GetAttributeChangedSignal("FalseDawn"):Connect(function()
+		local state = runState:GetAttribute("FalseDawn")
+		if state == "Glow" then
+			startFalseDawnGlow()
+		elseif state == "Dark" then
+			triggerFalseDawnDark()
+		else
+			clearFalseDawn()
+		end
+	end)
+end)
+
+task.spawn(function()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local fxRemote = remotes:WaitForChild("Fx")
+	fxRemote.OnClientEvent:Connect(function(name, position)
+		if typeof(position) ~= "Vector3" then
+			return
+		end
+		if name == "strangerCough" then
+			fxStrangerCough(position)
+		elseif name == "strangerClink" then
+			fxStrangerClink(position)
+		elseif name == "hoodOff" then
+			fxHoodOff(position)
+		elseif name == "echoWake" then
+			fxEchoWake(position)
+		end
+	end)
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{7CFAEC23-6DB2-4595-946C-9ABC95FD722A}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">SurpriseView</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f14000228b8</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="StarterPack" referent="RBX4DF9B8E1196E429799D1AE9B92E4EA9F">
@@ -166383,6 +168022,7 @@ Config.Enemies = {
 	Wraith = { Health = 75, Speed = 12.5, Damage = 15, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
 	Sentinel = { Health = 130, Speed = 8.5, Damage = 20, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
 	Swarmer = { Health = 38, Speed = 16, Damage = 9, Range = 5, Stand = 3.6, Windup = 0.3, Cooldown = 1.3, Sight = 70, Hop = 0.8, Douse = true, Bar = 2.8 },
+	Echo = { Health = 140, Speed = 13.5, Damage = 15, Range = 6, Stand = 4.6, Windup = 0.45, Cooldown = 1.5, Sight = 400, Bar = 4.2 },
 	Bellwarden = { Health = 900, Speed = 8.5, Damage = 32, Range = 10, Stand = 7.5, Windup = 1.2, Cooldown = 3, Sight = 200, Bar = 9 },
 	King = { Speed = 16.5, Damage = 55, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
@@ -166424,6 +168064,63 @@ Config.Relics = {
 	{ Id = "Buckler", Kind = "Gear", Name = "Bell-Bronze Buckler", Info = "Blows from the front hurt 45% less, and it stuns who strikes it" },
 	{ Id = "Charm", Kind = "Gear", Name = "Crypt Charm", Info = "You hit stunned enemies 25% harder. A kill gives back your breath" },
 	{ Id = "WardenLantern", Kind = "Gear", Name = "Warden's Lantern", Info = "Your lantern lasts three times as long" },
+	{ Id = "Dawnglass", Kind = "Gear", Name = "Dawnglass", Info = "Your lantern stops the King from further away, and burns longer" },
+}
+Config.Dawnglass = { Reach = 1.35, Drain = 0.75 } -- how much further a lantern stops the King, and how fast it burns
+
+-- Surprises. First: the nights between which each of them comes for the first time in a run. Again: so many
+-- nights later once more. Never together with a raid or a special night
+Config.FalseDawn = {
+	First = { 5, 8 },
+	Again = { 18, 30 },
+	Starts = 36, -- seconds before the true dawn
+	Glow = 8, -- how long the lie lasts
+	Damage = 40, -- his blow in this night
+	Grace = 2.2, -- seconds before his first blow
+	Near = 24, -- he does not appear closer than this
+	Sigils = 2, -- for whoever has the splinter already
+}
+Config.Stranger = {
+	First = { 3, 5 },
+	Again = { 8, 13 },
+	FalseChance = 0.5,
+	Arrives = 80, -- seconds before nightfall
+	Acts = { 30, 46 }, -- seconds before dawn at which a false one throws off his hood
+	LightReach = 15, -- a lantern this close shows his eyes
+	Seat = Vector3.new(-9, 0, -12),
+	Shop = Vector3.new(-13, 0, -17),
+	SitLower = 1.1,
+	Tough = 1.3, -- health of the false one
+	Friends = 3, -- at most so many come with him, one for every player
+	Spoils = { Inside = { Sigil = 2, GoldBar = 1 }, Outside = { Sigil = 1, IronBar = 2 } },
+	Steals = { "Log", "Coal", "Iron", "Copper", "Gold", "Pelt" }, -- when nobody is awake to stop him
+	Share = 0.4,
+	Thanks = { Candle = 1, Bread = 2 },
+	-- Price: the words on the button
+	Goods = {
+		{ Id = "Medkit", Name = "Medkit", Gives = 1, Cost = { Pelt = 3 }, Price = "3 pelts" },
+		{ Id = "Candle", Name = "Sun-Tallow Candle", Gives = 1, Cost = { Coal = 6 }, Price = "6 coal" },
+		{ Id = "Powder", Name = "4 Black Powder", Gives = 4, Cost = { Iron = 5 }, Price = "5 iron ore" },
+		{ Id = "Silk", Name = "4 Spider Silk", Gives = 4, Cost = { Pelt = 4 }, Price = "4 pelts" },
+		{ Id = "GoldBar", Name = "Gold Bar", Gives = 1, Cost = { IronBar = 3 }, Price = "3 iron bars" },
+	},
+	Rare = {
+		{ Id = "Charm", Name = "Crypt Charm", Gear = true, Cost = { IronBar = 4 }, Price = "4 iron bars" },
+		{ Id = "Buckler", Name = "Bell-Bronze Buckler", Gear = true, Cost = { IronBar = 6 }, Price = "6 iron bars" },
+		{ Id = "WardenLantern", Name = "Warden's Lantern", Gear = true, Cost = { CopperBar = 4 }, Price = "4 copper bars" },
+	},
+}
+Config.Echo = {
+	Days = { 3, 9 }, -- it comes on the day its owner fell, but not before the first and not after the last
+	Most = 2, -- in one run
+	Rest = 3, -- nights between two of them
+	Away = { 34, 210 }, -- from the edge of the light
+	Near = 28, -- from here on you see whose face it is
+	LightReach = 16,
+	Seconds = 3, -- of light until it is at rest
+	PerFriend = 0.4, -- so much more health for every friend
+	Gift = { Medkit = 1, Sigil = 1 }, -- when it has nothing its owner needs
+	Scraps = { Iron = 2, Bandage = 1 }, -- when it was fought down
 }
 Config.Buckler = { Guard = 0.55, Stun = 0.9 }
 Config.Charm = { Damage = 1.25, Stamina = 20 }
@@ -166504,6 +168201,8 @@ Config.Endings = {
 	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
 	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
+	Traitor = { "The stranger betrayed you", "Look at him before you let him in: hold up your lantern, and listen" },
+	Echo = { "Your own echo got you", "Do not strike it. Hold your lantern at it until it finds peace" },
 	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
 	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
 	RedAlpha = { "The Red Alpha got you", "It rests after every bite. Step aside, hit it then, and fight it beside a friend" },
@@ -166667,6 +168366,18 @@ return {
 	graveRise = { Clips = { ROCK_SCRAPE }, Loud = 0.2, Speed = 0.75, Length = 1.5, Reach = 110 },
 	alphaFalls = { Clips = { clip(9113952462, 0.58, 0.071) }, Loud = 0.3, Speed = 0.5, Length = 4, Everywhere = true, Also = "milestone" },
 	crownBreak = { Clips = { BELL }, Loud = 0.3, Speed = 1.5, Length = 5, Everywhere = true, Also = "milestone" },
+
+	-- The surprises. The false dawn begins like the true one, and then it breaks
+	falseDawn = { Clips = { BELL }, Loud = 0.08, Speed = 1.35, Length = 4.4, Everywhere = true },
+	sunDies = { Clips = { BELL }, Loud = 0.32, Speed = 0.45, Length = 6, Everywhere = true, Also = "sunCracks" },
+	sunCracks = { Clips = { ROCK }, Loud = 0.3, Speed = 0.5, Length = 2, Everywhere = true },
+	knock = { Clips = { WOOD_THUD }, Loud = 0.24, Speed = 1.1, Length = 0.7, Reach = 260, Again = 0.45 },
+	strangerCough = { Clips = { GROWL }, Loud = 0.13, Speed = 1.75, Length = 0.32, Reach = 45, Again = 0.42 },
+	strangerClink = { Clips = { clip(9113759325, 0.7, 0.255), clip(9113759184, 0.3, 0.119) }, Loud = 0.11, Speed = 1.15, Length = 0.7, Reach = 45 },
+	hoodOff = { Clips = { WHOOSH }, Loud = 0.3, Speed = 0.7, Length = 1, Reach = 160, Also = "bossWake" },
+	echoCall = { Clips = { BELL }, Loud = 0.1, Speed = 1.7, Length = 4, Everywhere = true, Again = 1.6 },
+	echoWake = { Clips = { WHOOSH }, Loud = 0.34, Speed = 0.45, Length = 1.6, Reach = 200, Also = "crownBreak" },
+	echoRest = { Clips = { BELL }, Loud = 0.16, Speed = 2, Length = 3.4, Reach = 160, Also = "revive" },
 
 	-- Creatures
 	wolfGrowl = {
@@ -193162,6 +194873,27 @@ function BLOCKS.Charm()
 	}
 end
 
+function BLOCKS.Dawnglass()
+	local list = {
+		-- Bright solar core at origin
+		part(Ball, Vector3.new(0.56, 0.56, 0.56), at(), Color3.fromRGB(255, 240, 175), M.Neon),
+		-- Three jagged golden-violet splinters
+		part(Block, Vector3.new(0.28, 1.18, 0.24), at(0, 0.26, 0) * tilt(6, 12, -4), Color3.fromRGB(255, 198, 76), M.Neon),
+		part(Block, Vector3.new(0.24, 0.92, 0.22), at(-0.26, 0.08, 0.05) * tilt(-8, -15, 28), Color3.fromRGB(205, 112, 232), M.Neon),
+		part(Block, Vector3.new(0.24, 0.86, 0.22), at(0.26, -0.02, -0.05) * tilt(10, 18, -32), Color3.fromRGB(242, 146, 130), M.Neon),
+		-- Small brass claw
+		post(0.18, 0.44, at(0, -0.34, 0), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(0.22, -0.18, -0.16) * tilt(22, 0, -24), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(-0.22, -0.18, -0.16) * tilt(22, 0, 24), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(0, -0.18, 0.24) * tilt(-24, 0, 0), BRASS, M.Metal),
+		-- Short brass chain
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(0, -0.5, 0) * tilt(0, 0, 90), BRASS, M.Metal),
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(0.04, -0.66, 0) * tilt(0, 90, 90), BRASS, M.Metal),
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(-0.02, -0.82, 0) * tilt(0, 0, 90), BRASS, M.Metal),
+	}
+	return list
+end
+
 function BLOCKS.WardenLantern()
 	local bronze = Color3.fromRGB(150, 116, 62)
 	return {
@@ -194991,6 +196723,56 @@ Greek.Texts = {
 	["Bring the child to the fire first"] = "Φέρε πρώτα το παιδί στη φωτιά",
 	["Fly with the stick, look up to rise. You keep friends warm and see traps and chests."] = "Πέτα με τον μοχλό, κοίτα ψηλά για να ανέβεις. Ζεσταίνεις τους φίλους και βλέπεις παγίδες και σεντούκια.",
 	["Fly with the move keys, look up to rise. You keep friends warm and see traps and chests. Press E to point at something."] = "Πέτα με τα πλήκτρα, κοίτα ψηλά για να ανέβεις. Ζεσταίνεις τους φίλους και βλέπεις παγίδες και σεντούκια. Πάτα E για να δείξεις κάτι.",
+
+	-- The surprises
+	["The False Dawn"] = "Η Ψεύτικη Αυγή",
+	["The Stranger (honest)"] = "Ο Ξένος (έντιμος)",
+	["The Stranger (false)"] = "Ο Ξένος (προδότης)",
+	["The Echo"] = "Η Ηχώ",
+	["Dawnglass"] = "Θραύσμα της αυγής",
+	["Your lantern stops the King from further away, and burns longer"] = "Το φανάρι σου σταματά τον Βασιλιά από πιο μακριά και κρατά περισσότερο",
+	["The dawn lied! He is here"] = "Η αυγή σου είπε ψέματα! Είναι εδώ",
+	["A splinter of the false sun! Your lantern stops him from further away"] = "Ένα θραύσμα του ψεύτικου ήλιου! Το φανάρι σου τον σταματά από πιο μακριά",
+	["You saw through him! He throws off his hood"] = "Τον κατάλαβες! Πετάει την κουκούλα του",
+	["He was no beggar! The old man lets raiders into the keep!"] = "Δεν ήταν ζητιάνος! Ο γέρος βάζει επιδρομείς στο κάστρο!",
+	["The old man is gone. He could not open your vault"] = "Ο γέρος έφυγε. Δεν μπόρεσε να ανοίξει το θησαυροφυλάκιό σου",
+	["The old man is gone, and he robbed your stockpile!"] = "Ο γέρος έφυγε και σου έκλεψε την αποθήκη!",
+	["The old man is gone without a word"] = "Ο γέρος έφυγε χωρίς λέξη",
+	["The old man sits down by your fire"] = "Ο γέρος κάθεται δίπλα στη φωτιά σου",
+	["The old man turns back into the dark"] = "Ο γέρος γυρίζει πίσω στο σκοτάδι",
+	["{1} wants to let him in"] = "{1}: να μπει μέσα",
+	["{1} wants to send him away"] = "{1}: να φύγει",
+	["Let him in"] = "Άφησέ τον να μπει",
+	["Send him away"] = "Διώξε τον",
+	["Old man"] = "Γέρος",
+	["Buy: {1:translate}"] = "Αγορά: {1:translate}",
+	["You bought: {1:translate}"] = "Αγόρασες: {1:translate}",
+	["3 pelts"] = "3 γούνες",
+	["6 coal"] = "6 κάρβουνα",
+	["5 iron ore"] = "5 σιδηρομετάλλευμα",
+	["4 pelts"] = "4 γούνες",
+	["3 iron bars"] = "3 ράβδοι σιδήρου",
+	["4 iron bars"] = "4 ράβδοι σιδήρου",
+	["6 iron bars"] = "6 ράβδοι σιδήρου",
+	["4 copper bars"] = "4 ράβδοι χαλκού",
+	["4 Black Powder"] = "4 μπαρούτι",
+	["4 Spider Silk"] = "4 μετάξι αράχνης",
+	["The old man thanks you. He is a trader, and he stays until dusk"] = "Ο γέρος σε ευχαριστεί. Είναι έμπορος και μένει μέχρι το σούρουπο",
+	["The trader moves on. He wishes you quiet nights"] = "Ο έμπορος φεύγει. Σου εύχεται ήσυχες νύχτες",
+	["An old man asks for shelter. Look at him well before you answer"] = "Ένας γέρος ζητά καταφύγιο. Κοίτα τον καλά πριν απαντήσεις",
+	["An echo of {1} kneels in the forest. Look for the pale light"] = "Μια ηχώ γονατίζει στο δάσος: {1}. Ψάξε το χλωμό φως",
+	["It gives back what you lost: {1:translate}"] = "Σου δίνει πίσω αυτό που έχασες: {1:translate}",
+	["It leaves something for you on the ground"] = "Σου αφήνει κάτι στο έδαφος",
+	["The echo of {1} has found peace"] = "Η ηχώ βρήκε γαλήνη: {1}",
+	["You struck it! It rises"] = "Τη χτύπησες! Σηκώνεται",
+	["The echo of {1} wakes and comes to the fire!"] = "Η ηχώ ξυπνά και έρχεται στη φωτιά: {1}!",
+	["The echo of {1} stirs. At nightfall it wakes"] = "Η ηχώ σαλεύει: {1}. Μόλις νυχτώσει ξυπνά",
+	["It has your face. Do not strike. Hold your lantern at it"] = "Έχει το πρόσωπό σου. Μη χτυπήσεις. Κράτα το φανάρι πάνω της",
+	["It has the face of {1}. Do not strike. Hold your lantern at it"] = "Έχει το πρόσωπο: {1}. Μη χτυπήσεις. Κράτα το φανάρι πάνω της",
+	["The stranger betrayed you"] = "Σε πρόδωσε ο ξένος",
+	["Look at him before you let him in: hold up your lantern, and listen"] = "Κοίτα τον πριν τον αφήσεις να μπει: σήκωσε το φανάρι και άκου",
+	["Your own echo got you"] = "Σε πήρε η ηχώ σου",
+	["Do not strike it. Hold your lantern at it until it finds peace"] = "Μην τη χτυπάς. Κράτα το φανάρι πάνω της μέχρι να γαληνέψει",
 }
 
 -- What the villagers in the lobby say (LobbyLife). %s is the name of the player. Speech bubbles are not
@@ -195523,6 +197305,7 @@ local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 local Smithy = require(script.Parent.Smithy)
 local Stashes = require(script.Parent.Stashes)
+local Echo = require(script.Parent.Echo)
 
 local Camp = {}
 
@@ -195563,6 +197346,7 @@ local function land(player, weapon)
 			end
 		end
 	end
+	Echo.struck(centre, weapon.Range * 0.5)
 	if #enemies > 0 then -- enemies first
 		table.sort(enemies, function(a, b)
 			return a.Distance < b.Distance
@@ -195703,7 +197487,7 @@ sightParams.FilterType = Enum.RaycastFilterType.Exclude
 sightParams.RespectCanCollide = true
 
 local function refreshSight()
-	local ignore = { folder, Items.folder }
+	local ignore = { folder, Items.folder, workspace:FindFirstChild("Guests") }
 	for _, player in Players:GetPlayers() do
 		table.insert(ignore, player.Character)
 	end
@@ -195802,11 +197586,17 @@ local makers = {
 }
 
 -- toughness: for raiders. On top of it, everything gets stronger as the nights pass
-function Enemies.spawn(kind, position, toughness)
+-- body: a model that is ready, instead of a new one
+function Enemies.spawn(kind, position, toughness, body)
 	local stats = Config.Enemies[kind]
 	local tier = State.tier()
 	local health = stats.Health * (toughness or 1) * (1 + Config.Harder.Health * tier)
-	local model, humanoid = makers[kind](stats.Speed)
+	local model, humanoid = body, body and body:FindFirstChildOfClass("Humanoid")
+	if body then
+		humanoid.WalkSpeed = stats.Speed
+	else
+		model, humanoid = makers[kind](stats.Speed)
+	end
 	local root = model.PrimaryPart
 	model:SetAttribute("Kind", "Enemy")
 	local lift = stats.Aloft and stats.Aloft.High or 3
@@ -195908,6 +197698,12 @@ local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, Boar = { 
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
+	for id, amount in enemy.Spoils or {} do
+		Items.drop(id, at, amount)
+	end
+	if enemy.Kind == "Echo" then
+		return
+	end
 	local animal = LOOT[enemy.Kind]
 	if animal then
 		Items.drop("RawMeat", at, animal[1])
@@ -196002,7 +197798,7 @@ local function loseCourage(fallen)
 end
 
 local HURT = { Gargoyle = "mine", Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
-local DOWN = { Rook = "rookDown", Gargoyle = "stoneDown", Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
+local DOWN = { Rook = "rookDown", Gargoyle = "stoneDown", Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Echo = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
 local WEIGHT = { Rook = 0.6, Gargoyle = 0.12, Bear = 0.45, Boar = 0.5, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
 
 local function fly(enemy, height, seconds)
@@ -197001,7 +198797,7 @@ end
 
 -- Special nights: it goes for the people like a raider, also into the light. named: with a bar at the top
 -- of the screen. Returns nil when there are enough of them
-function Enemies.spawnHunter(kind, position, toughness, named)
+function Enemies.spawnHunter(kind, position, toughness, named, body)
 	local count = 0
 	for _, enemy in active do
 		count += enemy.Raid and 1 or 0
@@ -197009,7 +198805,7 @@ function Enemies.spawnHunter(kind, position, toughness, named)
 	if count >= Config.Special.Most and not named then
 		return nil
 	end
-	local enemy = Enemies.spawn(kind, position, toughness)
+	local enemy = Enemies.spawn(kind, position, toughness, body)
 	enemy.Raid = true
 	if named then
 		enemy.Named = true
@@ -197634,11 +199430,15 @@ local function setHunted(target)
 	end
 end
 
-local function create()
+-- Who has just stopped him with light or a shot (FalseDawn.luau)
+function King.onStagger() end
+
+-- at: where, or somewhere beyond the light
+local function create(at)
 	local model, root = Rigs.king()
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local radius = State.get("SafeRadius") + 45
-	local ground = Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
+	local ground = at or Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
 	model:PivotTo(CFrame.lookAt(ground + Vector3.new(0, FLOAT, 0), Vector3.new(0, FLOAT, 0)))
 
 	local attachment = Instance.new("Attachment")
@@ -197680,7 +199480,7 @@ local function create()
 		Orbit = angle,
 	}
 	State.fx("kingArrive", root.Position)
-	if duel then
+	if duel or at then
 		return
 	end
 	State.notify(watching and "Something is watching from beyond the light..." or "The Hollow King walks", "danger")
@@ -197694,6 +199494,21 @@ function King.nightBegins(watchOnly, bellRung)
 	watching = watchOnly
 	enraged = bellRung
 	spawnAt = os.clock() + 8
+end
+
+-- Beaten on his own night, he stays away for a while
+function King.rests()
+	return State.get("Night") < restUntil
+end
+
+-- He stands there at once. harm: his blow, grace: seconds before the first one
+function King.appear(position, harm, grace)
+	King.leave()
+	duel, watching, enraged = nil, false, false
+	create(position)
+	king.Harm = harm
+	king.NextAttack = os.clock() + grace
+	king.ImmuneUntil = os.clock() + grace / 2
 end
 
 -- His own night
@@ -197775,7 +199590,8 @@ local function lanternHits()
 			offset = Vector3.new(offset.X, 0, offset.Z)
 			local look = root.CFrame.LookVector
 			look = Vector3.new(look.X, 0, look.Z)
-			if offset.Magnitude < stats.StaggerRange and offset.Magnitude > 0.1 and look.Magnitude > 0.1 then
+			local reach = stats.StaggerRange * (player:GetAttribute("Own_Dawnglass") and Config.Dawnglass.Reach or 1)
+			if offset.Magnitude < reach and offset.Magnitude > 0.1 and look.Magnitude > 0.1 then
 				if look.Unit:Dot(offset.Unit) > 0.72 then
 					return player
 				end
@@ -197821,6 +199637,7 @@ function King.shot(from, way, range, damage, attacker)
 		end
 		stagger(from)
 		State.notify("The shot staggers him!", "good")
+		King.onStagger(attacker)
 	end
 end
 
@@ -197963,6 +199780,7 @@ function King.step()
 		stagger(State.rootOf(holder).Position)
 		holder:SetAttribute("Lantern", math.max(holder:GetAttribute("Lantern") - Config.Player.LanternStaggerCost, 0))
 		State.notify("The light staggers him. Run!", "good", holder)
+		King.onStagger(holder)
 		return
 	end
 
@@ -197994,7 +199812,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
+					PlayerSystem.damage(target, (striker.Harm or stats.Damage) * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
 				end
 			end)
 		end
@@ -198290,6 +200108,14 @@ local function addCharms(player, parts)
 	return parts
 end
 
+-- For the echo of a player (Echo.luau). wearer: answers GetAttribute like a player
+function PlayerSystem.dress(wearer, character)
+	wearArmour(wearer, character)
+	holdWeapon(wearer, character)
+	wearShield(wearer, character)
+	wearCrown(wearer, character)
+end
+
 local function updateHeld(player)
 	local character = player.Character
 	if not character then
@@ -198312,6 +200138,7 @@ local function updateHeld(player)
 	wearShield(player, character)
 	wearCrown(player, character)
 	local on = player:GetAttribute("LanternOn")
+	local glass = player:GetAttribute("Own_Dawnglass") -- a splinter of the false sun burns in it
 	local lantern = attach(character, "HeldLantern", "LeftHand", addCharms(player, {
 		{ Name = "Cage", Model = "Lantern", Scale = 1, Offset = CAGE },
 		{
@@ -198319,7 +200146,7 @@ local function updateHeld(player)
 			Size = Vector3.new(0.6, 0.55, 0.6),
 			Offset = CAGE * CFrame.new(0, -0.15, 0),
 			Place = CFrame.new(0, -0.15, 0),
-			Color = on and Color3.fromRGB(255, 196, 110) or Color3.fromRGB(70, 60, 50),
+			Color = on and (glass and Color3.fromRGB(255, 176, 236) or Color3.fromRGB(255, 196, 110)) or Color3.fromRGB(70, 60, 50),
 			Material = on and Enum.Material.Neon or Enum.Material.Glass,
 		},
 	}))
@@ -198338,12 +200165,14 @@ local function updateHeld(player)
 	end
 	if beam then
 		beam.Enabled = on == true
+		beam.Range = glass and 60 or 46
+		beam.Color = glass and Color3.fromRGB(255, 206, 186) or Color3.fromRGB(255, 208, 140)
 	end
 	if on and lantern then
 		local glow = Instance.new("PointLight")
-		glow.Range = 14
+		glow.Range = glass and 18 or 14
 		glow.Brightness = 1
-		glow.Color = Color3.fromRGB(255, 196, 110)
+		glow.Color = glass and Color3.fromRGB(255, 170, 214) or Color3.fromRGB(255, 196, 110)
 		glow.Parent = lantern.Flame
 	end
 end
@@ -198549,7 +200378,13 @@ local function layDown(player)
 	prompt.Parent = root
 end
 
+-- Echo.luau remembers how somebody fell
+function PlayerSystem.onFall() end
+
 local function down(player)
+	if not player:GetAttribute("DownedAt") or player:GetAttribute("Status") == "Alive" then
+		PlayerSystem.onFall(player)
+	end
 	fellInRun[player.UserId] = true
 	player:SetAttribute("Filming", nil) -- first, so that an admin sees the scene of the fall
 	player:SetAttribute("Spectating", nil)
@@ -198785,6 +200620,9 @@ function PlayerSystem.prepare(player)
 		elseif recipe.Kind == "Place" then
 			defaults["Kit_" .. recipe.Id] = 0
 		end
+	end
+	for _, relic in Config.Relics do
+		defaults["Own_" .. relic.Id] = false
 	end
 	for name, value in defaults do
 		player:SetAttribute(name, value)
@@ -199168,6 +201006,9 @@ function PlayerSystem.step(dt)
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
 				local share = player:GetAttribute("Own_WardenLantern") and 1 / 3 or player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				if player:GetAttribute("Own_Dawnglass") then
+					share *= Config.Dawnglass.Drain
+				end
 				charge -= P.LanternDrain * State.mods.LanternDrain * share * dt
 				if charge <= 0 then
 					player:SetAttribute("LanternOn", false)
@@ -200058,6 +201899,7 @@ function State.resetRun()
 		PhaseEndsAt = 0,
 		PhaseFor = 0, -- how long this day or night is
 		Special = "", -- Blood, King or Long, from the morning before that night until its dawn
+		FalseDawn = "", -- Glow while the sky lies, then Dark until the true dawn
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,
@@ -202986,6 +204828,8 @@ local function findSite(from, to)
 	return best and bestRough < 3.5 and Vector3.new(best.X, floor + 0.7, best.Z) or nil
 end
 
+Houses.clearOf = clearOf -- also for others who look for a free place
+
 -- Bare earth under and around a house, so that no grass grows through the floor
 local patches = {}
 local function soil(position, from, to)
@@ -203883,6 +205727,7 @@ local King = require(script.Parent.King)
 local Structures = require(script.Parent.Structures)
 local Defences = require(script.Parent.Defences)
 local Wilds = require(script.Parent.Wilds)
+local Echo = require(script.Parent.Echo)
 
 local Guns = {}
 
@@ -203989,6 +205834,7 @@ function Guns.shoot(player, aim)
 		local model, distance = firstOnLine(from, line.LookVector, gun.Range)
 		State.fx(gun.Powder and "tracer" or burning and "fireBolt" or "bolt", muzzle, from + line.LookVector * distance)
 		Structures.shot(from, line.LookVector, distance)
+		Echo.shot(from, line.LookVector, distance)
 		if model then
 			hits[model] = (hits[model] or 0) + gun.Damage * (string and string.Damage or 1)
 		end
@@ -204000,7 +205846,7 @@ function Guns.shoot(player, aim)
 		Enemies.damage(model, damage, player, gun.Push)
 	end
 	if gun.Stagger then
-		King.shot(from, way, gun.Range)
+		King.shot(from, way, gun.Range, nil, player)
 	end
 	Wilds.noise(root.Position, gun.Noise)
 end
@@ -210133,6 +211979,9 @@ local Records = require(script.Parent.Records)
 local Catacombs = require(script.Parent.Catacombs)
 local Home = require(script.Parent.Home)
 local Specials = require(script.Parent.Specials)
+local FalseDawn = require(script.Parent.FalseDawn)
+local Stranger = require(script.Parent.Stranger)
+local Echo = require(script.Parent.Echo)
 
 local AdminRun = {}
 
@@ -210287,6 +212136,10 @@ local SCENES = {
 for name, night in { blood = 49, king = 99, long = 149 } do
 	SCENES[name] = table.clone(SCENES.late)
 	SCENES[name].Night = night
+end
+-- The surprises. All of them by day; the false dawn comes at the end of the night that follows
+for _, name in { "falsedawn", "stranger", "traitor", "echo" } do
+	SCENES[name] = { Fire = 3, Table = 2, Stock = 30, Gun = "Crossbow", Gear = { "Sword", "Axe2", "Satchel2" }, ByDay = true }
 end
 local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
 
@@ -210451,8 +212304,8 @@ function AdminRun.addCommands(add)
 		name = string.lower(name)
 		local scene = SCENES[name]
 		if not scene then
-			return false, "raid, crypt, boss, late, blood, king or long"
-		elseif scene.Night and State.isNight() then
+			return false, "raid, crypt, boss, late, blood, king, long, falsedawn, stranger, traitor or echo"
+		elseif (scene.Night or scene.ByDay) and State.isNight() then
 			return false, "Wait for the morning"
 		end
 		local why = AdminRun.busy(player)
@@ -210508,6 +212361,20 @@ function AdminRun.addCommands(add)
 				hooks.skipPhase()
 			end
 			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		if name == "falsedawn" then
+			if State.get("Night") % Config.RaidEvery >= Config.RaidEvery - 2 then
+				setNight(State.get("Night") + 3) -- not on the night of a raid
+			end
+			FalseDawn.force()
+			hooks.skipPhase()
+			return true, "Night falls. The dawn lies 40 seconds later"
+		elseif name == "stranger" or name == "traitor" then
+			local came = Stranger.force(name == "traitor" and "false" or "honest")
+			return came, came and "He is on his way" or "He is here already"
+		elseif name == "echo" then
+			local came = Echo.force(player)
+			return came, came and "It kneels in the forest" or "It is here already"
 		end
 		if scene.Night then
 			setNight(scene.Night)
@@ -213187,7 +215054,7 @@ return Measure
 					<Content name="LinkedSource"><null></null></Content>
 					<ProtectedString name="Source"><![CDATA[-- What stays with a player for good: which things they have met (the "?" book, Tips) and their deeds
 -- (Config.Deeds). A deed gives a badge on Roblox and a charm on the lantern, only for looks.
--- Also the language they chose. Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
+-- Also the language they chose, and how they last fell (Echo.luau). Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
 
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -213263,6 +215130,7 @@ local function save(player)
 				old[kind] = list
 			end
 			old.Lang = mine.Lang or old.Lang
+			old.Last = mine.Last or old.Last
 			return old, { player.UserId }
 		end)
 	end)
@@ -213290,6 +215158,19 @@ local function giveBadges(player)
 			end
 		end
 	end
+end
+
+-- How they last fell, for Echo.luau
+function Profile.setLast(player, last)
+	local mine = profiles[player]
+	if mine then
+		mine.Last = last
+		mine.New = true
+	end
+end
+
+function Profile.last(player)
+	return profiles[player] and profiles[player].Last
 end
 
 -- Returns true when it is new. The player hears about it from whoever calls this
@@ -213331,6 +215212,7 @@ local function load(player)
 			end
 		end
 		found.Lang = type(old) == "table" and old.Lang or nil
+		found.Last = type(old) == "table" and old.Last or nil
 	end
 	if not player.Parent then
 		return
@@ -213696,6 +215578,1232 @@ return Specials
 					<UniqueId name="UniqueId">4854e5e1b1b142dd0b429dca00097e46</UniqueId>
 				</Properties>
 			</Item>
+			<Item class="ModuleScript" referent="RBXDDEF37B045B346139133EB4FB9359CF9">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The echo: yourself, as you were when you last fell in an earlier run. It kneels in the forest near the
+-- place where you fell, on about the same day. A lantern held at it brings it to rest, and it gives back
+-- one thing you lost. Struck, or left alone until night, it wakes and fights. Numbers: Config.Echo.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Enemies = require(script.Parent.Enemies)
+local Houses = require(script.Parent.Houses)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local Profile = require(script.Parent.Profile)
+local Stranger = require(script.Parent.Stranger)
+
+local Echo = {}
+
+local E = Config.Echo
+local rng = Random.new()
+local folder = Stranger.folder
+
+local gear = {} -- id -> { Name, Level }
+for _, recipe in Config.Recipes do
+	if recipe.Kind == "Gear" then
+		gear[recipe.Id] = { Name = recipe.Name, Level = recipe.Level }
+	end
+end
+for _, relic in Config.Relics do
+	gear[relic.Id] = { Name = relic.Name, Level = 4 }
+end
+
+local runTag = "" -- so that a fall in this run is not taken for one in an earlier run
+local count, nextAt, building = 0, 0, false
+local met = {} -- userId -> true: their echo has been here in this run
+local echo = nil -- { Model, Root, Owner, Name, Last, Calm, Told }
+
+local function clear()
+	if echo then
+		echo.Model:Destroy()
+		echo = nil
+	end
+end
+
+function Echo.reset()
+	clear()
+	runTag = HttpService:GenerateGUID(false)
+	count, nextAt, building = 0, 0, false
+	table.clear(met)
+end
+
+-- What a player is remembered by --------------------------------------------------------
+
+function Echo.remember(player)
+	local root = State.rootOf(player)
+	if not root then
+		return
+	end
+	local owned = {}
+	for id in gear do
+		if player:GetAttribute("Own_" .. id) then
+			table.insert(owned, id)
+		end
+	end
+	if player:GetAttribute("HasSword") and not table.find(owned, "Sword") then
+		table.insert(owned, "Sword")
+	end
+	local at = root.Position
+	Profile.setLast(player, {
+		Run = runTag,
+		Night = State.get("Night"),
+		Angle = math.atan2(at.Z, at.X),
+		Share = math.clamp(State.flatDistance(at, Vector3.zero) / State.get("WorldRadius"), 0, 1),
+		Gear = owned,
+	})
+end
+PlayerSystem.onFall = Echo.remember
+
+-- From the store, so nothing in it can be trusted to have the right shape
+local function lastOf(player)
+	local last = Profile.last(player)
+	if type(last) ~= "table" or last.Run == runTag then
+		return nil
+	end
+	local owned = {}
+	for _, id in type(last.Gear) == "table" and last.Gear or {} do
+		if gear[id] then
+			table.insert(owned, id)
+		end
+	end
+	return {
+		Night = tonumber(last.Night) or 0,
+		Angle = tonumber(last.Angle) or 0,
+		Share = tonumber(last.Share) or 0.5,
+		Gear = owned,
+	}
+end
+
+-- Body -----------------------------------------------------------------------------------
+
+-- Dressed by the same hands as the players: it answers like one of them
+local function wearer(last)
+	local own = { Status = "Alive", HasSword = table.find(last.Gear, "Sword") ~= nil }
+	own.Equipped = own.HasSword and "Sword" or "Axe"
+	for _, id in last.Gear do
+		own["Own_" .. id] = true
+	end
+	return {
+		GetAttribute = function(_, name)
+			return own[name]
+		end,
+	}
+end
+
+local PALE = Color3.fromRGB(150, 186, 204)
+
+local function body(player, last)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	local ok, rig = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(humanoid:GetAppliedDescription(), Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		warn("[Grimwatch] No echo: " .. tostring(rig))
+		return nil
+	end
+	rig.Name = "Echo"
+	for _, object in rig:GetDescendants() do
+		-- Without cloth and pictures it is one pale colour (SurpriseView), only the face stays
+		if object:IsA("LuaSourceContainer") or object:IsA("Clothing") or object:IsA("ShirtGraphic") or object:IsA("SurfaceAppearance") then
+			object:Destroy()
+		elseif object:IsA("MeshPart") and object.Name == "Handle" then
+			object.TextureID = ""
+			object.Color = PALE
+		elseif object:IsA("SpecialMesh") and object.Parent.Name == "Handle" then
+			object.TextureId = ""
+			object.Parent.Color = PALE
+		end
+	end
+	local own = rig:FindFirstChildOfClass("Humanoid")
+	own.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	own.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	own.BreakJointsOnDeath = false
+	rig.PrimaryPart = rig.HumanoidRootPart
+	PlayerSystem.dress(wearer(last), rig)
+	return rig
+end
+
+-- Its name hangs over its head, so that friends know whose it is
+local function nameplate(rig, name)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EchoName"
+	gui.Size = UDim2.fromScale(6, 0.9)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	gui.MaxDistance = 60
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = name
+	label.TextScaled = true
+	label.Font = Enum.Font.Merriweather
+	label.TextColor3 = Color3.fromRGB(196, 230, 255)
+	label.TextStrokeTransparency = 0.4
+	label.Parent = gui
+	gui.Adornee = rig.PrimaryPart
+	gui.Parent = rig
+end
+
+-- Place ----------------------------------------------------------------------------------
+
+local roomParams = OverlapParams.new()
+roomParams.FilterType = Enum.RaycastFilterType.Exclude
+roomParams.RespectCanCollide = true
+
+local function spotFor(last)
+	local from = State.get("SafeRadius") + E.Away[1]
+	local to = math.max(math.min(State.get("WorldRadius") - 28, from + E.Away[2]), from + 4)
+	local wanted = math.clamp(last.Share * State.get("WorldRadius"), from, to)
+	roomParams.FilterDescendantsInstances = { workspace.Terrain, Items.folder, Enemies.folder }
+	for try = 1, 60 do
+		local loose = try / 60
+		local angle = last.Angle + rng:NextNumber(-1, 1) * loose * math.pi
+		local radius = math.clamp(wanted + rng:NextNumber(-60, 60) * loose, from, to)
+		local spot = Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
+		if Houses.clearOf(spot.X, spot.Z) and #workspace:GetPartBoundsInRadius(spot + Vector3.new(0, 5, 0), 4.5, roomParams) == 0 then
+			return spot
+		end
+	end
+	return nil
+end
+
+local function appear(player, last)
+	building = true
+	local tag = runTag
+	local rig = body(player, last)
+	local same = tag == runTag -- or a new run began in the meantime
+	if same then
+		building = false
+	end
+	local spot = rig and same and not echo and State.get("Phase") == "Day" and spotFor(last)
+	if not spot then
+		if rig then
+			rig:Destroy()
+		end
+		return false
+	end
+	met[player.UserId] = true
+	count += 1
+	nextAt = State.get("Night") + E.Rest
+	local root = rig.PrimaryPart
+	root.Anchored = true
+	local at = spot + Vector3.new(0, rig:FindFirstChildOfClass("Humanoid").HipHeight + root.Size.Y / 2, 0)
+	rig:PivotTo(CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
+	rig:SetAttribute("Pose", "Kneel")
+	rig:SetAttribute("Calm", 0)
+	nameplate(rig, player.DisplayName)
+	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	rig.Parent = folder
+	echo = { Model = rig, Root = root, Owner = player, Name = player.DisplayName, Last = last, Calm = 0, Told = {}, Seen = os.clock() }
+	State.notify("An echo of " .. player.DisplayName .. " kneels in the forest. Look for the pale light", "info")
+	State.fx("echoCall", spot)
+	return true
+end
+
+-- After the nights have been counted. At most one at a time
+function Echo.dawn()
+	local night = State.get("Night")
+	if echo or building or count >= E.Most or night < nextAt then
+		return
+	end
+	local list = {}
+	for _, player in State.alivePlayers() do
+		local last = not met[player.UserId] and lastOf(player)
+		if last and night >= math.clamp(last.Night, E.Days[1], E.Days[2]) then
+			table.insert(list, { player, last })
+		end
+	end
+	if #list > 0 then
+		local pick = list[rng:NextInteger(1, #list)]
+		task.spawn(appear, pick[1], pick[2])
+	end
+end
+
+-- The stranger does not come on the same day
+function Echo.isHere()
+	return echo ~= nil or building
+end
+
+-- For admins: as they are now
+function Echo.force(player)
+	if echo or building or State.get("Phase") ~= "Day" then
+		return false
+	end
+	local owned = {}
+	for id in gear do
+		if player:GetAttribute("Own_" .. id) then
+			table.insert(owned, id)
+		end
+	end
+	local at = State.rootOf(player).Position
+	return appear(player, { Night = 3, Angle = math.atan2(at.Z, at.X), Share = 0, Gear = owned })
+end
+
+-- Its end --------------------------------------------------------------------------------
+
+-- The best thing it wore that its owner has not got, but nothing far beyond the craft table
+local function giveBack(player)
+	local best, bestLevel = nil, 0
+	for _, id in echo.Last.Gear do
+		local level = gear[id].Level
+		if level <= State.get("TableLevel") + 1 and level > bestLevel and not player:GetAttribute("Own_" .. id) and not (id == "Sword" and player:GetAttribute("HasSword")) then
+			best, bestLevel = id, level
+		end
+	end
+	if best then
+		PlayerSystem.giveGear(player, best)
+		State.notify("It gives back what you lost: " .. gear[best].Name, "good", player)
+	else
+		for id, amount in E.Gift do
+			Items.drop(id, echo.Root.Position, amount)
+		end
+		State.notify("It leaves something for you on the ground", "good", player)
+	end
+end
+
+local function rest(helper)
+	local owner = echo.Owner
+	giveBack(owner.Parent and State.isAlive(owner) and owner or helper)
+	State.notify("The echo of " .. echo.Name .. " has found peace", "good")
+	State.fx("echoRest", echo.Root.Position)
+	local model = echo.Model
+	model:SetAttribute("Pose", "Rest")
+	echo = nil
+	task.delay(3.4, model.Destroy, model)
+end
+
+local function wake()
+	local old = echo
+	echo = nil
+	local ground = Items.floorAt(old.Root.Position)
+	State.fx("echoWake", ground)
+	local model = old.Model
+	model:SetAttribute("Pose", nil)
+	model:SetAttribute("Calm", nil)
+	model.Parent = nil
+	old.Root.Anchored = false
+	local enemy = Enemies.spawnHunter("Echo", ground, 1 + E.PerFriend * math.max(#State.playing() - 1, 0), nil, model)
+	if not enemy then
+		model:Destroy()
+		return
+	end
+	enemy.HeldUntil = os.clock() + 1.4
+	enemy.Spoils = E.Scraps
+end
+
+-- A blow that lands around `centre`
+function Echo.struck(centre, reach)
+	if echo and (echo.Root.Position - centre).Magnitude < reach + 1.5 then
+		State.notify("You struck it! It rises", "danger")
+		wake()
+	end
+end
+
+function Echo.shot(from, way, distance)
+	if not echo then
+		return
+	end
+	local offset = echo.Root.Position - from
+	local along = offset:Dot(way)
+	if along > 0 and along < distance + 2 and (offset - way * along).Magnitude < 2.4 then
+		State.notify("You struck it! It rises", "danger")
+		wake()
+	end
+end
+
+-- Every step of day and night. left: seconds until it ends
+function Echo.step(phase, left)
+	if not echo then
+		return
+	end
+	local now = os.clock()
+	local passed = math.min(now - echo.Seen, 1)
+	echo.Seen = now
+	if phase == "Night" then
+		State.notify("The echo of " .. echo.Name .. " wakes and comes to the fire!", "danger")
+		wake()
+		return
+	elseif left <= Config.DuskSeconds and not echo.Warned then
+		echo.Warned = true
+		State.notify("The echo of " .. echo.Name .. " stirs. At nightfall it wakes", "danger")
+	end
+	local at = echo.Root.Position
+	local light = nil
+	for _, player in State.alivePlayers() do
+		local root = State.rootOf(player)
+		local way = (at - root.Position) * Vector3.new(1, 0, 1)
+		if way.Magnitude < E.Near and not echo.Told[player] then
+			echo.Told[player] = true
+			State.notify(player == echo.Owner and "It has your face. Do not strike. Hold your lantern at it" or "It has the face of " .. echo.Name .. ". Do not strike. Hold your lantern at it", "info", player)
+		end
+		if player:GetAttribute("LanternOn") and way.Magnitude < E.LightReach and way.Magnitude > 0.1 and root.CFrame.LookVector:Dot(way.Unit) > 0.6 then
+			light = player
+		end
+	end
+	local calm = math.clamp(echo.Calm + (light and passed / E.Seconds or -passed * 0.1), 0, 1)
+	if calm ~= echo.Calm then
+		echo.Calm = calm
+		echo.Model:SetAttribute("Calm", calm)
+	end
+	if calm >= 1 then
+		rest(light)
+	end
+end
+
+return Echo
+]]></ProtectedString>
+					<string name="ScriptGuid">{8488E497-14E3-4D33-9578-5EB73B95F1E2}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Echo</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f14000228b0</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX3A1B8C821A8E4FDDBD4707D55485FD13">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The false dawn: the bell rings, the sky turns gold and birds rise, but it is still night. After a few
+-- seconds the sun goes out, and the Hollow King stands between the fire and whoever ran out.
+-- The clock on the screen never lies. Numbers: Config.FalseDawn. Sky: Effects, birds and sun: SurpriseView.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Beacon = require(script.Parent.Beacon)
+local King = require(script.Parent.King)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+
+local FalseDawn = {}
+
+local F = Config.FalseDawn
+local rng = Random.new()
+
+local nextAt = 0 -- the night from which on it can come
+local due, now = false, "" -- now: "", "Glow" or "Dark"
+local rewarded = {} -- by UserId, so that coming back does not pay twice
+
+local function show(what)
+	now = what
+	State.set("FalseDawn", what)
+end
+
+function FalseDawn.reset()
+	due = false
+	nextAt = rng:NextInteger(F.First[1], F.First[2])
+	table.clear(rewarded)
+	show("")
+end
+
+-- At nightfall. number: this night. quiet: nothing else happens in it
+function FalseDawn.plan(number, quiet)
+	due = quiet and number >= nextAt and not King.rests()
+	if due then
+		table.clear(rewarded)
+	end
+end
+
+function FalseDawn.force()
+	nextAt = 0
+end
+
+-- Beyond arm's reach, on the way back to the fire if there is room, otherwise behind them
+local function placeForHim()
+	local edge, last = State.get("SafeRadius"), State.get("WorldRadius") - 6
+	local far, farthest = nil, 0
+	for _, player in State.alivePlayers() do
+		local spot = State.rootOf(player).Position
+		local distance = State.flatDistance(spot, Vector3.zero)
+		if distance > farthest and not Beacon.isSafe(spot) and not State.isHidden(spot) then
+			far, farthest = Vector3.new(spot.X, 0, spot.Z), distance
+		end
+	end
+	if not far then
+		local angle = rng:NextNumber(0, math.pi * 2)
+		return Items.groundAt(math.cos(angle) * (edge + 8), math.sin(angle) * (edge + 8))
+	end
+	local out = far.Unit
+	local spot = out * (farthest - F.Near)
+	if farthest - F.Near < edge + 5 then
+		spot = out * (farthest + F.Near)
+		if farthest + F.Near > last then
+			spot = (far + Vector3.new(-out.Z, 0, out.X) * F.Near).Unit * math.min(farthest, last)
+		end
+	end
+	return Items.groundAt(spot.X, spot.Z)
+end
+
+-- Every step of the night. left: seconds until the true dawn
+function FalseDawn.step(left)
+	if due and left <= F.Starts then
+		due = false
+		nextAt = State.get("Night") + 1 + rng:NextInteger(F.Again[1], F.Again[2])
+		King.leave() -- as he does at every dawn
+		State.fx("falseDawn", Vector3.zero)
+		show("Glow")
+	elseif now == "Glow" and left <= F.Starts - F.Glow then
+		show("Dark")
+		State.fx("sunDies", Vector3.zero)
+		State.notify("The dawn lied! He is here", "danger")
+		King.appear(placeForHim(), F.Damage, F.Grace)
+	end
+end
+
+function FalseDawn.ends()
+	due = false
+	if now ~= "" then
+		show("")
+	end
+end
+
+-- Whoever stops him while the sun is out keeps a splinter of it. Hiding earns nothing
+King.onStagger = function(player)
+	if now ~= "Dark" or not player or rewarded[player.UserId] then
+		return
+	end
+	rewarded[player.UserId] = true
+	if player:GetAttribute("Own_Dawnglass") then
+		local root = State.rootOf(player)
+		if root then
+			Items.drop("Sigil", root.Position, F.Sigils)
+		end
+		return
+	end
+	PlayerSystem.giveGear(player, "Dawnglass")
+	State.fx("levelBar", State.rootOf(player) and State.rootOf(player).Position)
+	State.notify("A splinter of the false sun! Your lantern stops him from further away", "good", player)
+end
+
+return FalseDawn
+]]></ProtectedString>
+					<string name="ScriptGuid">{AFEB2E0F-6ADB-4C6C-AF7B-9E5194BB8A91}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">FalseDawn</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f14000228b2</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBXA99365A715F84C92BA5AF851718ED20E">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- The stranger at the gate. Before dusk an old man asks for shelter. Whoever is let in sits by the fire:
+-- an honest one trades the next day, a false one throws off his hood in the night, inside the walls.
+-- What gives him away: an honest man coughs, a false one clinks, and his eyes flash red in the light of a
+-- lantern. Numbers and goods: Config.Stranger. Body: StrangerKit. Movements: SurpriseView.client.luau.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
+local State = require(script.Parent.State)
+local Items = require(script.Parent.Items)
+local Enemies = require(script.Parent.Enemies)
+local PlayerSystem = require(script.Parent.PlayerSystem)
+local StrangerKit = require(script.Parent.StrangerKit)
+
+local Stranger = {}
+
+local S = Config.Stranger
+local rng = Random.new()
+
+local folder = workspace:FindFirstChild("Guests") or Instance.new("Folder")
+folder.Name = "Guests"
+folder.Parent = workspace
+Stranger.folder = folder
+
+local nextAt, due, building = 0, false, false
+local runs = 0
+local forced = nil -- an admin wants an "honest" or a "false" one
+local guest = nil -- { Model, Root, Humanoid, False, Step, Since, Goal, Votes... }
+local cloth = nil
+
+local function clear()
+	if guest then
+		guest.Model:Destroy()
+		guest = nil
+	end
+	if cloth then
+		cloth:Destroy()
+		cloth = nil
+	end
+end
+
+function Stranger.reset()
+	clear()
+	due, forced, building = false, nil, false
+	runs += 1
+	nextAt = rng:NextInteger(S.First[1], S.First[2])
+end
+
+-- In the morning. number: the night that comes. quiet: neither a raid nor a special night
+function Stranger.plan(number, quiet)
+	due = quiet and number >= nextAt and not guest
+end
+
+-- The false dawn does not come while he is here
+function Stranger.isHere()
+	return guest ~= nil
+end
+
+local function heightOf(unit)
+	return unit.Humanoid.HipHeight + unit.Root.Size.Y / 2
+end
+
+local function pose(name)
+	guest.Model:SetAttribute("Pose", name)
+	for _, part in guest.Model:GetChildren() do
+		if part.Name == "Staff" then -- laid aside
+			part.Transparency = (name == "Sit" or name == "Trade") and 1 or 0
+		end
+	end
+end
+
+local function step(name, goal)
+	guest.Step = name
+	guest.Since = os.clock()
+	guest.Goal = goal
+end
+
+-- Stands still, so that nobody can push him
+local function stand(spot, look, lower)
+	guest.Root.AssemblyLinearVelocity = Vector3.zero
+	guest.Root.Anchored = true
+	local at = spot + Vector3.new(0, heightOf(guest) - (lower or 0), 0)
+	guest.Model:PivotTo(CFrame.lookAt(at, Vector3.new(look.X, at.Y, look.Z)))
+end
+
+local function walk(name, goal)
+	guest.Root.Anchored = false
+	guest.Root:SetNetworkOwner(nil)
+	guest.Model:SetAttribute("Asks", nil)
+	pose("Walk")
+	step(name, goal)
+end
+
+-- True when he is there. A wall in his way holds him up only for so long
+local function walked(seconds)
+	if State.flatDistance(guest.Root.Position, guest.Goal) < 3 or os.clock() - guest.Since > seconds then
+		return true
+	end
+	Enemies.steer(guest, guest.Goal)
+	return false
+end
+
+-- He throws off his hood ----------------------------------------------------------------
+
+local function reveal(inside)
+	local at = guest.Root.Position
+	local ground = Items.groundAt(at.X, at.Z)
+	clear()
+	State.fx("hoodOff", at)
+	local spoils = inside and S.Spoils.Inside or S.Spoils.Outside
+	local traitor = Enemies.spawnHunter("Oathbroken", ground, S.Tough)
+	if traitor then
+		traitor.HeldUntil = os.clock() + 1.5
+		traitor.Cause = "Traitor"
+		traitor.Spoils = spoils
+	end
+	if not inside then
+		State.notify("You saw through him! He throws off his hood", "danger")
+		return
+	end
+	State.notify("He was no beggar! The old man lets raiders into the keep!", "danger")
+	State.fx("horn", at)
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local radius = State.get("SafeRadius") + 16
+	for i = 1, math.min(#State.playing(), S.Friends) do
+		local turn = angle + i * 7 / radius
+		local friend = Enemies.spawnHunter("Oathbroken", Items.groundAt(math.cos(turn) * radius, math.sin(turn) * radius))
+		if friend then
+			friend.Cause = "Traitor"
+		end
+	end
+end
+
+-- He slept beside the fire and nobody was awake to see him go
+local function steal()
+	if State.get("HomeLevel") >= 4 and State.get("HomeStands") then
+		State.notify("The old man is gone. He could not open your vault", "info")
+		return
+	end
+	local taken = 0
+	for _, id in S.Steals do
+		local amount = math.floor(State.get("Stock_" .. id) * S.Share)
+		if amount > 0 then
+			State.set("Stock_" .. id, State.get("Stock_" .. id) - amount)
+			taken += amount
+		end
+	end
+	State.notify(taken > 0 and "The old man is gone, and he robbed your stockpile!" or "The old man is gone without a word", taken > 0 and "danger" or "info")
+end
+
+-- The question ---------------------------------------------------------------------------
+
+local function answer(letIn)
+	for _, prompt in guest.Prompts do
+		prompt:Destroy()
+	end
+	guest.Prompts = {}
+	if letIn then
+		State.notify("The old man sits down by your fire", "info")
+		walk("In", Items.groundAt(S.Seat.X, S.Seat.Z))
+	else
+		State.notify("The old man turns back into the dark", "info")
+		local at = guest.Root.Position * Vector3.new(1, 0, 1)
+		local out = (at.Magnitude > 1 and at.Unit or Vector3.xAxis) * (State.get("SafeRadius") + 75)
+		walk("Go", Items.groundAt(out.X, out.Z))
+	end
+end
+
+-- Alone or with one friend the first word counts. With more of them it takes most of those who stand
+local function vote(player, letIn)
+	if not guest or guest.Step ~= "Ask" then
+		return
+	end
+	guest.Votes[player] = letIn and "In" or "Out"
+	local alive = State.alivePlayers()
+	local count = 0
+	for _, friend in alive do
+		count += guest.Votes[friend] == guest.Votes[player] and 1 or 0
+	end
+	local needed = #alive <= 2 and 1 or #alive // 2 + 1
+	if count >= needed then
+		answer(letIn)
+	else
+		State.notify(player.DisplayName .. (letIn and " wants to let him in" or " wants to send him away"), "info")
+	end
+end
+
+local function ask(action, key, button, letIn)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = "Old man"
+	prompt.HoldDuration = 0.8
+	prompt.MaxActivationDistance = 13
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = key
+	prompt.GamepadKeyCode = button
+	prompt.UIOffset = letIn and Vector2.new(0, 0) or Vector2.new(0, 84)
+	prompt.Triggered:Connect(function(player)
+		if State.isAlive(player) and State.isRunning() then
+			vote(player, letIn)
+		end
+	end)
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	prompt.Parent = guest.Root
+	table.insert(guest.Prompts, prompt)
+end
+
+-- He comes to the gate that is nearest to one of the players
+local function come()
+	building = true
+	local tag = runs
+	local model = StrangerKit.build()
+	local same = tag == runs -- or a new run began in the meantime
+	if same then
+		building = false
+	end
+	if not model or not same or guest or State.get("Phase") ~= "Day" then
+		if model then
+			model:Destroy()
+		end
+		return
+	end
+	due = false
+	nextAt = State.get("Night") + 1 + rng:NextInteger(S.Again[1], S.Again[2])
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local people = State.alivePlayers()
+	local first = #people > 0 and State.rootOf(people[rng:NextInteger(1, #people)]).Position
+	if first and Vector2.new(first.X, first.Z).Magnitude > 4 then
+		angle = math.atan2(first.Z, first.X)
+	end
+	angle = math.round(angle / (math.pi / 2)) * math.pi / 2 -- one of the four roads: nothing grows there
+	local edge = State.get("SafeRadius")
+	local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	guest = {
+		Model = model,
+		Root = model.PrimaryPart,
+		Humanoid = model:FindFirstChildOfClass("Humanoid"),
+		Votes = {},
+		Prompts = {},
+		Next = 0,
+		NextLook = 0,
+	}
+	if forced then
+		guest.False = forced == "false"
+	else
+		guest.False = rng:NextNumber() < S.FalseChance
+	end
+	forced = nil
+	guest.Acts = rng:NextNumber(S.Acts[1], S.Acts[2])
+	local from = Items.groundAt(way.X * (edge + 44), way.Z * (edge + 44))
+	model:PivotTo(CFrame.lookAt(from + Vector3.new(0, heightOf(guest) + 0.2, 0), Vector3.new(0, from.Y + heightOf(guest) + 0.2, 0)))
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = folder
+	walk("Come", Items.groundAt(way.X * (edge + 9), way.Z * (edge + 9)))
+end
+
+-- 1: an "honest" one, 2: a "false" one. For admins
+function Stranger.force(kind)
+	if guest or building or State.get("Phase") ~= "Day" then
+		return false
+	end
+	forced = kind
+	task.spawn(come)
+	return true
+end
+
+-- Goods ----------------------------------------------------------------------------------
+
+local function sell(ware, spot)
+	local look = ItemLook.make(ware.Id)
+	look:PivotTo(CFrame.new(spot))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Buy: " .. ware.Price
+	prompt.ObjectText = ware.Name
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	local left = ware.Gear and 1 or math.max(#State.playing(), 1)
+	prompt.Triggered:Connect(function(player)
+		if left <= 0 or not State.isAlive(player) or not State.isRunning() then
+			return
+		elseif ware.Gear and player:GetAttribute("Own_" .. ware.Id) then
+			State.notify("You have this already. Leave it for a friend", "info", player)
+			return
+		elseif not State.pay(player, ware.Cost) then
+			return
+		end
+		left -= 1
+		if ware.Gear then
+			PlayerSystem.giveGear(player, ware.Id)
+			State.notify("You bought: " .. ware.Name, "good", player)
+		else
+			local fitted = Items.give(player, ware.Id, ware.Gives)
+			if fitted < ware.Gives then
+				Items.drop(ware.Id, State.isAlive(player) and State.rootOf(player).Position or spot, ware.Gives - fitted)
+			end
+			State.notify("You bought: " .. ware.Name, "good", player)
+		end
+		State.fx("chest", spot)
+		if left <= 0 then
+			look:Destroy()
+		end
+	end)
+	prompt.Parent = look
+	look.Parent = cloth
+end
+
+local function trade()
+	local front = CFrame.lookAt(Items.groundAt(S.Shop.X, S.Shop.Z), Items.groundAt(S.Shop.X, S.Shop.Z) + Vector3.new(S.Shop.X, 0, S.Shop.Z))
+	cloth = StrangerKit.cloth(front)
+	cloth.Parent = folder
+	stand(Items.groundAt((front * Vector3.new(0, 0, 3.6)).X, (front * Vector3.new(0, 0, 3.6)).Z), front * Vector3.new(0, 0, -9))
+	pose("Trade")
+	step("Trade")
+	local goods, rare = table.clone(S.Goods), S.Rare[rng:NextInteger(1, #S.Rare)]
+	rng:Shuffle(goods)
+	for i, ware in { goods[1], rare, goods[2] } do
+		local spot = cloth:FindFirstChild("Spot" .. i, true)
+		sell(ware, spot and spot.WorldPosition or front * Vector3.new((i - 2) * 3, 2.5, 0))
+	end
+	for id, amount in S.Thanks do
+		Items.drop(id, front * Vector3.new(0, 1, -5), amount)
+	end
+	State.notify("The old man thanks you. He is a trader, and he stays until dusk", "good")
+end
+
+local function goAway()
+	if cloth then
+		cloth:Destroy()
+		cloth = nil
+	end
+	local at = guest.Root.Position * Vector3.new(1, 0, 1)
+	local out = (at.Magnitude > 1 and at.Unit or Vector3.xAxis) * (State.get("SafeRadius") + 75)
+	walk("Go", Items.groundAt(out.X, out.Z))
+end
+
+-- What a careful player notices -----------------------------------------------------------
+
+local function giveSigns()
+	local now = os.clock()
+	local at = guest.Root.Position
+	if now >= guest.Next then
+		guest.Next = now + (guest.Step == "Ask" and rng:NextNumber(3, 4.5) or rng:NextNumber(6, 9))
+		State.fx(guest.False and "strangerClink" or "strangerCough", at)
+	end
+	if now < guest.NextLook then
+		return
+	end
+	for _, player in State.alivePlayers() do
+		if player:GetAttribute("LanternOn") then
+			local root = State.rootOf(player)
+			local way = (at - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude < S.LightReach and way.Magnitude > 0.1 and root.CFrame.LookVector:Dot(way.Unit) > 0.6 then
+				guest.NextLook = now + 2.4
+				local model = guest.Model
+				model:SetAttribute("Eyes", guest.False and "red" or "kind")
+				task.delay(0.7, model.SetAttribute, model, "Eyes", nil)
+				return
+			end
+		end
+	end
+end
+
+-- Every step of day and night. left: seconds until it ends
+function Stranger.step(phase, left)
+	if not guest then
+		if due and phase == "Day" and left <= S.Arrives and not building then
+			task.spawn(come)
+		end
+		return
+	end
+	if not guest.Root:IsDescendantOf(workspace) then -- fell out of the world
+		clear()
+		return
+	end
+	local night = phase == "Night"
+	if guest.Step == "Come" then
+		if walked(16) then
+			stand(guest.Goal, Vector3.zero)
+			step("Ask")
+			pose("Stand")
+			guest.Model:SetAttribute("Asks", true)
+			ask("Let him in", Enum.KeyCode.E, Enum.KeyCode.ButtonX, true)
+			ask("Send him away", Enum.KeyCode.T, Enum.KeyCode.ButtonY, false)
+			State.fx("knock", guest.Root.Position)
+			State.notify("An old man asks for shelter. Look at him well before you answer", "info")
+		end
+	elseif guest.Step == "Ask" then
+		giveSigns()
+		if night then
+			answer(false)
+		end
+	elseif guest.Step == "In" then
+		if walked(14) then
+			stand(guest.Goal, Vector3.zero, S.SitLower)
+			pose("Sit")
+			step("Sit")
+		end
+	elseif guest.Step == "Sit" then
+		giveSigns()
+		if guest.False and night and left <= guest.Acts then
+			reveal(true)
+		end
+	elseif guest.Step == "Trade" then
+		if night or left <= Config.DuskSeconds then
+			State.notify("The trader moves on. He wishes you quiet nights", "info")
+			goAway()
+		end
+	elseif guest.Step == "Go" then
+		local gone = walked(18)
+		local far = State.flatDistance(guest.Root.Position, Vector3.zero) > State.get("SafeRadius") + 40
+		if guest.False and (far or gone) then
+			reveal(false)
+		elseif gone then
+			clear()
+		end
+	end
+end
+
+function Stranger.dawn()
+	if not guest or guest.Step ~= "Sit" and guest.Step ~= "In" then
+		return
+	end
+	if guest.False then
+		clear()
+		steal()
+	else
+		trade()
+	end
+end
+
+return Stranger
+]]></ProtectedString>
+					<string name="ScriptGuid">{71818309-7DC9-443B-BCE8-DD3413AA0ADA}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Stranger</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f14000228b4</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX246797AF8654441E864379B1E0230405">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[-- StrangerKit
+local Players = game:GetService("Players")
+
+local StrangerKit = {}
+
+local SKIN = Color3.fromRGB(188, 140, 108)
+local BROWN = Color3.fromRGB(62, 46, 36)
+local GREY_GREEN = Color3.fromRGB(58, 62, 52)
+local LEATHER = Color3.fromRGB(44, 32, 24)
+local PATCH_RUST = Color3.fromRGB(104, 66, 46)
+local ROPE = Color3.fromRGB(134, 112, 78)
+local BEARD_GREY = Color3.fromRGB(164, 164, 160)
+local WOOD = Color3.fromRGB(76, 52, 34)
+local IRON = Color3.fromRGB(52, 54, 58)
+local TIN = Color3.fromRGB(146, 150, 152)
+local LANTERN_GLOW = Color3.fromRGB(255, 196, 110)
+local EYE_GLOW = Color3.fromRGB(255, 224, 148)
+
+local CLOTH = Enum.Material.SmoothPlastic -- the weave of Fabric looks like camouflage on parts this small
+
+local function weldPart(model, limb, name, size, offset, color, material, shape, castShadow)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.Anchored = false
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = castShadow == true
+	p.CFrame = limb.CFrame * offset
+	p.Parent = model
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = limb
+	weld.Part1 = p
+	weld.Parent = p
+
+	return p
+end
+
+local function makeClothPart(model, name, size, cframe, color, material, shape)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CFrame = cframe
+	p.Parent = model
+	return p
+end
+
+function StrangerKit.build()
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeightScale = 0.95
+	desc.WidthScale = 0.85
+	desc.DepthScale = 0.9
+	desc.HeadScale = 1
+
+	local ok, model = pcall(
+		Players.CreateHumanoidModelFromDescriptionAsync,
+		Players,
+		desc,
+		Enum.HumanoidRigType.R15
+	)
+	if not ok or not model then
+		return nil
+	end
+
+	for _, item in model:GetDescendants() do
+		if item:IsA("BodyColors") then
+			item:Destroy()
+		end
+	end
+
+	-- Paint limbs and clear collision except root
+	local limbPaint = {
+		Head = { SKIN, Enum.Material.SmoothPlastic },
+		LeftHand = { SKIN, Enum.Material.SmoothPlastic },
+		RightHand = { SKIN, Enum.Material.SmoothPlastic },
+		UpperTorso = { BROWN, CLOTH },
+		LowerTorso = { GREY_GREEN, CLOTH },
+		LeftUpperArm = { BROWN, CLOTH },
+		RightUpperArm = { BROWN, CLOTH },
+		LeftLowerArm = { GREY_GREEN, CLOTH },
+		RightLowerArm = { GREY_GREEN, CLOTH },
+		LeftUpperLeg = { GREY_GREEN, CLOTH },
+		RightUpperLeg = { GREY_GREEN, CLOTH },
+		LeftLowerLeg = { BROWN, CLOTH },
+		RightLowerLeg = { BROWN, CLOTH },
+		LeftFoot = { LEATHER, Enum.Material.Leather },
+		RightFoot = { LEATHER, Enum.Material.Leather },
+	}
+
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = false
+			item.CanCollide = item.Name == "HumanoidRootPart"
+			local paint = limbPaint[item.Name]
+			if paint then
+				item.Color = paint[1]
+				item.Material = paint[2]
+			end
+		end
+	end
+
+	local head = model:FindFirstChild("Head")
+	local upperTorso = model:FindFirstChild("UpperTorso")
+	local lowerTorso = model:FindFirstChild("LowerTorso")
+	local leftHand = model:FindFirstChild("LeftHand")
+	local rightHand = model:FindFirstChild("RightHand")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+
+	if not (head and upperTorso and lowerTorso and leftHand and rightHand and root and humanoid) then
+		model:Destroy()
+		return nil
+	end
+
+	-- Cover hands with skin blocks
+	weldPart(model, leftHand, "LeftHandSkin", leftHand.Size * 1.04, CFrame.new(), SKIN, Enum.Material.SmoothPlastic)
+	weldPart(model, rightHand, "RightHandSkin", rightHand.Size * 1.04, CFrame.new(), SKIN, Enum.Material.SmoothPlastic)
+
+	local us = upperTorso.Size
+	local ls = lowerTorso.Size
+	local hs = head.Size
+
+	-- Long patched cloak and rope belt
+	weldPart(model, upperTorso, "CloakUpper", Vector3.new(us.X + 0.22, us.Y + 0.14, us.Z + 0.24), CFrame.new(0, 0, 0.05), BROWN, CLOTH, nil, true)
+	weldPart(model, lowerTorso, "CloakSkirtBack", Vector3.new(ls.X + 0.56, 2.25, 0.18), CFrame.new(0, -1.04, ls.Z * 0.5 + 0.18) * CFrame.Angles(math.rad(-9), 0, 0), BROWN, CLOTH, nil, true)
+	weldPart(model, lowerTorso, "CloakSkirtLeft", Vector3.new(0.18, 2.15, ls.Z + 0.5), CFrame.new(-(ls.X * 0.5 + 0.22), -0.98, 0.04) * CFrame.Angles(0, 0, math.rad(-10)), BROWN, CLOTH, nil, true)
+	weldPart(model, lowerTorso, "CloakSkirtRight", Vector3.new(0.18, 2.15, ls.Z + 0.5), CFrame.new(ls.X * 0.5 + 0.22, -0.98, 0.04) * CFrame.Angles(0, 0, math.rad(10)), BROWN, CLOTH, nil, true)
+	weldPart(model, lowerTorso, "CloakPatch1", Vector3.new(0.42, 0.46, 0.06), CFrame.new(0.24, -1.35, ls.Z * 0.5 + 0.34) * CFrame.Angles(math.rad(-9), 0, math.rad(6)), GREY_GREEN, CLOTH)
+	weldPart(model, lowerTorso, "CloakPatch2", Vector3.new(0.06, 0.4, 0.38), CFrame.new(-(ls.X * 0.5 + 0.38), -1.25, 0.12) * CFrame.Angles(math.rad(-5), 0, math.rad(-10)), PATCH_RUST, CLOTH)
+	weldPart(model, lowerTorso, "RopeBelt", Vector3.new(ls.X + 0.3, 0.16, ls.Z + 0.3), CFrame.new(0, ls.Y * 0.26, 0), ROPE, CLOTH)
+
+	-- Deep hood and shoulder cape
+	weldPart(model, head, "HoodTop", Vector3.new(hs.X + 0.34, 0.18, hs.Z + 0.48), CFrame.new(0, hs.Y * 0.5 + 0.09, -0.06), GREY_GREEN, CLOTH, nil, true)
+	weldPart(model, head, "HoodBack", Vector3.new(hs.X + 0.34, hs.Y + 0.24, 0.2), CFrame.new(0, 0.02, hs.Z * 0.5 + 0.1), GREY_GREEN, CLOTH, nil, true)
+	weldPart(model, head, "HoodLeft", Vector3.new(0.18, hs.Y + 0.18, hs.Z + 0.42), CFrame.new(-(hs.X * 0.5 + 0.08), 0.02, -0.03), GREY_GREEN, CLOTH, nil, true)
+	weldPart(model, head, "HoodRight", Vector3.new(0.18, hs.Y + 0.18, hs.Z + 0.42), CFrame.new(hs.X * 0.5 + 0.08, 0.02, -0.03), GREY_GREEN, CLOTH, nil, true)
+	weldPart(model, head, "HoodBrim", Vector3.new(hs.X + 0.32, 0.16, 0.36), CFrame.new(0, hs.Y * 0.44, -(hs.Z * 0.5 + 0.16)) * CFrame.Angles(math.rad(-16), 0, 0), GREY_GREEN, CLOTH, nil, true)
+	weldPart(model, upperTorso, "ShoulderCape", Vector3.new(us.X + 0.72, 0.42, us.Z + 0.44), CFrame.new(0, us.Y * 0.36, 0.12) * CFrame.Angles(math.rad(8), 0, 0), GREY_GREEN, CLOTH, nil, true)
+
+	-- Long grey beard and bushy brows
+	weldPart(model, head, "BeardUpper", Vector3.new(0.56, 0.44, 0.22), CFrame.new(0, -hs.Y * 0.36, -(hs.Z * 0.5 + 0.06)) * CFrame.Angles(math.rad(10), 0, 0), BEARD_GREY, CLOTH)
+	weldPart(model, head, "BeardTip", Vector3.new(0.34, 0.54, 0.16), CFrame.new(0, -hs.Y * 0.72, -(hs.Z * 0.5 + 0.1)) * CFrame.Angles(math.rad(6), 0, 0), BEARD_GREY, CLOTH)
+	weldPart(model, head, "BrowLeft", Vector3.new(0.28, 0.1, 0.12), CFrame.new(-0.2, hs.Y * 0.32, -(hs.Z * 0.5 + 0.04)) * CFrame.Angles(0, 0, math.rad(-10)), BEARD_GREY, CLOTH)
+	weldPart(model, head, "BrowRight", Vector3.new(0.28, 0.1, 0.12), CFrame.new(0.2, hs.Y * 0.32, -(hs.Z * 0.5 + 0.04)) * CFrame.Angles(0, 0, math.rad(10)), BEARD_GREY, CLOTH)
+
+	-- Pack with rolled blanket and tin cup
+	weldPart(model, upperTorso, "Pack", Vector3.new(1.04, 1.12, 0.54), CFrame.new(0, 0.04, us.Z * 0.5 + 0.38), BROWN, CLOTH, nil, true)
+	weldPart(model, upperTorso, "Blanket", Vector3.new(1.18, 0.36, 0.36), CFrame.new(0, 0.7, us.Z * 0.5 + 0.38), GREY_GREEN, CLOTH, Enum.PartType.Cylinder)
+	weldPart(model, upperTorso, "TinCup", Vector3.new(0.28, 0.24, 0.24), CFrame.new(-0.44, -0.32, us.Z * 0.5 + 0.52) * CFrame.Angles(0, 0, math.rad(90)), TIN, Enum.Material.Metal, Enum.PartType.Cylinder)
+
+	-- Crooked wooden staff (~5.4 studs)
+	-- He holds his arm out in front (toolnone), so what is up in the world is -Z of the hand
+	weldPart(model, rightHand, "Staff", Vector3.new(4.9, 0.16, 0.16), CFrame.new(0, -0.1, 1.05) * CFrame.Angles(0, math.rad(90), 0), WOOD, Enum.Material.Wood, Enum.PartType.Cylinder, true)
+	weldPart(model, rightHand, "Staff", Vector3.new(0.9, 0.15, 0.15), CFrame.new(0.1, -0.1, -1.36) * CFrame.Angles(0, math.rad(72), 0), WOOD, Enum.Material.Wood, Enum.PartType.Cylinder)
+	weldPart(model, rightHand, "Staff", Vector3.new(0.5, 0.14, 0.14), CFrame.new(0.06, -0.1, -1.82) * CFrame.Angles(0, math.rad(140), 0), WOOD, Enum.Material.Wood, Enum.PartType.Cylinder)
+
+	-- Belt lantern on the left
+	weldPart(model, lowerTorso, "BeltLantern", Vector3.new(0.32, 0.16, 0.32), CFrame.new(-(ls.X * 0.5 + 0.28), 0.1, 0.08), IRON, Enum.Material.Metal)
+	local lanternGlass = weldPart(model, lowerTorso, "BeltLantern", Vector3.new(0.24, 0.32, 0.24), CFrame.new(-(ls.X * 0.5 + 0.28), -0.12, 0.08), LANTERN_GLOW, Enum.Material.Neon)
+
+	local light = Instance.new("PointLight")
+	light.Color = LANTERN_GLOW
+	light.Range = 12
+	light.Brightness = 1.1
+	light.Shadows = false
+	light.Parent = lanternGlass
+
+	-- Hidden eyes under brim
+	weldPart(model, head, "Eye", Vector3.new(0.13, 0.13, 0.13), CFrame.new(-0.1, hs.Y * 0.21, -(hs.Z * 0.5 + 0.02)), EYE_GLOW, Enum.Material.Neon, Enum.PartType.Ball).Transparency = 1
+	weldPart(model, head, "Eye", Vector3.new(0.13, 0.13, 0.13), CFrame.new(0.1, hs.Y * 0.21, -(hs.Z * 0.5 + 0.02)), EYE_GLOW, Enum.Material.Neon, Enum.PartType.Ball).Transparency = 1
+
+	model.Name = "Stranger"
+	model.PrimaryPart = root
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.WalkSpeed = 9
+	humanoid.BreakJointsOnDeath = false
+
+	return model
+end
+
+function StrangerKit.cloth(cframe)
+	local model = Instance.new("Model")
+	model.Name = "TraderCloth"
+
+	-- Woven cloth (PrimaryPart) with woven pattern stripes
+	local cloth = makeClothPart(model, "Cloth", Vector3.new(9, 0.08, 4), cframe * CFrame.new(0, 0.04, 0), Color3.fromRGB(138, 114, 86), Enum.Material.Fabric)
+	makeClothPart(model, "StripeCenter", Vector3.new(8.6, 0.02, 0.45), cframe * CFrame.new(0, 0.085, 0), Color3.fromRGB(118, 52, 42), Enum.Material.Fabric)
+	makeClothPart(model, "StripeFront", Vector3.new(8.6, 0.02, 0.35), cframe * CFrame.new(0, 0.085, -1.45), Color3.fromRGB(154, 122, 62), Enum.Material.Fabric)
+	makeClothPart(model, "StripeBack", Vector3.new(8.6, 0.02, 0.35), cframe * CFrame.new(0, 0.085, 1.45), Color3.fromRGB(154, 122, 62), Enum.Material.Fabric)
+
+	-- Two corner stones
+	makeClothPart(model, "Stone1", Vector3.new(0.55, 0.32, 0.48), cframe * CFrame.new(-4.1, 0.2, -1.65) * CFrame.Angles(0, math.rad(18), 0), Color3.fromRGB(108, 106, 102), Enum.Material.Slate)
+	makeClothPart(model, "Stone2", Vector3.new(0.5, 0.28, 0.52), cframe * CFrame.new(4.05, 0.18, 1.6) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(98, 96, 94), Enum.Material.Slate)
+
+	-- Small open sack
+	makeClothPart(model, "Sack", Vector3.new(0.95, 0.72, 0.85), cframe * CFrame.new(-4, 0.44, 1.1) * CFrame.Angles(0, math.rad(12), 0), Color3.fromRGB(124, 98, 68), Enum.Material.Fabric)
+	makeClothPart(model, "SackMouth", Vector3.new(0.68, 0.12, 0.62), cframe * CFrame.new(-4, 0.82, 1.1) * CFrame.Angles(0, math.rad(12), 0), Color3.fromRGB(48, 36, 26), Enum.Material.Fabric)
+
+	-- Tin lamp
+	makeClothPart(model, "TinLampBody", Vector3.new(0.45, 0.42, 0.42), cframe * CFrame.new(3.95, 0.305, -0.95) * CFrame.Angles(0, 0, math.rad(90)), TIN, Enum.Material.Metal, Enum.PartType.Cylinder)
+	local lampGlow = makeClothPart(model, "TinLampGlow", Vector3.new(0.24, 0.26, 0.26), cframe * CFrame.new(3.95, 0.64, -0.95) * CFrame.Angles(0, 0, math.rad(90)), LANTERN_GLOW, Enum.Material.Neon, Enum.PartType.Cylinder)
+
+	local light = Instance.new("PointLight")
+	light.Color = LANTERN_GLOW
+	light.Range = 10
+	light.Brightness = 0.8
+	light.Shadows = false
+	light.Parent = lampGlow
+
+	-- Three low boxes in a row with spot attachments 1.4 above tops
+	local boxPositions = { -2.7, 0, 2.7 }
+	for i, x in boxPositions do
+		makeClothPart(model, "Box" .. i, Vector3.new(1.3, 0.52, 1.1), cframe * CFrame.new(x, 0.34, -0.15), Color3.fromRGB(96, 68, 44), Enum.Material.Wood)
+		local spot = Instance.new("Attachment")
+		spot.Name = "Spot" .. i
+		spot.Position = Vector3.new(x, 1.96, -0.15)
+		spot.Parent = cloth
+	end
+
+	model.PrimaryPart = cloth
+	return model
+end
+
+return StrangerKit
+]]></ProtectedString>
+					<string name="ScriptGuid">{2097229B-C2B9-4FF0-B577-EB0AC8E14F8F}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">StrangerKit</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0ac0e07b36e4f8b20b438f14000228b6</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="Script" referent="RBX14">
 			<Properties>
@@ -213748,9 +216856,12 @@ local Catacombs = require(modules.Catacombs)
 local AdminRun = require(modules.AdminRun)
 local Guide = require(modules.Guide)
 local Measure = require(modules.Measure)
+local FalseDawn = require(modules.FalseDawn)
+local Stranger = require(modules.Stranger)
+local Echo = require(modules.Echo)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
-for _, name in { "Enemies", "Resources", "Houses", "Children", "Built" } do
+for _, name in { "Enemies", "Resources", "Houses", "Children", "Built", "Guests" } do
 	workspace:WaitForChild(name).ChildAdded:Connect(function(object)
 		if object:IsA("Model") then
 			object.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -214031,16 +217142,28 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
+		guard("Stranger", Stranger.step, name, left)
+		guard("Echo", Echo.step, name, left)
 		if not lostSince and (left <= 0 or skip or (onStep and onStep(left))) then
 			return true
 		end
 	end
 end
 
+-- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
+-- of the nights that pass is a raid night. Returns 1 for the first raid, 2 for the second... or nil
+local function raidIn(number, nights)
+	local raid = math.floor((number - 1 + nights) / Config.RaidEvery)
+	return not Specials.of(number) and raid > math.floor((number - 1) / Config.RaidEvery) and raid or nil
+end
+
 local function day()
 	bellRung = false
 	local dusk, told = false, false
 	Specials.announce()
+	local next = State.get("Night") + 1
+	-- One night more, in case the bell is rung
+	guard("Stranger", Stranger.plan, next, not Echo.isHere() and not Specials.of(next) and not raidIn(next, Specials.cap(next, State.get("NightsPerDawn") + 1)))
 	return runPhase("Day", Config.DaySeconds, function(left)
 		local special = Config.Special.Kinds[State.get("Special")]
 		if special and not told and left <= Config.DaySeconds - 5 then
@@ -214062,8 +217185,7 @@ local function day()
 	end)
 end
 
--- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
--- of the nights that pass is a raid night. raid: 1 for the first, 2 for the second...
+-- raid: 1 for the first, 2 for the second...
 local function startRaid(raid)
 	local earlier = raid - 1
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
@@ -214099,8 +217221,9 @@ local function night()
 	guard("Enemies", Enemies.fillWilds)
 	guard("Houses", Houses.nightfall)
 
-	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
-	local raid = not special and raidNumber > math.floor((number - 1) / Config.RaidEvery)
+	local raidNumber = raidIn(number, passing)
+	local raid = raidNumber ~= nil
+	guard("FalseDawn", FalseDawn.plan, number, not raid and not special and not Stranger.isHere())
 	local raidAt = Config.NightSeconds - 25
 	if not raid and not special then
 		guard("Enemies", Enemies.sendThieves)
@@ -214115,6 +217238,7 @@ local function night()
 			end
 			return ok and over
 		end
+		guard("FalseDawn", FalseDawn.step, left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
 			warned = true
 			if State.isHome(1) then
@@ -214135,6 +217259,7 @@ local function night()
 		return false
 	end)
 	State.set("RaidWarning", false)
+	guard("FalseDawn", FalseDawn.ends)
 	if special then
 		guard("Specials", Specials.ends, survived)
 	end
@@ -214171,6 +217296,8 @@ local function dawn()
 	guard("Children", Children.dawn)
 	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
+	guard("Stranger", Stranger.dawn)
+	guard("Echo", Echo.dawn)
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("Feasted", false)
 	end
@@ -214198,6 +217325,9 @@ local function startRun()
 	Beacon.reset()
 	King.newRun()
 	Specials.reset()
+	FalseDawn.reset()
+	Stranger.reset()
+	Echo.reset()
 	Children.reset() -- first the caves, then the trees around them
 	Enemies.reset() -- before the houses, because some of them are lived in
 	Houses.reset()

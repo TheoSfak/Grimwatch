@@ -43,6 +43,7 @@ function State.resetRun()
 		PhaseEndsAt = 0,
 		PhaseFor = 0, -- how long this day or night is
 		Special = "", -- Blood, King or Long, from the morning before that night until its dawn
+		FalseDawn = "", -- Glow while the sky lies, then Dark until the true dawn
 		BeaconLevel = 1,
 		BeaconFed = 0,
 		BeaconNextFed = Config.Beacon.Levels[2].Fed,

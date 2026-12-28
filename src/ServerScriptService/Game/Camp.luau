@@ -17,6 +17,7 @@ local Guns = require(script.Parent.Guns)
 local Wilds = require(script.Parent.Wilds)
 local Smithy = require(script.Parent.Smithy)
 local Stashes = require(script.Parent.Stashes)
+local Echo = require(script.Parent.Echo)
 
 local Camp = {}
 
@@ -57,6 +58,7 @@ local function land(player, weapon)
 			end
 		end
 	end
+	Echo.struck(centre, weapon.Range * 0.5)
 	if #enemies > 0 then -- enemies first
 		table.sort(enemies, function(a, b)
 			return a.Distance < b.Distance

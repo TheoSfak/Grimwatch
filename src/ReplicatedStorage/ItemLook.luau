@@ -527,6 +527,27 @@ function BLOCKS.Charm()
 	}
 end
 
+function BLOCKS.Dawnglass()
+	local list = {
+		-- Bright solar core at origin
+		part(Ball, Vector3.new(0.56, 0.56, 0.56), at(), Color3.fromRGB(255, 240, 175), M.Neon),
+		-- Three jagged golden-violet splinters
+		part(Block, Vector3.new(0.28, 1.18, 0.24), at(0, 0.26, 0) * tilt(6, 12, -4), Color3.fromRGB(255, 198, 76), M.Neon),
+		part(Block, Vector3.new(0.24, 0.92, 0.22), at(-0.26, 0.08, 0.05) * tilt(-8, -15, 28), Color3.fromRGB(205, 112, 232), M.Neon),
+		part(Block, Vector3.new(0.24, 0.86, 0.22), at(0.26, -0.02, -0.05) * tilt(10, 18, -32), Color3.fromRGB(242, 146, 130), M.Neon),
+		-- Small brass claw
+		post(0.18, 0.44, at(0, -0.34, 0), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(0.22, -0.18, -0.16) * tilt(22, 0, -24), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(-0.22, -0.18, -0.16) * tilt(22, 0, 24), BRASS, M.Metal),
+		part(Block, Vector3.new(0.1, 0.42, 0.1), at(0, -0.18, 0.24) * tilt(-24, 0, 0), BRASS, M.Metal),
+		-- Short brass chain
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(0, -0.5, 0) * tilt(0, 0, 90), BRASS, M.Metal),
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(0.04, -0.66, 0) * tilt(0, 90, 90), BRASS, M.Metal),
+		part(Tube, Vector3.new(0.08, 0.22, 0.22), at(-0.02, -0.82, 0) * tilt(0, 0, 90), BRASS, M.Metal),
+	}
+	return list
+end
+
 function BLOCKS.WardenLantern()
 	local bronze = Color3.fromRGB(150, 116, 62)
 	return {

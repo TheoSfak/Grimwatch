@@ -1,9 +1,27 @@
-# Status: v0.27.2 (2026-12-28)
+# Status: v0.28.0 (2026-12-28)
 
-v0.27.2 (a message for the slower of two at the anvil) is **public on Roblox since 2026-12-28**. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.28.0 (three surprises) is **not on Roblox yet**. v0.27.2 (a message for the slower of two at the anvil) is **public on Roblox since 2026-12-28**. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Three surprises (v0.28.0)
+
+None of them is announced. Each has a sign that a careful player can read. They never come on the night of a raid or a special night. Numbers: `Config.FalseDawn`, `Config.Stranger`, `Config.Echo`.
+
+- **The false dawn** (first between night 5 and 8, then every 18 to 30 nights). 36 s before the end of the night the bell rings, the sky turns gold and birds rise. After 8 s the sun goes out and the Hollow King stands between the fire and whoever ran out. The sign: the clock still says night, and there is no word of the dawn. His blow is weaker that night (40), and the first comes after 2 s. Whoever stops him with light or a shot gets the **Dawnglass**: the lantern burns violet, stops him from a third further away and lasts longer.
+- **The stranger at the gate** (first before night 3 to 5, then every 8 to 13 nights). An old man asks for shelter: let him in or send him away. One or two players: the first word counts, more: most of them. Half of the time he is honest: he coughs, shades his eyes from a lantern, and in the morning he trades until dusk (three goods, one of them gear nobody can make). Else he clinks under his cloak, and in the light of a lantern his eyes flash red. Let in, he throws off his hood in the night inside the walls and brings friends. Sent away, he attacks alone outside. If everybody sleeps, he robs the stockpile, unless the house has a vault.
+- **The echo** (from the second run on, at most twice in a run). On the day you fell in an earlier run you kneel in the forest, where you fell, with your armour and weapon. A pale light shows the place. Hold a lantern at it for 3 s and it finds peace and gives back the best thing you have not got. Strike it, or leave it until night, and it fights. Friends can do both, the gift goes to its owner.
+
+**To try them:** admin panel, World, a ready-made moment, or `/a test falsedawn`, `stranger`, `traitor`, `echo`. By day.
+
+Antigravity made the old man, his cloth and the look of the Dawnglass ([task](tasks/ag-33-stranger-kit.md)), all movements, the sun, the birds and the ghostly light ([task](tasks/ag-34-surprise-view.md)), and reviewed the rules ([task](tasks/ag-35-surprise-review.md)). The review found nine points. Six were real and are fixed.
+
+![The false dawn, 33 seconds before the end of the night](images/false-dawn-1.jpg)
+![Six seconds later](images/false-dawn-2.jpg)
+
+**Checked in Studio, one player:** the false dawn by command and by itself on night 9, the King on the way back to the fire and at the edge of the light when nobody is outside, the Dawnglass, the true dawn after it. The stranger: both signs, let in and sent away, trade (pays from the stockpile), hood off inside, loot, robbery of 40%. The echo: at rest, struck, awake at nightfall, loot. Messages in Greek. **Two players:** both fell on day 6, and in the next run the echo of one knelt where that player had fallen; the friend brought it to rest and the owner got the shield back. The stranger came by himself, two raiders came with the false one. No script errors.
+**Not checked:** a real phone, the vote with three or more players, the saved fall in the public game (Studio writes nothing), how the sounds feel, how hard this makes a whole run.
 
 ## Bars go into the bag (v0.27.1)
 

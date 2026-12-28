@@ -32,7 +32,7 @@ sightParams.FilterType = Enum.RaycastFilterType.Exclude
 sightParams.RespectCanCollide = true
 
 local function refreshSight()
-	local ignore = { folder, Items.folder }
+	local ignore = { folder, Items.folder, workspace:FindFirstChild("Guests") }
 	for _, player in Players:GetPlayers() do
 		table.insert(ignore, player.Character)
 	end
@@ -131,11 +131,17 @@ local makers = {
 }
 
 -- toughness: for raiders. On top of it, everything gets stronger as the nights pass
-function Enemies.spawn(kind, position, toughness)
+-- body: a model that is ready, instead of a new one
+function Enemies.spawn(kind, position, toughness, body)
 	local stats = Config.Enemies[kind]
 	local tier = State.tier()
 	local health = stats.Health * (toughness or 1) * (1 + Config.Harder.Health * tier)
-	local model, humanoid = makers[kind](stats.Speed)
+	local model, humanoid = body, body and body:FindFirstChildOfClass("Humanoid")
+	if body then
+		humanoid.WalkSpeed = stats.Speed
+	else
+		model, humanoid = makers[kind](stats.Speed)
+	end
 	local root = model.PrimaryPart
 	model:SetAttribute("Kind", "Enemy")
 	local lift = stats.Aloft and stats.Aloft.High or 3
@@ -237,6 +243,12 @@ local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, Boar = { 
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
+	for id, amount in enemy.Spoils or {} do
+		Items.drop(id, at, amount)
+	end
+	if enemy.Kind == "Echo" then
+		return
+	end
 	local animal = LOOT[enemy.Kind]
 	if animal then
 		Items.drop("RawMeat", at, animal[1])
@@ -331,7 +343,7 @@ local function loseCourage(fallen)
 end
 
 local HURT = { Gargoyle = "mine", Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
-local DOWN = { Rook = "rookDown", Gargoyle = "stoneDown", Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
+local DOWN = { Rook = "rookDown", Gargoyle = "stoneDown", Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Echo = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
 local WEIGHT = { Rook = 0.6, Gargoyle = 0.12, Bear = 0.45, Boar = 0.5, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
 
 local function fly(enemy, height, seconds)
@@ -1330,7 +1342,7 @@ end
 
 -- Special nights: it goes for the people like a raider, also into the light. named: with a bar at the top
 -- of the screen. Returns nil when there are enough of them
-function Enemies.spawnHunter(kind, position, toughness, named)
+function Enemies.spawnHunter(kind, position, toughness, named, body)
 	local count = 0
 	for _, enemy in active do
 		count += enemy.Raid and 1 or 0
@@ -1338,7 +1350,7 @@ function Enemies.spawnHunter(kind, position, toughness, named)
 	if count >= Config.Special.Most and not named then
 		return nil
 	end
-	local enemy = Enemies.spawn(kind, position, toughness)
+	local enemy = Enemies.spawn(kind, position, toughness, body)
 	enemy.Raid = true
 	if named then
 		enemy.Named = true

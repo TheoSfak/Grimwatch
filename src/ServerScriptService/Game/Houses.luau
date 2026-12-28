@@ -572,6 +572,8 @@ local function findSite(from, to)
 	return best and bestRough < 3.5 and Vector3.new(best.X, floor + 0.7, best.Z) or nil
 end
 
+Houses.clearOf = clearOf -- also for others who look for a free place
+
 -- Bare earth under and around a house, so that no grass grows through the floor
 local patches = {}
 local function soil(position, from, to)

@@ -170,9 +170,11 @@ end
 local function updateLoops(dt)
 	local below = player:GetAttribute("Below") == true
 	local night = run:GetAttribute("Phase") == "Night" or run:GetAttribute("Phase") == "Lobby"
+	local lie = run:GetAttribute("FalseDawn") -- birds for a few seconds, and then not even an owl
+	night = night and lie ~= "Glow"
 	local goals = {
-		DayLoop = (night or below) and 0 or 1,
-		NightLoop = below and 0.12 or night and 1 or 0.25,
+		DayLoop = (night or below) and 0 or lie == "Glow" and 1.6 or 1,
+		NightLoop = below and 0.12 or lie == "Dark" and 0 or night and 1 or 0.25,
 		HuntLoop = (player:GetAttribute("Hunted") or below and (run:GetAttribute("CryptState") == "Boss" or run:GetAttribute("CryptState") == "Collapse")) and 1 or 0,
 		FireLoop = 1,
 		RainLoop = run:GetAttribute("Raining") and 1 or 0,
@@ -345,7 +347,7 @@ end
 task.spawn(function()
 	while true do
 		task.wait(rng:NextNumber(14, 32))
-		if run:GetAttribute("Phase") == "Night" then
+		if run:GetAttribute("Phase") == "Night" and (run:GetAttribute("FalseDawn") or "") == "" then
 			local angle = rng:NextNumber(0, math.pi * 2)
 			local offset = Vector3.new(math.cos(angle) * 70, 12, math.sin(angle) * 70)
 			play(rng:NextNumber() < 0.65 and "owl" or "howl", workspace.CurrentCamera.CFrame.Position + offset)

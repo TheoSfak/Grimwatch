@@ -137,6 +137,18 @@ return {
 	alphaFalls = { Clips = { clip(9113952462, 0.58, 0.071) }, Loud = 0.3, Speed = 0.5, Length = 4, Everywhere = true, Also = "milestone" },
 	crownBreak = { Clips = { BELL }, Loud = 0.3, Speed = 1.5, Length = 5, Everywhere = true, Also = "milestone" },
 
+	-- The surprises. The false dawn begins like the true one, and then it breaks
+	falseDawn = { Clips = { BELL }, Loud = 0.08, Speed = 1.35, Length = 4.4, Everywhere = true },
+	sunDies = { Clips = { BELL }, Loud = 0.32, Speed = 0.45, Length = 6, Everywhere = true, Also = "sunCracks" },
+	sunCracks = { Clips = { ROCK }, Loud = 0.3, Speed = 0.5, Length = 2, Everywhere = true },
+	knock = { Clips = { WOOD_THUD }, Loud = 0.24, Speed = 1.1, Length = 0.7, Reach = 260, Again = 0.45 },
+	strangerCough = { Clips = { GROWL }, Loud = 0.13, Speed = 1.75, Length = 0.32, Reach = 45, Again = 0.42 },
+	strangerClink = { Clips = { clip(9113759325, 0.7, 0.255), clip(9113759184, 0.3, 0.119) }, Loud = 0.11, Speed = 1.15, Length = 0.7, Reach = 45 },
+	hoodOff = { Clips = { WHOOSH }, Loud = 0.3, Speed = 0.7, Length = 1, Reach = 160, Also = "bossWake" },
+	echoCall = { Clips = { BELL }, Loud = 0.1, Speed = 1.7, Length = 4, Everywhere = true, Again = 1.6 },
+	echoWake = { Clips = { WHOOSH }, Loud = 0.34, Speed = 0.45, Length = 1.6, Reach = 200, Also = "crownBreak" },
+	echoRest = { Clips = { BELL }, Loud = 0.16, Speed = 2, Length = 3.4, Reach = 160, Also = "revive" },
+
 	-- Creatures
 	wolfGrowl = {
 		Clips = { clip(9120788137, 0.17, 0.208), clip(9120788662, 0.33, 0.164), clip(9120788992, 0.15, 0.203) },

@@ -12,6 +12,7 @@ local King = require(script.Parent.King)
 local Structures = require(script.Parent.Structures)
 local Defences = require(script.Parent.Defences)
 local Wilds = require(script.Parent.Wilds)
+local Echo = require(script.Parent.Echo)
 
 local Guns = {}
 
@@ -118,6 +119,7 @@ function Guns.shoot(player, aim)
 		local model, distance = firstOnLine(from, line.LookVector, gun.Range)
 		State.fx(gun.Powder and "tracer" or burning and "fireBolt" or "bolt", muzzle, from + line.LookVector * distance)
 		Structures.shot(from, line.LookVector, distance)
+		Echo.shot(from, line.LookVector, distance)
 		if model then
 			hits[model] = (hits[model] or 0) + gun.Damage * (string and string.Damage or 1)
 		end
@@ -129,7 +131,7 @@ function Guns.shoot(player, aim)
 		Enemies.damage(model, damage, player, gun.Push)
 	end
 	if gun.Stagger then
-		King.shot(from, way, gun.Range)
+		King.shot(from, way, gun.Range, nil, player)
 	end
 	Wilds.noise(root.Position, gun.Noise)
 end

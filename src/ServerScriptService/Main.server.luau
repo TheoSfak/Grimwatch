@@ -47,9 +47,12 @@ local Catacombs = require(modules.Catacombs)
 local AdminRun = require(modules.AdminRun)
 local Guide = require(modules.Guide)
 local Measure = require(modules.Measure)
+local FalseDawn = require(modules.FalseDawn)
+local Stranger = require(modules.Stranger)
+local Echo = require(modules.Echo)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
-for _, name in { "Enemies", "Resources", "Houses", "Children", "Built" } do
+for _, name in { "Enemies", "Resources", "Houses", "Children", "Built", "Guests" } do
 	workspace:WaitForChild(name).ChildAdded:Connect(function(object)
 		if object:IsA("Model") then
 			object.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -330,16 +333,28 @@ local function runPhase(name, seconds, onStep)
 			State.set("PhaseEndsAt", endsAt)
 		end
 		local left = endsAt - workspace:GetServerTimeNow()
+		guard("Stranger", Stranger.step, name, left)
+		guard("Echo", Echo.step, name, left)
 		if not lostSince and (left <= 0 or skip or (onStep and onStep(left))) then
 			return true
 		end
 	end
 end
 
+-- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
+-- of the nights that pass is a raid night. Returns 1 for the first raid, 2 for the second... or nil
+local function raidIn(number, nights)
+	local raid = math.floor((number - 1 + nights) / Config.RaidEvery)
+	return not Specials.of(number) and raid > math.floor((number - 1) / Config.RaidEvery) and raid or nil
+end
+
 local function day()
 	bellRung = false
 	local dusk, told = false, false
 	Specials.announce()
+	local next = State.get("Night") + 1
+	-- One night more, in case the bell is rung
+	guard("Stranger", Stranger.plan, next, not Echo.isHere() and not Specials.of(next) and not raidIn(next, Specials.cap(next, State.get("NightsPerDawn") + 1)))
 	return runPhase("Day", Config.DaySeconds, function(left)
 		local special = Config.Special.Kinds[State.get("Special")]
 		if special and not told and left <= Config.DaySeconds - 5 then
@@ -361,8 +376,7 @@ local function day()
 	end)
 end
 
--- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
--- of the nights that pass is a raid night. raid: 1 for the first, 2 for the second...
+-- raid: 1 for the first, 2 for the second...
 local function startRaid(raid)
 	local earlier = raid - 1
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
@@ -398,8 +412,9 @@ local function night()
 	guard("Enemies", Enemies.fillWilds)
 	guard("Houses", Houses.nightfall)
 
-	local raidNumber = math.floor((number - 1 + passing) / Config.RaidEvery)
-	local raid = not special and raidNumber > math.floor((number - 1) / Config.RaidEvery)
+	local raidNumber = raidIn(number, passing)
+	local raid = raidNumber ~= nil
+	guard("FalseDawn", FalseDawn.plan, number, not raid and not special and not Stranger.isHere())
 	local raidAt = Config.NightSeconds - 25
 	if not raid and not special then
 		guard("Enemies", Enemies.sendThieves)
@@ -414,6 +429,7 @@ local function night()
 			end
 			return ok and over
 		end
+		guard("FalseDawn", FalseDawn.step, left)
 		if raid and not warned and left <= raidAt + Config.RaidWarning then
 			warned = true
 			if State.isHome(1) then
@@ -434,6 +450,7 @@ local function night()
 		return false
 	end)
 	State.set("RaidWarning", false)
+	guard("FalseDawn", FalseDawn.ends)
 	if special then
 		guard("Specials", Specials.ends, survived)
 	end
@@ -470,6 +487,8 @@ local function dawn()
 	guard("Children", Children.dawn)
 	guard("Home", Home.dawn)
 	guard("Houses", Houses.dawn)
+	guard("Stranger", Stranger.dawn)
+	guard("Echo", Echo.dawn)
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("Feasted", false)
 	end
@@ -497,6 +516,9 @@ local function startRun()
 	Beacon.reset()
 	King.newRun()
 	Specials.reset()
+	FalseDawn.reset()
+	Stranger.reset()
+	Echo.reset()
 	Children.reset() -- first the caves, then the trees around them
 	Enemies.reset() -- before the houses, because some of them are lived in
 	Houses.reset()

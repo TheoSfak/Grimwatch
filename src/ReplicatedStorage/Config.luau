@@ -605,6 +605,7 @@ Config.Enemies = {
 	Wraith = { Health = 75, Speed = 12.5, Damage = 15, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
 	Sentinel = { Health = 130, Speed = 8.5, Damage = 20, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
 	Swarmer = { Health = 38, Speed = 16, Damage = 9, Range = 5, Stand = 3.6, Windup = 0.3, Cooldown = 1.3, Sight = 70, Hop = 0.8, Douse = true, Bar = 2.8 },
+	Echo = { Health = 140, Speed = 13.5, Damage = 15, Range = 6, Stand = 4.6, Windup = 0.45, Cooldown = 1.5, Sight = 400, Bar = 4.2 },
 	Bellwarden = { Health = 900, Speed = 8.5, Damage = 32, Range = 10, Stand = 7.5, Windup = 1.2, Cooldown = 3, Sight = 200, Bar = 9 },
 	King = { Speed = 16.5, Damage = 55, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
@@ -646,6 +647,63 @@ Config.Relics = {
 	{ Id = "Buckler", Kind = "Gear", Name = "Bell-Bronze Buckler", Info = "Blows from the front hurt 45% less, and it stuns who strikes it" },
 	{ Id = "Charm", Kind = "Gear", Name = "Crypt Charm", Info = "You hit stunned enemies 25% harder. A kill gives back your breath" },
 	{ Id = "WardenLantern", Kind = "Gear", Name = "Warden's Lantern", Info = "Your lantern lasts three times as long" },
+	{ Id = "Dawnglass", Kind = "Gear", Name = "Dawnglass", Info = "Your lantern stops the King from further away, and burns longer" },
+}
+Config.Dawnglass = { Reach = 1.35, Drain = 0.75 } -- how much further a lantern stops the King, and how fast it burns
+
+-- Surprises. First: the nights between which each of them comes for the first time in a run. Again: so many
+-- nights later once more. Never together with a raid or a special night
+Config.FalseDawn = {
+	First = { 5, 8 },
+	Again = { 18, 30 },
+	Starts = 36, -- seconds before the true dawn
+	Glow = 8, -- how long the lie lasts
+	Damage = 40, -- his blow in this night
+	Grace = 2.2, -- seconds before his first blow
+	Near = 24, -- he does not appear closer than this
+	Sigils = 2, -- for whoever has the splinter already
+}
+Config.Stranger = {
+	First = { 3, 5 },
+	Again = { 8, 13 },
+	FalseChance = 0.5,
+	Arrives = 80, -- seconds before nightfall
+	Acts = { 30, 46 }, -- seconds before dawn at which a false one throws off his hood
+	LightReach = 15, -- a lantern this close shows his eyes
+	Seat = Vector3.new(-9, 0, -12),
+	Shop = Vector3.new(-13, 0, -17),
+	SitLower = 1.1,
+	Tough = 1.3, -- health of the false one
+	Friends = 3, -- at most so many come with him, one for every player
+	Spoils = { Inside = { Sigil = 2, GoldBar = 1 }, Outside = { Sigil = 1, IronBar = 2 } },
+	Steals = { "Log", "Coal", "Iron", "Copper", "Gold", "Pelt" }, -- when nobody is awake to stop him
+	Share = 0.4,
+	Thanks = { Candle = 1, Bread = 2 },
+	-- Price: the words on the button
+	Goods = {
+		{ Id = "Medkit", Name = "Medkit", Gives = 1, Cost = { Pelt = 3 }, Price = "3 pelts" },
+		{ Id = "Candle", Name = "Sun-Tallow Candle", Gives = 1, Cost = { Coal = 6 }, Price = "6 coal" },
+		{ Id = "Powder", Name = "4 Black Powder", Gives = 4, Cost = { Iron = 5 }, Price = "5 iron ore" },
+		{ Id = "Silk", Name = "4 Spider Silk", Gives = 4, Cost = { Pelt = 4 }, Price = "4 pelts" },
+		{ Id = "GoldBar", Name = "Gold Bar", Gives = 1, Cost = { IronBar = 3 }, Price = "3 iron bars" },
+	},
+	Rare = {
+		{ Id = "Charm", Name = "Crypt Charm", Gear = true, Cost = { IronBar = 4 }, Price = "4 iron bars" },
+		{ Id = "Buckler", Name = "Bell-Bronze Buckler", Gear = true, Cost = { IronBar = 6 }, Price = "6 iron bars" },
+		{ Id = "WardenLantern", Name = "Warden's Lantern", Gear = true, Cost = { CopperBar = 4 }, Price = "4 copper bars" },
+	},
+}
+Config.Echo = {
+	Days = { 3, 9 }, -- it comes on the day its owner fell, but not before the first and not after the last
+	Most = 2, -- in one run
+	Rest = 3, -- nights between two of them
+	Away = { 34, 210 }, -- from the edge of the light
+	Near = 28, -- from here on you see whose face it is
+	LightReach = 16,
+	Seconds = 3, -- of light until it is at rest
+	PerFriend = 0.4, -- so much more health for every friend
+	Gift = { Medkit = 1, Sigil = 1 }, -- when it has nothing its owner needs
+	Scraps = { Iron = 2, Bandage = 1 }, -- when it was fought down
 }
 Config.Buckler = { Guard = 0.55, Stun = 0.9 }
 Config.Charm = { Damage = 1.25, Stamina = 20 }
@@ -726,6 +784,8 @@ Config.Endings = {
 	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
 	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
+	Traitor = { "The stranger betrayed you", "Look at him before you let him in: hold up your lantern, and listen" },
+	Echo = { "Your own echo got you", "Do not strike it. Hold your lantern at it until it finds peace" },
 	King = { "The Hollow King got you", "He fears light. Stay by the fire at night and carry a lit lantern" },
 	Catacombs = { "The catacombs took you", "Go down with armour, bandages and friends" },
 	RedAlpha = { "The Red Alpha got you", "It rests after every bite. Step aside, hit it then, and fight it beside a friend" },

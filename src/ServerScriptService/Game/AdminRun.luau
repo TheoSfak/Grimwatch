@@ -17,6 +17,9 @@ local Records = require(script.Parent.Records)
 local Catacombs = require(script.Parent.Catacombs)
 local Home = require(script.Parent.Home)
 local Specials = require(script.Parent.Specials)
+local FalseDawn = require(script.Parent.FalseDawn)
+local Stranger = require(script.Parent.Stranger)
+local Echo = require(script.Parent.Echo)
 
 local AdminRun = {}
 
@@ -171,6 +174,10 @@ local SCENES = {
 for name, night in { blood = 49, king = 99, long = 149 } do
 	SCENES[name] = table.clone(SCENES.late)
 	SCENES[name].Night = night
+end
+-- The surprises. All of them by day; the false dawn comes at the end of the night that follows
+for _, name in { "falsedawn", "stranger", "traitor", "echo" } do
+	SCENES[name] = { Fire = 3, Table = 2, Stock = 30, Gun = "Crossbow", Gear = { "Sword", "Axe2", "Satchel2" }, ByDay = true }
 end
 local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
 
@@ -335,8 +342,8 @@ function AdminRun.addCommands(add)
 		name = string.lower(name)
 		local scene = SCENES[name]
 		if not scene then
-			return false, "raid, crypt, boss, late, blood, king or long"
-		elseif scene.Night and State.isNight() then
+			return false, "raid, crypt, boss, late, blood, king, long, falsedawn, stranger, traitor or echo"
+		elseif (scene.Night or scene.ByDay) and State.isNight() then
 			return false, "Wait for the morning"
 		end
 		local why = AdminRun.busy(player)
@@ -392,6 +399,20 @@ function AdminRun.addCommands(add)
 				hooks.skipPhase()
 			end
 			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
+		end
+		if name == "falsedawn" then
+			if State.get("Night") % Config.RaidEvery >= Config.RaidEvery - 2 then
+				setNight(State.get("Night") + 3) -- not on the night of a raid
+			end
+			FalseDawn.force()
+			hooks.skipPhase()
+			return true, "Night falls. The dawn lies 40 seconds later"
+		elseif name == "stranger" or name == "traitor" then
+			local came = Stranger.force(name == "traitor" and "false" or "honest")
+			return came, came and "He is on his way" or "He is here already"
+		elseif name == "echo" then
+			local came = Echo.force(player)
+			return came, came and "It kneels in the forest" or "It is here already"
 		end
 		if scene.Night then
 			setNight(scene.Night)
