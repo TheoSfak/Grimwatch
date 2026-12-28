@@ -707,6 +707,406 @@ local function spiderLeg(rig, info, index, move)
 	return CFrame.Angles(0, info.Side * fwd, info.Side * lift)
 end
 
+-- The rook and the gargoyle
+-- In a function of their own: a script holds at most 200 local names
+local rookPose, rookWing, gargoylePose, gargoyleWing = (function()
+	local ROOK_FLY_HZ = 2.2
+	local ROOK_FLY_MOVE_HZ = 1.4
+	local ROOK_FLY_LIFT_MID = 0.18
+	local ROOK_FLY_LIFT_AMP = 0.58
+	local ROOK_FLY_SWEEP_AMP = 0.16
+	local ROOK_FLY_TILT_AMP = 0.22
+	local ROOK_FLY_BOB_Y = 0.35
+	local ROOK_MOVE_PITCH = math.rad(14)
+	local ROOK_SWAY_ROLL = math.rad(4)
+	local ROOK_SWAY_YAW = math.rad(3)
+	local ROOK_SWAY_X = 0.12
+	local ROOK_BREATH_Y = 0.06
+	local ROOK_BREATH_PITCH = math.rad(2)
+	local ROOK_MOVE_BLEND = 0.18
+	local ROOK_EMBER_WINDUP = 0.7
+	local ROOK_EMBER_SETTLE = 0.35
+	local ROOK_EMBER_PITCH = math.rad(30)
+	local ROOK_EMBER_PECK_PITCH = math.rad(22)
+	local ROOK_EMBER_WING_HIGH = 0.9
+	local ROOK_EMBER_WING_DOWN = -0.75
+	local ROOK_EMBER_TREMOR = 0.035
+	local ROOK_EMBER_BLEND = 0.14
+	local ROOK_DIVE_PITCH = math.rad(38)
+	local ROOK_DIVE_SWEEP = -1.08
+	local ROOK_DIVE_LIFT = 0.12
+	local ROOK_DIVE_TILT = -0.28
+	local ROOK_DIVE_SHAKE = 0.03
+	local ROOK_DIVE_BLEND = 0.18
+	local ROOK_GROUND_DROP = -0.3
+	local ROOK_GROUND_HEAD_PITCH = math.rad(16)
+	local ROOK_GROUND_LIFT = -0.58
+	local ROOK_GROUND_SWEEP = -0.38
+	local ROOK_GROUND_HEAVE_RATE = 2.7
+	local ROOK_GROUND_HEAVE_Y = 0.13
+	local ROOK_GROUND_HEAVE_PITCH = math.rad(4)
+	local ROOK_GROUND_FLAP_PERIOD = 3.6
+	local ROOK_GROUND_FLAP_DUR = 0.55
+	local ROOK_GROUND_FLAP_AMP = 0.28
+	local ROOK_GROUND_BLEND = 0.25
+	local ROOK_ATK_BACK_Z = 0.55
+	local ROOK_ATK_BACK_Y = 0.2
+	local ROOK_ATK_BACK_PITCH = math.rad(14)
+	local ROOK_ATK_PECK_Z = -1.4
+	local ROOK_ATK_PECK_Y = -0.35
+	local ROOK_ATK_PECK_PITCH = math.rad(30)
+	local ROOK_ATK_PECK_PEAK = 0.26
+	local ROOK_ATK_FLARE_LIFT = 0.55
+	local ROOK_ATK_FLARE_SWEEP = 0.35
+	local ROOK_ATK_BLEND = 0.12
+
+	local GARG_WALK_FREQ = 0.85
+	local GARG_WALK_HOP_FRAC = 0.55
+	local GARG_WALK_THUD_FRAC = 0.23
+	local GARG_WALK_LIFT = 0.45
+	local GARG_WALK_THUD_Y = -0.18
+	local GARG_WALK_PITCH = math.rad(7)
+	local GARG_WALK_ROLL = math.rad(3.5)
+	local GARG_WALK_PIVOT_Z = 0.9
+	local GARG_MOVE_BLEND = 0.18
+	local GARG_BREATH_RATE = 0.75
+	local GARG_BREATH_Y = 0.04
+	local GARG_BREATH_PITCH = math.rad(1.5)
+	local GARG_GUARD_SWEEP = 1.9
+	local GARG_GUARD_LIFT = 0.08
+	local GARG_GUARD_TILT = 1.15
+	local GARG_GUARD_Y = -0.15
+	local GARG_GUARD_PITCH = math.rad(10)
+	local GARG_GUARD_BLEND = 0.22
+	local GARG_BACK_FEET_Z = 1.4
+	local GARG_SLAM_PITCH = math.rad(38)
+	local GARG_SLAM_HOLD = 0.2
+	local GARG_SLAM_CRASH = 0.12
+	local GARG_SLAM_SETTLE = 0.3
+	local GARG_SLAM_LOW_Y = -0.3
+	local GARG_SLAM_NOSE_PITCH = math.rad(8)
+	local GARG_SLAM_WING_LIFT = 0.95
+	local GARG_SLAM_WING_SWEEP = -0.12
+	local GARG_SLAM_TREMOR = 0.03
+	local GARG_SLAM_BLEND = 0.14
+	local GARG_OPEN_Y = -0.35
+	local GARG_OPEN_PITCH = math.rad(12)
+	local GARG_OPEN_ROLL = math.rad(5)
+	local GARG_OPEN_LIFT = -0.52
+	local GARG_OPEN_SWEEP = -0.15
+	local GARG_OPEN_TILT = -0.25
+	local GARG_OPEN_BREATH_Y = 0.1
+	local GARG_OPEN_BREATH_PITCH = math.rad(4)
+	local GARG_OPEN_BLEND = 0.22
+	local GARG_ATK_BACK_Z = 0.65
+	local GARG_ATK_BACK_Y = -0.3
+	local GARG_ATK_BACK_PITCH = math.rad(18)
+	local GARG_ATK_THRUST_Z = -1.5
+	local GARG_ATK_THRUST_Y = 0.18
+	local GARG_ATK_THRUST_PITCH = math.rad(22)
+	local GARG_ATK_PEAK = 0.22
+	local GARG_ATK_WING_LIFT = 0.35
+	local GARG_ATK_WING_SWEEP = -0.45
+	local GARG_ATK_BLEND = 0.12
+
+	local function rookPose(rig, model, dt, move)
+		local clock = (rig.RookClock or 0) + dt
+		rig.RookClock = clock
+
+		local prevMove = rig.RookMove or 0
+		local curMove = prevMove + math.clamp(move - prevMove, -dt / ROOK_MOVE_BLEND, dt / ROOK_MOVE_BLEND)
+		rig.RookMove = curMove
+
+		local diveTarget = model:GetAttribute("Diving") and 1 or 0
+		rig.RookDive = math.clamp((rig.RookDive or 0) + (diveTarget > 0.5 and 1 or -1) * (dt / ROOK_DIVE_BLEND), 0, 1)
+		local dive = smooth(rig.RookDive)
+
+		local groundTarget = model:GetAttribute("Grounded") and 1 or 0
+		rig.RookGround = math.clamp((rig.RookGround or 0) + (groundTarget > 0.5 and 1 or -1) * (dt / ROOK_GROUND_BLEND), 0, 1)
+		local ground = smooth(rig.RookGround)
+
+		local emberAge = stepCounter(rig, model, "Ember", "RookEmberVal", "RookEmberAge", dt)
+		local emberActive = emberAge ~= nil and emberAge < ROOK_EMBER_WINDUP + ROOK_EMBER_SETTLE
+		rig.RookEmber = math.clamp((rig.RookEmber or 0) + (emberActive and 1 or -1) * (dt / ROOK_EMBER_BLEND), 0, 1)
+		local ember = smooth(rig.RookEmber)
+
+		local atk = rig.Attack
+		rig.RookAtk = math.clamp((rig.RookAtk or 0) + (atk ~= nil and 1 or -1) * (dt / ROOK_ATK_BLEND), 0, 1)
+		local atkW = smooth(rig.RookAtk)
+
+		-- Flying wing beat and lazy sway
+		local flapPhase = (rig.RookFlapPhase or 0) + dt * 2 * math.pi * (ROOK_FLY_HZ + ROOK_FLY_MOVE_HZ * curMove)
+		rig.RookFlapPhase = flapPhase
+		local flapSin = math.sin(flapPhase)
+		local flapCos = math.cos(flapPhase)
+
+		local flyLift = ROOK_FLY_LIFT_MID + ROOK_FLY_LIFT_AMP * flapSin
+		local flySweep = -ROOK_FLY_SWEEP_AMP * flapCos
+		local flyTilt = ROOK_FLY_TILT_AMP * flapCos
+		local flyY = -ROOK_FLY_BOB_Y * math.sin(flapPhase - 0.35)
+		local flyPitch = -ROOK_MOVE_PITCH * curMove
+		local flyRoll = ROOK_SWAY_ROLL * math.sin(rig.Breath * 0.45)
+		local flyYaw = ROOK_SWAY_YAW * math.sin(rig.Breath * 0.32)
+		local flyX = ROOK_SWAY_X * math.sin(rig.Breath * 0.45)
+
+		-- Grounded exhaustion, fast heave, and occasional weak flap
+		local pant = math.sin(rig.Breath * ROOK_GROUND_HEAVE_RATE)
+		local flapMod = clock % ROOK_GROUND_FLAP_PERIOD
+		local weakFlap = 0
+		if flapMod < ROOK_GROUND_FLAP_DUR then
+			weakFlap = math.sin(math.pi * (flapMod / ROOK_GROUND_FLAP_DUR)) ^ 2
+		end
+		local grdLift = ROOK_GROUND_LIFT + 0.05 * pant + ROOK_GROUND_FLAP_AMP * weakFlap
+		local grdSweep = ROOK_GROUND_SWEEP + 0.1 * weakFlap
+		local grdTilt = -0.15 + 0.12 * weakFlap
+
+		-- Diving tuck and tremor
+		local diveShakeA = math.sin(clock * 38) * ROOK_DIVE_SHAKE
+		local diveShakeB = math.cos(clock * 43) * ROOK_DIVE_SHAKE
+		local divePitch = -ROOK_DIVE_PITCH + diveShakeA * 0.5
+		local diveLift = ROOK_DIVE_LIFT + diveShakeA
+
+		-- Ember rear-up and downward coal drop
+		local embX, embY, embZ, embPitch, embLift, embSweep, embTilt = 0, 0, 0, 0, 0, 0, 0
+		if emberAge ~= nil and emberAge < ROOK_EMBER_WINDUP + ROOK_EMBER_SETTLE then
+			if emberAge < ROOK_EMBER_WINDUP then
+				local u = easeOut(math.clamp(emberAge / ROOK_EMBER_WINDUP, 0, 1))
+				local trem = math.clamp((emberAge - 0.15) / (ROOK_EMBER_WINDUP - 0.15), 0, 1)
+				local shake = math.sin(clock * 46) * ROOK_EMBER_TREMOR * trem
+				embPitch = ROOK_EMBER_PITCH * u + shake
+				embY = 0.4 * u
+				embZ = 0.25 * u
+				embLift = ROOK_EMBER_WING_HIGH * u + shake * 1.5
+				embSweep = -0.1 * u
+				embTilt = 0.2 * u
+			else
+				local u = math.clamp((emberAge - ROOK_EMBER_WINDUP) / ROOK_EMBER_SETTLE, 0, 1)
+				local s = easeOut(math.clamp(u / 0.25, 0, 1))
+				local d = 1 - easeInOut(math.clamp((u - 0.25) / 0.75, 0, 1))
+				embPitch = lerp(ROOK_EMBER_PITCH, -ROOK_EMBER_PECK_PITCH, s) * d
+				embY = lerp(0.4, -0.45, s) * d
+				embZ = lerp(0.25, -0.65, s) * d
+				embLift = lerp(ROOK_EMBER_WING_HIGH, ROOK_EMBER_WING_DOWN, s) * d
+				embSweep = lerp(-0.1, 0.25, s) * d
+				embTilt = lerp(0.2, -0.25, s) * d
+			end
+		end
+
+		-- Ground peck attack
+		if atk ~= nil then
+			local windup = math.max(atk.Windup, 0.001)
+			local recover = math.max(atk.Recover, 0.001)
+			if atk.Elapsed < windup then
+				local t = easeInOut(math.clamp(atk.Elapsed / windup, 0, 1))
+				rig.RookAtkZ = ROOK_ATK_BACK_Z * t
+				rig.RookAtkY = ROOK_ATK_BACK_Y * t
+				rig.RookAtkPitch = ROOK_ATK_BACK_PITCH * t
+				rig.RookAtkLift = 0.2 * t
+				rig.RookAtkSweep = -0.25 * t
+			else
+				local r = math.clamp((atk.Elapsed - windup) / recover, 0, 1)
+				local s = easeOut(math.clamp(r / ROOK_ATK_PECK_PEAK, 0, 1))
+				local d = 1 - easeInOut(math.clamp((r - ROOK_ATK_PECK_PEAK) / (1 - ROOK_ATK_PECK_PEAK), 0, 1))
+				rig.RookAtkZ = lerp(ROOK_ATK_BACK_Z, ROOK_ATK_PECK_Z, s) * d
+				rig.RookAtkY = lerp(ROOK_ATK_BACK_Y, ROOK_ATK_PECK_Y, s) * d
+				rig.RookAtkPitch = lerp(ROOK_ATK_BACK_PITCH, -ROOK_ATK_PECK_PITCH, s) * d
+				rig.RookAtkLift = lerp(0.2, ROOK_ATK_FLARE_LIFT, s) * d
+				rig.RookAtkSweep = lerp(-0.25, ROOK_ATK_FLARE_SWEEP, s) * d
+			end
+		end
+
+		local posX = lerp(lerp(flyX, 0, ground), 0, dive)
+		posX = lerp(posX, embX, ember)
+		local posY = lerp(lerp(flyY, ROOK_GROUND_DROP, ground), 0, dive)
+		posY = lerp(posY, embY, ember) + (rig.RookAtkY or 0) * atkW
+		local posZ = lerp(0, embZ, ember) + (rig.RookAtkZ or 0) * atkW
+
+		local pitch = lerp(lerp(flyPitch, 0, ground), divePitch, dive)
+		pitch = lerp(pitch, embPitch, ember) + (rig.RookAtkPitch or 0) * atkW
+		local yaw = lerp(lerp(flyYaw, 0, ground), 0, dive)
+		yaw = lerp(yaw, 0, ember)
+		local roll = lerp(lerp(flyRoll, 0, ground), diveShakeB, dive)
+		roll = lerp(roll, 0, ember)
+
+		local breath = math.sin(rig.Breath)
+		local upperY = lerp(ROOK_BREATH_Y * breath, ROOK_GROUND_HEAVE_Y * pant, ground) * (1 - dive) * (1 - ember)
+		local upperPitch = lerp(ROOK_BREATH_PITCH * breath, -ROOK_GROUND_HEAD_PITCH + ROOK_GROUND_HEAVE_PITCH * pant, ground) * (1 - dive) * (1 - ember)
+
+		local wingLift = lerp(lerp(flyLift, grdLift, ground), diveLift, dive)
+		wingLift = lerp(wingLift, embLift, ember)
+		rig.RookWingLift = lerp(wingLift, rig.RookAtkLift or wingLift, atkW)
+
+		local wingSweep = lerp(lerp(flySweep, grdSweep, ground), ROOK_DIVE_SWEEP, dive)
+		wingSweep = lerp(wingSweep, embSweep, ember)
+		rig.RookWingSweep = lerp(wingSweep, rig.RookAtkSweep or wingSweep, atkW)
+
+		local wingTilt = lerp(lerp(flyTilt, grdTilt, ground), ROOK_DIVE_TILT, dive)
+		rig.RookWingTilt = lerp(wingTilt, embTilt, ember)
+		rig.RookWingAsym = diveShakeB * 0.6 * dive
+
+		local allOff = CFrame.new(posX, posY, posZ) * CFrame.Angles(pitch, yaw, roll)
+		local upperOff = CFrame.new(0, upperY, 0) * CFrame.Angles(upperPitch, 0, 0)
+		return allOff, upperOff
+	end
+
+	local function rookWing(rig, info)
+		local lift = (rig.RookWingLift or 0) + info.Side * (rig.RookWingAsym or 0)
+		local sweep = rig.RookWingSweep or 0
+		local tilt = rig.RookWingTilt or 0
+		return CFrame.Angles(0, info.Side * sweep, 0) * CFrame.Angles(0, 0, info.Side * lift) * CFrame.Angles(tilt, 0, 0)
+	end
+
+	local function gargoylePose(rig, model, dt, move, feetY)
+		local clock = (rig.GargClock or 0) + dt
+		rig.GargClock = clock
+
+		local prevMove = rig.GargMove or 0
+		local curMove = prevMove + math.clamp(move - prevMove, -dt / GARG_MOVE_BLEND, dt / GARG_MOVE_BLEND)
+		rig.GargMove = curMove
+
+		local openTarget = model:GetAttribute("Open") and 1 or 0
+		rig.GargOpen = math.clamp((rig.GargOpen or 0) + (openTarget > 0.5 and 1 or -1) * (dt / GARG_OPEN_BLEND), 0, 1)
+		local openW = smooth(rig.GargOpen)
+
+		local guardTarget = model:GetAttribute("Guarding") and 1 or 0
+		rig.GargGuard = math.clamp((rig.GargGuard or 0) + (guardTarget > 0.5 and 1 or -1) * (dt / GARG_GUARD_BLEND), 0, 1)
+		local guardW = smooth(rig.GargGuard)
+
+		local slamAge = stepCounter(rig, model, "Slam", "GargSlamVal", "GargSlamAge", dt)
+		if slamAge ~= nil and (slamAge < (rig.GargSlamPrevAge or 1) or rig.GargSlamFor == nil) then
+			rig.GargSlamFor = math.max(model:GetAttribute("SlamFor") or 1, 0.25)
+		end
+		rig.GargSlamPrevAge = slamAge
+		local slamFor = rig.GargSlamFor or 1
+		local slamTotal = slamFor + GARG_SLAM_CRASH + GARG_SLAM_SETTLE
+		local slamActive = slamAge ~= nil and slamAge < slamTotal
+		rig.GargSlam = math.clamp((rig.GargSlam or 0) + (slamActive and 1 or -1) * (dt / GARG_SLAM_BLEND), 0, 1)
+		local slamW = smooth(rig.GargSlam)
+
+		local atk = rig.Attack
+		rig.GargAtk = math.clamp((rig.GargAtk or 0) + (atk ~= nil and 1 or -1) * (dt / GARG_ATK_BLEND), 0, 1)
+		local atkW = smooth(rig.GargAtk)
+
+		-- Rigid-leg stone hop walk pivoting between front and back feet
+		local walkPhase = rig.Time * GARG_WALK_FREQ
+		local walkU = (walkPhase / (2 * math.pi)) % 1
+		local hopY = 0
+		if walkU < GARG_WALK_HOP_FRAC then
+			local a = walkU / GARG_WALK_HOP_FRAC
+			hopY = GARG_WALK_LIFT * math.sin(math.pi * a) * (0.7 + 0.3 * a)
+		elseif walkU < GARG_WALK_HOP_FRAC + GARG_WALK_THUD_FRAC then
+			local b = (walkU - GARG_WALK_HOP_FRAC) / GARG_WALK_THUD_FRAC
+			hopY = GARG_WALK_THUD_Y * math.sin(math.pi * b) * (1 - b)
+		end
+		local walkSuppress = (1 - slamW) * (1 - openW)
+		local walkMove = curMove * walkSuppress
+		local walkPitch = GARG_WALK_PITCH * math.cos(walkPhase) * walkMove
+		local walkRoll = GARG_WALK_ROLL * math.sin(walkPhase * 0.5) * walkMove
+		local walkPivotZ = walkPitch >= 0 and GARG_WALK_PIVOT_Z or -GARG_WALK_PIVOT_Z
+		local walkOff = CFrame.new(0, hopY * walkMove, 0) * CFrame.new(0, feetY, walkPivotZ) * CFrame.Angles(walkPitch, 0, walkRoll) * CFrame.new(0, -feetY, -walkPivotZ)
+
+		-- Slam sequence round the back edge of the feet
+		local slamPitch, slamRoll, slamLowY, slamNose = 0, 0, 0, 0
+		local slamLift, slamSweep, slamTilt = 0, 0, 0
+		if slamAge ~= nil and slamAge < slamTotal then
+			local holdDur = math.min(GARG_SLAM_HOLD, slamFor * 0.4)
+			local rearDur = math.max(slamFor - holdDur, 0.05)
+			if slamAge < rearDur then
+				local t = easeInOut(math.clamp(slamAge / rearDur, 0, 1))
+				slamPitch = GARG_SLAM_PITCH * t
+				slamLift = GARG_SLAM_WING_LIFT * t
+				slamSweep = GARG_SLAM_WING_SWEEP * t
+				slamTilt = 0.25 * t
+			elseif slamAge < slamFor then
+				local h = smooth(math.clamp((slamAge - rearDur) / holdDur, 0, 1))
+				local trem = math.sin(clock * 44) * GARG_SLAM_TREMOR * h
+				slamPitch = GARG_SLAM_PITCH + trem
+				slamRoll = math.cos(clock * 39) * GARG_SLAM_TREMOR * h
+				slamLift = GARG_SLAM_WING_LIFT + trem * 1.8
+				slamSweep = GARG_SLAM_WING_SWEEP
+				slamTilt = 0.25
+			elseif slamAge < slamFor + GARG_SLAM_CRASH then
+				local c = easeIn(math.clamp((slamAge - slamFor) / GARG_SLAM_CRASH, 0, 1))
+				slamPitch = GARG_SLAM_PITCH * (1 - c)
+				slamNose = -GARG_SLAM_NOSE_PITCH * c
+				slamLowY = GARG_SLAM_LOW_Y * c
+				slamLift = lerp(GARG_SLAM_WING_LIFT, -0.2, c)
+				slamSweep = lerp(GARG_SLAM_WING_SWEEP, 0.2, c)
+				slamTilt = lerp(0.25, -0.15, c)
+			else
+				local s = 1 - easeOut(math.clamp((slamAge - slamFor - GARG_SLAM_CRASH) / GARG_SLAM_SETTLE, 0, 1))
+				slamNose = -GARG_SLAM_NOSE_PITCH * s
+				slamLowY = GARG_SLAM_LOW_Y * s
+				slamLift = -0.2 * s
+				slamSweep = 0.2 * s
+				slamTilt = -0.15 * s
+			end
+		end
+		local slamOff = CFrame.new(0, slamLowY * slamW, 0) * CFrame.new(0, feetY, GARG_BACK_FEET_Z) * CFrame.Angles(slamPitch * slamW, 0, slamRoll * slamW) * CFrame.new(0, -feetY, -GARG_BACK_FEET_Z) * CFrame.Angles(slamNose * slamW, 0, 0)
+
+		-- Horn butt attack
+		if atk ~= nil then
+			local windup = math.max(atk.Windup, 0.001)
+			local recover = math.max(atk.Recover, 0.001)
+			if atk.Elapsed < windup then
+				local t = easeInOut(math.clamp(atk.Elapsed / windup, 0, 1))
+				rig.GargAtkZ = GARG_ATK_BACK_Z * t
+				rig.GargAtkY = GARG_ATK_BACK_Y * t
+				rig.GargAtkPitch = -GARG_ATK_BACK_PITCH * t
+				rig.GargAtkLift = 0.15 * t
+				rig.GargAtkSweep = -0.2 * t
+			else
+				local r = math.clamp((atk.Elapsed - windup) / recover, 0, 1)
+				local s = easeOut(math.clamp(r / GARG_ATK_PEAK, 0, 1))
+				local d = 1 - easeInOut(math.clamp((r - GARG_ATK_PEAK) / (1 - GARG_ATK_PEAK), 0, 1))
+				rig.GargAtkZ = lerp(GARG_ATK_BACK_Z, GARG_ATK_THRUST_Z, s) * d
+				rig.GargAtkY = lerp(GARG_ATK_BACK_Y, GARG_ATK_THRUST_Y, s) * d
+				rig.GargAtkPitch = lerp(-GARG_ATK_BACK_PITCH, GARG_ATK_THRUST_PITCH, s) * d
+				rig.GargAtkLift = lerp(0.15, GARG_ATK_WING_LIFT, s) * d
+				rig.GargAtkSweep = lerp(-0.2, GARG_ATK_WING_SWEEP, s) * d
+			end
+		end
+
+		local guardMask = guardW * (1 - slamW) * (1 - openW)
+		local breath = math.sin(rig.Breath * GARG_BREATH_RATE)
+
+		local stanceY = lerp(GARG_GUARD_Y * guardMask, GARG_OPEN_Y, openW)
+		local stancePitch = lerp(-GARG_GUARD_PITCH * guardMask, -GARG_OPEN_PITCH, openW)
+		local stanceRoll = GARG_OPEN_ROLL * openW
+		local stanceOff = CFrame.new(0, stanceY + (rig.GargAtkY or 0) * atkW, (rig.GargAtkZ or 0) * atkW) * CFrame.Angles(stancePitch + (rig.GargAtkPitch or 0) * atkW, 0, stanceRoll)
+
+		local upperY = lerp(GARG_BREATH_Y, GARG_OPEN_BREATH_Y, openW) * breath * (1 - slamW)
+		local upperPitch = lerp(GARG_BREATH_PITCH, GARG_OPEN_BREATH_PITCH, openW) * breath * (1 - slamW)
+
+		local wingLift = lerp(lerp(0.02 * breath, GARG_GUARD_LIFT, guardMask), GARG_OPEN_LIFT + 0.08 * breath, openW)
+		wingLift = lerp(wingLift, slamLift, slamW)
+		rig.GargWingLift = lerp(wingLift, wingLift + (rig.GargAtkLift or 0), atkW)
+
+		local wingSweep = lerp(lerp(0, GARG_GUARD_SWEEP, guardMask), GARG_OPEN_SWEEP, openW)
+		wingSweep = lerp(wingSweep, slamSweep, slamW)
+		rig.GargWingSweep = lerp(wingSweep, wingSweep * (1 - 0.35 * atkW) + (rig.GargAtkSweep or 0), atkW)
+
+		local wingTilt = lerp(lerp(0, GARG_GUARD_TILT, guardMask), GARG_OPEN_TILT, openW)
+		rig.GargWingTilt = lerp(wingTilt, slamTilt, slamW)
+
+		local allOff = walkOff * slamOff * stanceOff
+		local upperOff = CFrame.new(0, upperY, 0) * CFrame.Angles(upperPitch, 0, 0)
+		return allOff, upperOff
+	end
+
+	local function gargoyleWing(rig, info)
+		local lift = rig.GargWingLift or 0
+		local sweep = rig.GargWingSweep or 0
+		local tilt = rig.GargWingTilt or 0
+		return CFrame.Angles(0, info.Side * sweep, 0) * CFrame.Angles(0, 0, info.Side * lift) * CFrame.Angles(tilt, 0, 0)
+	end
+
+	return rookPose, rookWing, gargoylePose, gargoyleWing
+end)()
+
+local ROOK_SEAT = 1.9 -- its middle over the ground when it sits
+local ROOK_DROP_TIME = 0.45
+
 local RAGE_TIME = 1.1
 
 -- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
@@ -732,6 +1132,7 @@ local function updateRig(rig, model, root, dt)
 	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf" or rig.Kind == "RedAlpha"
 	local isBear = rig.Kind == "Bear"
 	local isBoar, isSpider = rig.Kind == "Boar", rig.Kind == "Spider"
+	local isRook, isGargoyle = rig.Kind == "Rook", rig.Kind == "Gargoyle"
 	local isQuad = isWolf or isBear or isBoar
 	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"
 	local feetY = if rig.Humanoid then -(rig.Humanoid.HipHeight + root.Size.Y * 0.5) else -3.2
@@ -740,7 +1141,13 @@ local function updateRig(rig, model, root, dt)
 		rig.DeadTime += dt
 		local fall = easeIn(math.clamp(rig.DeadTime / FALL_TIME, 0, 1))
 		local xOff = rig.FallSide * root.Size.X * 0.35
-		local allOff = CFrame.new(xOff, feetY, 0) * CFrame.Angles(0, 0, -rig.FallSide * math.pi * 0.5 * fall) * CFrame.new(-xOff, -feetY, 0)
+		local drop = 0
+		if isRook then -- out of the air, down to the ground
+			rig.DropBy = rig.DropBy or math.max(-feetY - ROOK_SEAT, 0)
+			drop = rig.DropBy * easeIn(math.clamp(rig.DeadTime / ROOK_DROP_TIME, 0, 1))
+			feetY = -ROOK_SEAT
+		end
+		local allOff = CFrame.new(xOff, feetY - drop, 0) * CFrame.Angles(0, 0, -rig.FallSide * math.pi * 0.5 * fall) * CFrame.new(-xOff, -feetY, 0)
 		for joint, info in rig.Joints do
 			if joint.Part1 then
 				local limp = CFrame.identity
@@ -832,6 +1239,14 @@ local function updateRig(rig, model, root, dt)
 		local aOff
 		aOff, upperOff = spiderPose(rig, model, root, dt, move, feetY)
 		allOff *= aOff
+	elseif isRook then
+		local aOff
+		aOff, upperOff = rookPose(rig, model, dt, move)
+		allOff *= aOff
+	elseif isGargoyle then
+		local aOff
+		aOff, upperOff = gargoylePose(rig, model, dt, move, feetY)
+		allOff *= aOff
 	elseif rig.Attack then
 		if isWolf then
 			local aOff, uOff
@@ -903,6 +1318,10 @@ local function updateRig(rig, model, root, dt)
 			localRot = CFrame.Angles(lerp(walk, -armX * 0.15, attackBlend), 0, -0.2 * attackBlend)
 		elseif isKing and info.Name == "Cape" and swing then
 			localRot = CFrame.Angles(walk - 0.35 * attackBlend, 0, 0)
+		elseif isRook and info.Name == "Wing" then
+			localRot = rookWing(rig, info)
+		elseif isGargoyle and info.Name == "Wing" then
+			localRot = gargoyleWing(rig, info)
 		elseif info.Name == "Wing" then
 			-- Beats all the time, faster when it darts in
 			localRot = CFrame.Angles(0, 0, swing * (0.15 + math.sin(rig.Breath * (if rig.Attack then 13 else 8)) * 0.65))

@@ -162,6 +162,35 @@ function Rigs.spider(speed)
 	return model, addHumanoid(model, 0.9, speed)
 end
 
+-- A body with two wings. They turn where they join it
+local function winged(model, name, scale, feet)
+	for _, piece in Models.pieces(name, scale) do
+		local part = piece.Part
+		local centre = piece.Offset + Vector3.new(0, feet, 0)
+		if part.Name == "body" then
+			join(model, part, centre, CFrame.new())
+		else
+			local side = centre.X >= 0 and 1 or -1
+			part.Name = "Wing"
+			local pivot = CFrame.new(centre.Position - Vector3.new(side * part.Size.X * 0.42, 0, 0))
+			join(model, part, pivot, pivot:ToObjectSpace(centre), side)
+		end
+	end
+end
+
+-- Enemies.luau lifts it into the air
+function Rigs.rook(speed)
+	local model = newRig("Rook", Vector3.new(2.4, 2, 3.2), true)
+	winged(model, "Rook", 1.2, -1.9)
+	return model, addHumanoid(model, 0.9, speed)
+end
+
+function Rigs.gargoyle(speed)
+	local model = newRig("Gargoyle", Vector3.new(3, 3, 2.8), true)
+	winged(model, "Gargoyle", 1.25, -2.8)
+	return model, addHumanoid(model, 1.3, speed)
+end
+
 -- Collar of a keeper, in the colour of the child it guards. Height, distance and width of the neck
 local NECKS = { Wolf = { 0.2, -1.15, 1.9 }, AlphaWolf = { 0.3, -1.62, 2.65 }, Bear = { 0.7, -1.9, 4.1 } }
 

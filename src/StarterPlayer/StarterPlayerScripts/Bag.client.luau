@@ -641,6 +641,7 @@ local function syncBelt()
 
 	local ammoSpecs = {
 		{ id = "Bolt", text = "Bolts x" .. tostring(numAttr("Kit_Bolt", 0)), order = 20 },
+		{ id = "FireBolt", text = "Fire bolts x" .. tostring(numAttr("Kit_FireBolt", 0)), order = 21 },
 		{ id = "Shot", text = "Shot x" .. tostring(numAttr("Kit_Shot", 0)), order = 21 },
 	}
 	for _, spec in ammoSpecs do

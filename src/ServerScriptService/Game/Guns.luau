@@ -67,6 +67,10 @@ function Guns.shoot(player, aim)
 		return
 	end
 	local ammo = "Kit_" .. gun.Ammo
+	local burning = gun.Ammo == "Bolt" and (player:GetAttribute("Kit_FireBolt") or 0) > 0 -- these fly first
+	if burning then
+		ammo = "Kit_FireBolt"
+	end
 	local left = player:GetAttribute(ammo) or 0
 	if left <= 0 then
 		times[id] = now + 0.6
@@ -112,13 +116,16 @@ function Guns.shoot(player, aim)
 		local line = CFrame.lookAt(Vector3.zero, way)
 			* CFrame.Angles(rng:NextNumber(-spread, spread), rng:NextNumber(-spread, spread), 0)
 		local model, distance = firstOnLine(from, line.LookVector, gun.Range)
-		State.fx(gun.Powder and "tracer" or "bolt", muzzle, from + line.LookVector * distance)
+		State.fx(gun.Powder and "tracer" or burning and "fireBolt" or "bolt", muzzle, from + line.LookVector * distance)
 		Structures.shot(from, line.LookVector, distance)
 		if model then
 			hits[model] = (hits[model] or 0) + gun.Damage * (string and string.Damage or 1)
 		end
 	end
 	for model, damage in hits do
+		if burning then
+			Enemies.burn(model, player)
+		end
 		Enemies.damage(model, damage, player, gun.Push)
 	end
 	if gun.Stagger then

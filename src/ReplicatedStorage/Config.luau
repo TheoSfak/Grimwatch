@@ -180,10 +180,12 @@ Config.Items = {
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
 	Silk = { Name = "Spider Silk", Color = Color3.fromRGB(226, 232, 244), Info = "Light and very strong. Giant spiders drop it" },
 	SilkDressing = { Name = "Silk Dressing", Color = Color3.fromRGB(214, 226, 240), Info = "Heals 70 health and stops venom, or brings back a friend" },
+	AshQuill = { Name = "Ash Quill", Color = Color3.fromRGB(70, 60, 62), Info = "Still hot. Cinder rooks drop it. For fire bolts" },
+	StoneShard = { Name = "Gilded Stone", Color = Color3.fromRGB(150, 146, 130), Info = "Gargoyles leave it. For the gilt shield and the stone watcher" },
 	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
-Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
+Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil" }
 
 -- The smithy. Ore and coal come from the stockpile, and the bars go back into it
 Config.Smithy = {
@@ -296,6 +298,10 @@ Config.Recipes = {
 	{ Id = "WebSnare", Level = 2, Kind = "Place", Max = 8, Name = "Web Snare", Info = "What steps in it can only crawl, until it tears", Cost = { Log = 2, Silk = 2 } },
 	{ Id = "SilkString", Level = 3, Kind = "Gear", After = "Crossbow", Name = "Silk Bowstring", Info = "Your crossbow loads a third faster and hits harder", Cost = { Log = 1, Silk = 4 } },
 	{ Id = "Mantle", Level = 3, Kind = "Gear", Name = "Silk Mantle", Info = "Venom and webs cannot harm you. Blows hurt 5% less", Cost = { Pelt = 2, Silk = 6 } },
+	-- From cinder rooks and gargoyles
+	{ Id = "FireBolt", Level = 3, Kind = "Kit", Gives = 6, Name = "6 Fire Bolts", Info = "Your crossbow shoots them first. What they hit burns", Cost = { AshQuill = 2, Coal = 1 } },
+	{ Id = "GiltShield", Level = 4, Kind = "Gear", After = "Shield", Name = "Gilt Shield", Info = "Blows from the front hurt 40% less", Cost = { GoldBar = 2, StoneShard = 4 } },
+	{ Id = "Watcher", Level = 4, Kind = "Place", Max = 3, Name = "Stone Watcher", Info = "Beasts and goblins run from it. Raiders do not", Cost = { Coal = 2, StoneShard = 3 } },
 	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
 	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
 	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
@@ -346,8 +352,8 @@ Config.PageOf = {}
 for page, ids in
 	{
 		Base = { "Map", "TorchStake", "BedStraw", "BedWood", "BedGood", "BedRoyal", "Snare", "Home", "RingLamps", "FarmPlot", "Larder", "Sundial", "Springboard", "Rooster", "CookPot", "Brazier", "Kiln", "SwiftStone", "Waystone", "Mine", "GreatBellows", "FeastTable", "MusicBox" },
-		Defence = { "AlarmBell", "Palisade", "Trap", "WebSnare", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Rampart", "IronGate", "Banner", "IronKnight" },
-		Armour = { "Cloak", "Mantle", "Shield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+		Defence = { "AlarmBell", "Palisade", "Trap", "WebSnare", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Watcher", "Rampart", "IronGate", "Banner", "IronKnight" },
+		Armour = { "Cloak", "Mantle", "Shield", "GiltShield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
 	}
 do
 	for _, id in ids do
@@ -400,6 +406,9 @@ Config.WebSnare = { Reach = 5, Share = 0.3, Seconds = 30 } -- how fast they stil
 Config.Web = { Slow = 0.5, Seconds = 2.8 } -- spider web on the legs of a player
 Config.Venom = { Damage = 2, Seconds = 6 } -- health per second
 Config.Mantle = 0.95 -- share of a blow that gets through
+Config.Embers = { Radius = 4.5, Seconds = 4.5, Damage = 7 } -- ground that a rook set on fire, health per second
+Config.FireBolt = { Burn = 9, Seconds = 4 } -- health per second
+Config.Watcher = { Reach = 18 }
 Config.SilkString = { Reload = 0.67, Damage = 1.25 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
@@ -467,6 +476,7 @@ Config.AlarmBell = { Reach = 28, Rest = 20 }
 Config.SmokePot = { Radius = 13, Seconds = 12 }
 Config.PowderKeg = { Fuse = 3, Radius = 15, Damage = 140, Push = 60, Harm = 30, HarmRadius = 11, Noise = 70 }
 Config.Banner = { Seconds = 90, Damage = 1.3, Guard = 0.75 } -- while a sigil burns: damage you deal, share of the damage you take
+Config.GiltShield = 0.6
 Config.Shield = 0.7 -- share of a blow from the front that gets through. Not with a gun in hand
 -- Every so many seconds they wound each enemy in reach, until all uses are gone
 Config.Spikes = { Damage = 12, Every = 0.8, Uses = 20, Reach = 5.2 }
@@ -586,6 +596,11 @@ Config.Enemies = {
 	Boar = { Health = 130, Speed = 13, Damage = 16, Range = 6.2, Stand = 4.8, Windup = 0.45, Cooldown = 1.9, Sight = 36, Wall = 45, Bar = 3.4, Charge = { From = 9, To = 36, Rest = 6.5, Scrape = 0.9, Speed = 34, Seconds = 1.25, Reach = 3.4, Damage = 30, Push = 54, Dizzy = 2.6 } },
 	-- Spit: web that flies to where you stood. Venom: its bite goes on hurting
 	Spider = { Health = 105, Speed = 14.5, Damage = 10, Range = 6.4, Stand = 5, Windup = 0.45, Cooldown = 1.6, Sight = 48, Hop = 0.6, Bar = 3.2, Venom = true, Spit = { From = 9, To = 32, Rest = 6, Windup = 0.55, Speed = 55, Reach = 3.2 } },
+	-- Aloft: hangs at the height High, drops coal (Rest between two), dives after so many Drops, then sits.
+	-- Fell: a shot that takes this share of its health brings it down
+	Rook = { Health = 80, Speed = 17, Damage = 18, Range = 6.4, Stand = 4.6, Windup = 0.35, Cooldown = 1.6, Sight = 54, Bar = 3.6, Aloft = { High = 10, Low = 0.9, To = 34, Rest = 2.9, Windup = 0.7, Fall = 0.8, Drops = 3, Dive = 32, Sit = 2.6, Fell = 0.3 } },
+	-- Wings: share of a blow from the front that gets through. Slam: stay out of Radius or jump. Then it is Weak while its wings are down
+	Gargoyle = { Health = 190, Speed = 12.5, Damage = 26, Range = 6.8, Stand = 5.2, Windup = 0.6, Cooldown = 2.1, Sight = 40, Wall = 55, Bar = 4.4, Turn = 5, Wings = 0.3, Slam = { From = 9, Rest = 3.6, Windup = 1, Radius = 11, Over = 4.2, Damage = 30, Push = 44, Open = 2.4, Weak = 1.5 } },
 	-- Only in the catacombs. Blink: rest before it jumps behind a shooter again. Guard: share of a shot from the front that gets through
 	Wraith = { Health = 75, Speed = 12.5, Damage = 15, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
 	Sentinel = { Health = 130, Speed = 8.5, Damage = 20, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
@@ -669,9 +684,11 @@ Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 2, 2, 3, 4, 5 }, Courage = 2
 Config.Orcs = { From = 6, Count = { 0, 1, 2, 3, 4, 5 }, Inner = 130 }
 Config.Boars = { From = 1, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 90 }
 Config.Spiders = { From = 3, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 120 }
+Config.Rooks = { From = 5, Count = { 0, 1, 2, 2, 3, 4 }, Inner = 130 }
+Config.Gargoyles = { From = 7, Count = { 0, 0, 1, 2, 3, 3 }, Inner = 140 }
 Config.Bears = { From = 3, Count = { 0, 1, 1, 2, 3, 4 }, Inner = 170 }
 -- Most of them live in one region (Land). The others are anywhere
-Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags", Spider = "Ruins", Boar = "Hearthwood" }
+Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags", Spider = "Ruins", Boar = "Hearthwood", Rook = "Crags", Gargoyle = "Ruins" }
 Config.HauntShare = 0.7
 Config.Asleep = 190 -- beasts further than this from everybody stand still. Nobody sees them, and it saves work
 Config.Bog = 0.62 -- how fast people walk in the mud of the fen
@@ -704,6 +721,8 @@ Config.Endings = {
 	Bear = { "A bear got you", "Leave bears alone until you have a sword and armour" },
 	Boar = { "A boar ran you down", "It scrapes the ground first. Step aside, and strike when it hits a tree" },
 	Spider = { "A giant spider got you", "Step away when it rears up. A bandage stops the venom" },
+	Rook = { "A cinder rook got you", "Step out of the red ring. It sits on the ground after its dive: strike then" },
+	Gargoyle = { "A gargoyle got you", "Run or jump when it rises. Strike while its wings are down" },
 	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
 	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },

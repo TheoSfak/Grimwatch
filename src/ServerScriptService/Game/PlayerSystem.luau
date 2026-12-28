@@ -104,7 +104,7 @@ end
 -- The round shield: on the left arm, or on the back while both hands hold a gun
 local function wearShield(player, character)
 	local gun = player:GetAttribute("Equipped") == "Gun"
-	local kind = player:GetAttribute("Own_Buckler") and "Buckler" or "Shield"
+	local kind = player:GetAttribute("Own_Buckler") and "Buckler" or player:GetAttribute("Own_GiltShield") and "GiltShield" or "Shield"
 	local limb = character:FindFirstChild(gun and "UpperTorso" or "LeftLowerArm")
 	if not limb or not player:GetAttribute("Own_" .. kind) then
 		return
@@ -641,7 +641,7 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 		if from and (buckler or player:GetAttribute("Own_Shield")) and player:GetAttribute("Equipped") ~= "Gun" then
 			local way = (from - root.Position) * Vector3.new(1, 0, 1)
 			if way.Magnitude > 0.1 and way.Unit:Dot(root.CFrame.LookVector) > 0.2 then
-				amount *= buckler and Config.Buckler.Guard or Config.Shield
+				amount *= buckler and Config.Buckler.Guard or player:GetAttribute("Own_GiltShield") and Config.GiltShield or Config.Shield
 				if buckler and PlayerSystem.onBlock then
 					PlayerSystem.onBlock(from) -- Enemies.luau: it stuns who struck
 				end
@@ -745,6 +745,7 @@ function PlayerSystem.prepare(player)
 		Gun = "",
 		ReloadEnds = 0,
 		Kit_Bolt = 0,
+		Kit_FireBolt = 0,
 		Kit_Shot = 0,
 		Carrying = 0,
 		Hunted = false,
@@ -766,7 +767,7 @@ function PlayerSystem.prepare(player)
 	Items.give(player, "Bandage", 1)
 end
 
-local before = { Buckler = "Shield", WardenLantern = "Lantern2" } -- what a better piece replaces
+local before = { Buckler = "GiltShield", WardenLantern = "Lantern2" } -- what a better piece replaces
 for _, recipe in Config.Recipes do
 	before[recipe.Id] = before[recipe.Id] or recipe.After
 end

@@ -140498,6 +140498,9 @@ local function updatePlayer()
 	local gunId = getStringAttr(localPlayer, "Gun", "")
 	local gun = Config.Guns[gunId]
 	local ammo = gun and getNumberAttr(localPlayer, "Kit_" .. gun.Ammo, 0) or 0
+	if gunId == "Crossbow" then
+		ammo += getNumberAttr(localPlayer, "Kit_FireBolt", 0)
+	end
 	local following = {
 		Axe = sword and "Sword" or gun and "Gun",
 		Sword = gun and "Gun" or "Axe",
@@ -141378,10 +141381,10 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Boar = "Boar", Spider = "Spider", Goblin = "Goblin", Orc = "Orc" }
-local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing", Boar = "boarGrunt", Spider = "spiderHiss" }
-local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt", Boar = "boarGrunt", Spider = "spiderHiss" }
-local STEPS = { Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Boar = "Boar", Spider = "Spider", Rook = "Rook", Gargoyle = "Gargoyle", Goblin = "Goblin", Orc = "Orc" }
+local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing", Boar = "boarGrunt", Spider = "spiderHiss", Rook = "rookCaw", Gargoyle = "stoneGrowl" }
+local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt", Boar = "boarGrunt", Spider = "spiderHiss", Rook = "rookCaw", Gargoyle = "stoneGrowl" }
+local STEPS = { Gargoyle = { "orcStep", 5.5 }, Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
 local voices = {}
 
 -- The body can reach this client after the model, or leave and come back when it is
@@ -145793,6 +145796,406 @@ local function spiderLeg(rig, info, index, move)
 	return CFrame.Angles(0, info.Side * fwd, info.Side * lift)
 end
 
+-- The rook and the gargoyle
+-- In a function of their own: a script holds at most 200 local names
+local rookPose, rookWing, gargoylePose, gargoyleWing = (function()
+	local ROOK_FLY_HZ = 2.2
+	local ROOK_FLY_MOVE_HZ = 1.4
+	local ROOK_FLY_LIFT_MID = 0.18
+	local ROOK_FLY_LIFT_AMP = 0.58
+	local ROOK_FLY_SWEEP_AMP = 0.16
+	local ROOK_FLY_TILT_AMP = 0.22
+	local ROOK_FLY_BOB_Y = 0.35
+	local ROOK_MOVE_PITCH = math.rad(14)
+	local ROOK_SWAY_ROLL = math.rad(4)
+	local ROOK_SWAY_YAW = math.rad(3)
+	local ROOK_SWAY_X = 0.12
+	local ROOK_BREATH_Y = 0.06
+	local ROOK_BREATH_PITCH = math.rad(2)
+	local ROOK_MOVE_BLEND = 0.18
+	local ROOK_EMBER_WINDUP = 0.7
+	local ROOK_EMBER_SETTLE = 0.35
+	local ROOK_EMBER_PITCH = math.rad(30)
+	local ROOK_EMBER_PECK_PITCH = math.rad(22)
+	local ROOK_EMBER_WING_HIGH = 0.9
+	local ROOK_EMBER_WING_DOWN = -0.75
+	local ROOK_EMBER_TREMOR = 0.035
+	local ROOK_EMBER_BLEND = 0.14
+	local ROOK_DIVE_PITCH = math.rad(38)
+	local ROOK_DIVE_SWEEP = -1.08
+	local ROOK_DIVE_LIFT = 0.12
+	local ROOK_DIVE_TILT = -0.28
+	local ROOK_DIVE_SHAKE = 0.03
+	local ROOK_DIVE_BLEND = 0.18
+	local ROOK_GROUND_DROP = -0.3
+	local ROOK_GROUND_HEAD_PITCH = math.rad(16)
+	local ROOK_GROUND_LIFT = -0.58
+	local ROOK_GROUND_SWEEP = -0.38
+	local ROOK_GROUND_HEAVE_RATE = 2.7
+	local ROOK_GROUND_HEAVE_Y = 0.13
+	local ROOK_GROUND_HEAVE_PITCH = math.rad(4)
+	local ROOK_GROUND_FLAP_PERIOD = 3.6
+	local ROOK_GROUND_FLAP_DUR = 0.55
+	local ROOK_GROUND_FLAP_AMP = 0.28
+	local ROOK_GROUND_BLEND = 0.25
+	local ROOK_ATK_BACK_Z = 0.55
+	local ROOK_ATK_BACK_Y = 0.2
+	local ROOK_ATK_BACK_PITCH = math.rad(14)
+	local ROOK_ATK_PECK_Z = -1.4
+	local ROOK_ATK_PECK_Y = -0.35
+	local ROOK_ATK_PECK_PITCH = math.rad(30)
+	local ROOK_ATK_PECK_PEAK = 0.26
+	local ROOK_ATK_FLARE_LIFT = 0.55
+	local ROOK_ATK_FLARE_SWEEP = 0.35
+	local ROOK_ATK_BLEND = 0.12
+
+	local GARG_WALK_FREQ = 0.85
+	local GARG_WALK_HOP_FRAC = 0.55
+	local GARG_WALK_THUD_FRAC = 0.23
+	local GARG_WALK_LIFT = 0.45
+	local GARG_WALK_THUD_Y = -0.18
+	local GARG_WALK_PITCH = math.rad(7)
+	local GARG_WALK_ROLL = math.rad(3.5)
+	local GARG_WALK_PIVOT_Z = 0.9
+	local GARG_MOVE_BLEND = 0.18
+	local GARG_BREATH_RATE = 0.75
+	local GARG_BREATH_Y = 0.04
+	local GARG_BREATH_PITCH = math.rad(1.5)
+	local GARG_GUARD_SWEEP = 1.9
+	local GARG_GUARD_LIFT = 0.08
+	local GARG_GUARD_TILT = 1.15
+	local GARG_GUARD_Y = -0.15
+	local GARG_GUARD_PITCH = math.rad(10)
+	local GARG_GUARD_BLEND = 0.22
+	local GARG_BACK_FEET_Z = 1.4
+	local GARG_SLAM_PITCH = math.rad(38)
+	local GARG_SLAM_HOLD = 0.2
+	local GARG_SLAM_CRASH = 0.12
+	local GARG_SLAM_SETTLE = 0.3
+	local GARG_SLAM_LOW_Y = -0.3
+	local GARG_SLAM_NOSE_PITCH = math.rad(8)
+	local GARG_SLAM_WING_LIFT = 0.95
+	local GARG_SLAM_WING_SWEEP = -0.12
+	local GARG_SLAM_TREMOR = 0.03
+	local GARG_SLAM_BLEND = 0.14
+	local GARG_OPEN_Y = -0.35
+	local GARG_OPEN_PITCH = math.rad(12)
+	local GARG_OPEN_ROLL = math.rad(5)
+	local GARG_OPEN_LIFT = -0.52
+	local GARG_OPEN_SWEEP = -0.15
+	local GARG_OPEN_TILT = -0.25
+	local GARG_OPEN_BREATH_Y = 0.1
+	local GARG_OPEN_BREATH_PITCH = math.rad(4)
+	local GARG_OPEN_BLEND = 0.22
+	local GARG_ATK_BACK_Z = 0.65
+	local GARG_ATK_BACK_Y = -0.3
+	local GARG_ATK_BACK_PITCH = math.rad(18)
+	local GARG_ATK_THRUST_Z = -1.5
+	local GARG_ATK_THRUST_Y = 0.18
+	local GARG_ATK_THRUST_PITCH = math.rad(22)
+	local GARG_ATK_PEAK = 0.22
+	local GARG_ATK_WING_LIFT = 0.35
+	local GARG_ATK_WING_SWEEP = -0.45
+	local GARG_ATK_BLEND = 0.12
+
+	local function rookPose(rig, model, dt, move)
+		local clock = (rig.RookClock or 0) + dt
+		rig.RookClock = clock
+
+		local prevMove = rig.RookMove or 0
+		local curMove = prevMove + math.clamp(move - prevMove, -dt / ROOK_MOVE_BLEND, dt / ROOK_MOVE_BLEND)
+		rig.RookMove = curMove
+
+		local diveTarget = model:GetAttribute("Diving") and 1 or 0
+		rig.RookDive = math.clamp((rig.RookDive or 0) + (diveTarget > 0.5 and 1 or -1) * (dt / ROOK_DIVE_BLEND), 0, 1)
+		local dive = smooth(rig.RookDive)
+
+		local groundTarget = model:GetAttribute("Grounded") and 1 or 0
+		rig.RookGround = math.clamp((rig.RookGround or 0) + (groundTarget > 0.5 and 1 or -1) * (dt / ROOK_GROUND_BLEND), 0, 1)
+		local ground = smooth(rig.RookGround)
+
+		local emberAge = stepCounter(rig, model, "Ember", "RookEmberVal", "RookEmberAge", dt)
+		local emberActive = emberAge ~= nil and emberAge < ROOK_EMBER_WINDUP + ROOK_EMBER_SETTLE
+		rig.RookEmber = math.clamp((rig.RookEmber or 0) + (emberActive and 1 or -1) * (dt / ROOK_EMBER_BLEND), 0, 1)
+		local ember = smooth(rig.RookEmber)
+
+		local atk = rig.Attack
+		rig.RookAtk = math.clamp((rig.RookAtk or 0) + (atk ~= nil and 1 or -1) * (dt / ROOK_ATK_BLEND), 0, 1)
+		local atkW = smooth(rig.RookAtk)
+
+		-- Flying wing beat and lazy sway
+		local flapPhase = (rig.RookFlapPhase or 0) + dt * 2 * math.pi * (ROOK_FLY_HZ + ROOK_FLY_MOVE_HZ * curMove)
+		rig.RookFlapPhase = flapPhase
+		local flapSin = math.sin(flapPhase)
+		local flapCos = math.cos(flapPhase)
+
+		local flyLift = ROOK_FLY_LIFT_MID + ROOK_FLY_LIFT_AMP * flapSin
+		local flySweep = -ROOK_FLY_SWEEP_AMP * flapCos
+		local flyTilt = ROOK_FLY_TILT_AMP * flapCos
+		local flyY = -ROOK_FLY_BOB_Y * math.sin(flapPhase - 0.35)
+		local flyPitch = -ROOK_MOVE_PITCH * curMove
+		local flyRoll = ROOK_SWAY_ROLL * math.sin(rig.Breath * 0.45)
+		local flyYaw = ROOK_SWAY_YAW * math.sin(rig.Breath * 0.32)
+		local flyX = ROOK_SWAY_X * math.sin(rig.Breath * 0.45)
+
+		-- Grounded exhaustion, fast heave, and occasional weak flap
+		local pant = math.sin(rig.Breath * ROOK_GROUND_HEAVE_RATE)
+		local flapMod = clock % ROOK_GROUND_FLAP_PERIOD
+		local weakFlap = 0
+		if flapMod < ROOK_GROUND_FLAP_DUR then
+			weakFlap = math.sin(math.pi * (flapMod / ROOK_GROUND_FLAP_DUR)) ^ 2
+		end
+		local grdLift = ROOK_GROUND_LIFT + 0.05 * pant + ROOK_GROUND_FLAP_AMP * weakFlap
+		local grdSweep = ROOK_GROUND_SWEEP + 0.1 * weakFlap
+		local grdTilt = -0.15 + 0.12 * weakFlap
+
+		-- Diving tuck and tremor
+		local diveShakeA = math.sin(clock * 38) * ROOK_DIVE_SHAKE
+		local diveShakeB = math.cos(clock * 43) * ROOK_DIVE_SHAKE
+		local divePitch = -ROOK_DIVE_PITCH + diveShakeA * 0.5
+		local diveLift = ROOK_DIVE_LIFT + diveShakeA
+
+		-- Ember rear-up and downward coal drop
+		local embX, embY, embZ, embPitch, embLift, embSweep, embTilt = 0, 0, 0, 0, 0, 0, 0
+		if emberAge ~= nil and emberAge < ROOK_EMBER_WINDUP + ROOK_EMBER_SETTLE then
+			if emberAge < ROOK_EMBER_WINDUP then
+				local u = easeOut(math.clamp(emberAge / ROOK_EMBER_WINDUP, 0, 1))
+				local trem = math.clamp((emberAge - 0.15) / (ROOK_EMBER_WINDUP - 0.15), 0, 1)
+				local shake = math.sin(clock * 46) * ROOK_EMBER_TREMOR * trem
+				embPitch = ROOK_EMBER_PITCH * u + shake
+				embY = 0.4 * u
+				embZ = 0.25 * u
+				embLift = ROOK_EMBER_WING_HIGH * u + shake * 1.5
+				embSweep = -0.1 * u
+				embTilt = 0.2 * u
+			else
+				local u = math.clamp((emberAge - ROOK_EMBER_WINDUP) / ROOK_EMBER_SETTLE, 0, 1)
+				local s = easeOut(math.clamp(u / 0.25, 0, 1))
+				local d = 1 - easeInOut(math.clamp((u - 0.25) / 0.75, 0, 1))
+				embPitch = lerp(ROOK_EMBER_PITCH, -ROOK_EMBER_PECK_PITCH, s) * d
+				embY = lerp(0.4, -0.45, s) * d
+				embZ = lerp(0.25, -0.65, s) * d
+				embLift = lerp(ROOK_EMBER_WING_HIGH, ROOK_EMBER_WING_DOWN, s) * d
+				embSweep = lerp(-0.1, 0.25, s) * d
+				embTilt = lerp(0.2, -0.25, s) * d
+			end
+		end
+
+		-- Ground peck attack
+		if atk ~= nil then
+			local windup = math.max(atk.Windup, 0.001)
+			local recover = math.max(atk.Recover, 0.001)
+			if atk.Elapsed < windup then
+				local t = easeInOut(math.clamp(atk.Elapsed / windup, 0, 1))
+				rig.RookAtkZ = ROOK_ATK_BACK_Z * t
+				rig.RookAtkY = ROOK_ATK_BACK_Y * t
+				rig.RookAtkPitch = ROOK_ATK_BACK_PITCH * t
+				rig.RookAtkLift = 0.2 * t
+				rig.RookAtkSweep = -0.25 * t
+			else
+				local r = math.clamp((atk.Elapsed - windup) / recover, 0, 1)
+				local s = easeOut(math.clamp(r / ROOK_ATK_PECK_PEAK, 0, 1))
+				local d = 1 - easeInOut(math.clamp((r - ROOK_ATK_PECK_PEAK) / (1 - ROOK_ATK_PECK_PEAK), 0, 1))
+				rig.RookAtkZ = lerp(ROOK_ATK_BACK_Z, ROOK_ATK_PECK_Z, s) * d
+				rig.RookAtkY = lerp(ROOK_ATK_BACK_Y, ROOK_ATK_PECK_Y, s) * d
+				rig.RookAtkPitch = lerp(ROOK_ATK_BACK_PITCH, -ROOK_ATK_PECK_PITCH, s) * d
+				rig.RookAtkLift = lerp(0.2, ROOK_ATK_FLARE_LIFT, s) * d
+				rig.RookAtkSweep = lerp(-0.25, ROOK_ATK_FLARE_SWEEP, s) * d
+			end
+		end
+
+		local posX = lerp(lerp(flyX, 0, ground), 0, dive)
+		posX = lerp(posX, embX, ember)
+		local posY = lerp(lerp(flyY, ROOK_GROUND_DROP, ground), 0, dive)
+		posY = lerp(posY, embY, ember) + (rig.RookAtkY or 0) * atkW
+		local posZ = lerp(0, embZ, ember) + (rig.RookAtkZ or 0) * atkW
+
+		local pitch = lerp(lerp(flyPitch, 0, ground), divePitch, dive)
+		pitch = lerp(pitch, embPitch, ember) + (rig.RookAtkPitch or 0) * atkW
+		local yaw = lerp(lerp(flyYaw, 0, ground), 0, dive)
+		yaw = lerp(yaw, 0, ember)
+		local roll = lerp(lerp(flyRoll, 0, ground), diveShakeB, dive)
+		roll = lerp(roll, 0, ember)
+
+		local breath = math.sin(rig.Breath)
+		local upperY = lerp(ROOK_BREATH_Y * breath, ROOK_GROUND_HEAVE_Y * pant, ground) * (1 - dive) * (1 - ember)
+		local upperPitch = lerp(ROOK_BREATH_PITCH * breath, -ROOK_GROUND_HEAD_PITCH + ROOK_GROUND_HEAVE_PITCH * pant, ground) * (1 - dive) * (1 - ember)
+
+		local wingLift = lerp(lerp(flyLift, grdLift, ground), diveLift, dive)
+		wingLift = lerp(wingLift, embLift, ember)
+		rig.RookWingLift = lerp(wingLift, rig.RookAtkLift or wingLift, atkW)
+
+		local wingSweep = lerp(lerp(flySweep, grdSweep, ground), ROOK_DIVE_SWEEP, dive)
+		wingSweep = lerp(wingSweep, embSweep, ember)
+		rig.RookWingSweep = lerp(wingSweep, rig.RookAtkSweep or wingSweep, atkW)
+
+		local wingTilt = lerp(lerp(flyTilt, grdTilt, ground), ROOK_DIVE_TILT, dive)
+		rig.RookWingTilt = lerp(wingTilt, embTilt, ember)
+		rig.RookWingAsym = diveShakeB * 0.6 * dive
+
+		local allOff = CFrame.new(posX, posY, posZ) * CFrame.Angles(pitch, yaw, roll)
+		local upperOff = CFrame.new(0, upperY, 0) * CFrame.Angles(upperPitch, 0, 0)
+		return allOff, upperOff
+	end
+
+	local function rookWing(rig, info)
+		local lift = (rig.RookWingLift or 0) + info.Side * (rig.RookWingAsym or 0)
+		local sweep = rig.RookWingSweep or 0
+		local tilt = rig.RookWingTilt or 0
+		return CFrame.Angles(0, info.Side * sweep, 0) * CFrame.Angles(0, 0, info.Side * lift) * CFrame.Angles(tilt, 0, 0)
+	end
+
+	local function gargoylePose(rig, model, dt, move, feetY)
+		local clock = (rig.GargClock or 0) + dt
+		rig.GargClock = clock
+
+		local prevMove = rig.GargMove or 0
+		local curMove = prevMove + math.clamp(move - prevMove, -dt / GARG_MOVE_BLEND, dt / GARG_MOVE_BLEND)
+		rig.GargMove = curMove
+
+		local openTarget = model:GetAttribute("Open") and 1 or 0
+		rig.GargOpen = math.clamp((rig.GargOpen or 0) + (openTarget > 0.5 and 1 or -1) * (dt / GARG_OPEN_BLEND), 0, 1)
+		local openW = smooth(rig.GargOpen)
+
+		local guardTarget = model:GetAttribute("Guarding") and 1 or 0
+		rig.GargGuard = math.clamp((rig.GargGuard or 0) + (guardTarget > 0.5 and 1 or -1) * (dt / GARG_GUARD_BLEND), 0, 1)
+		local guardW = smooth(rig.GargGuard)
+
+		local slamAge = stepCounter(rig, model, "Slam", "GargSlamVal", "GargSlamAge", dt)
+		if slamAge ~= nil and (slamAge < (rig.GargSlamPrevAge or 1) or rig.GargSlamFor == nil) then
+			rig.GargSlamFor = math.max(model:GetAttribute("SlamFor") or 1, 0.25)
+		end
+		rig.GargSlamPrevAge = slamAge
+		local slamFor = rig.GargSlamFor or 1
+		local slamTotal = slamFor + GARG_SLAM_CRASH + GARG_SLAM_SETTLE
+		local slamActive = slamAge ~= nil and slamAge < slamTotal
+		rig.GargSlam = math.clamp((rig.GargSlam or 0) + (slamActive and 1 or -1) * (dt / GARG_SLAM_BLEND), 0, 1)
+		local slamW = smooth(rig.GargSlam)
+
+		local atk = rig.Attack
+		rig.GargAtk = math.clamp((rig.GargAtk or 0) + (atk ~= nil and 1 or -1) * (dt / GARG_ATK_BLEND), 0, 1)
+		local atkW = smooth(rig.GargAtk)
+
+		-- Rigid-leg stone hop walk pivoting between front and back feet
+		local walkPhase = rig.Time * GARG_WALK_FREQ
+		local walkU = (walkPhase / (2 * math.pi)) % 1
+		local hopY = 0
+		if walkU < GARG_WALK_HOP_FRAC then
+			local a = walkU / GARG_WALK_HOP_FRAC
+			hopY = GARG_WALK_LIFT * math.sin(math.pi * a) * (0.7 + 0.3 * a)
+		elseif walkU < GARG_WALK_HOP_FRAC + GARG_WALK_THUD_FRAC then
+			local b = (walkU - GARG_WALK_HOP_FRAC) / GARG_WALK_THUD_FRAC
+			hopY = GARG_WALK_THUD_Y * math.sin(math.pi * b) * (1 - b)
+		end
+		local walkSuppress = (1 - slamW) * (1 - openW)
+		local walkMove = curMove * walkSuppress
+		local walkPitch = GARG_WALK_PITCH * math.cos(walkPhase) * walkMove
+		local walkRoll = GARG_WALK_ROLL * math.sin(walkPhase * 0.5) * walkMove
+		local walkPivotZ = walkPitch >= 0 and GARG_WALK_PIVOT_Z or -GARG_WALK_PIVOT_Z
+		local walkOff = CFrame.new(0, hopY * walkMove, 0) * CFrame.new(0, feetY, walkPivotZ) * CFrame.Angles(walkPitch, 0, walkRoll) * CFrame.new(0, -feetY, -walkPivotZ)
+
+		-- Slam sequence round the back edge of the feet
+		local slamPitch, slamRoll, slamLowY, slamNose = 0, 0, 0, 0
+		local slamLift, slamSweep, slamTilt = 0, 0, 0
+		if slamAge ~= nil and slamAge < slamTotal then
+			local holdDur = math.min(GARG_SLAM_HOLD, slamFor * 0.4)
+			local rearDur = math.max(slamFor - holdDur, 0.05)
+			if slamAge < rearDur then
+				local t = easeInOut(math.clamp(slamAge / rearDur, 0, 1))
+				slamPitch = GARG_SLAM_PITCH * t
+				slamLift = GARG_SLAM_WING_LIFT * t
+				slamSweep = GARG_SLAM_WING_SWEEP * t
+				slamTilt = 0.25 * t
+			elseif slamAge < slamFor then
+				local h = smooth(math.clamp((slamAge - rearDur) / holdDur, 0, 1))
+				local trem = math.sin(clock * 44) * GARG_SLAM_TREMOR * h
+				slamPitch = GARG_SLAM_PITCH + trem
+				slamRoll = math.cos(clock * 39) * GARG_SLAM_TREMOR * h
+				slamLift = GARG_SLAM_WING_LIFT + trem * 1.8
+				slamSweep = GARG_SLAM_WING_SWEEP
+				slamTilt = 0.25
+			elseif slamAge < slamFor + GARG_SLAM_CRASH then
+				local c = easeIn(math.clamp((slamAge - slamFor) / GARG_SLAM_CRASH, 0, 1))
+				slamPitch = GARG_SLAM_PITCH * (1 - c)
+				slamNose = -GARG_SLAM_NOSE_PITCH * c
+				slamLowY = GARG_SLAM_LOW_Y * c
+				slamLift = lerp(GARG_SLAM_WING_LIFT, -0.2, c)
+				slamSweep = lerp(GARG_SLAM_WING_SWEEP, 0.2, c)
+				slamTilt = lerp(0.25, -0.15, c)
+			else
+				local s = 1 - easeOut(math.clamp((slamAge - slamFor - GARG_SLAM_CRASH) / GARG_SLAM_SETTLE, 0, 1))
+				slamNose = -GARG_SLAM_NOSE_PITCH * s
+				slamLowY = GARG_SLAM_LOW_Y * s
+				slamLift = -0.2 * s
+				slamSweep = 0.2 * s
+				slamTilt = -0.15 * s
+			end
+		end
+		local slamOff = CFrame.new(0, slamLowY * slamW, 0) * CFrame.new(0, feetY, GARG_BACK_FEET_Z) * CFrame.Angles(slamPitch * slamW, 0, slamRoll * slamW) * CFrame.new(0, -feetY, -GARG_BACK_FEET_Z) * CFrame.Angles(slamNose * slamW, 0, 0)
+
+		-- Horn butt attack
+		if atk ~= nil then
+			local windup = math.max(atk.Windup, 0.001)
+			local recover = math.max(atk.Recover, 0.001)
+			if atk.Elapsed < windup then
+				local t = easeInOut(math.clamp(atk.Elapsed / windup, 0, 1))
+				rig.GargAtkZ = GARG_ATK_BACK_Z * t
+				rig.GargAtkY = GARG_ATK_BACK_Y * t
+				rig.GargAtkPitch = -GARG_ATK_BACK_PITCH * t
+				rig.GargAtkLift = 0.15 * t
+				rig.GargAtkSweep = -0.2 * t
+			else
+				local r = math.clamp((atk.Elapsed - windup) / recover, 0, 1)
+				local s = easeOut(math.clamp(r / GARG_ATK_PEAK, 0, 1))
+				local d = 1 - easeInOut(math.clamp((r - GARG_ATK_PEAK) / (1 - GARG_ATK_PEAK), 0, 1))
+				rig.GargAtkZ = lerp(GARG_ATK_BACK_Z, GARG_ATK_THRUST_Z, s) * d
+				rig.GargAtkY = lerp(GARG_ATK_BACK_Y, GARG_ATK_THRUST_Y, s) * d
+				rig.GargAtkPitch = lerp(-GARG_ATK_BACK_PITCH, GARG_ATK_THRUST_PITCH, s) * d
+				rig.GargAtkLift = lerp(0.15, GARG_ATK_WING_LIFT, s) * d
+				rig.GargAtkSweep = lerp(-0.2, GARG_ATK_WING_SWEEP, s) * d
+			end
+		end
+
+		local guardMask = guardW * (1 - slamW) * (1 - openW)
+		local breath = math.sin(rig.Breath * GARG_BREATH_RATE)
+
+		local stanceY = lerp(GARG_GUARD_Y * guardMask, GARG_OPEN_Y, openW)
+		local stancePitch = lerp(-GARG_GUARD_PITCH * guardMask, -GARG_OPEN_PITCH, openW)
+		local stanceRoll = GARG_OPEN_ROLL * openW
+		local stanceOff = CFrame.new(0, stanceY + (rig.GargAtkY or 0) * atkW, (rig.GargAtkZ or 0) * atkW) * CFrame.Angles(stancePitch + (rig.GargAtkPitch or 0) * atkW, 0, stanceRoll)
+
+		local upperY = lerp(GARG_BREATH_Y, GARG_OPEN_BREATH_Y, openW) * breath * (1 - slamW)
+		local upperPitch = lerp(GARG_BREATH_PITCH, GARG_OPEN_BREATH_PITCH, openW) * breath * (1 - slamW)
+
+		local wingLift = lerp(lerp(0.02 * breath, GARG_GUARD_LIFT, guardMask), GARG_OPEN_LIFT + 0.08 * breath, openW)
+		wingLift = lerp(wingLift, slamLift, slamW)
+		rig.GargWingLift = lerp(wingLift, wingLift + (rig.GargAtkLift or 0), atkW)
+
+		local wingSweep = lerp(lerp(0, GARG_GUARD_SWEEP, guardMask), GARG_OPEN_SWEEP, openW)
+		wingSweep = lerp(wingSweep, slamSweep, slamW)
+		rig.GargWingSweep = lerp(wingSweep, wingSweep * (1 - 0.35 * atkW) + (rig.GargAtkSweep or 0), atkW)
+
+		local wingTilt = lerp(lerp(0, GARG_GUARD_TILT, guardMask), GARG_OPEN_TILT, openW)
+		rig.GargWingTilt = lerp(wingTilt, slamTilt, slamW)
+
+		local allOff = walkOff * slamOff * stanceOff
+		local upperOff = CFrame.new(0, upperY, 0) * CFrame.Angles(upperPitch, 0, 0)
+		return allOff, upperOff
+	end
+
+	local function gargoyleWing(rig, info)
+		local lift = rig.GargWingLift or 0
+		local sweep = rig.GargWingSweep or 0
+		local tilt = rig.GargWingTilt or 0
+		return CFrame.Angles(0, info.Side * sweep, 0) * CFrame.Angles(0, 0, info.Side * lift) * CFrame.Angles(tilt, 0, 0)
+	end
+
+	return rookPose, rookWing, gargoylePose, gargoyleWing
+end)()
+
+local ROOK_SEAT = 1.9 -- its middle over the ground when it sits
+local ROOK_DROP_TIME = 0.45
+
 local RAGE_TIME = 1.1
 
 -- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
@@ -145818,6 +146221,7 @@ local function updateRig(rig, model, root, dt)
 	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf" or rig.Kind == "RedAlpha"
 	local isBear = rig.Kind == "Bear"
 	local isBoar, isSpider = rig.Kind == "Boar", rig.Kind == "Spider"
+	local isRook, isGargoyle = rig.Kind == "Rook", rig.Kind == "Gargoyle"
 	local isQuad = isWolf or isBear or isBoar
 	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"
 	local feetY = if rig.Humanoid then -(rig.Humanoid.HipHeight + root.Size.Y * 0.5) else -3.2
@@ -145826,7 +146230,13 @@ local function updateRig(rig, model, root, dt)
 		rig.DeadTime += dt
 		local fall = easeIn(math.clamp(rig.DeadTime / FALL_TIME, 0, 1))
 		local xOff = rig.FallSide * root.Size.X * 0.35
-		local allOff = CFrame.new(xOff, feetY, 0) * CFrame.Angles(0, 0, -rig.FallSide * math.pi * 0.5 * fall) * CFrame.new(-xOff, -feetY, 0)
+		local drop = 0
+		if isRook then -- out of the air, down to the ground
+			rig.DropBy = rig.DropBy or math.max(-feetY - ROOK_SEAT, 0)
+			drop = rig.DropBy * easeIn(math.clamp(rig.DeadTime / ROOK_DROP_TIME, 0, 1))
+			feetY = -ROOK_SEAT
+		end
+		local allOff = CFrame.new(xOff, feetY - drop, 0) * CFrame.Angles(0, 0, -rig.FallSide * math.pi * 0.5 * fall) * CFrame.new(-xOff, -feetY, 0)
 		for joint, info in rig.Joints do
 			if joint.Part1 then
 				local limp = CFrame.identity
@@ -145918,6 +146328,14 @@ local function updateRig(rig, model, root, dt)
 		local aOff
 		aOff, upperOff = spiderPose(rig, model, root, dt, move, feetY)
 		allOff *= aOff
+	elseif isRook then
+		local aOff
+		aOff, upperOff = rookPose(rig, model, dt, move)
+		allOff *= aOff
+	elseif isGargoyle then
+		local aOff
+		aOff, upperOff = gargoylePose(rig, model, dt, move, feetY)
+		allOff *= aOff
 	elseif rig.Attack then
 		if isWolf then
 			local aOff, uOff
@@ -145989,6 +146407,10 @@ local function updateRig(rig, model, root, dt)
 			localRot = CFrame.Angles(lerp(walk, -armX * 0.15, attackBlend), 0, -0.2 * attackBlend)
 		elseif isKing and info.Name == "Cape" and swing then
 			localRot = CFrame.Angles(walk - 0.35 * attackBlend, 0, 0)
+		elseif isRook and info.Name == "Wing" then
+			localRot = rookWing(rig, info)
+		elseif isGargoyle and info.Name == "Wing" then
+			localRot = gargoyleWing(rig, info)
 		elseif info.Name == "Wing" then
 			-- Beats all the time, faster when it darts in
 			localRot = CFrame.Angles(0, 0, swing * (0.15 + math.sin(rig.Breath * (if rig.Attack then 13 else 8)) * 0.65))
@@ -147597,6 +148019,7 @@ local function syncBelt()
 
 	local ammoSpecs = {
 		{ id = "Bolt", text = "Bolts x" .. tostring(numAttr("Kit_Bolt", 0)), order = 20 },
+		{ id = "FireBolt", text = "Fire bolts x" .. tostring(numAttr("Kit_FireBolt", 0)), order = 21 },
 		{ id = "Shot", text = "Shot x" .. tostring(numAttr("Kit_Shot", 0)), order = 21 },
 	}
 	for _, spec in ammoSpecs do
@@ -149159,7 +149582,7 @@ local function smoke(position, way)
 end
 
 -- A line of light, or a bolt that flies and sticks for a while
-local function fly(from, to, bolt)
+local function fly(from, to, bolt, burning)
 	local way = to - from
 	if way.Magnitude < 1 then
 		return
@@ -149167,6 +149590,10 @@ local function fly(from, to, bolt)
 	local part = loose(Instance.new("Part"))
 	part.Material = bolt and Enum.Material.Wood or Enum.Material.Neon
 	part.Color = bolt and Color3.fromRGB(150, 110, 70) or Color3.fromRGB(255, 226, 160)
+	if burning then
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(255, 128, 34)
+	end
 	part.Size = bolt and Vector3.new(0.16, 0.16, 2) or Vector3.new(0.12, 0.12, math.min(way.Magnitude, 7))
 	local turned = CFrame.lookAt(Vector3.zero, way)
 	local seconds = way.Magnitude / (bolt and 260 or 520)
@@ -149261,6 +149688,8 @@ fx.OnClientEvent:Connect(function(name, position, extra)
 		fly(position, extra, false)
 	elseif name == "bolt" then
 		fly(position, extra, true)
+	elseif name == "fireBolt" then
+		fly(position, extra, true, true)
 	elseif name == "chop" then
 		shakeTree(position)
 	elseif name == "dust" then
@@ -154278,7 +154707,7 @@ local BUTTON_POS = UDim2.new(0, 8, 0.5, 0)
 local PANEL_W = 330
 local PANEL_H = 280
 local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
-local CREATURES = { "Wolf", "AlphaWolf", "Boar", "Spider", "Bear", "Goblin", "Orc", "Oathbroken" }
+local CREATURES = { "Wolf", "AlphaWolf", "Boar", "Spider", "Rook", "Gargoyle", "Bear", "Goblin", "Orc", "Oathbroken" }
 local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true, test = true }
 local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true }
 local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }
@@ -160126,6 +160555,8 @@ local ENEMY_TIP_BY_NAME = {
 	Bear = "Bear",
 	Boar = "Boar",
 	Spider = "Spider",
+	Rook = "Rook",
+	Gargoyle = "Gargoyle",
 	Goblin = "Goblin",
 	Orc = "Orc",
 	Oathbroken = "Raider",
@@ -160136,6 +160567,8 @@ local INVENTORY_IDS = {
 	"Berries",
 	"Pelt",
 	"Silk",
+	"AshQuill",
+	"StoneShard",
 	"Iron",
 	"Coal",
 	"Copper",
@@ -161133,7 +161566,7 @@ local function isTipConditionMet(id)
 			end
 		end
 		return false
-	elseif id == "Wolf" or id == "Bear" or id == "Boar" or id == "Spider" or id == "Goblin" or id == "Orc" or id == "Raider" then
+	elseif id == "Wolf" or id == "Bear" or id == "Boar" or id == "Spider" or id == "Rook" or id == "Gargoyle" or id == "Goblin" or id == "Orc" or id == "Raider" then
 		local pos = getOwnPos()
 		local enemies = workspace:FindFirstChild("Enemies")
 		if pos and enemies then
@@ -161265,6 +161698,8 @@ local function scanConditions()
 		or (not isTracked("Bear"))
 		or (not isTracked("Boar"))
 		or (not isTracked("Spider"))
+		or (not isTracked("Rook"))
+		or (not isTracked("Gargoyle"))
 		or (not isTracked("Goblin"))
 		or (not isTracked("Orc"))
 		or (not isTracked("Raider"))
@@ -164103,7 +164538,627 @@ end
 			</Item>
 			<Item class="LocalScript" referent="RBX7AA54D50D04944C8AC218B45D2E4005B">
 				<Properties>
-					<ProtectedString name="Source"></ProtectedString>
+					<ProtectedString name="Source"><![CDATA[-- Burning coal of the rook, the slam of the gargoyle, and creatures on fire
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "BeastFx"
+fxFolder.Parent = workspace
+
+local PART_POOL_MAX = 200
+local MAX_FIRES = 6
+local FLAT_CYL = CFrame.Angles(0, 0, math.pi * 0.5)
+
+local partPool = {}
+local activeFx = {}
+local activeFires = {}
+local watchedEnemies = {}
+local loopConn = nil
+local shakeState = nil
+
+local function acquirePart(shape, material, color, size, transparency)
+	local p = table.remove(partPool)
+	if not p then
+		p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+	end
+	p.Shape = shape
+	p.Material = material
+	p.Color = color
+	p.Size = size
+	p.Transparency = transparency or 0
+	p.Parent = fxFolder
+	return p
+end
+
+local function releasePart(p)
+	for _, child in p:GetChildren() do
+		child:Destroy()
+	end
+	p.Parent = nil
+	if #partPool < PART_POOL_MAX then
+		table.insert(partPool, p)
+	else
+		p:Destroy()
+	end
+end
+
+local function releaseList(list)
+	for _, p in list do
+		releasePart(p)
+	end
+end
+
+local function positionRing(parts, center, radius, yOffset, segLen, width, height, transparency, color)
+	local count = #parts
+	local step = (math.pi * 2) / count
+	local base = CFrame.new(center.X, center.Y + yOffset, center.Z)
+	local size = Vector3.new(width, height, segLen)
+	for i = 1, count do
+		local p = parts[i]
+		p.Size = size
+		p.Transparency = transparency
+		if color then
+			p.Color = color
+		end
+		p.CFrame = base * CFrame.Angles(0, step * (i - 1), 0) * CFrame.new(radius, 0, 0)
+	end
+end
+
+local function createRing(center, radius, count, yOffset, segLen, width, height, color, transparency)
+	local parts = table.create(count)
+	local size = Vector3.new(width, height, segLen)
+	for i = 1, count do
+		parts[i] = acquirePart(Enum.PartType.Block, Enum.Material.Neon, color, size, transparency)
+	end
+	positionRing(parts, center, radius, yOffset, segLen, width, height, transparency)
+	return parts
+end
+
+local function maybeStopLoop()
+	if loopConn and #activeFx == 0 and not shakeState then
+		loopConn:Disconnect()
+		loopConn = nil
+	end
+end
+
+local function onStep()
+	local now = os.clock()
+	for i = #activeFx, 1, -1 do
+		local fx = activeFx[i]
+		if not fx.update(now) then
+			fx.cleanup()
+			table.remove(activeFx, i)
+		end
+	end
+
+	if shakeState then
+		local hum = shakeState.hum
+		local elapsed = now - shakeState.startTime
+		local t = elapsed / shakeState.duration
+		if t >= 1 or not hum.Parent then
+			if hum.Parent then
+				hum.CameraOffset = Vector3.zero
+			end
+			shakeState = nil
+		else
+			local falloff = (1 - t) * (1 - t)
+			local phase = now * 46
+			local ox = math.sin(phase) * shakeState.maxAmp * falloff
+			local oy = math.cos(phase * 1.37) * shakeState.maxAmp * 0.8 * falloff
+			hum.CameraOffset = Vector3.new(ox, oy, 0)
+		end
+	end
+
+	maybeStopLoop()
+end
+
+local function ensureLoop()
+	if not loopConn then
+		loopConn = RunService.RenderStepped:Connect(onStep)
+	end
+end
+
+local function addFx(fx)
+	table.insert(activeFx, fx)
+	ensureLoop()
+end
+
+local function removeFxEntry(fx)
+	for i = #activeFx, 1, -1 do
+		if activeFx[i] == fx then
+			table.remove(activeFx, i)
+			break
+		end
+	end
+	fx.cleanup()
+	maybeStopLoop()
+end
+
+local function triggerCameraShake(origin)
+	local player = Players.LocalPlayer
+	local char = player and player.Character
+	local root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or not hum.Parent or player:GetAttribute("Mount") then
+		return
+	end
+	local dist = (root.Position - origin).Magnitude
+	if dist > 24 then
+		return
+	end
+	if shakeState and shakeState.hum ~= hum and shakeState.hum.Parent then
+		shakeState.hum.CameraOffset = Vector3.zero
+	end
+	local amp = 0.45 * (1 - 0.65 * (dist / 24))
+	shakeState = {
+		hum = hum,
+		startTime = os.clock(),
+		duration = 0.25,
+		maxAmp = amp,
+	}
+	ensureLoop()
+end
+
+local function makeSparkEmitter(parent, rate, speedMin, speedMax, lifeMin, lifeMax)
+	local em = Instance.new("ParticleEmitter")
+	em.Color = ColorSequence.new(Color3.fromRGB(255, 200, 75), Color3.fromRGB(255, 75, 12))
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	em.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	em.Lifetime = NumberRange.new(lifeMin, lifeMax)
+	em.Rate = rate
+	em.Speed = NumberRange.new(speedMin, speedMax)
+	em.SpreadAngle = Vector2.new(45, 45)
+	em.LightEmission = 1
+	em.Parent = parent
+	return em
+end
+
+local function playEmberDrop(startPos, groundPos)
+	local startTime = os.clock()
+	local coal = acquirePart(Enum.PartType.Ball, Enum.Material.Neon, Color3.fromRGB(255, 115, 20), Vector3.new(1.3, 1.3, 1.3), 0)
+	local crustOffsets = {
+		CFrame.new(0.38, 0.24, 0.22) * CFrame.Angles(0.4, 0.7, 0.2),
+		CFrame.new(-0.36, -0.18, 0.3) * CFrame.Angles(-0.5, 0.3, 0.8),
+		CFrame.new(0.1, -0.34, -0.38) * CFrame.Angles(0.9, -0.4, 0.3),
+	}
+	local crustSizes = {
+		Vector3.new(0.65, 0.48, 0.72),
+		Vector3.new(0.55, 0.62, 0.5),
+		Vector3.new(0.7, 0.45, 0.56),
+	}
+	local crusts = table.create(3)
+	for i = 1, 3 do
+		crusts[i] = acquirePart(Enum.PartType.Block, Enum.Material.Slate, Color3.fromRGB(34, 28, 30), crustSizes[i], 0)
+	end
+	local emitter = makeSparkEmitter(coal, 30, 2, 5, 0.22, 0.38)
+	local ringParts = createRing(groundPos, 4.5, 16, 0.45, 1.55, 0.28, 0.9, Color3.fromRGB(255, 72, 18), 0.2)
+	local coalHidden = false
+
+	addFx({
+		update = function(now)
+			local elapsed = now - startTime
+			if elapsed >= 1.2 then
+				return false
+			end
+			if elapsed < 0.8 then
+				local t = elapsed / 0.8
+				local pos = startPos:Lerp(groundPos, t * t)
+				local cf = CFrame.new(pos) * CFrame.Angles(elapsed * 5, elapsed * 3.5, 0)
+				coal.CFrame = cf
+				for i = 1, 3 do
+					crusts[i].CFrame = cf * crustOffsets[i]
+				end
+				local pulse = 0.5 + 0.5 * math.sin(elapsed * 16)
+				positionRing(ringParts, groundPos, 4.5, 0.45, 1.55, 0.24 + 0.1 * pulse, 0.9, 0.12 + 0.38 * pulse)
+			elseif not coalHidden then
+				coalHidden = true
+				emitter.Enabled = false
+				coal.Transparency = 1
+				releaseList(crusts)
+				table.clear(crusts)
+				releaseList(ringParts)
+				table.clear(ringParts)
+			end
+			return true
+		end,
+		cleanup = function()
+			releasePart(coal)
+			releaseList(crusts)
+			releaseList(ringParts)
+		end,
+	})
+end
+
+local function playEmberFire(pos)
+	while #activeFires >= MAX_FIRES do
+		local oldest = table.remove(activeFires, 1)
+		removeFxEntry(oldest)
+	end
+
+	local startTime = os.clock()
+	local disc = acquirePart(
+		Enum.PartType.Cylinder,
+		Enum.Material.Slate,
+		Color3.fromRGB(28, 22, 20),
+		Vector3.new(0.06, 8.8, 8.8),
+		0.12
+	)
+	disc.CFrame = CFrame.new(pos.X, pos.Y + 0.05, pos.Z) * FLAT_CYL
+
+	local ringParts = createRing(pos, 4.5, 16, 0.35, 1.55, 0.24, 0.7, Color3.fromRGB(215, 60, 15), 0.62)
+
+	local flames = table.create(9)
+	local flameMeta = table.create(9)
+	for i = 1, 9 do
+		local r = if i == 1 then 0 else 1.2 + ((i % 3) * 1.05)
+		local ang = i * 2.39996
+		local w = 0.55 + (i % 3) * 0.16
+		local h = 1.15 + (i % 4) * 0.22
+		local col = if i % 2 == 0 then Color3.fromRGB(255, 145, 30) else Color3.fromRGB(255, 95, 18)
+		local flame = acquirePart(Enum.PartType.Wedge, Enum.Material.Neon, col, Vector3.new(w, h, w), 0.15)
+		flames[i] = flame
+		flameMeta[i] = {
+			x = pos.X + math.cos(ang) * r,
+			z = pos.Z + math.sin(ang) * r,
+			yaw = ang,
+			w = w,
+			h = h,
+			speed = 11 + (i % 4) * 2.5,
+			phase = i * 1.3,
+		}
+	end
+
+	local lightHost = acquirePart(Enum.PartType.Block, Enum.Material.SmoothPlastic, Color3.new(), Vector3.new(0.2, 0.2, 0.2), 1)
+	lightHost.CFrame = CFrame.new(pos.X, pos.Y + 1.2, pos.Z)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 128, 32)
+	light.Range = 14
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = lightHost
+
+	local fx
+	fx = {
+		update = function(now)
+			local elapsed = now - startTime
+			if elapsed >= 4.5 then
+				return false
+			end
+			local fade = if elapsed > 3.9 then math.clamp((4.5 - elapsed) / 0.6, 0, 1) else 1
+			disc.Transparency = 1 - 0.88 * fade
+			light.Brightness = 1.6 * fade
+			positionRing(ringParts, pos, 4.5, 0.35, 1.55, 0.24, 0.7, 1 - 0.38 * fade)
+			for i = 1, 9 do
+				local m = flameMeta[i]
+				local flick = 0.72 + 0.28 * math.sin(elapsed * m.speed + m.phase)
+				local curH = math.max(0.05, m.h * flick * fade)
+				local curW = math.max(0.05, m.w * (0.4 + 0.6 * fade))
+				local fPart = flames[i]
+				fPart.Size = Vector3.new(curW, curH, curW)
+				fPart.Transparency = 1 - 0.85 * fade
+				fPart.CFrame = CFrame.new(m.x, pos.Y + 0.06 + curH * 0.5, m.z) * CFrame.Angles(0, m.yaw, 0)
+			end
+			return true
+		end,
+		cleanup = function()
+			for i = 1, #activeFires do
+				if activeFires[i] == fx then
+					table.remove(activeFires, i)
+					break
+				end
+			end
+			releasePart(disc)
+			releaseList(ringParts)
+			releaseList(flames)
+			releasePart(lightHost)
+		end,
+	}
+
+	table.insert(activeFires, fx)
+	addFx(fx)
+end
+
+local function playStoneWarn(pos)
+	local startTime = os.clock()
+	local colorA = Color3.fromRGB(255, 222, 138)
+	local colorB = Color3.fromRGB(255, 246, 200)
+	local ringParts = createRing(pos, 2, 24, 0.45, 0.43, 0.26, 0.9, colorA, 0.78)
+
+	addFx({
+		update = function(now)
+			local elapsed = now - startTime
+			if elapsed >= 1.0 then
+				return false
+			end
+			local t = elapsed
+			local radius = 2 + 9 * t
+			local segLen = (2 * math.pi * radius / 24) * 0.82
+			local trans = 0.78 - 0.73 * t
+			positionRing(ringParts, pos, radius, 0.45, segLen, 0.26, 0.9, trans, colorA:Lerp(colorB, t))
+			return true
+		end,
+		cleanup = function()
+			releaseList(ringParts)
+		end,
+	})
+end
+
+local function playStoneSlam(pos)
+	local startTime = os.clock()
+	local blocks = table.create(18)
+	local blockMeta = table.create(18)
+	local step = (math.pi * 2) / 18
+	for i = 1, 18 do
+		local shade = 0.9 + (i % 3) * 0.08
+		local col = Color3.fromRGB(math.floor(148 * shade), math.floor(136 * shade), math.floor(104 * shade))
+		local sz = Vector3.new(0.75 + (i % 3) * 0.14, 0.58 + (i % 2) * 0.16, 0.85)
+		blocks[i] = acquirePart(Enum.PartType.Block, Enum.Material.Slate, col, sz, 0)
+		blockMeta[i] = {
+			ang = step * (i - 1) + ((i % 2) - 0.5) * 0.08,
+			peakY = 2.4 + (i % 4) * 0.25,
+			spinX = (i % 3 + 1) * 4,
+			spinZ = ((i + 1) % 3 + 1) * 3.5,
+		}
+	end
+
+	local dustRing = acquirePart(
+		Enum.PartType.Cylinder,
+		Enum.Material.SmoothPlastic,
+		Color3.fromRGB(185, 174, 148),
+		Vector3.new(0.08, 3, 3),
+		0.38
+	)
+	dustRing.CFrame = CFrame.new(pos.X, pos.Y + 0.08, pos.Z) * FLAT_CYL
+
+	local dustHost = acquirePart(Enum.PartType.Block, Enum.Material.SmoothPlastic, Color3.new(), Vector3.new(0.2, 0.2, 0.2), 1)
+	dustHost.CFrame = CFrame.new(pos.X, pos.Y + 0.4, pos.Z)
+	local dust = Instance.new("ParticleEmitter")
+	dust.Enabled = false
+	dust.Color = ColorSequence.new(Color3.fromRGB(192, 182, 156), Color3.fromRGB(145, 136, 118))
+	dust.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.2),
+		NumberSequenceKeypoint.new(1, 3.2),
+	})
+	dust.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	dust.Lifetime = NumberRange.new(0.45, 0.72)
+	dust.Speed = NumberRange.new(14, 28)
+	dust.SpreadAngle = Vector2.new(80, 80)
+	dust.Drag = 4
+	dust.Parent = dustHost
+	dust:Emit(24)
+
+	triggerCameraShake(pos)
+
+	addFx({
+		update = function(now)
+			local elapsed = now - startTime
+			if elapsed >= 0.8 then
+				return false
+			end
+			if elapsed < 0.42 then
+				local dt = elapsed / 0.42
+				local diam = 3 + 20 * dt
+				dustRing.Size = Vector3.new(0.08, diam, diam)
+				dustRing.Transparency = 0.38 + 0.62 * dt
+			else
+				dustRing.Transparency = 1
+			end
+			for i = 1, 18 do
+				local m = blockMeta[i]
+				local b = blocks[i]
+				if elapsed < 0.35 then
+					local u = elapsed / 0.35
+					local r = 1.2 + 9.8 * u
+					local y = 4 * m.peakY * u * (1 - u)
+					b.Transparency = 0
+					b.CFrame = CFrame.new(pos.X + math.cos(m.ang) * r, pos.Y + 0.3 + y, pos.Z + math.sin(m.ang) * r)
+						* CFrame.Angles(elapsed * m.spinX, m.ang, elapsed * m.spinZ)
+				elseif elapsed < 0.6 then
+					local v = (elapsed - 0.35) / 0.25
+					local r = 11 + 1.2 * v
+					local y = -0.8 * v * v
+					b.Transparency = v
+					b.CFrame = CFrame.new(pos.X + math.cos(m.ang) * r, pos.Y + 0.3 + y, pos.Z + math.sin(m.ang) * r)
+						* CFrame.Angles(elapsed * m.spinX, m.ang, elapsed * m.spinZ)
+				else
+					b.Transparency = 1
+				end
+			end
+			return true
+		end,
+		cleanup = function()
+			releaseList(blocks)
+			releasePart(dustRing)
+			releasePart(dustHost)
+		end,
+	})
+end
+
+local function playStoneChip(pos)
+	local startTime = os.clock()
+	local chips = table.create(5)
+	local chipMeta = table.create(5)
+	local step = (math.pi * 2) / 5
+	for i = 1, 5 do
+		local ang = step * (i - 1) + 0.35
+		local speed = 9 + (i % 3) * 3
+		chips[i] = acquirePart(Enum.PartType.Block, Enum.Material.Slate, Color3.fromRGB(154, 142, 110), Vector3.new(0.36, 0.24, 0.42), 0)
+		chipMeta[i] = {
+			vel = Vector3.new(math.cos(ang) * speed, 6 + (i % 2) * 3.5, math.sin(ang) * speed),
+			spin = Vector3.new(8 + i, 6, 7 - i),
+		}
+	end
+
+	local sparkHost = acquirePart(Enum.PartType.Block, Enum.Material.SmoothPlastic, Color3.new(), Vector3.new(0.2, 0.2, 0.2), 1)
+	sparkHost.CFrame = CFrame.new(pos)
+	local sparks = makeSparkEmitter(sparkHost, 0, 8, 16, 0.2, 0.35)
+	sparks.Enabled = false
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks:Emit(10)
+
+	addFx({
+		update = function(now)
+			local elapsed = now - startTime
+			if elapsed >= 0.4 then
+				return false
+			end
+			local t = elapsed / 0.4
+			local grav = -36
+			for i = 1, 5 do
+				local m = chipMeta[i]
+				local offset = m.vel * elapsed + Vector3.new(0, 0.5 * grav * elapsed * elapsed, 0)
+				local c = chips[i]
+				c.Transparency = math.max(0, (t - 0.5) * 2)
+				c.CFrame = CFrame.new(pos + offset) * CFrame.Angles(m.spin.X * elapsed, m.spin.Y * elapsed, m.spin.Z * elapsed)
+			end
+			return true
+		end,
+		cleanup = function()
+			releaseList(chips)
+			releasePart(sparkHost)
+		end,
+	})
+end
+
+local function clearBurningFx(entry)
+	for _, inst in entry.fx do
+		inst:Destroy()
+	end
+	table.clear(entry.fx)
+	entry.host = nil
+end
+
+local function syncBurning(model, entry)
+	local burning = model:GetAttribute("Burning") == true
+	local root = model.PrimaryPart
+	if not burning or not root then
+		clearBurningFx(entry)
+		return
+	end
+	if entry.host == root then
+		return
+	end
+	clearBurningFx(entry)
+	entry.host = root
+
+	local flameA = Instance.new("ParticleEmitter")
+	flameA.Color = ColorSequence.new(Color3.fromRGB(255, 200, 70), Color3.fromRGB(255, 95, 15))
+	flameA.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	flameA.Lifetime = NumberRange.new(0.25, 0.45)
+	flameA.Rate = 18
+	flameA.Speed = NumberRange.new(2, 4)
+	flameA.SpreadAngle = Vector2.new(25, 25)
+	flameA.LightEmission = 1
+	flameA.Parent = root
+
+	local flameB = Instance.new("ParticleEmitter")
+	flameB.Color = ColorSequence.new(Color3.fromRGB(255, 115, 22), Color3.fromRGB(160, 42, 12))
+	flameB.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(1, 0.18),
+	})
+	flameB.Lifetime = NumberRange.new(0.35, 0.55)
+	flameB.Rate = 12
+	flameB.Speed = NumberRange.new(3, 5)
+	flameB.SpreadAngle = Vector2.new(35, 35)
+	flameB.LightEmission = 0.8
+	flameB.Parent = root
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 130, 35)
+	light.Range = 8
+	light.Brightness = 1
+	light.Shadows = false
+	light.Parent = root
+
+	table.insert(entry.fx, flameA)
+	table.insert(entry.fx, flameB)
+	table.insert(entry.fx, light)
+end
+
+local function unwatchEnemy(model)
+	local entry = watchedEnemies[model]
+	if not entry then
+		return
+	end
+	watchedEnemies[model] = nil
+	for _, conn in entry.conns do
+		conn:Disconnect()
+	end
+	clearBurningFx(entry)
+end
+
+local function watchEnemy(model)
+	if not model:IsA("Model") or watchedEnemies[model] then
+		return
+	end
+	local entry = {
+		conns = {},
+		fx = {},
+		host = nil,
+	}
+	watchedEnemies[model] = entry
+	table.insert(entry.conns, model:GetAttributeChangedSignal("Burning"):Connect(function()
+		syncBurning(model, entry)
+	end))
+	table.insert(entry.conns, model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+		syncBurning(model, entry)
+	end))
+	syncBurning(model, entry)
+end
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local fxRemote = remotes:WaitForChild("Fx")
+fxRemote.OnClientEvent:Connect(function(name, position, extra)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	if name == "emberDrop" then
+		if typeof(extra) == "Vector3" then
+			playEmberDrop(position, extra)
+		end
+	elseif name == "emberFire" then
+		playEmberFire(position)
+	elseif name == "stoneWarn" then
+		playStoneWarn(position)
+	elseif name == "stoneSlam" then
+		playStoneSlam(position)
+	elseif name == "stoneChip" then
+		playStoneChip(position)
+	end
+end)
+
+task.spawn(function()
+	local enemies = workspace:WaitForChild("Enemies")
+	enemies.ChildAdded:Connect(watchEnemy)
+	enemies.ChildRemoved:Connect(unwatchEnemy)
+	for _, child in enemies:GetChildren() do
+		watchEnemy(child)
+	end
+end)
+]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
 					<token name="RunContext">0</token>
@@ -164897,10 +165952,12 @@ Config.Items = {
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
 	Silk = { Name = "Spider Silk", Color = Color3.fromRGB(226, 232, 244), Info = "Light and very strong. Giant spiders drop it" },
 	SilkDressing = { Name = "Silk Dressing", Color = Color3.fromRGB(214, 226, 240), Info = "Heals 70 health and stops venom, or brings back a friend" },
+	AshQuill = { Name = "Ash Quill", Color = Color3.fromRGB(70, 60, 62), Info = "Still hot. Cinder rooks drop it. For fire bolts" },
+	StoneShard = { Name = "Gilded Stone", Color = Color3.fromRGB(150, 146, 130), Info = "Gargoyles leave it. For the gilt shield and the stone watcher" },
 	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
-Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
+Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil" }
 
 -- The smithy. Ore and coal come from the stockpile, and the bars go back into it
 Config.Smithy = {
@@ -165013,6 +166070,10 @@ Config.Recipes = {
 	{ Id = "WebSnare", Level = 2, Kind = "Place", Max = 8, Name = "Web Snare", Info = "What steps in it can only crawl, until it tears", Cost = { Log = 2, Silk = 2 } },
 	{ Id = "SilkString", Level = 3, Kind = "Gear", After = "Crossbow", Name = "Silk Bowstring", Info = "Your crossbow loads a third faster and hits harder", Cost = { Log = 1, Silk = 4 } },
 	{ Id = "Mantle", Level = 3, Kind = "Gear", Name = "Silk Mantle", Info = "Venom and webs cannot harm you. Blows hurt 5% less", Cost = { Pelt = 2, Silk = 6 } },
+	-- From cinder rooks and gargoyles
+	{ Id = "FireBolt", Level = 3, Kind = "Kit", Gives = 6, Name = "6 Fire Bolts", Info = "Your crossbow shoots them first. What they hit burns", Cost = { AshQuill = 2, Coal = 1 } },
+	{ Id = "GiltShield", Level = 4, Kind = "Gear", After = "Shield", Name = "Gilt Shield", Info = "Blows from the front hurt 40% less", Cost = { GoldBar = 2, StoneShard = 4 } },
+	{ Id = "Watcher", Level = 4, Kind = "Place", Max = 3, Name = "Stone Watcher", Info = "Beasts and goblins run from it. Raiders do not", Cost = { Coal = 2, StoneShard = 3 } },
 	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
 	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
 	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
@@ -165063,8 +166124,8 @@ Config.PageOf = {}
 for page, ids in
 	{
 		Base = { "Map", "TorchStake", "BedStraw", "BedWood", "BedGood", "BedRoyal", "Snare", "Home", "RingLamps", "FarmPlot", "Larder", "Sundial", "Springboard", "Rooster", "CookPot", "Brazier", "Kiln", "SwiftStone", "Waystone", "Mine", "GreatBellows", "FeastTable", "MusicBox" },
-		Defence = { "AlarmBell", "Palisade", "Trap", "WebSnare", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Rampart", "IronGate", "Banner", "IronKnight" },
-		Armour = { "Cloak", "Mantle", "Shield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+		Defence = { "AlarmBell", "Palisade", "Trap", "WebSnare", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Watcher", "Rampart", "IronGate", "Banner", "IronKnight" },
+		Armour = { "Cloak", "Mantle", "Shield", "GiltShield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
 	}
 do
 	for _, id in ids do
@@ -165117,6 +166178,9 @@ Config.WebSnare = { Reach = 5, Share = 0.3, Seconds = 30 } -- how fast they stil
 Config.Web = { Slow = 0.5, Seconds = 2.8 } -- spider web on the legs of a player
 Config.Venom = { Damage = 2, Seconds = 6 } -- health per second
 Config.Mantle = 0.95 -- share of a blow that gets through
+Config.Embers = { Radius = 4.5, Seconds = 4.5, Damage = 7 } -- ground that a rook set on fire, health per second
+Config.FireBolt = { Burn = 9, Seconds = 4 } -- health per second
+Config.Watcher = { Reach = 18 }
 Config.SilkString = { Reload = 0.67, Damage = 1.25 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
@@ -165184,6 +166248,7 @@ Config.AlarmBell = { Reach = 28, Rest = 20 }
 Config.SmokePot = { Radius = 13, Seconds = 12 }
 Config.PowderKeg = { Fuse = 3, Radius = 15, Damage = 140, Push = 60, Harm = 30, HarmRadius = 11, Noise = 70 }
 Config.Banner = { Seconds = 90, Damage = 1.3, Guard = 0.75 } -- while a sigil burns: damage you deal, share of the damage you take
+Config.GiltShield = 0.6
 Config.Shield = 0.7 -- share of a blow from the front that gets through. Not with a gun in hand
 -- Every so many seconds they wound each enemy in reach, until all uses are gone
 Config.Spikes = { Damage = 12, Every = 0.8, Uses = 20, Reach = 5.2 }
@@ -165303,6 +166368,11 @@ Config.Enemies = {
 	Boar = { Health = 130, Speed = 13, Damage = 16, Range = 6.2, Stand = 4.8, Windup = 0.45, Cooldown = 1.9, Sight = 36, Wall = 45, Bar = 3.4, Charge = { From = 9, To = 36, Rest = 6.5, Scrape = 0.9, Speed = 34, Seconds = 1.25, Reach = 3.4, Damage = 30, Push = 54, Dizzy = 2.6 } },
 	-- Spit: web that flies to where you stood. Venom: its bite goes on hurting
 	Spider = { Health = 105, Speed = 14.5, Damage = 10, Range = 6.4, Stand = 5, Windup = 0.45, Cooldown = 1.6, Sight = 48, Hop = 0.6, Bar = 3.2, Venom = true, Spit = { From = 9, To = 32, Rest = 6, Windup = 0.55, Speed = 55, Reach = 3.2 } },
+	-- Aloft: hangs at the height High, drops coal (Rest between two), dives after so many Drops, then sits.
+	-- Fell: a shot that takes this share of its health brings it down
+	Rook = { Health = 80, Speed = 17, Damage = 18, Range = 6.4, Stand = 4.6, Windup = 0.35, Cooldown = 1.6, Sight = 54, Bar = 3.6, Aloft = { High = 10, Low = 0.9, To = 34, Rest = 2.9, Windup = 0.7, Fall = 0.8, Drops = 3, Dive = 32, Sit = 2.6, Fell = 0.3 } },
+	-- Wings: share of a blow from the front that gets through. Slam: stay out of Radius or jump. Then it is Weak while its wings are down
+	Gargoyle = { Health = 190, Speed = 12.5, Damage = 26, Range = 6.8, Stand = 5.2, Windup = 0.6, Cooldown = 2.1, Sight = 40, Wall = 55, Bar = 4.4, Turn = 5, Wings = 0.3, Slam = { From = 9, Rest = 3.6, Windup = 1, Radius = 11, Over = 4.2, Damage = 30, Push = 44, Open = 2.4, Weak = 1.5 } },
 	-- Only in the catacombs. Blink: rest before it jumps behind a shooter again. Guard: share of a shot from the front that gets through
 	Wraith = { Health = 75, Speed = 12.5, Damage = 15, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
 	Sentinel = { Health = 130, Speed = 8.5, Damage = 20, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
@@ -165386,9 +166456,11 @@ Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 2, 2, 3, 4, 5 }, Courage = 2
 Config.Orcs = { From = 6, Count = { 0, 1, 2, 3, 4, 5 }, Inner = 130 }
 Config.Boars = { From = 1, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 90 }
 Config.Spiders = { From = 3, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 120 }
+Config.Rooks = { From = 5, Count = { 0, 1, 2, 2, 3, 4 }, Inner = 130 }
+Config.Gargoyles = { From = 7, Count = { 0, 0, 1, 2, 3, 3 }, Inner = 140 }
 Config.Bears = { From = 3, Count = { 0, 1, 1, 2, 3, 4 }, Inner = 170 }
 -- Most of them live in one region (Land). The others are anywhere
-Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags", Spider = "Ruins", Boar = "Hearthwood" }
+Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags", Spider = "Ruins", Boar = "Hearthwood", Rook = "Crags", Gargoyle = "Ruins" }
 Config.HauntShare = 0.7
 Config.Asleep = 190 -- beasts further than this from everybody stand still. Nobody sees them, and it saves work
 Config.Bog = 0.62 -- how fast people walk in the mud of the fen
@@ -165421,6 +166493,8 @@ Config.Endings = {
 	Bear = { "A bear got you", "Leave bears alone until you have a sword and armour" },
 	Boar = { "A boar ran you down", "It scrapes the ground first. Step aside, and strike when it hits a tree" },
 	Spider = { "A giant spider got you", "Step away when it rears up. A bandage stops the venom" },
+	Rook = { "A cinder rook got you", "Step out of the red ring. It sits on the ground after its dive: strike then" },
+	Gargoyle = { "A gargoyle got you", "Run or jump when it rises. Strike while its wings are down" },
 	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
 	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },
@@ -165632,6 +166706,20 @@ return {
 	webSpit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 1.7, Length = 0.5, Reach = 100 },
 	webHit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 0.8, Length = 0.6, Reach = 70 },
 	webCut = { Clips = { WHOOSH }, Loud = 0.16, Speed = 2, Length = 0.4, Reach = 70 },
+	-- A rook caws like a very small, angry wolf. A gargoyle grinds
+	rookCaw = { Clips = { SNARL, clip(9120790847, 0.72, 0.159) }, Loud = 0.18, Speed = 2.7, Length = 0.35, Reach = 130, Again = 0.32 },
+	rookCry = { Clips = { SNARL }, Loud = 0.32, Speed = 2.1, Length = 0.9, Reach = 160, Also = "webSpit" },
+	rookFall = { Clips = { SNARL }, Loud = 0.24, Speed = 1.8, Length = 0.8, Reach = 120, Also = "rookLand" },
+	rookLand = { Clips = { THUMP }, Loud = 0.24, Speed = 1.1, Length = 0.8, Reach = 90 },
+	rookDown = { Clips = { SNARL }, Loud = 0.22, Speed = 1.6, Length = 1, Reach = 110, Also = "rookLand" },
+	emberDrop = { Clips = { WHOOSH }, Loud = 0.24, Speed = 0.7, Length = 0.8, Reach = 110 },
+	emberFire = { Clips = { FIRE_WHOOSH }, Loud = 0.26, Speed = 1.5, Length = 3, Reach = 100 },
+	burnt = { Clips = { SEAR_LONG }, Loud = 0.26, Speed = 1.4, Length = 0.5, Reach = 60 },
+	stoneGrowl = { Clips = { ROCK_SCRAPE }, Loud = 0.18, Speed = 0.6, Length = 1.3, Reach = 90, Also = "orcGrunt" },
+	stoneWarn = { Clips = { ROCK_SCRAPE }, Loud = 0.32, Speed = 0.8, Length = 1.1, Reach = 120 },
+	stoneSlam = { Clips = { ROCK }, Loud = 0.34, Speed = 0.6, Length = 1.6, Reach = 150, Also = "slam" },
+	stoneChip = { Clips = { ROCK }, Loud = 0.22, Speed = 1.5, Length = 0.6, Reach = 80 },
+	stoneDown = { Clips = { ROCK }, Loud = 0.34, Speed = 0.5, Length = 2, Reach = 130, Also = "slam" },
 	venom = { Clips = { SEAR_LONG }, Loud = 0.22, Speed = 0.9, Length = 1.4, Reach = 60 },
 
 	-- Things people build
@@ -191302,6 +192390,25 @@ local function webSnare(model)
 	end
 end
 
+-- A small gargoyle of stone on a block
+local function watcher(model)
+	block(model, "Base", Vector3.new(3.2, 1, 3.2), CFrame.new(0, 0.5, 0), STONE, Enum.Material.Slate, true)
+	block(model, "Rim", Vector3.new(3.5, 0.3, 3.5), CFrame.new(0, 1.1, 0), Color3.fromRGB(196, 152, 62), Enum.Material.Metal, false)
+	for _, source in ReplicatedStorage:WaitForChild("Models"):WaitForChild("Gargoyle"):GetChildren() do
+		local part = source:Clone()
+		part.Size *= 0.75
+		part.CFrame = CFrame.new(0, 1.25, 0) * (source.CFrame.Rotation + source.CFrame.Position * 0.75)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = model
+	end
+	for _, x in { -1.45, 1.45 } do
+		block(model, "Flame", Vector3.new(0.35, 0.5, 0.35), CFrame.new(x, 1.45, -1.45), EMBER, Enum.Material.Neon, false)
+	end
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
 	Home = { Width = HOUSE_WIDTH, Depth = HOUSE_DEPTH + 1.6, Make = home },
@@ -191312,6 +192419,7 @@ local PIECES = {
 	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
 	WarHorn = { Width = 4.4, Depth = 2.2, Make = warHorn },
 	StormRod = { Width = 2.6, Depth = 2.6, Make = stormRod },
+	Watcher = { Width = 3.6, Depth = 3.6, Make = watcher },
 	Springboard = { Width = 4.4, Depth = 4.8, Make = springboard },
 	Rooster = { Width = 2.6, Depth = 2.6, Make = rooster },
 	FeastTable = { Width = 9.4, Depth = 7, Make = feastTable },
@@ -191934,6 +193042,110 @@ function BLOCKS.Buckler()
 	return list
 end
 
+function BLOCKS.AshQuill()
+	local ash = Color3.fromRGB(46, 42, 46)
+	local ashDark = Color3.fromRGB(30, 28, 32)
+	local ember = Color3.fromRGB(255, 118, 22)
+	local emberHot = Color3.fromRGB(255, 182, 60)
+	local list = {
+		part(Block, Vector3.new(0.68, 0.08, 1.35), at(), ash, M.Slate),
+		part(Block, Vector3.new(0.46, 0.08, 0.55), at(0, 0, -0.75) * tilt(0, 12, 0), ashDark, M.Slate),
+		part(Block, Vector3.new(0.32, 0.09, 0.42), at(-0.26, 0, 0.35) * tilt(0, -18, 0), ashDark, M.Slate),
+		part(Block, Vector3.new(0.34, 0.09, 0.48), at(0.28, 0, -0.18) * tilt(0, 16, 0), ash, M.Slate),
+		part(Ball, Vector3.new(0.44, 0.1, 0.48), at(0.03, 0, -0.92), ashDark, M.Slate),
+		barrel(1.85, 0.12, at(0, 0.02, 0.08), ember, M.Neon),
+		barrel(0.48, 0.08, at(0, 0.02, 0.92), emberHot, M.Neon),
+		part(Ball, Vector3.new(0.14, 0.14, 0.14), at(0, 0.02, -0.82), emberHot, M.Neon),
+	}
+	return list
+end
+
+function BLOCKS.StoneShard()
+	local stone = Color3.fromRGB(118, 120, 124)
+	local stoneDark = Color3.fromRGB(84, 86, 92)
+	local worked = Color3.fromRGB(154, 156, 158)
+	local gold = Color3.fromRGB(240, 188, 52)
+	local list = {
+		part(Block, Vector3.new(1.15, 0.42, 1.35), at(), stone, M.Slate),
+		part(Block, Vector3.new(0.28, 0.24, 1.55), at(0.62, -0.04, 0.04), worked, M.SmoothPlastic),
+		part(Block, Vector3.new(0.18, 0.14, 1.52), at(0.72, -0.07, 0.04) * tilt(0, 0, -18), worked, M.SmoothPlastic),
+		part(Block, Vector3.new(0.68, 0.48, 0.72), at(-0.36, 0.05, -0.34) * tilt(8, 22, -6), stoneDark, M.Slate),
+		part(Block, Vector3.new(0.58, 0.36, 0.68), at(-0.32, -0.02, 0.42) * tilt(-6, -28, 10), stone, M.Slate),
+		part(Block, Vector3.new(0.45, 0.32, 0.48), at(0.12, 0.08, -0.62) * tilt(10, 35, 0), stoneDark, M.Slate),
+		part(Block, Vector3.new(0.95, 0.46, 0.14), at(-0.04, 0.01, 0.06) * tilt(0, 32, 0), gold, M.Metal),
+		part(Block, Vector3.new(0.52, 0.48, 0.11), at(-0.28, 0.02, -0.26) * tilt(0, -24, 0), gold, M.Metal),
+		part(Ball, Vector3.new(0.22, 0.46, 0.22), at(0.32, 0.01, 0.26), gold, M.Metal),
+	}
+	return list
+end
+
+function BLOCKS.FireBolt()
+	local shaft = Color3.fromRGB(108, 72, 42)
+	local wrap = Color3.fromRGB(220, 145, 55)
+	local glow = Color3.fromRGB(255, 110, 18)
+	local fletch = Color3.fromRGB(180, 62, 38)
+	local list = {
+		barrel(1.55, 0.14, at(), shaft, M.SmoothPlastic),
+		barrel(1.55, 0.14, at(-0.24, 0.16, 0.05), shaft, M.SmoothPlastic),
+		barrel(1.55, 0.14, at(0.24, 0.16, -0.05), shaft, M.SmoothPlastic),
+		part(Block, Vector3.new(0.68, 0.36, 0.2), at(0, 0.1, 0.12), IRON, M.Metal),
+		part(Block, Vector3.new(0.64, 0.34, 0.14), at(0, 0.1, 0.42), IRON, M.Metal),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(0, 0, -0.82), glow, M.Neon),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(-0.24, 0.16, -0.77), glow, M.Neon),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(0.24, 0.16, -0.87), glow, M.Neon),
+		barrel(0.22, 0.22, at(0, 0, -0.58), wrap, M.SmoothPlastic),
+		barrel(0.22, 0.22, at(-0.24, 0.16, -0.53), wrap, M.SmoothPlastic),
+		barrel(0.22, 0.22, at(0.24, 0.16, -0.63), wrap, M.SmoothPlastic),
+		part(Block, Vector3.new(0.05, 0.28, 0.32), at(0, 0.04, 0.68), fletch, M.SmoothPlastic),
+		part(Block, Vector3.new(0.26, 0.05, 0.32), at(-0.28, 0.2, 0.72) * tilt(0, 0, -25), fletch, M.SmoothPlastic),
+		part(Block, Vector3.new(0.26, 0.05, 0.32), at(0.28, 0.2, 0.64) * tilt(0, 0, 25), fletch, M.SmoothPlastic),
+	}
+	return list
+end
+
+-- A round shield that faces +X
+function BLOCKS.GiltShield()
+	local goldFace = Color3.fromRGB(224, 174, 52)
+	local stoneRim = Color3.fromRGB(116, 118, 122)
+	local wingDark = Color3.fromRGB(54, 48, 56)
+	local bossGold = Color3.fromRGB(250, 206, 78)
+	local hornStone = Color3.fromRGB(82, 84, 90)
+	local list = {
+		part(Tube, Vector3.new(0.2, 2.3, 2.3), at(), goldFace, M.Metal),
+		part(Tube, Vector3.new(0.16, 2.5, 2.5), at(-0.04, 0, 0), stoneRim, M.Slate),
+		part(Block, Vector3.new(0.08, 0.14, 0.72), at(0.12, 0.24, -0.58) * tilt(22, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.07, 0.12, 0.56), at(0.12, 0.04, -0.54) * tilt(12, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.34, 0.14), at(0.12, 0.3, -0.84) * tilt(-18, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.14, 0.72), at(0.12, 0.24, 0.58) * tilt(-22, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.07, 0.12, 0.56), at(0.12, 0.04, 0.54) * tilt(-12, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.34, 0.14), at(0.12, 0.3, 0.84) * tilt(18, 0, 0), wingDark, M.Metal),
+		part(Ball, Vector3.new(0.58, 0.66, 0.66), at(0.1, 0, 0), BRASS, M.Metal),
+		part(Block, Vector3.new(0.18, 0.36, 0.16), at(0.2, 0.32, -0.22) * tilt(-28, 0, -12), hornStone, M.Slate),
+		part(Block, Vector3.new(0.14, 0.28, 0.12), at(0.23, 0.56, -0.26) * tilt(16, 0, -8), hornStone, M.SmoothPlastic),
+		part(Block, Vector3.new(0.18, 0.36, 0.16), at(0.2, 0.32, 0.22) * tilt(28, 0, -12), hornStone, M.Slate),
+		part(Block, Vector3.new(0.14, 0.28, 0.12), at(0.23, 0.56, 0.26) * tilt(-16, 0, -8), hornStone, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.24, 0.24, 0.24), at(0.32, 0, 0), bossGold, M.Metal),
+	}
+	return list
+end
+
+-- A small gargoyle on a block
+function BLOCKS.Watcher()
+	local stone, dark = Color3.fromRGB(150, 146, 130), Color3.fromRGB(104, 102, 108)
+	local list = {
+		part(Block, Vector3.new(1.5, 0.45, 1.5), at(0, -0.8, 0), dark, M.Slate),
+		part(Block, Vector3.new(1.65, 0.14, 1.65), at(0, -0.52, 0), Color3.fromRGB(196, 152, 62), M.Metal),
+		part(Block, Vector3.new(0.7, 0.9, 0.6), at(0, 0, 0.05), stone, M.Slate),
+		part(Ball, Vector3.new(0.62, 0.62, 0.62), at(0, 0.62, -0.12), stone, M.Slate),
+	}
+	for _, x in { -1, 1 } do
+		table.insert(list, part(Block, Vector3.new(0.12, 0.9, 0.7), at(x * 0.62, 0.3, 0.25) * tilt(0, x * 30, -x * 28), stone, M.Slate))
+		table.insert(list, part(Block, Vector3.new(0.1, 0.32, 0.1), at(x * 0.2, 0.98, -0.12) * tilt(0, 0, -x * 18), dark, M.Slate))
+		table.insert(list, part(Ball, Vector3.new(0.12, 0.12, 0.12), at(x * 0.14, 0.68, -0.4), Color3.fromRGB(255, 150, 60), M.Neon))
+	end
+	return list
+end
+
 function BLOCKS.Charm()
 	local bone = Color3.fromRGB(206, 196, 168)
 	return {
@@ -192168,7 +193380,7 @@ function ItemLook.picture(parent, id)
 			piece.Parent = model
 			model.Parent = world
 			model.WorldPivot = piece.CFrame
-			model:PivotTo(CFrame.Angles(math.rad(14), math.rad((id == "Shield" or id == "Buckler") and -62 or -36), math.rad(6)))
+			model:PivotTo(CFrame.Angles(math.rad(14), math.rad((id == "Shield" or id == "Buckler" or id == "GiltShield") and -62 or -36), math.rad(6)))
 		end
 	end
 	if model then
@@ -192646,9 +193858,9 @@ Land.WALL = 684 -- the grey wall stands here
 Land.HEART = 235 -- so far reaches Hearthwood. Label: where its name stands on the map
 Land.Regions = {
 	Hearthwood = { Name = "Hearthwood", Color = Color3.fromRGB(112, 136, 74), Soil = Enum.Material.Grass },
-	Crags = { Name = "The Ashen Crags", Color = Color3.fromRGB(126, 122, 126), Angle = -90, Label = Vector2.new(300, -350), Soil = Enum.Material.Basalt, Info = "Iron and coal. Orcs roam here" },
+	Crags = { Name = "The Ashen Crags", Color = Color3.fromRGB(126, 122, 126), Angle = -90, Label = Vector2.new(300, -350), Soil = Enum.Material.Basalt, Info = "Iron and coal. Orcs roam here, rooks circle above" },
 	Fen = { Name = "The Sunken Fen", Color = Color3.fromRGB(84, 116, 100), Angle = 30, Label = Vector2.new(440, 40), Soil = Enum.Material.Mud, Info = "Copper. Goblins and bears. Mud slows you" },
-	Ruins = { Name = "The Gilded Ruins", Color = Color3.fromRGB(190, 160, 84), Angle = 150, Label = Vector2.new(-470, 270), Soil = Enum.Material.LeafyGrass, Info = "Gold. Spiders and the Oathbroken guard it" },
+	Ruins = { Name = "The Gilded Ruins", Color = Color3.fromRGB(190, 160, 84), Angle = 150, Label = Vector2.new(-470, 270), Soil = Enum.Material.LeafyGrass, Info = "Gold. Spiders, gargoyles and the Oathbroken guard it" },
 }
 
 -- Chests: how many wait there. Guards: Oathbroken hold it
@@ -192769,6 +193981,10 @@ return {
 	{ Id = "Bear", Title = "Bear", Text = "Strong but slow. Leave it alone without a sword", Picture = { Model = "Bear" }, Urgent = true },
 	{ Id = "Boar", Title = "Wild boar", Text = "It scrapes the ground, then charges. Step aside so that it hits a tree", Picture = { Model = "Boar" }, Urgent = true },
 	{ Id = "Spider", Title = "Giant spider", Text = "It spits web and its bite is venom. Bandages stop the venom", Picture = { Model = "Spider" }, Urgent = true },
+	{ Id = "Rook", Title = "Cinder rook", Text = "Leave the red ring before the coal falls. After its dive it sits: strike then, or shoot it down", Picture = { Model = "Rook" }, Urgent = true },
+	{ Id = "Gargoyle", Title = "Ruin gargoyle", Text = "Its wings stop blows from the front. Jump when it slams the ground, then strike", Picture = { Model = "Gargoyle" }, Urgent = true },
+	{ Id = "AshQuill", Title = "Ash quill", Text = "For fire bolts at the craft table", Picture = { Item = "AshQuill" } },
+	{ Id = "StoneShard", Title = "Gilded stone", Text = "For the gilt shield and the stone watcher", Picture = { Item = "StoneShard" } },
 	{ Id = "Silk", Title = "Spider silk", Text = "For the web snare, the silk mantle and better dressings", Picture = { Item = "Silk" } },
 	{ Id = "Orc", Title = "Orc", Text = "Step aside when it lifts its club, then hit", Picture = { Model = "Orc" }, Urgent = true },
 	{ Id = "Raider", Title = "The Oathbroken", Text = "They attack the keep every 12 nights, stronger each time. They drop sigils for the best gear", Picture = { Model = "Raider" }, Urgent = true },
@@ -192814,6 +194030,8 @@ Greek.Many = {
 	GoldBar = "ράβδοι χρυσού",
 	Pelt = "γούνες",
 	Silk = "μετάξι",
+	AshQuill = "φτερά στάχτης",
+	StoneShard = "χρυσωμένες πέτρες",
 	Powder = "μπαρούτι",
 	Sigil = "σφραγίδες όρκου",
 }
@@ -192884,6 +194102,35 @@ Greek.Texts = {
 	["Venom and webs cannot harm you. Blows hurt 5% less"] = "Δηλητήριο και ιστοί δεν σε πειράζουν. Τα χτυπήματα πονάνε 5% λιγότερο",
 	["Web sticks to your legs. You are slow!"] = "Ιστός κόλλησε στα πόδια σου. Πας αργά!",
 	["Spider venom! You lose health. A bandage stops it"] = "Δηλητήριο αράχνης! Χάνεις ζωή. Ένας επίδεσμος το σταματά",
+	["Rook"] = "Κοράκι",
+	["Cinder rook"] = "Κοράκι της στάχτης",
+	["Gargoyle"] = "Γκαργκόιλ",
+	["Ruin gargoyle"] = "Πέτρινο γκαργκόιλ",
+	["Leave the red ring before the coal falls. After its dive it sits: strike then, or shoot it down"] = "Βγες από τον κόκκινο κύκλο πριν πέσει το κάρβουνο. Μετά τη βουτιά κάθεται: χτύπα τότε ή ρίξ' το με βέλος",
+	["Its wings stop blows from the front. Jump when it slams the ground, then strike"] = "Τα φτερά του σταματούν χτυπήματα από μπροστά. Πήδα όταν χτυπά το χώμα και μετά χτύπα το",
+	["Its wings stop blows from the front. Strike from behind, or right after it slams the ground"] = "Τα φτερά του σταματούν χτυπήματα από μπροστά. Χτύπα από πίσω ή αμέσως μόλις χτυπήσει το χώμα",
+	["The ground burns! Step out of the fire"] = "Το χώμα καίει! Βγες από τη φωτιά",
+	["A cinder rook got you"] = "Σε νίκησε κοράκι της στάχτης",
+	["Step out of the red ring. It sits on the ground after its dive: strike then"] = "Βγες από τον κόκκινο κύκλο. Μετά τη βουτιά κάθεται στο χώμα: χτύπα τότε",
+	["A gargoyle got you"] = "Σε νίκησε γκαργκόιλ",
+	["Run or jump when it rises. Strike while its wings are down"] = "Τρέξε ή πήδα όταν σηκώνεται. Χτύπα όσο έχει κάτω τα φτερά",
+	["Ash Quill"] = "Φτερό στάχτης",
+	["Ash quill"] = "Φτερό στάχτης",
+	["Still hot. Cinder rooks drop it. For fire bolts"] = "Ακόμη ζεστό. Πέφτει από κοράκια της στάχτης. Για φλεγόμενα βέλη",
+	["For fire bolts at the craft table"] = "Για φλεγόμενα βέλη στον πάγκο",
+	["Gilded Stone"] = "Χρυσωμένη πέτρα",
+	["Gilded stone"] = "Χρυσωμένη πέτρα",
+	["Gargoyles leave it. For the gilt shield and the stone watcher"] = "Μένει από γκαργκόιλ. Για την επίχρυση ασπίδα και τον πέτρινο φρουρό",
+	["For the gilt shield and the stone watcher"] = "Για την επίχρυση ασπίδα και τον πέτρινο φρουρό",
+	["6 Fire Bolts"] = "6 φλεγόμενα βέλη",
+	["Fire bolts"] = "Φλεγόμενα βέλη",
+	["Your crossbow shoots them first. What they hit burns"] = "Η βαλλίστρα σου τα ρίχνει πρώτα. Ό,τι χτυπήσουν καίγεται",
+	["Gilt Shield"] = "Επίχρυση ασπίδα",
+	["Blows from the front hurt 40% less"] = "Τα χτυπήματα από μπροστά πονάνε 40% λιγότερο",
+	["Stone Watcher"] = "Πέτρινος φρουρός",
+	["Beasts and goblins run from it. Raiders do not"] = "Θηρία και γκόμπλιν το βάζουν στα πόδια. Οι επιδρομείς όχι",
+	["Iron and coal. Orcs roam here, rooks circle above"] = "Σίδερο και κάρβουνο. Τριγυρνάνε ορκ, από πάνω πετάνε κοράκια",
+	["Gold. Spiders, gargoyles and the Oathbroken guard it"] = "Χρυσός. Τον φυλάνε αράχνες, γκαργκόιλ και Επίορκοι",
 	["Boar"] = "Αγριογούρουνο",
 	["Wild boar"] = "Αγριογούρουνο",
 	["It scrapes the ground, then charges. Step aside so that it hits a tree"] = "Ξύνει το χώμα και μετά ορμάει. Κάνε στην άκρη να πέσει σε δέντρο",
@@ -193317,6 +194564,7 @@ Greek.Texts = {
 	["{1:translate}   (all you wear: {2}% less)"] = "{1:translate}   (όλα μαζί: {2}% λιγότερο)",
 	["{1:translate}\nAll you wear: blows hurt {2}% less"] = "{1:translate}\nΌλα όσα φοράς: τα χτυπήματα πονάνε {2}% λιγότερο",
 	["Bolts x{1}"] = "Βέλη x{1}",
+	["Fire bolts x{1}"] = "Φλεγόμενα βέλη x{1}",
 	["Shot x{1}"] = "Βόλια x{1}",
 	["Stockpile"] = "Αποθήκη",
 	["Store all"] = "Άφησέ τα όλα",
@@ -194417,6 +195665,7 @@ return Camp
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Land = require(ReplicatedStorage:WaitForChild("Land"))
@@ -194532,6 +195781,8 @@ local makers = {
 	Bear = Rigs.bear,
 	Boar = Rigs.boar,
 	Spider = Rigs.spider,
+	Rook = Rigs.rook,
+	Gargoyle = Rigs.gargoyle,
 	Goblin = Rigs.goblin,
 	Orc = Rigs.orc,
 	Oathbroken = Rigs.oathbroken,
@@ -194549,7 +195800,11 @@ function Enemies.spawn(kind, position, toughness)
 	local model, humanoid = makers[kind](stats.Speed)
 	local root = model.PrimaryPart
 	model:SetAttribute("Kind", "Enemy")
-	model:PivotTo(CFrame.new(position + Vector3.new(0, 4, 0)))
+	local lift = stats.Aloft and stats.Aloft.High or 3
+	if stats.Aloft then
+		humanoid.HipHeight = lift
+	end
+	model:PivotTo(CFrame.new(position + Vector3.new(0, lift + 1, 0)))
 	local gui, fill = healthBar(model, root, stats.Bar)
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
@@ -194561,7 +195816,7 @@ function Enemies.spawn(kind, position, toughness)
 	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	turn.Attachment0 = hold
 	turn.MaxTorque = math.huge
-	turn.Responsiveness = 18
+	turn.Responsiveness = stats.Turn or 18
 	turn.Enabled = false
 	turn.Parent = root
 	local enemy = {
@@ -194583,6 +195838,7 @@ function Enemies.spawn(kind, position, toughness)
 		NextWander = 0,
 		Bar = gui,
 		Fill = fill,
+		High = stats.Aloft ~= nil, -- in the air, where no blade and no trap reaches it
 	}
 	active[model] = enemy
 	return enemy
@@ -194630,6 +195886,7 @@ local function die(enemy)
 	active[model] = nil
 	model:SetAttribute("Kind", nil) -- nothing left to hit
 	model:SetAttribute("Hunting", false)
+	model:SetAttribute("Burning", nil)
 	enemy.Bar.Enabled = false
 	enemy.Root.Anchored = true
 	enemy.Root.CanCollide = false
@@ -194638,7 +195895,7 @@ local function die(enemy)
 end
 
 -- Meat and pelts from each animal
-local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, Boar = { 3, 1 }, RedAlpha = { 5, 5 } }
+local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, Boar = { 3, 1 }, Rook = { 1, 0 }, RedAlpha = { 5, 5 } }
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
@@ -194649,7 +195906,12 @@ local function dropLoot(enemy, at)
 		if enemy.Kind == "RedAlpha" then
 			Items.drop("Sigil", at, 3)
 			Items.drop("GoldBar", at, 1)
+		elseif enemy.Kind == "Rook" then
+			Items.drop("AshQuill", at, 2)
 		end
+	elseif enemy.Kind == "Gargoyle" then
+		Items.drop("StoneShard", at, 2)
+		Items.drop("Gold", at, 1)
 	elseif enemy.Kind == "Goblin" then
 		if rng:NextNumber() < 0.08 then
 			Items.drop("Gold", at, 1)
@@ -194730,9 +195992,30 @@ local function loseCourage(fallen)
 	end
 end
 
-local HURT = { Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
-local DOWN = { Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
-local WEIGHT = { Bear = 0.45, Boar = 0.5, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+local HURT = { Gargoyle = "mine", Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
+local DOWN = { Rook = "rookDown", Gargoyle = "stoneDown", Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
+local WEIGHT = { Rook = 0.6, Gargoyle = 0.12, Bear = 0.45, Boar = 0.5, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+
+local function fly(enemy, height, seconds)
+	enemy.Goal = height
+	TweenService:Create(enemy.Humanoid, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { HipHeight = height }):Play()
+	task.delay(seconds / 2, function()
+		if enemy.Goal == height then
+			enemy.High = height > 5
+		end
+	end)
+end
+
+-- A rook on the ground gets its breath back. That is when an axe reaches it
+local function sitDown(enemy, after)
+	local info = enemy.Stats.Aloft
+	enemy.Dive = { SitTill = os.clock() + info.Sit + (after or 0) }
+	enemy.Model:SetAttribute("Diving", false)
+	enemy.Model:SetAttribute("Grounded", true)
+	enemy.Humanoid.WalkSpeed = enemy.Speed
+	enemy.Humanoid:MoveTo(enemy.Root.Position)
+	fly(enemy, info.Low, 0.35)
+end
 
 -- Something that is not on the list was struck: the King, on his night (King.luau)
 function Enemies.onOther() end
@@ -194762,6 +196045,18 @@ function Enemies.damage(model, amount, attacker, force)
 			end
 		end
 	end
+	if attacker and enemy.Stats.Wings and model:GetAttribute("Guarding") then
+		local foe = State.rootOf(attacker)
+		local way = foe and (foe.Position - enemy.Root.Position) * Vector3.new(1, 0, 1)
+		if way and way.Magnitude > 0.1 and way.Unit:Dot(enemy.Root.CFrame.LookVector) > 0.25 then
+			amount *= enemy.Stats.Wings
+			State.fx("stoneChip", enemy.Root.Position + way.Unit * 2.4)
+			if not attacker:GetAttribute("KnowsWings") then
+				attacker:SetAttribute("KnowsWings", true)
+				State.notify("Its wings stop blows from the front. Strike from behind, or right after it slams the ground", "info", attacker)
+			end
+		end
+	end
 	if attacker and not force and attacker:GetAttribute("Own_Charm") and (enemy.Weak or os.clock() < (enemy.HeldUntil or 0)) then
 		amount *= Config.Charm.Damage
 	end
@@ -194770,8 +196065,10 @@ function Enemies.damage(model, amount, attacker, force)
 	if enemy.Boss or enemy.Named then
 		enemy.Model:SetAttribute("Life", math.max(enemy.Health / enemy.MaxHealth, 0))
 	end
-	enemy.Angry = attacker
-	enemy.AngryUntil = os.clock() + 8
+	if attacker then
+		enemy.Angry = attacker
+		enemy.AngryUntil = os.clock() + 8
+	end
 	enemy.Bar.Enabled = not enemy.Boss and not enemy.Named -- he has a bar of his own at the top of the screen
 	enemy.Fill.Size = UDim2.fromScale(math.clamp(enemy.Health / enemy.MaxHealth, 0, 1), 1)
 	State.fx(HURT[enemy.Kind] or "hit", enemy.Root.Position)
@@ -194809,6 +196106,9 @@ function Enemies.damage(model, amount, attacker, force)
 			loseCourage(enemy)
 		end
 		die(enemy)
+	elseif enemy.High and force and not (enemy.Dive and enemy.Dive.SitTill) and amount >= enemy.MaxHealth * enemy.Stats.Aloft.Fell then
+		State.fx("rookFall", enemy.Root.Position)
+		sitDown(enemy)
 	elseif enemy.Stats.Blink and force and attacker and os.clock() >= (enemy.NextBlink or 0) then
 		-- It dissolves, and a moment later it stands behind whoever shot
 		enemy.NextBlink = os.clock() + enemy.Stats.Blink
@@ -195059,10 +196359,203 @@ local function spit(enemy, target)
 	end)
 end
 
+-- Rooks -------------------------------------------------------------------------------------
+-- They hang in the air, drop burning coal and then dive
+
+local fires = {} -- burning ground: { At, Till, Damage }
+local nextBurn = 0
+local warnedAt = setmetatable({}, { __mode = "k" }) -- player -> when they were told
+
+local function dropEmber(enemy, target)
+	local info = enemy.Stats.Aloft
+	local now = os.clock()
+	enemy.NextDrop = now + info.Rest
+	enemy.Drops = (enemy.Drops or 0) + 1
+	enemy.BusyUntil = now + info.Windup + 0.2
+	enemy.Model:SetAttribute("Ember", (enemy.Model:GetAttribute("Ember") or 0) + 1)
+	State.fx("rookCaw", enemy.Root.Position)
+	task.delay(info.Windup, function()
+		local spot = spotOf(target)
+		if active[enemy.Model] ~= enemy or enemy.Dive or os.clock() < math.max(enemy.HeldUntil or 0, enemy.ScaredUntil or 0) or not spot then
+			return
+		end
+		local to = Items.floorAt(spot)
+		State.fx("emberDrop", enemy.Root.Position - Vector3.new(0, 1.6, 0), to)
+		task.delay(info.Fall, function()
+			State.fx("emberFire", to)
+			if #fires == 0 then
+				nextBurn = 0
+			end
+			table.insert(fires, { At = to, Till = os.clock() + Config.Embers.Seconds, Damage = Config.Embers.Damage * enemy.Damage / enemy.Stats.Damage })
+		end)
+	end)
+end
+
+local function burnGround()
+	local now = os.clock()
+	for i = #fires, 1, -1 do
+		if now >= fires[i].Till then
+			table.remove(fires, i)
+		end
+	end
+	if #fires == 0 or now < nextBurn then
+		return
+	end
+	nextBurn = now + 0.5
+	for _, player in State.alivePlayers() do
+		local at = State.rootOf(player).Position
+		for _, fire in fires do
+			if State.flatDistance(at, fire.At) < Config.Embers.Radius and math.abs(at.Y - fire.At.Y) < 6 then
+				if not player:GetAttribute("God") then
+					State.fx("burnt", at)
+					if now > (warnedAt[player] or 0) then
+						warnedAt[player] = now + 5
+						State.notify("The ground burns! Step out of the fire", "danger", player)
+					end
+				end
+				PlayerSystem.damage(player, fire.Damage * 0.5, nil, nil, nil, "Rook")
+				break
+			end
+		end
+	end
+end
+
+local function startDive(enemy, target)
+	enemy.Dive = { Target = target, GoAt = os.clock() + 0.55 }
+	enemy.Model:SetAttribute("Diving", true)
+	State.fx("rookCry", enemy.Root.Position)
+end
+
+local function stepDive(enemy)
+	local dive, info, at = enemy.Dive, enemy.Stats.Aloft, enemy.Root.Position
+	local now = os.clock()
+	if dive.SitTill then
+		enemy.Humanoid:MoveTo(at)
+		if now >= dive.SitTill then
+			enemy.Dive = nil
+			enemy.Drops = 0
+			enemy.NextDrop = now + 2
+			enemy.Model:SetAttribute("Grounded", false)
+			fly(enemy, info.High, 0.9)
+		end
+		return
+	end
+	if now < dive.GoAt then
+		dive.Spot = spotOf(dive.Target) or dive.Spot
+		enemy.Humanoid:MoveTo(at)
+		Enemies.face(enemy, dive.Spot or at)
+		return
+	elseif not dive.Spot then
+		sitDown(enemy)
+		return
+	end
+	if not dive.EndsAt then
+		dive.EndsAt = now + 1.8
+		enemy.Humanoid.WalkSpeed = info.Dive
+		fly(enemy, info.Low, 0.5)
+	end
+	local way = (dive.Spot - at) * Vector3.new(1, 0, 1)
+	if way.Magnitude > enemy.Stats.Stand + 0.6 and now < dive.EndsAt then
+		enemy.Humanoid:MoveTo(dive.Spot - way.Unit * enemy.Stats.Stand)
+		return
+	end
+	-- It pecks at whoever still stands there
+	enemy.Model:SetAttribute("Attack", (enemy.Model:GetAttribute("Attack") or 0) + 1)
+	sitDown(enemy, enemy.Stats.Windup)
+	task.delay(enemy.Stats.Windup, function()
+		if active[enemy.Model] ~= enemy or os.clock() < (enemy.HeldUntil or 0) then
+			return
+		end
+		local from = enemy.Root.Position
+		for _, player in State.alivePlayers() do
+			local spot = State.rootOf(player).Position
+			if State.flatDistance(spot, from) < enemy.Stats.Range and math.abs(spot.Y - from.Y) < 6 then
+				PlayerSystem.damage(player, enemy.Damage, spot, from, 30, causeOf(enemy))
+			end
+		end
+	end)
+end
+
+local function hover(enemy, target)
+	local stats, at, goal = enemy.Stats, enemy.Root.Position, spotOf(target)
+	local info = stats.Aloft
+	local away = (at - goal) * Vector3.new(1, 0, 1)
+	local distance = away.Magnitude
+	local now = os.clock()
+	enemy.NextDrop = enemy.NextDrop or now + 1.2
+	if distance > 0.1 and distance < info.To then
+		look(enemy, -away.Unit)
+	else
+		look(enemy, nil)
+	end
+	if now < enemy.BusyUntil then
+		enemy.Humanoid:MoveTo(at)
+		return
+	end
+	if distance < info.To and now >= enemy.NextDrop and not workspace:Raycast(at, goal - at, sightParams) then
+		if (enemy.Drops or 0) >= info.Drops and target:IsA("Player") then
+			startDive(enemy, target)
+		else
+			dropEmber(enemy, target)
+		end
+		return
+	end
+	enemy.Humanoid.WalkSpeed = enemy.Speed
+	if distance > stats.Stand + 14 or distance < 0.1 then
+		steer(enemy, goal)
+	else -- round and round
+		enemy.Circle = enemy.Circle or (rng:NextNumber() < 0.5 and 1 or -1)
+		enemy.Humanoid:MoveTo(goal + CFrame.Angles(0, enemy.Circle * 0.6, 0) * away.Unit * (stats.Stand + 8))
+	end
+end
+
+-- Gargoyles -----------------------------------------------------------------------------------
+-- Their wings stop blows from the front. When they slam the ground the wings are down for a moment
+
+local function endSlam(enemy)
+	enemy.Slam = nil
+	enemy.Weak = nil
+	enemy.Model:SetAttribute("Open", false)
+end
+
+local function startSlam(enemy)
+	local info, at = enemy.Stats.Slam, enemy.Root.Position
+	local now = os.clock()
+	local slam = { Till = now + info.Windup + info.Open }
+	enemy.Slam = slam
+	enemy.NextSlam = slam.Till + info.Rest
+	enemy.Model:SetAttribute("Guarding", false)
+	enemy.Model:SetAttribute("SlamFor", info.Windup)
+	enemy.Model:SetAttribute("Slam", (enemy.Model:GetAttribute("Slam") or 0) + 1)
+	enemy.Humanoid:MoveTo(at)
+	State.fx("stoneWarn", Items.floorAt(at))
+	task.delay(info.Windup, function()
+		if active[enemy.Model] ~= enemy or enemy.Slam ~= slam then
+			return -- it fell, or something holds it
+		end
+		at = enemy.Root.Position
+		slam.Down = true -- from now on a stun does not end it
+		State.fx("stoneSlam", Items.floorAt(at))
+		enemy.Weak = info.Weak
+		enemy.Model:SetAttribute("Open", true)
+		for _, player in State.alivePlayers() do
+			local spot = State.rootOf(player).Position
+			local jumps = spot.Y - Items.floorAt(spot).Y > info.Over
+			if not jumps and State.flatDistance(spot, at) < info.Radius and math.abs(spot.Y - at.Y) < 7 then
+				PlayerSystem.damage(player, enemy.Damage * info.Damage / enemy.Stats.Damage, spot, at, info.Push, causeOf(enemy))
+			end
+		end
+	end)
+end
+
 -- Runs up to the target, then stops at arm's length and fights from there.
 -- It never walks into them, and it steps back when they come too close
 local function fight(enemy, target)
 	local stats = enemy.Stats
+	if stats.Aloft then
+		hover(enemy, target)
+		return
+	end
 	local at, goal = enemy.Root.Position, spotOf(target)
 	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
 	local distance = away.Magnitude
@@ -195082,6 +196575,13 @@ local function fight(enemy, target)
 			spit(enemy, target)
 		end
 		return
+	end
+	if stats.Slam and not blocked and distance < stats.Slam.From and target:IsA("Player") then
+		enemy.NextSlam = enemy.NextSlam or now + 2.2
+		if now >= enemy.BusyUntil and now >= enemy.NextSlam then
+			startSlam(enemy)
+			return
+		end
 	end
 	if far or blocked then
 		look(enemy, nil)
@@ -195414,7 +196914,7 @@ function Enemies.fillWilds()
 			end
 		end
 	end
-	for kind, wild in { Orc = orcs, Bear = Config.Bears, Boar = Config.Boars, Spider = Config.Spiders } do
+	for kind, wild in { Orc = orcs, Bear = Config.Bears, Boar = Config.Boars, Spider = Config.Spiders, Rook = Config.Rooks, Gargoyle = Config.Gargoyles } do
 		if night >= wild.From then
 			for _ = 1, wild.Count[level] - Enemies.count(kind) do
 				local spot = wildSpot(wild.Inner, kind)
@@ -195685,7 +197185,7 @@ end
 -- A trap closes on the first enemy that steps in it
 function Enemies.spring(position, trap)
 	for model, enemy in active do
-		if State.flatDistance(enemy.Root.Position, position) < trap.Reach then
+		if not enemy.High and State.flatDistance(enemy.Root.Position, position) < trap.Reach then
 			enemy.HeldUntil = os.clock() + trap.HoldSeconds
 			State.fx("hitMetal", position)
 			Enemies.damage(model, trap.Damage)
@@ -195699,7 +197199,7 @@ end
 function Enemies.snag(position, web)
 	local held = 0
 	for _, enemy in active do
-		if not enemy.Boss and not enemy.Named and enemy.Kind ~= "Spider" and State.flatDistance(enemy.Root.Position, position) < web.Reach then
+		if not enemy.Boss and not enemy.Named and not enemy.High and enemy.Kind ~= "Spider" and State.flatDistance(enemy.Root.Position, position) < web.Reach then
 			held += 1
 			enemy.CrawlUntil, enemy.CrawlShare = os.clock() + 0.5, web.Share
 			if enemy.Rush then
@@ -195729,7 +197229,7 @@ end
 function Enemies.prick(position, spikes)
 	local touched = {}
 	for model, enemy in active do
-		if State.flatDistance(enemy.Root.Position, position) < spikes.Reach then
+		if not enemy.High and State.flatDistance(enemy.Root.Position, position) < spikes.Reach then
 			table.insert(touched, model)
 		end
 	end
@@ -195812,8 +197312,32 @@ local function awake(enemy, people)
 	return false
 end
 
+-- Fire bolts
+function Enemies.burn(model, attacker)
+	local enemy = active[model]
+	if enemy then
+		local now = os.clock()
+		enemy.NextFlame = enemy.BurnUntil and enemy.NextFlame or now + 0.5
+		enemy.BurnUntil = now + Config.FireBolt.Seconds
+		enemy.LastFoe = attacker or enemy.LastFoe
+		model:SetAttribute("Burning", true)
+	end
+end
+
+local function stepFlames(enemy)
+	local now = os.clock()
+	if now >= enemy.BurnUntil then
+		enemy.BurnUntil = nil
+		enemy.Model:SetAttribute("Burning", false)
+	elseif now >= enemy.NextFlame then
+		enemy.NextFlame = now + 0.5
+		Enemies.damage(enemy.Model, Config.FireBolt.Burn * 0.5)
+	end
+end
+
 function Enemies.step()
 	refreshSight()
+	burnGround()
 	local people = {}
 	for _, player in Players:GetPlayers() do
 		local root = State.rootOf(player)
@@ -195828,12 +197352,27 @@ function Enemies.step()
 		end
 	end
 	for model, enemy in active do
+		if enemy.BurnUntil and enemy.Root.Parent then
+			stepFlames(enemy)
+			if not active[model] then
+				continue
+			end
+		end
+		local held = os.clock() < (enemy.HeldUntil or 0)
+		if enemy.Slam and (held and not enemy.Slam.Down or os.clock() >= enemy.Slam.Till) then
+			endSlam(enemy)
+		end
+		if enemy.Stats.Wings then
+			model:SetAttribute("Guarding", model:GetAttribute("Hunting") == true and not enemy.Slam and not held)
+		end
 		if not enemy.Root.Parent or enemy.Root.Position.Y < -40 then
 			active[model] = nil
 			model:Destroy()
-		elseif os.clock() < (enemy.HeldUntil or 0) then
+		elseif held then
 			if enemy.Rush then
 				endRush(enemy)
+			elseif enemy.Dive and not enemy.Dive.SitTill then
+				sitDown(enemy)
 			end
 			enemy.Humanoid:MoveTo(enemy.Root.Position)
 		elseif enemy.Boss then
@@ -195844,6 +197383,10 @@ function Enemies.step()
 			else
 				stepRush(enemy)
 			end
+		elseif enemy.Dive then
+			stepDive(enemy)
+		elseif enemy.Slam then
+			enemy.Humanoid:MoveTo(enemy.Root.Position)
 		elseif enemy.Crypt then
 			stepCrypt(enemy)
 		elseif not enemy.Raid and not enemy.Thief and not awake(enemy, people) then
@@ -196577,7 +198120,7 @@ end
 -- The round shield: on the left arm, or on the back while both hands hold a gun
 local function wearShield(player, character)
 	local gun = player:GetAttribute("Equipped") == "Gun"
-	local kind = player:GetAttribute("Own_Buckler") and "Buckler" or "Shield"
+	local kind = player:GetAttribute("Own_Buckler") and "Buckler" or player:GetAttribute("Own_GiltShield") and "GiltShield" or "Shield"
 	local limb = character:FindFirstChild(gun and "UpperTorso" or "LeftLowerArm")
 	if not limb or not player:GetAttribute("Own_" .. kind) then
 		return
@@ -197114,7 +198657,7 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 		if from and (buckler or player:GetAttribute("Own_Shield")) and player:GetAttribute("Equipped") ~= "Gun" then
 			local way = (from - root.Position) * Vector3.new(1, 0, 1)
 			if way.Magnitude > 0.1 and way.Unit:Dot(root.CFrame.LookVector) > 0.2 then
-				amount *= buckler and Config.Buckler.Guard or Config.Shield
+				amount *= buckler and Config.Buckler.Guard or player:GetAttribute("Own_GiltShield") and Config.GiltShield or Config.Shield
 				if buckler and PlayerSystem.onBlock then
 					PlayerSystem.onBlock(from) -- Enemies.luau: it stuns who struck
 				end
@@ -197218,6 +198761,7 @@ function PlayerSystem.prepare(player)
 		Gun = "",
 		ReloadEnds = 0,
 		Kit_Bolt = 0,
+		Kit_FireBolt = 0,
 		Kit_Shot = 0,
 		Carrying = 0,
 		Hunted = false,
@@ -197239,7 +198783,7 @@ function PlayerSystem.prepare(player)
 	Items.give(player, "Bandage", 1)
 end
 
-local before = { Buckler = "Shield", WardenLantern = "Lantern2" } -- what a better piece replaces
+local before = { Buckler = "GiltShield", WardenLantern = "Lantern2" } -- what a better piece replaces
 for _, recipe in Config.Recipes do
 	before[recipe.Id] = before[recipe.Id] or recipe.After
 end
@@ -198229,6 +199773,35 @@ function Rigs.spider(speed)
 		end
 	end
 	return model, addHumanoid(model, 0.9, speed)
+end
+
+-- A body with two wings. They turn where they join it
+local function winged(model, name, scale, feet)
+	for _, piece in Models.pieces(name, scale) do
+		local part = piece.Part
+		local centre = piece.Offset + Vector3.new(0, feet, 0)
+		if part.Name == "body" then
+			join(model, part, centre, CFrame.new())
+		else
+			local side = centre.X >= 0 and 1 or -1
+			part.Name = "Wing"
+			local pivot = CFrame.new(centre.Position - Vector3.new(side * part.Size.X * 0.42, 0, 0))
+			join(model, part, pivot, pivot:ToObjectSpace(centre), side)
+		end
+	end
+end
+
+-- Enemies.luau lifts it into the air
+function Rigs.rook(speed)
+	local model = newRig("Rook", Vector3.new(2.4, 2, 3.2), true)
+	winged(model, "Rook", 1.2, -1.9)
+	return model, addHumanoid(model, 0.9, speed)
+end
+
+function Rigs.gargoyle(speed)
+	local model = newRig("Gargoyle", Vector3.new(3, 3, 2.8), true)
+	winged(model, "Gargoyle", 1.25, -2.8)
+	return model, addHumanoid(model, 1.3, speed)
 end
 
 -- Collar of a keeper, in the colour of the child it guards. Height, distance and width of the neck
@@ -200590,7 +202163,7 @@ end
 local EDGE = {
 	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true, WebSnare = true,
 	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
-	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true,
+	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true, Watcher = true,
 }
 local WIDEST = 13
 local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate
@@ -202356,6 +203929,10 @@ function Guns.shoot(player, aim)
 		return
 	end
 	local ammo = "Kit_" .. gun.Ammo
+	local burning = gun.Ammo == "Bolt" and (player:GetAttribute("Kit_FireBolt") or 0) > 0 -- these fly first
+	if burning then
+		ammo = "Kit_FireBolt"
+	end
 	local left = player:GetAttribute(ammo) or 0
 	if left <= 0 then
 		times[id] = now + 0.6
@@ -202401,13 +203978,16 @@ function Guns.shoot(player, aim)
 		local line = CFrame.lookAt(Vector3.zero, way)
 			* CFrame.Angles(rng:NextNumber(-spread, spread), rng:NextNumber(-spread, spread), 0)
 		local model, distance = firstOnLine(from, line.LookVector, gun.Range)
-		State.fx(gun.Powder and "tracer" or "bolt", muzzle, from + line.LookVector * distance)
+		State.fx(gun.Powder and "tracer" or burning and "fireBolt" or "bolt", muzzle, from + line.LookVector * distance)
 		Structures.shot(from, line.LookVector, distance)
 		if model then
 			hits[model] = (hits[model] or 0) + gun.Damage * (string and string.Damage or 1)
 		end
 	end
 	for model, damage in hits do
+		if burning then
+			Enemies.burn(model, player)
+		end
 		Enemies.damage(model, damage, player, gun.Push)
 	end
 	if gun.Stagger then
@@ -206350,6 +207930,12 @@ function step.StormRod(piece, now)
 	end
 end
 
+-- Stone watcher -----------------------------------------------------------------------
+
+function step.Watcher(piece)
+	Enemies.scareNear(piece.At, Config.Watcher.Reach, 2)
+end
+
 -- Feast table -------------------------------------------------------------------------
 
 function setup.FeastTable(piece)
@@ -208720,7 +210306,7 @@ function AdminRun.addCommands(add)
 
 	command("World", "spawn", { "creature", "amount" }, "In front of you", function(player, name, amount)
 		local kind
-		for _, known in { "Wolf", "AlphaWolf", "Boar", "Spider", "Bear", "Goblin", "Orc", "Oathbroken" } do
+		for _, known in { "Wolf", "AlphaWolf", "Boar", "Spider", "Rook", "Gargoyle", "Bear", "Goblin", "Orc", "Oathbroken" } do
 			if string.lower(known) == string.lower(name) then
 				kind = known
 			end

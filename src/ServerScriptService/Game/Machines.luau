@@ -76,6 +76,12 @@ function step.StormRod(piece, now)
 	end
 end
 
+-- Stone watcher -----------------------------------------------------------------------
+
+function step.Watcher(piece)
+	Enemies.scareNear(piece.At, Config.Watcher.Reach, 2)
+end
+
 -- Feast table -------------------------------------------------------------------------
 
 function setup.FeastTable(piece)

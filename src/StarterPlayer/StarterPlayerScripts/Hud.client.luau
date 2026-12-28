@@ -843,6 +843,9 @@ local function updatePlayer()
 	local gunId = getStringAttr(localPlayer, "Gun", "")
 	local gun = Config.Guns[gunId]
 	local ammo = gun and getNumberAttr(localPlayer, "Kit_" .. gun.Ammo, 0) or 0
+	if gunId == "Crossbow" then
+		ammo += getNumberAttr(localPlayer, "Kit_FireBolt", 0)
+	end
 	local following = {
 		Axe = sword and "Sword" or gun and "Gun",
 		Sword = gun and "Gun" or "Axe",

@@ -181,6 +181,20 @@ return {
 	webSpit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 1.7, Length = 0.5, Reach = 100 },
 	webHit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 0.8, Length = 0.6, Reach = 70 },
 	webCut = { Clips = { WHOOSH }, Loud = 0.16, Speed = 2, Length = 0.4, Reach = 70 },
+	-- A rook caws like a very small, angry wolf. A gargoyle grinds
+	rookCaw = { Clips = { SNARL, clip(9120790847, 0.72, 0.159) }, Loud = 0.18, Speed = 2.7, Length = 0.35, Reach = 130, Again = 0.32 },
+	rookCry = { Clips = { SNARL }, Loud = 0.32, Speed = 2.1, Length = 0.9, Reach = 160, Also = "webSpit" },
+	rookFall = { Clips = { SNARL }, Loud = 0.24, Speed = 1.8, Length = 0.8, Reach = 120, Also = "rookLand" },
+	rookLand = { Clips = { THUMP }, Loud = 0.24, Speed = 1.1, Length = 0.8, Reach = 90 },
+	rookDown = { Clips = { SNARL }, Loud = 0.22, Speed = 1.6, Length = 1, Reach = 110, Also = "rookLand" },
+	emberDrop = { Clips = { WHOOSH }, Loud = 0.24, Speed = 0.7, Length = 0.8, Reach = 110 },
+	emberFire = { Clips = { FIRE_WHOOSH }, Loud = 0.26, Speed = 1.5, Length = 3, Reach = 100 },
+	burnt = { Clips = { SEAR_LONG }, Loud = 0.26, Speed = 1.4, Length = 0.5, Reach = 60 },
+	stoneGrowl = { Clips = { ROCK_SCRAPE }, Loud = 0.18, Speed = 0.6, Length = 1.3, Reach = 90, Also = "orcGrunt" },
+	stoneWarn = { Clips = { ROCK_SCRAPE }, Loud = 0.32, Speed = 0.8, Length = 1.1, Reach = 120 },
+	stoneSlam = { Clips = { ROCK }, Loud = 0.34, Speed = 0.6, Length = 1.6, Reach = 150, Also = "slam" },
+	stoneChip = { Clips = { ROCK }, Loud = 0.22, Speed = 1.5, Length = 0.6, Reach = 80 },
+	stoneDown = { Clips = { ROCK }, Loud = 0.34, Speed = 0.5, Length = 2, Reach = 130, Also = "slam" },
 	venom = { Clips = { SEAR_LONG }, Loud = 0.22, Speed = 0.9, Length = 1.4, Reach = 60 },
 
 	-- Things people build

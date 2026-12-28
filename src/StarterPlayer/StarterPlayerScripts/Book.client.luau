@@ -44,6 +44,8 @@ local ENEMY_TIP_BY_NAME = {
 	Bear = "Bear",
 	Boar = "Boar",
 	Spider = "Spider",
+	Rook = "Rook",
+	Gargoyle = "Gargoyle",
 	Goblin = "Goblin",
 	Orc = "Orc",
 	Oathbroken = "Raider",
@@ -54,6 +56,8 @@ local INVENTORY_IDS = {
 	"Berries",
 	"Pelt",
 	"Silk",
+	"AshQuill",
+	"StoneShard",
 	"Iron",
 	"Coal",
 	"Copper",
@@ -1051,7 +1055,7 @@ local function isTipConditionMet(id)
 			end
 		end
 		return false
-	elseif id == "Wolf" or id == "Bear" or id == "Boar" or id == "Spider" or id == "Goblin" or id == "Orc" or id == "Raider" then
+	elseif id == "Wolf" or id == "Bear" or id == "Boar" or id == "Spider" or id == "Rook" or id == "Gargoyle" or id == "Goblin" or id == "Orc" or id == "Raider" then
 		local pos = getOwnPos()
 		local enemies = workspace:FindFirstChild("Enemies")
 		if pos and enemies then
@@ -1183,6 +1187,8 @@ local function scanConditions()
 		or (not isTracked("Bear"))
 		or (not isTracked("Boar"))
 		or (not isTracked("Spider"))
+		or (not isTracked("Rook"))
+		or (not isTracked("Gargoyle"))
 		or (not isTracked("Goblin"))
 		or (not isTracked("Orc"))
 		or (not isTracked("Raider"))

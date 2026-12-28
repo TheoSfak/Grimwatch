@@ -636,6 +636,25 @@ local function webSnare(model)
 	end
 end
 
+-- A small gargoyle of stone on a block
+local function watcher(model)
+	block(model, "Base", Vector3.new(3.2, 1, 3.2), CFrame.new(0, 0.5, 0), STONE, Enum.Material.Slate, true)
+	block(model, "Rim", Vector3.new(3.5, 0.3, 3.5), CFrame.new(0, 1.1, 0), Color3.fromRGB(196, 152, 62), Enum.Material.Metal, false)
+	for _, source in ReplicatedStorage:WaitForChild("Models"):WaitForChild("Gargoyle"):GetChildren() do
+		local part = source:Clone()
+		part.Size *= 0.75
+		part.CFrame = CFrame.new(0, 1.25, 0) * (source.CFrame.Rotation + source.CFrame.Position * 0.75)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = model
+	end
+	for _, x in { -1.45, 1.45 } do
+		block(model, "Flame", Vector3.new(0.35, 0.5, 0.35), CFrame.new(x, 1.45, -1.45), EMBER, Enum.Material.Neon, false)
+	end
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
 	Home = { Width = HOUSE_WIDTH, Depth = HOUSE_DEPTH + 1.6, Make = home },
@@ -646,6 +665,7 @@ local PIECES = {
 	IronGate = { Width = 10.4, Depth = 2.4, Wall = true, Make = ironGate },
 	WarHorn = { Width = 4.4, Depth = 2.2, Make = warHorn },
 	StormRod = { Width = 2.6, Depth = 2.6, Make = stormRod },
+	Watcher = { Width = 3.6, Depth = 3.6, Make = watcher },
 	Springboard = { Width = 4.4, Depth = 4.8, Make = springboard },
 	Rooster = { Width = 2.6, Depth = 2.6, Make = rooster },
 	FeastTable = { Width = 9.4, Depth = 7, Make = feastTable },

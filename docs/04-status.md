@@ -1,9 +1,25 @@
-# Status: v0.26.0 (2026-12-28)
+# Status: v0.27.0 (2026-12-28)
 
-v0.26.0 (a harder game, boars, spiders, silk) is on GitHub, **not yet on Roblox**. v0.25.0 (special nights) is **public since 2026-12-28**. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) are on GitHub, **not yet on Roblox**. v0.25.0 (special nights) is **public since 2026-12-28**. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The cinder rook and the ruin gargoyle (v0.27.0)
+
+The user chose these two from [four sketches](images/new-creature-ideas.jpg).
+
+- **Cinder rook** (Ashen Crags, from night 5). It hangs 10 studs up, where no blade and no trap reaches it, and drops burning coal: a red ring shows where, and the ground there burns for 4.5 s. After three coals it dives, pecks and sits on the ground for 2.6 s. Strike then. A strong shot brings it down at once. Drops 2 **ash quills**.
+- **Ruin gargoyle** (Gilded Ruins, from night 7). Its wings stop 70% of every blow and shot from the front. It rises and slams the ground: whoever stands within 11 studs and does not jump loses 30 health. For 2.4 s after that its wings are down and it takes half as much again. Drops 2 **gilded stones** and some gold.
+- **New to make:** fire bolts (the crossbow shoots them first, what they hit burns for 4 s), the gilt shield (40% less from the front, seen on the arm), the stone watcher (a statue that beasts and goblins run from).
+- Neither comes in raids. Numbers: `Config.Enemies.Rook`, `Config.Enemies.Gargoyle`, `Config.Rooks`, `Config.Gargoyles`. How many there are depends on the level of the Beacon, so there are none at level 1.
+
+Antigravity made the movements ([task](tasks/ag-30-rook-gargoyle-moves.md)), the fire, the slam and the pictures ([task](tasks/ag-31-rook-gargoyle-looks.md)) and reviewed the rules ([task](tasks/ag-32-rook-gargoyle-review.md)).
+
+![The gargoyle rises, in Greek](images/gargoyle-slam.jpg)
+
+**Checked in Studio:** coal, burning ground (3.4 health every half second, with sound and message), dive, sitting, axe only on the ground, shot down with a fire bolt, fall out of the air, loot. Gargoyle: a sword blow from the front takes 4% of its health, from behind 13%, with the wings down 20%. A jump avoids the slam, a late one does not. Two players: one strikes it from behind, dead in 7 s, 60 frames per second. Statue, shield, pictures, craft table and tip cards in Greek. Both appear by themselves on night 9 with a fire of level 4. No script errors. The review found six small mistakes, all fixed.
+**Not checked:** a real phone, three to five players, how often they are met in a whole run.
 
 ## Harder, with boars, spiders and silk (v0.26.0)
 

@@ -569,7 +569,7 @@ end
 local EDGE = {
 	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true, WebSnare = true,
 	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
-	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true,
+	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true, Watcher = true,
 }
 local WIDEST = 13
 local BESIDE = { Gate = "Palisade", IronGate = "Rampart" } -- what fills up next to a gate

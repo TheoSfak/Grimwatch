@@ -318,7 +318,7 @@ local function smoke(position, way)
 end
 
 -- A line of light, or a bolt that flies and sticks for a while
-local function fly(from, to, bolt)
+local function fly(from, to, bolt, burning)
 	local way = to - from
 	if way.Magnitude < 1 then
 		return
@@ -326,6 +326,10 @@ local function fly(from, to, bolt)
 	local part = loose(Instance.new("Part"))
 	part.Material = bolt and Enum.Material.Wood or Enum.Material.Neon
 	part.Color = bolt and Color3.fromRGB(150, 110, 70) or Color3.fromRGB(255, 226, 160)
+	if burning then
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(255, 128, 34)
+	end
 	part.Size = bolt and Vector3.new(0.16, 0.16, 2) or Vector3.new(0.12, 0.12, math.min(way.Magnitude, 7))
 	local turned = CFrame.lookAt(Vector3.zero, way)
 	local seconds = way.Magnitude / (bolt and 260 or 520)
@@ -420,6 +424,8 @@ fx.OnClientEvent:Connect(function(name, position, extra)
 		fly(position, extra, false)
 	elseif name == "bolt" then
 		fly(position, extra, true)
+	elseif name == "fireBolt" then
+		fly(position, extra, true, true)
 	elseif name == "chop" then
 		shakeTree(position)
 	elseif name == "dust" then

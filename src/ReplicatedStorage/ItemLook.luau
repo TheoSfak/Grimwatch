@@ -413,6 +413,110 @@ function BLOCKS.Buckler()
 	return list
 end
 
+function BLOCKS.AshQuill()
+	local ash = Color3.fromRGB(46, 42, 46)
+	local ashDark = Color3.fromRGB(30, 28, 32)
+	local ember = Color3.fromRGB(255, 118, 22)
+	local emberHot = Color3.fromRGB(255, 182, 60)
+	local list = {
+		part(Block, Vector3.new(0.68, 0.08, 1.35), at(), ash, M.Slate),
+		part(Block, Vector3.new(0.46, 0.08, 0.55), at(0, 0, -0.75) * tilt(0, 12, 0), ashDark, M.Slate),
+		part(Block, Vector3.new(0.32, 0.09, 0.42), at(-0.26, 0, 0.35) * tilt(0, -18, 0), ashDark, M.Slate),
+		part(Block, Vector3.new(0.34, 0.09, 0.48), at(0.28, 0, -0.18) * tilt(0, 16, 0), ash, M.Slate),
+		part(Ball, Vector3.new(0.44, 0.1, 0.48), at(0.03, 0, -0.92), ashDark, M.Slate),
+		barrel(1.85, 0.12, at(0, 0.02, 0.08), ember, M.Neon),
+		barrel(0.48, 0.08, at(0, 0.02, 0.92), emberHot, M.Neon),
+		part(Ball, Vector3.new(0.14, 0.14, 0.14), at(0, 0.02, -0.82), emberHot, M.Neon),
+	}
+	return list
+end
+
+function BLOCKS.StoneShard()
+	local stone = Color3.fromRGB(118, 120, 124)
+	local stoneDark = Color3.fromRGB(84, 86, 92)
+	local worked = Color3.fromRGB(154, 156, 158)
+	local gold = Color3.fromRGB(240, 188, 52)
+	local list = {
+		part(Block, Vector3.new(1.15, 0.42, 1.35), at(), stone, M.Slate),
+		part(Block, Vector3.new(0.28, 0.24, 1.55), at(0.62, -0.04, 0.04), worked, M.SmoothPlastic),
+		part(Block, Vector3.new(0.18, 0.14, 1.52), at(0.72, -0.07, 0.04) * tilt(0, 0, -18), worked, M.SmoothPlastic),
+		part(Block, Vector3.new(0.68, 0.48, 0.72), at(-0.36, 0.05, -0.34) * tilt(8, 22, -6), stoneDark, M.Slate),
+		part(Block, Vector3.new(0.58, 0.36, 0.68), at(-0.32, -0.02, 0.42) * tilt(-6, -28, 10), stone, M.Slate),
+		part(Block, Vector3.new(0.45, 0.32, 0.48), at(0.12, 0.08, -0.62) * tilt(10, 35, 0), stoneDark, M.Slate),
+		part(Block, Vector3.new(0.95, 0.46, 0.14), at(-0.04, 0.01, 0.06) * tilt(0, 32, 0), gold, M.Metal),
+		part(Block, Vector3.new(0.52, 0.48, 0.11), at(-0.28, 0.02, -0.26) * tilt(0, -24, 0), gold, M.Metal),
+		part(Ball, Vector3.new(0.22, 0.46, 0.22), at(0.32, 0.01, 0.26), gold, M.Metal),
+	}
+	return list
+end
+
+function BLOCKS.FireBolt()
+	local shaft = Color3.fromRGB(108, 72, 42)
+	local wrap = Color3.fromRGB(220, 145, 55)
+	local glow = Color3.fromRGB(255, 110, 18)
+	local fletch = Color3.fromRGB(180, 62, 38)
+	local list = {
+		barrel(1.55, 0.14, at(), shaft, M.SmoothPlastic),
+		barrel(1.55, 0.14, at(-0.24, 0.16, 0.05), shaft, M.SmoothPlastic),
+		barrel(1.55, 0.14, at(0.24, 0.16, -0.05), shaft, M.SmoothPlastic),
+		part(Block, Vector3.new(0.68, 0.36, 0.2), at(0, 0.1, 0.12), IRON, M.Metal),
+		part(Block, Vector3.new(0.64, 0.34, 0.14), at(0, 0.1, 0.42), IRON, M.Metal),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(0, 0, -0.82), glow, M.Neon),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(-0.24, 0.16, -0.77), glow, M.Neon),
+		part(Ball, Vector3.new(0.24, 0.2, 0.38), at(0.24, 0.16, -0.87), glow, M.Neon),
+		barrel(0.22, 0.22, at(0, 0, -0.58), wrap, M.SmoothPlastic),
+		barrel(0.22, 0.22, at(-0.24, 0.16, -0.53), wrap, M.SmoothPlastic),
+		barrel(0.22, 0.22, at(0.24, 0.16, -0.63), wrap, M.SmoothPlastic),
+		part(Block, Vector3.new(0.05, 0.28, 0.32), at(0, 0.04, 0.68), fletch, M.SmoothPlastic),
+		part(Block, Vector3.new(0.26, 0.05, 0.32), at(-0.28, 0.2, 0.72) * tilt(0, 0, -25), fletch, M.SmoothPlastic),
+		part(Block, Vector3.new(0.26, 0.05, 0.32), at(0.28, 0.2, 0.64) * tilt(0, 0, 25), fletch, M.SmoothPlastic),
+	}
+	return list
+end
+
+-- A round shield that faces +X
+function BLOCKS.GiltShield()
+	local goldFace = Color3.fromRGB(224, 174, 52)
+	local stoneRim = Color3.fromRGB(116, 118, 122)
+	local wingDark = Color3.fromRGB(54, 48, 56)
+	local bossGold = Color3.fromRGB(250, 206, 78)
+	local hornStone = Color3.fromRGB(82, 84, 90)
+	local list = {
+		part(Tube, Vector3.new(0.2, 2.3, 2.3), at(), goldFace, M.Metal),
+		part(Tube, Vector3.new(0.16, 2.5, 2.5), at(-0.04, 0, 0), stoneRim, M.Slate),
+		part(Block, Vector3.new(0.08, 0.14, 0.72), at(0.12, 0.24, -0.58) * tilt(22, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.07, 0.12, 0.56), at(0.12, 0.04, -0.54) * tilt(12, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.34, 0.14), at(0.12, 0.3, -0.84) * tilt(-18, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.14, 0.72), at(0.12, 0.24, 0.58) * tilt(-22, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.07, 0.12, 0.56), at(0.12, 0.04, 0.54) * tilt(-12, 0, 0), wingDark, M.Metal),
+		part(Block, Vector3.new(0.08, 0.34, 0.14), at(0.12, 0.3, 0.84) * tilt(18, 0, 0), wingDark, M.Metal),
+		part(Ball, Vector3.new(0.58, 0.66, 0.66), at(0.1, 0, 0), BRASS, M.Metal),
+		part(Block, Vector3.new(0.18, 0.36, 0.16), at(0.2, 0.32, -0.22) * tilt(-28, 0, -12), hornStone, M.Slate),
+		part(Block, Vector3.new(0.14, 0.28, 0.12), at(0.23, 0.56, -0.26) * tilt(16, 0, -8), hornStone, M.SmoothPlastic),
+		part(Block, Vector3.new(0.18, 0.36, 0.16), at(0.2, 0.32, 0.22) * tilt(28, 0, -12), hornStone, M.Slate),
+		part(Block, Vector3.new(0.14, 0.28, 0.12), at(0.23, 0.56, 0.26) * tilt(-16, 0, -8), hornStone, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.24, 0.24, 0.24), at(0.32, 0, 0), bossGold, M.Metal),
+	}
+	return list
+end
+
+-- A small gargoyle on a block
+function BLOCKS.Watcher()
+	local stone, dark = Color3.fromRGB(150, 146, 130), Color3.fromRGB(104, 102, 108)
+	local list = {
+		part(Block, Vector3.new(1.5, 0.45, 1.5), at(0, -0.8, 0), dark, M.Slate),
+		part(Block, Vector3.new(1.65, 0.14, 1.65), at(0, -0.52, 0), Color3.fromRGB(196, 152, 62), M.Metal),
+		part(Block, Vector3.new(0.7, 0.9, 0.6), at(0, 0, 0.05), stone, M.Slate),
+		part(Ball, Vector3.new(0.62, 0.62, 0.62), at(0, 0.62, -0.12), stone, M.Slate),
+	}
+	for _, x in { -1, 1 } do
+		table.insert(list, part(Block, Vector3.new(0.12, 0.9, 0.7), at(x * 0.62, 0.3, 0.25) * tilt(0, x * 30, -x * 28), stone, M.Slate))
+		table.insert(list, part(Block, Vector3.new(0.1, 0.32, 0.1), at(x * 0.2, 0.98, -0.12) * tilt(0, 0, -x * 18), dark, M.Slate))
+		table.insert(list, part(Ball, Vector3.new(0.12, 0.12, 0.12), at(x * 0.14, 0.68, -0.4), Color3.fromRGB(255, 150, 60), M.Neon))
+	end
+	return list
+end
+
 function BLOCKS.Charm()
 	local bone = Color3.fromRGB(206, 196, 168)
 	return {
@@ -647,7 +751,7 @@ function ItemLook.picture(parent, id)
 			piece.Parent = model
 			model.Parent = world
 			model.WorldPivot = piece.CFrame
-			model:PivotTo(CFrame.Angles(math.rad(14), math.rad((id == "Shield" or id == "Buckler") and -62 or -36), math.rad(6)))
+			model:PivotTo(CFrame.Angles(math.rad(14), math.rad((id == "Shield" or id == "Buckler" or id == "GiltShield") and -62 or -36), math.rad(6)))
 		end
 	end
 	if model then

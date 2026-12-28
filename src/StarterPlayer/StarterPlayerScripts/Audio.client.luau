@@ -249,10 +249,10 @@ end
 
 -- Creatures -------------------------------------------------------------------
 
-local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Boar = "Boar", Spider = "Spider", Goblin = "Goblin", Orc = "Orc" }
-local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing", Boar = "boarGrunt", Spider = "spiderHiss" }
-local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt", Boar = "boarGrunt", Spider = "spiderHiss" }
-local STEPS = { Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
+local KINDS = { HollowKing = "King", Oathbroken = "Raider", Wolf = "Wolf", AlphaWolf = "Wolf", RedAlpha = "Wolf", Bear = "Wolf", Boar = "Boar", Spider = "Spider", Rook = "Rook", Gargoyle = "Gargoyle", Goblin = "Goblin", Orc = "Orc" }
+local STRIKES = { King = "kingSwing", Raider = "swing", Wolf = "wolfSnarl", Goblin = "goblinSnarl", Orc = "orcSwing", Boar = "boarGrunt", Spider = "spiderHiss", Rook = "rookCaw", Gargoyle = "stoneGrowl" }
+local CALLS = { Wolf = "wolfGrowl", Goblin = "goblinChatter", Orc = "orcGrunt", Boar = "boarGrunt", Spider = "spiderHiss", Rook = "rookCaw", Gargoyle = "stoneGrowl" }
+local STEPS = { Gargoyle = { "orcStep", 5.5 }, Raider = { "raiderStep", 8 }, Orc = { "orcStep", 6.5 } } -- sound, studs
 local voices = {}
 
 -- The body can reach this client after the model, or leave and come back when it is
