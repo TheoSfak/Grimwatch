@@ -675,6 +675,7 @@ Greek.Texts = {
 	["A perfect strike! One more in the stockpile: {1:translate}"] = "Τέλειο χτύπημα! Ακόμα ένα στην αποθήκη: {1:translate}",
 	["In your bag: {1:translate}. Free bar in {2}"] = "Στο σακίδιό σου: {1:translate}. Δωρεάν ράβδος σε {2}",
 	["Your bag is full. In the stockpile: {1:translate}"] = "Το σακίδιό σου είναι γεμάτο. Στην αποθήκη: {1:translate}",
+	["{1} got to this bar first"] = "{1}: πρόλαβε αυτή τη ράβδο",
 	["Bars put in the stockpile: {1}"] = "Ράβδοι που μπήκαν στην αποθήκη: {1}",
 	["Nothing is melting. Put ore in the furnace first"] = "Δεν λιώνει τίποτα. Βάλε πρώτα μετάλλευμα στον φούρνο",
 	["The furnace is full. Pump the bellows!"] = "Ο φούρνος είναι γεμάτος. Δούλεψε το φυσερό!",

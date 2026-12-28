@@ -21,6 +21,7 @@ local queue = {} -- ores that wait, the first one melts
 local left = 0 -- seconds until it has melted
 local last = nil
 local hot = nil -- { Part, Bar, Until }
+local lastTaker = nil -- two may strike the same bar at once
 local untaken = 0 -- bars of this batch that went to the stockpile
 local nextPump = {}
 local forge, base, mouth, strikePrompt, bellows
@@ -86,6 +87,7 @@ local function cast(bar)
 		cool()
 	end
 	store(bar, 1)
+	lastTaker = nil
 	local part = ItemLook.make(bar)
 	part.CFrame = forge.ForgeCore.CFrame * CFrame.new(0, 0.35 + part.Size.Y / 2, 0)
 	part.Material = Enum.Material.Neon
@@ -104,11 +106,18 @@ local function cast(bar)
 end
 
 local function strike(player)
-	if not hot or not State.isAlive(player) or not State.isRunning() then
+	if not State.isAlive(player) or not State.isRunning() then
+		return
+	end
+	if not hot then
+		if lastTaker and lastTaker ~= player then
+			State.notify(lastTaker.DisplayName .. " got to this bar first", "info", player)
+		end
 		return
 	end
 	local bar, at = hot.Bar, hot.Part.Position
 	cool()
+	lastTaker = player
 	local name = Config.Items[bar].Name
 	local stocked = State.get("Stock_" .. bar)
 	local taken = stocked > 0 and Items.give(player, bar, 1) == 1
@@ -297,6 +306,9 @@ end
 
 function Smithy.forget(player)
 	nextPump[player] = nil
+	if lastTaker == player then
+		lastTaker = nil
+	end
 end
 
 function Smithy.reset()

@@ -1,6 +1,6 @@
-# Status: v0.27.1 (2026-12-28)
+# Status: v0.27.2 (2026-12-28)
 
-v0.27.1 (bars go into the bag) is **public on Roblox since 2026-12-28**. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.27.2 (a message for the slower of two at the anvil) is on GitHub, **not yet on Roblox**. v0.27.1 (bars go into the bag) is **public on Roblox since 2026-12-28**. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
@@ -13,7 +13,9 @@ A player melted iron, struck the glowing bar, and it was gone: it lay in the sto
 - With a full bag, or when nobody takes it within 7 s, the bar lies in the stockpile, and a message says that too (one for the whole batch).
 - The smithy menu says where the bars go, and "you have" counts the bag and the stockpile.
 
-**Checked in Studio, one player:** four strikes, the free bar, a full bag, a bar nobody took, the gauntlets made with a bar out of the bag, the texts in Greek. No script errors. **Not checked:** two players at one anvil.
+**Checked in Studio, one player:** four strikes, the free bar, a full bag, a bar nobody took, the gauntlets made with a bar out of the bag, the texts in Greek. No script errors.
+
+**Two players at one anvil (v0.27.2):** both struck the same bar in the same moment, 8 times, also with a full bag. One of them gets it, none is lost and none is doubled, and the free bar comes. The slower one heard nothing, so now a message says who got to it first. **Not checked:** three to five players.
 
 ## The cinder rook and the ruin gargoyle (v0.27.0)
 
