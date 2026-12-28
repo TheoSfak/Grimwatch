@@ -19,6 +19,10 @@ local remotesFolder = ReplicatedStorage:WaitForChild("LobbyRemotes")
 local actionRemote = remotesFolder:WaitForChild("Action") :: RemoteEvent
 local noticeRemote = remotesFolder:WaitForChild("Notice") :: RemoteEvent
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local CrownLook = require(ReplicatedStorage:WaitForChild("CrownLook"))
+
 local COLORS = {
 	panel = Color3.fromRGB(16, 14, 18),
 	alt = Color3.fromRGB(26, 22, 28),
@@ -317,6 +321,7 @@ choicePanel.AutomaticSize = Enum.AutomaticSize.Y
 choicePanel.Visible = false
 stylePanel(choicePanel, COLORS.panel)
 addPadding(choicePanel, 16, 20)
+local choicePadding = choicePanel:FindFirstChildOfClass("UIPadding")
 choicePanel.Parent = screenGui
 
 local choiceLayout = Instance.new("UIListLayout")
@@ -331,7 +336,7 @@ choiceHeader.Size = UDim2.new(1, 0, 0, 56)
 choiceHeader.BackgroundTransparency = 1
 choiceHeader.Parent = choicePanel
 
-local choiceTitle = makeLabel(choiceHeader, "How many ride with you?", 30, Enum.Font.Fondamento, COLORS.text)
+local choiceTitle = makeLabel(choiceHeader, "Who rides, and for what?", 30, Enum.Font.Fondamento, COLORS.text)
 choiceTitle.Size = UDim2.new(1, 0, 0, 34)
 
 local choiceSub = makeLabel(choiceHeader, "Only this many can board. The wagon takes you to your own keep.", 15, Enum.Font.GothamMedium, COLORS.dim)
@@ -350,8 +355,61 @@ numLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 numLayout.Padding = UDim.new(0, 10)
 numLayout.Parent = numRow
 
-local sizeButtons: { { btn: TextButton, stroke: UIStroke, numLabel: TextLabel, wordLabel: TextLabel, parts: { Frame } } } = {}
+local sizeButtons: { { btn: TextButton, stroke: UIStroke, numLabel: TextLabel, wordLabel: TextLabel, iconsRow: Frame, parts: { Frame } } } = {}
+local aim = ""
+local aimPickedByHost = false
+local aimLockUntil = 0
+local lockNoticeSeq = 0
 local refresh: () -> ()
+
+local function parseShards(str: string?): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	if type(str) == "string" and str ~= "" then
+		for part in string.gmatch(str, "[^,]+") do
+			local id = string.match(part, "^%s*(.-)%s*$")
+			if id and id ~= "" then
+				owned[id] = true
+			end
+		end
+	end
+	return owned
+end
+
+local function hasAllShards(owned: { [string]: boolean }): boolean
+	for _, item in Config.Crown.List do
+		if item.Id ~= "King" and not owned[item.Id] then
+			return false
+		end
+	end
+	return true
+end
+
+local function defaultAim(): string
+	local owned = parseShards(getStr(localPlayer, "Shards", ""))
+	for _, item in Config.Crown.List do
+		if item.Id ~= "King" and not owned[item.Id] then
+			return item.Id
+		end
+	end
+	return "King"
+end
+
+local function findAimInfo(id: string): { Name: string, Task: string, Color: Color3 }
+	for _, item in Config.Crown.List do
+		if item.Id == id then
+			return {
+				Name = item.Name,
+				Task = item.Task,
+				Color = CrownLook.Colors[id] or COLORS.text,
+			}
+		end
+	end
+	return {
+		Name = Config.Crown.Endless.Name,
+		Task = Config.Crown.Endless.Task,
+		Color = COLORS.text,
+	}
+end
 
 local function currentWagonModel(): Model?
 	local num = getNum(localPlayer, "Wagon", 0)
@@ -379,7 +437,7 @@ local function confirmChoice()
 		return
 	end
 	local sendFriends = if selectedSize > 1 then friendsOnly else false
-	actionRemote:FireServer("Open", selectedSize, sendFriends)
+	actionRemote:FireServer("Open", selectedSize, sendFriends, aim)
 	isChanging = false
 	refresh()
 end
@@ -466,13 +524,215 @@ for i = 1, 5 do
 		stroke = stroke,
 		numLabel = numLbl,
 		wordLabel = wordLbl,
+		iconsRow = iconsRow,
 		parts = parts,
 	}
 end
 
+local aimSection = Instance.new("Frame")
+aimSection.Name = "AimSection"
+aimSection.LayoutOrder = 3
+aimSection.Size = UDim2.new(1, 0, 0, 86)
+aimSection.BackgroundTransparency = 1
+aimSection.Parent = choicePanel
+
+local aimRow = Instance.new("Frame")
+aimRow.Size = UDim2.new(1, 0, 0, 62)
+aimRow.BackgroundTransparency = 1
+aimRow.Parent = aimSection
+
+local aimLayout = Instance.new("UIListLayout")
+aimLayout.FillDirection = Enum.FillDirection.Horizontal
+aimLayout.SortOrder = Enum.SortOrder.LayoutOrder
+aimLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+aimLayout.Padding = UDim.new(0, 10)
+aimLayout.Parent = aimRow
+
+local aimTaskLbl = makeLabel(aimSection, "", 15, Enum.Font.GothamMedium, COLORS.text)
+aimTaskLbl.Position = UDim2.fromOffset(0, 66)
+aimTaskLbl.Size = UDim2.new(1, 0, 0, 20)
+aimTaskLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+local aimButtons: { {
+	id: string,
+	btn: TextButton,
+	stroke: UIStroke,
+	gem: Frame?,
+	gemStroke: UIStroke?,
+	check: TextLabel?,
+	crownParts: { Frame }?,
+	lockFrames: { Frame }?,
+	endlessLbl: TextLabel?,
+} } = {}
+
+local aimIds: { string } = {}
+for _, item in Config.Crown.List do
+	table.insert(aimIds, item.Id)
+end
+table.insert(aimIds, "")
+
+for order, aimId in aimIds do
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = order
+	btn.Name = if aimId == "" then "AimEndless" else "Aim" .. aimId
+	btn.Size = UDim2.fromOffset(62, 62)
+	btn.AutoButtonColor = false
+	btn.Text = ""
+	btn.BackgroundColor3 = COLORS.alt
+	btn.BorderSizePixel = 0
+	addCorner(btn)
+	local stroke = addStroke(btn, COLORS.border)
+	addGradient(btn)
+	btn.Parent = aimRow
+
+	local entry = {
+		id = aimId,
+		btn = btn,
+		stroke = stroke,
+	}
+
+	if aimId == "" then
+		local lbl = makeLabel(btn, "∞", 28, Enum.Font.Fondamento, COLORS.text)
+		lbl.Size = UDim2.fromScale(1, 1)
+		entry.endlessLbl = lbl
+	elseif aimId == "King" then
+		local crownBox = Instance.new("Frame")
+		crownBox.AnchorPoint = Vector2.new(0.5, 0.5)
+		crownBox.Position = UDim2.fromScale(0.5, 0.5)
+		crownBox.Size = UDim2.fromOffset(24, 18)
+		crownBox.BackgroundTransparency = 1
+		crownBox.Parent = btn
+
+		local crownColor = CrownLook.Colors["King"] or COLORS.gold
+		local bars: { Frame } = {}
+		local specs = {
+			{ x = 0, w = 6, h = 12 },
+			{ x = 9, w = 6, h = 18 },
+			{ x = 18, w = 6, h = 12 },
+		}
+		for _, s in specs do
+			local bar = Instance.new("Frame")
+			bar.AnchorPoint = Vector2.new(0, 1)
+			bar.Position = UDim2.new(0, s.x, 1, 0)
+			bar.Size = UDim2.fromOffset(s.w, s.h)
+			bar.BackgroundColor3 = crownColor
+			bar.BorderSizePixel = 0
+			addCorner(bar, UDim.new(0, 2))
+			bar.Parent = crownBox
+			table.insert(bars, bar)
+		end
+		entry.crownParts = bars
+
+		local lockBox = Instance.new("Frame")
+		lockBox.AnchorPoint = Vector2.new(1, 1)
+		lockBox.Position = UDim2.new(1, -4, 1, -4)
+		lockBox.Size = UDim2.fromOffset(12, 12)
+		lockBox.BackgroundTransparency = 1
+		lockBox.ZIndex = 2
+		lockBox.Parent = btn
+
+		local shackle = Instance.new("Frame")
+		shackle.Position = UDim2.fromOffset(2, 0)
+		shackle.Size = UDim2.fromOffset(8, 7)
+		shackle.BackgroundTransparency = 1
+		shackle.ZIndex = 2
+		addCorner(shackle, UDim.new(1, 0))
+		addStroke(shackle, COLORS.dim)
+		shackle.Parent = lockBox
+
+		local body = Instance.new("Frame")
+		body.Position = UDim2.fromOffset(1, 5)
+		body.Size = UDim2.fromOffset(10, 7)
+		body.BackgroundColor3 = COLORS.dim
+		body.BorderSizePixel = 0
+		body.ZIndex = 2
+		addCorner(body, UDim.new(0, 2))
+		body.Parent = lockBox
+
+		entry.lockFrames = { shackle, body }
+	else
+		local color = CrownLook.Colors[aimId] or COLORS.gold
+		local gem = Instance.new("Frame")
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Position = UDim2.fromScale(0.5, 0.5)
+		gem.Size = UDim2.fromOffset(22, 22)
+		gem.Rotation = 45
+		gem.BackgroundColor3 = color
+		gem.BorderSizePixel = 0
+		local gemStroke = addStroke(gem, color)
+		gem.Parent = btn
+
+		local check = makeLabel(btn, "✓", 12, Enum.Font.GothamBold, COLORS.good)
+		check.AnchorPoint = Vector2.new(1, 0)
+		check.Position = UDim2.new(1, -4, 0, 2)
+		check.Size = UDim2.fromOffset(14, 14)
+		check.ZIndex = 2
+		check.Visible = false
+
+		entry.gem = gem
+		entry.gemStroke = gemStroke
+		entry.check = check
+	end
+
+	attachButtonTween(btn, function()
+		return if aim == aimId then Color3.fromRGB(46, 38, 24) else COLORS.alt
+	end, function()
+		return aimId == "King" and not hasAllShards(parseShards(getStr(localPlayer, "Shards", "")))
+	end)
+
+	btn.Activated:Connect(function()
+		if aimId == "King" and not hasAllShards(parseShards(getStr(localPlayer, "Shards", ""))) then
+			lockNoticeSeq += 1
+			local seq = lockNoticeSeq
+			aimLockUntil = os.clock() + 2.5
+			refresh()
+			task.delay(2.5, function()
+				if lockNoticeSeq == seq then
+					aimLockUntil = 0
+					refresh()
+				end
+			end)
+			return
+		end
+		aim = aimId
+		aimPickedByHost = true
+		aimLockUntil = 0
+		refresh()
+	end)
+
+	table.insert(aimButtons, entry)
+end
+
+local function stepAim(dir: number)
+	local owned = parseShards(getStr(localPlayer, "Shards", ""))
+	local allFive = hasAllShards(owned)
+	local pickable: { string } = {}
+	for _, entry in aimButtons do
+		if entry.id ~= "King" or allFive then
+			table.insert(pickable, entry.id)
+		end
+	end
+	if #pickable == 0 then
+		return
+	end
+	local idx = table.find(pickable, aim) or 1
+	local nextIdx = ((idx - 1 + dir) % #pickable) + 1
+	aim = pickable[nextIdx]
+	aimPickedByHost = true
+	aimLockUntil = 0
+	refresh()
+end
+
+localPlayer:GetAttributeChangedSignal("Shards"):Connect(function()
+	if choiceOpen and not isChanging and not aimPickedByHost then
+		aim = defaultAim()
+	end
+	refresh()
+end)
+
 local friendsRow = Instance.new("TextButton")
 friendsRow.Name = "FriendsOnlyRow"
-friendsRow.LayoutOrder = 3
+friendsRow.LayoutOrder = 4
 friendsRow.Size = UDim2.new(1, 0, 0, 72)
 friendsRow.AutoButtonColor = false
 friendsRow.Text = ""
@@ -517,7 +777,7 @@ friendsRow.Activated:Connect(function()
 end)
 
 local choiceActions = Instance.new("Frame")
-choiceActions.LayoutOrder = 4
+choiceActions.LayoutOrder = 5
 choiceActions.Size = UDim2.new(1, 0, 0, 74)
 choiceActions.BackgroundTransparency = 1
 choiceActions.Parent = choicePanel
@@ -587,6 +847,27 @@ rideTop.LayoutOrder = 1
 rideTop.Size = UDim2.new(1, 0, 0, 62)
 rideTop.BackgroundTransparency = 1
 rideTop.Parent = ridePanel
+
+local rideAimRow = Instance.new("Frame")
+rideAimRow.Name = "Z_AimRow"
+rideAimRow.LayoutOrder = 1
+rideAimRow.Size = UDim2.new(1, 0, 0, 20)
+rideAimRow.BackgroundTransparency = 1
+rideAimRow.Parent = ridePanel
+
+local rideAimGem = Instance.new("Frame")
+rideAimGem.AnchorPoint = Vector2.new(0, 0.5)
+rideAimGem.Position = UDim2.new(0, 4, 0.5, 0)
+rideAimGem.Size = UDim2.fromOffset(10, 10)
+rideAimGem.Rotation = 45
+rideAimGem.BorderSizePixel = 0
+rideAimGem.Parent = rideAimRow
+
+local rideAimLbl = makeLabel(rideAimRow, "", 15, Enum.Font.GothamMedium, COLORS.text)
+rideAimLbl.Position = UDim2.fromOffset(22, 0)
+rideAimLbl.Size = UDim2.new(1, -22, 1, 0)
+rideAimLbl.TextXAlignment = Enum.TextXAlignment.Left
+rideAimLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
 local rideInfo = Instance.new("Frame")
 rideInfo.Size = UDim2.new(0, 114, 1, 0)
@@ -717,6 +998,9 @@ changeBtn.Activated:Connect(function()
 	local count = math.clamp(getNum(wagon, "Count", 1), 1, 5)
 	selectedSize = math.clamp(math.max(getNum(wagon, "Size", 1), count), 1, 5)
 	friendsOnly = getBool(wagon, "FriendsOnly", false)
+	aim = getStr(wagon, "Aim", "")
+	aimPickedByHost = true
+	aimLockUntil = 0
 	isChanging = true
 	refresh()
 end)
@@ -919,12 +1203,17 @@ local function createBillboard(wagon: Model)
 		pips[i] = pip
 	end
 
+	local aimLbl = makeLabel(card, "", 11, Enum.Font.GothamMedium, COLORS.text)
+	aimLbl.LayoutOrder = 4
+	aimLbl.Size = UDim2.new(1, 0, 0, 11)
+	aimLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
 	local leaves = makeLabel(card, "", 11, Enum.Font.GothamMedium, COLORS.ember)
-	leaves.LayoutOrder = 4
+	leaves.LayoutOrder = 5
 	leaves.Size = UDim2.new(1, 0, 0, 12)
 
 	local friends = makeLabel(card, "", 11, Enum.Font.GothamMedium, COLORS.gold)
-	friends.LayoutOrder = 5
+	friends.LayoutOrder = 6
 	friends.Size = UDim2.new(1, 0, 0, 12)
 	friends.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -934,6 +1223,7 @@ local function createBillboard(wagon: Model)
 		title = title,
 		state = state,
 		pips = pips,
+		aim = aimLbl,
 		leaves = leaves,
 		friends = friends,
 	}
@@ -979,8 +1269,24 @@ refresh = function()
 		choiceSub.Text = "The wagon takes you to your own keep.  Keys 1 to 5: choose   Enter: ready"
 	end
 
-	choiceSub.Visible = not Screen.phone(screenGui) -- no room for it
+	local isPhone = Screen.phone(screenGui)
+	choiceSub.Visible = not isPhone -- no room for it
 	choiceHeader.Size = UDim2.new(1, 0, 0, if choiceSub.Visible then 56 else 34)
+	choiceLayout.Padding = UDim.new(0, if isPhone then 6 else 10)
+	if choicePadding then
+		local pv = if isPhone then 6 else 16
+		local ph = if isPhone then 16 else 20
+		choicePadding.PaddingTop = UDim.new(0, pv)
+		choicePadding.PaddingBottom = UDim.new(0, pv)
+		choicePadding.PaddingLeft = UDim.new(0, ph)
+		choicePadding.PaddingRight = UDim.new(0, ph)
+	end
+	numRow.Size = UDim2.new(1, 0, 0, if isPhone then 52 else 112)
+	aimRow.Size = UDim2.new(1, 0, 0, if isPhone then 48 else 62)
+	aimTaskLbl.Position = UDim2.fromOffset(0, if isPhone then 52 else 66)
+	aimSection.Size = UDim2.new(1, 0, 0, if isPhone then 72 else 86)
+	friendsRow.Size = UDim2.new(1, 0, 0, if isPhone then 44 else 72)
+	choiceActions.Size = UDim2.new(1, 0, 0, if isPhone then 52 else 74)
 
 	-- Billboards
 	for wagon, bb in wagonBillboards do
@@ -1018,6 +1324,14 @@ refresh = function()
 			pip.BackgroundColor3 = if i <= count then COLORS.ember else COLORS.alt
 		end
 
+		local wagonAim = getStr(wagon, "Aim", "")
+		local aimInfo = findAimInfo(wagonAim)
+		bb.aim.Visible = (state == "Open")
+		if bb.aim.Visible then
+			bb.aim.Text = aimInfo.Name
+			bb.aim.TextColor3 = aimInfo.Color
+		end
+
 		bb.friends.Visible = isFriends and hostName ~= ""
 		if bb.friends.Visible then
 			bb.friends.Text = "Friends of " .. hostName
@@ -1039,6 +1353,9 @@ refresh = function()
 		local defaultSize = if #Players:GetPlayers() > 1 then 2 else 1
 		selectedSize = math.clamp(math.max(defaultSize, count), 1, 5)
 		friendsOnly = false
+		aim = defaultAim()
+		aimPickedByHost = false
+		aimLockUntil = 0
 	end
 	wasChoosing = isChoosingNow
 
@@ -1053,6 +1370,9 @@ refresh = function()
 		for i, entry in sizeButtons do
 			local disabled = i < minSize
 			local selected = (i == selectedSize) and not disabled
+			entry.btn.Size = UDim2.fromOffset(104, if isPhone then 52 else 112)
+			entry.wordLabel.Visible = not isPhone
+			entry.iconsRow.Visible = not isPhone
 			entry.btn.BackgroundColor3 = if selected then Color3.fromRGB(46, 38, 24) else COLORS.alt
 			entry.btn.BackgroundTransparency = if disabled then 0.55 else 0
 			entry.stroke.Color = if selected then COLORS.gold else COLORS.border
@@ -1064,6 +1384,43 @@ refresh = function()
 				part.BackgroundColor3 = iconColor
 				part.BackgroundTransparency = if disabled then 0.5 else 0
 			end
+		end
+
+		local owned = parseShards(getStr(localPlayer, "Shards", ""))
+		local allFive = hasAllShards(owned)
+		local aimSize = if isPhone then 48 else 62
+		for _, entry in aimButtons do
+			local locked = (entry.id == "King") and not allFive
+			local selected = (entry.id == aim) and not locked
+			entry.btn.Size = UDim2.fromOffset(aimSize, aimSize)
+			entry.btn.BackgroundColor3 = if selected then Color3.fromRGB(46, 38, 24) else COLORS.alt
+			entry.btn.BackgroundTransparency = if locked then 0.55 else 0
+			entry.stroke.Color = if selected then COLORS.gold else COLORS.border
+			entry.stroke.Transparency = if locked then 0.6 else 0
+
+			if entry.endlessLbl then
+				entry.endlessLbl.TextColor3 = if selected then COLORS.gold else COLORS.text
+			elseif entry.crownParts and entry.lockFrames then
+				local crownColor = if locked then COLORS.dim else (CrownLook.Colors["King"] or COLORS.gold)
+				for _, part in entry.crownParts do
+					part.BackgroundColor3 = crownColor
+					part.BackgroundTransparency = if locked then 0.45 else 0
+				end
+				for _, f in entry.lockFrames do
+					f.Visible = locked
+				end
+			elseif entry.gem and entry.gemStroke and entry.check then
+				local isOwned = owned[entry.id] == true
+				entry.gem.BackgroundTransparency = if isOwned then 0 else 0.5
+				entry.gemStroke.Transparency = if isOwned then 1 else 0
+				entry.check.Visible = isOwned
+			end
+		end
+
+		if os.clock() < aimLockUntil then
+			aimTaskLbl.Text = "Find all five shards first"
+		else
+			aimTaskLbl.Text = findAimInfo(aim).Task
 		end
 
 		friendsRow.Visible = selectedSize > 1
@@ -1083,6 +1440,12 @@ refresh = function()
 		local count = getNum(myWagon, "Count", 0)
 		rideWagonLbl.Text = "Wagon " .. myWagonNum
 		rideCountLbl.Text = if size > 0 then string.format("%d / %d", count, size) else tostring(count)
+
+		local wagonAim = getStr(myWagon, "Aim", "")
+		local aimInfo = findAimInfo(wagonAim)
+		rideAimRow.Visible = (myState ~= "Choosing" and myState ~= "Empty")
+		rideAimGem.BackgroundColor3 = aimInfo.Color
+		rideAimLbl.Text = aimInfo.Task
 
 		local seated: { Player } = {}
 		for _, plr in Players:GetPlayers() do
@@ -1206,6 +1569,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif code == Enum.KeyCode.DPadLeft then
 		selectedSize = math.max(minSize, selectedSize - 1)
 		refresh()
+	elseif code == Enum.KeyCode.DPadUp or code == Enum.KeyCode.Q then
+		stepAim(-1)
+	elseif code == Enum.KeyCode.DPadDown or code == Enum.KeyCode.E then
+		stepAim(1)
 	elseif code == Enum.KeyCode.DPadRight then
 		selectedSize = math.min(5, selectedSize + 1)
 		refresh()

@@ -50,6 +50,8 @@ local Measure = require(modules.Measure)
 local FalseDawn = require(modules.FalseDawn)
 local Stranger = require(modules.Stranger)
 local Echo = require(modules.Echo)
+local Raids = require(modules.Raids)
+local Crown = require(modules.Crown)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
 for _, name in { "Enemies", "Resources", "Houses", "Children", "Built", "Guests" } do
@@ -138,8 +140,8 @@ Travel.setup(function(player)
 	going[player] = nil
 	State.notify("The road back is blocked. Try again", "danger", player)
 end)
-State.remotes.Action.OnServerEvent:Connect(function(player, name)
-	if name ~= "ToLobby" or going[player] or not (State.get("Phase") == "Ended" or player:GetAttribute("AtCard")) then
+local function rideHome(player)
+	if going[player] then
 		return
 	end
 	going[player] = true
@@ -147,7 +149,13 @@ State.remotes.Action.OnServerEvent:Connect(function(player, name)
 		going[player] = nil
 		State.notify("The road back is blocked. Try again", "danger", player)
 	end
+end
+State.remotes.Action.OnServerEvent:Connect(function(player, name)
+	if name == "ToLobby" and (State.get("Phase") == "Ended" or player:GetAttribute("AtCard")) then
+		rideHome(player)
+	end
 end)
+Crown.onRide = rideHome -- the wagon that comes when a shard is won
 local again = {} -- player -> true: pressed "Play again", and the next run has not started yet
 
 -- "Play again" on that screen. After the friends have started it means: let me in
@@ -321,11 +329,12 @@ local function runPhase(name, seconds, onStep)
 		guard("Enemies", Enemies.step)
 		guard("King", King.step)
 		guard("Catacombs", Catacombs.step)
+		guard("Crown", Crown.step, dt)
 		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
 		guard("Guide", Guide.step)
-		if runIsOver() then
+		if Crown.isOver() or runIsOver() then -- the King has fallen, or everyone else has
 			return false
 		end
 		if lostSince then -- the night does not pass while nobody stands
@@ -344,8 +353,7 @@ end
 -- Beds, rescued children and the bell make more than one night pass, so a raid comes when any
 -- of the nights that pass is a raid night. Returns 1 for the first raid, 2 for the second... or nil
 local function raidIn(number, nights)
-	local raid = math.floor((number - 1 + nights) / Config.RaidEvery)
-	return not Specials.of(number) and raid > math.floor((number - 1) / Config.RaidEvery) and raid or nil
+	return not Specials.of(number) and Raids.due(number, nights) or nil
 end
 
 local function day()
@@ -399,7 +407,6 @@ local function night()
 	local number = State.get("Night") + 1
 	passing = Specials.cap(number, State.get("NightsPerDawn") + (bellRung and 1 or 0))
 	local special = Specials.of(number)
-	local seconds = special and Config.Special.Kinds[special].Seconds or Config.NightSeconds
 	if not special then
 		State.notify("Night " .. number .. " falls", "danger")
 	end
@@ -414,8 +421,9 @@ local function night()
 
 	local raidNumber = raidIn(number, passing)
 	local raid = raidNumber ~= nil
+	local seconds = special and Specials.seconds(number) or Crown.nightSeconds(raid)
 	guard("FalseDawn", FalseDawn.plan, number, not raid and not special and not Stranger.isHere())
-	local raidAt = Config.NightSeconds - 25
+	local raidAt = seconds - 25
 	if not raid and not special then
 		guard("Enemies", Enemies.sendThieves)
 	end
@@ -445,6 +453,7 @@ local function night()
 			raided = true
 			State.set("RaidWarning", false)
 			State.notify("Raiders! The Oathbroken attack the keep!", "danger")
+			guard("Crown", Crown.sendCaptain) -- first, there is always room for him
 			guard("Enemies", startRaid, raidNumber)
 		end
 		return false
@@ -489,6 +498,7 @@ local function dawn()
 	guard("Houses", Houses.dawn)
 	guard("Stranger", Stranger.dawn)
 	guard("Echo", Echo.dawn)
+	guard("Crown", Crown.dawn)
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("Feasted", false)
 	end
@@ -504,6 +514,13 @@ end
 
 local function startRun()
 	State.resetRun()
+	local riders = {}
+	for player in ready do
+		if again[player] or not player:GetAttribute("AtCard") then
+			table.insert(riders, player)
+		end
+	end
+	Crown.choose(riders)
 	AdminRun.newRun()
 	lostSince = nil
 	PlayerSystem.newRun()
@@ -525,6 +542,7 @@ local function startRun()
 	Resources.reset()
 	Wilds.reset()
 	Oathstones.reset()
+	Crown.reset()
 	-- Spawning waits, and players can join or leave meanwhile, so look again until all are in
 	local started = {}
 	local found
@@ -614,6 +632,7 @@ Camp.setup()
 Ring.setup()
 Oathstones.setup()
 Catacombs.setup()
+Crown.setup()
 
 -- When the light grows, everything on its edge moves out with it
 local reach = State.get("SafeRadius")

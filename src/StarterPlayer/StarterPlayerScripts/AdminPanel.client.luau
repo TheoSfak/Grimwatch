@@ -21,7 +21,7 @@ local PANEL_H = 280
 local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
 local CREATURES = { "Wolf", "AlphaWolf", "Boar", "Spider", "Rook", "Gargoyle", "Bear", "Goblin", "Orc", "Oathbroken" }
 local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true, test = true }
-local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true }
+local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true, shard = true }
 local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }
 
 local COL_PANEL = Color3.fromRGB(16, 14, 18)
@@ -198,7 +198,15 @@ local function buildPickers()
 		{ Id = "stranger", Name = "The Stranger (honest)" },
 		{ Id = "traitor", Name = "The Stranger (false)" },
 		{ Id = "echo", Name = "The Echo" },
+		{ Id = "captain", Name = "The captain's night" },
+		{ Id = "forge", Name = "The old forge" },
+		{ Id = "altar", Name = "The altar" },
+		{ Id = "hall", Name = "The King's hall" },
 	}
+	local shard = {}
+	for _, info in Config.Crown.List do
+		table.insert(shard, { Id = info.Id, Name = info.Name })
+	end
 
 	return {
 		item = items,
@@ -207,6 +215,7 @@ local function buildPickers()
 		phase = phase,
 		crypt = crypt,
 		scene = scene,
+		shard = shard,
 	}
 end
 

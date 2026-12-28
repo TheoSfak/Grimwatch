@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 
 local Models = require(script.Parent.Models)
 local Boards = require(script.Parent.Boards)
+local CrownKits = require(script.Parent.CrownKits)
 local Villagers = require(script.Parent.Villagers)
 
 local LobbyBuilder = {}
@@ -554,6 +555,10 @@ function LobbyBuilder.build()
 	buildBoard(scenery)
 	buildVillage(scenery)
 	buildEdge(scenery)
+	-- The empty throne: ThroneView.client.luau lays everyone's own shards on it
+	local throne = CrownKits.throne(lobby, spot(180, 53))
+	throne.Model.Name = "Throne"
+	throne.Crown.Name = "CrownPoint"
 	-- Beside the fire, with all wagons and their rings in view: nobody has to look for the way in
 	for _, spot in { Vector2.new(18, -1), Vector2.new(22, -3), Vector2.new(20, 4), Vector2.new(24, 2), Vector2.new(15, 6) } do
 		local at = Vector3.new(spot.X, GROUND + 0.1, spot.Y)

@@ -363,6 +363,7 @@ local gaveUp = false
 local function canRise()
 	return player:GetAttribute("Status") == "Downed"
 		and run:GetAttribute("Phase") ~= "Ended"
+		and run:GetAttribute("HallState") ~= "Won"
 		and (player:GetAttribute("RiseLeft") or 0) > 0
 		and ((player:GetAttribute("RiseCredits") or 0) > 0 or (run:GetAttribute("RiseForSale") == true and price ~= nil))
 end

@@ -47,6 +47,8 @@ local CHILD_STATUS_TEXT: { [string]: string } = {
 	Free = "waiting",
 }
 
+local GOAL_COLOR = Color3.fromRGB(255, 214, 120)
+
 local LANDMARKS = {}
 for _, mark in Land.Landmarks do
 	table.insert(LANDMARKS, { name = mark.Name, x = mark.At.X, z = mark.At.Z })
@@ -389,6 +391,13 @@ type ChildMarker = {
 	largeStatus: TextLabel,
 }
 
+-- What this run looks for next (Crown.luau)
+local goalSmall, goalSmallStroke = createChildDot(smallCanvas, "Goal", 8, GOAL_COLOR, 5)
+local goalLarge = createChildDot(largeCanvas, "Goal", 10, GOAL_COLOR, 5)
+goalSmall.Rotation, goalLarge.Rotation = 45, 45
+goalSmall:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 0)
+goalLarge:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 0)
+
 local childMarkers: { ChildMarker } = {}
 for index, childInfo in Config.Children do
 	local smallDot, smallStroke = createChildDot(smallCanvas, "Child_" .. index, 8, childInfo.Color, 4)
@@ -681,6 +690,22 @@ local function updateMap()
 		if largeOpen then
 			entry.largeDot.Visible = insideWorld
 		end
+	end
+
+	-- What this run looks for. At the fire it needs no mark
+	local goalX, goalZ = runState:GetAttribute("CrownX"), runState:GetAttribute("CrownZ")
+	local hasGoal = typeof(goalX) == "number" and typeof(goalZ) == "number" and math.abs(goalX) + math.abs(goalZ) > 45
+	goalSmall.Visible = hasGoal
+	goalLarge.Visible = hasGoal
+	if hasGoal then
+		local dx, dz = goalX - lastCenterX, goalZ - lastCenterZ
+		local dist = math.sqrt(dx * dx + dz * dz)
+		local far = dist > SMALL_RANGE_STUDS
+		local scale = if far then SMALL_EDGE_CLAMP_PX / dist else SMALL_PX_PER_STUD
+		goalSmall.Position = UDim2.new(0.5, dx * scale, 0.5, dz * scale)
+		goalSmall.Size = UDim2.fromOffset(if far then 6 else 8, if far then 6 else 8)
+		goalSmallStroke.Transparency = if far then 0.4 else 0
+		goalLarge.Position = UDim2.new(0.5, goalX * LARGE_PX_PER_STUD, 0.5, goalZ * LARGE_PX_PER_STUD)
 	end
 
 	-- Lost children (small + large when open)

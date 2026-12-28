@@ -37,12 +37,12 @@ local function send(players, options)
 	return false, problem
 end
 
--- size: how many the wagon was meant for
-function Travel.toKeep(players, size)
+-- size: how many the wagon was meant for. aim: what they ride for, crown: which one of the host (Crown.luau)
+function Travel.toKeep(players, size, aim, crown)
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
 	local home = game.PrivateServerOwnerId ~= 0 and game.PrivateServerId or nil -- somebody's private lobby
-	options:SetTeleportData({ Keep = true, Size = size, Riders = #players, Home = home })
+	options:SetTeleportData({ Keep = true, Size = size, Riders = #players, Home = home, Aim = aim, Crown = crown })
 	return send(players, options)
 end
 

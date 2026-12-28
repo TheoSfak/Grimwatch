@@ -22,6 +22,7 @@ for name, class in
 		RunEnded = "RemoteEvent",
 		Stash = "RemoteEvent", -- opens the window of a chest
 		CryptFx = "RemoteEvent", -- what the Bellwarden does (CatacombView.client.luau)
+		Crown = "RemoteEvent", -- a shard or the crown is won (CrownView.client.luau)
 		Fx = "UnreliableRemoteEvent",
 	}
 do
@@ -33,6 +34,9 @@ end
 
 -- Bonuses picked with Beacon Vows
 State.mods = {}
+
+-- What a crown that was won before makes harder (Crown.luau). It changes only between two runs
+State.rules = { Night = 0, Strong = 1 }
 
 function State.resetRun()
 	State.mods = { Feed = 1, ExtraLogs = 0, DamageTaken = 1, LanternDrain = 1, Beast = 1, Stagger = 1, Cold = 1 }
@@ -83,6 +87,15 @@ function State.resetRun()
 	defaults.CryptRoom = ""
 	defaults.CryptLeft = 0
 	defaults.CryptEndsAt = 0
+	defaults.CrownAim = "" -- which shard this run looks for (Config.Crown.List)
+	defaults.CrownText = "" -- what to do next, and where: CrownX, CrownZ
+	defaults.CrownBeat = 0
+	defaults.CrownWon = false
+	defaults.ForgeState = "" -- or Burning
+	defaults.ForgeHeat = 0
+	defaults.ForgeHeld = false
+	defaults.HallState = "" -- Closing, Fight, Won
+	defaults.HallClosesAt = 0
 	for region in Land.Stones do
 		defaults["Stone" .. region] = false
 	end

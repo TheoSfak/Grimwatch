@@ -25,8 +25,13 @@ local trophies = Instance.new("Folder")
 trophies.Name = "Trophies"
 trophies.Parent = workspace
 
+local forced = nil -- { Kind, Night, Info }: called at the altar (Crown.luau)
+
 -- Which one night `number` is, or nil
 function Specials.of(number)
+	if forced and forced.Night == number then
+		return forced.Kind
+	end
 	if number <= 0 or number % EVERY ~= 0 then
 		return nil
 	end
@@ -40,7 +45,26 @@ function Specials.cap(number, passing)
 	if Specials.of(number) then
 		return 1
 	end
+	if forced and forced.Night > number then
+		passing = math.min(passing, forced.Night - number)
+	end
 	return math.clamp(EVERY - 1 - (number - 1) % EVERY, 1, passing)
+end
+
+-- That night becomes a special one. changes: numbers that take the place of those in Config.Special
+function Specials.force(which, number, changes)
+	local all = table.clone(Config.Special.Kinds[which])
+	for name, value in changes do
+		all[name] = value
+	end
+	forced = { Kind = which, Night = number, Info = all }
+end
+
+function Specials.onForcedEnd(_outlived) end -- somebody stood above the ground at dawn
+
+-- How long night `number` is, when it is a special one
+function Specials.seconds(number)
+	return forced and forced.Night == number and forced.Info.Seconds or Config.Special.Kinds[Specials.of(number)].Seconds
 end
 
 -- Tells the players which night comes next
@@ -110,9 +134,10 @@ local function sendWave(wave)
 	local places = info.Graves and graves(#list) or outside(#list, friends)
 	for i, id in list do
 		local leader = id == "RedAlpha"
-		local enemy = Enemies.spawnHunter(id, places[i], leader and 1 + info.PerFriend * friends or info.Tough, leader)
+		local enemy = Enemies.spawnHunter(id, places[i], leader and (1 + info.PerFriend * friends) * (info.Alpha or 1) or info.Tough, leader)
 		if enemy and leader then
 			alpha = enemy.Model
+			enemy.Damage *= info.AlphaHarm or 1
 			Enemies.hurry(info.Hurry)
 			State.fx("redHowl", places[i])
 			State.notify("The Red Alpha howls. The pack runs faster while it lives", "danger")
@@ -205,7 +230,7 @@ end
 -- The night --------------------------------------------------------------------------
 
 function Specials.begins(which)
-	kind, info = which, Config.Special.Kinds[which]
+	kind, info = which, forced and forced.Night == State.get("Night") + 1 and forced.Info or Config.Special.Kinds[which]
 	nextWave, alpha, won = 1, nil, nil
 	State.set("Special", which)
 	State.fx(info.Sound, Vector3.zero)
@@ -244,18 +269,26 @@ end
 -- At dawn, or when nobody stands any more
 function Specials.ends(survived)
 	local outlived = false -- it does not count for those who sat it out in the catacombs
-	for _, player in survived and kind == "Long" and State.alivePlayers() or {} do
+	for _, player in survived and State.alivePlayers() or {} do
 		outlived = outlived or not State.isBelow(State.rootOf(player).Position)
 	end
-	if outlived then
+	if outlived and kind == "Long" then
 		State.notify("You outlived the Long Night. The cold bites less from now on", "good")
 		reward(kind)
 	end
+	local called = forced and info == forced.Info
 	kind, info, alpha, won = nil, nil, nil, nil
 	State.set("Special", "")
+	if called then
+		forced = nil
+		if survived then
+			Specials.onForcedEnd(outlived)
+		end
+	end
 end
 
 function Specials.reset()
+	forced = nil
 	kind, info, alpha, won = nil, nil, nil, nil
 	trophies:ClearAllChildren()
 	State.set("Special", "")

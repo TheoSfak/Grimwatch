@@ -77,6 +77,69 @@ Config.Special = {
 		},
 	},
 }
+-- The broken crown: every ride looks for one shard of it. Shards stay with a player for good. Whoever
+-- has all five can go for the King himself, and then the crown breaks again and he comes back harder.
+-- Name and Task are shown to the players
+Config.Crown = {
+	List = {
+		{ Id = "Child", Name = "Shard of Mercy", Task = "Bring lost Wren home" },
+		{ Id = "Raid", Name = "Shard of War", Task = "Strike down the raid's captain" },
+		{ Id = "Forge", Name = "Shard of Embers", Task = "Light the old forge and hold it" },
+		{ Id = "Bell", Name = "Shard of Silence", Task = "Beat the Bellwarden" },
+		{ Id = "Blood", Name = "Shard of the Moon", Task = "Call the Blood Moon and live" },
+		{ Id = "King", Name = "The Hollow Crown", Task = "Take the crown from the King" },
+	},
+	Endless = { Name = "Endless watch", Task = "Hold out for as many nights as you can" },
+	-- What a crown that was won before changes, one after the other, for whoever leads the ride
+	Rules = {
+		{ From = 2, Info = "The nights are longer", Night = 20 },
+		{ From = 3, Info = "Raids come every 8 nights", RaidEvery = 8 },
+		{ From = 4, Info = "Everything that hunts you is stronger", Strong = 1.25 },
+	},
+	Raid = { Night = 8, Again = 3, Seconds = 30, Captain = { 420, 190 } }, -- its health alone, and more for every friend
+	Forge = {
+		FireLevel = 3,
+		Cost = { Coal = 10, Iron = 6 },
+		Seconds = 80, -- somebody has to stand this long within Reach
+		Reach = 26,
+		Cooling = 0.5, -- share of a second lost per second when nobody does
+		Cold = 45, -- seconds without anybody, then the fire dies
+		Waves = { -- At: heat. How many alone, and for every friend
+			{ At = 0.02, Goblin = { 3, 1 } },
+			{ At = 0.3, Goblin = { 2, 1 }, Boar = { 1, 0.5 } },
+			{ At = 0.62, Goblin = { 2, 1 }, Orc = { 1, 0.34 } },
+		},
+		Loot = { IronBar = 4, CopperBar = 2, Powder = 3 }, -- when it is not the shard they came for
+	},
+	Bell = { Guards = 2 }, -- Oathbroken with sigils at the Old Shrine, so that the seal can be paid
+	Altar = { FireLevel = 3, Cost = { Pelt = 5, RawMeat = 4 } },
+	Blood = { -- instead of the numbers of night 50
+		Seconds = 90,
+		Tough = 1,
+		PerFriend = 0.5,
+		Alpha = 0.55, -- share of its health
+		AlphaHarm = 0.75, -- and of its bite
+		Hurry = 1.1,
+		Waves = {
+			{ At = 5, Wolf = { 3, 1 } },
+			{ At = 24, Wolf = { 4, 1 } },
+			{ At = 42, RedAlpha = { 1, 0 }, Wolf = { 2, 1 } },
+		},
+	},
+	Hall = {
+		FireLevel = 4,
+		DoorSeconds = 20, -- after the first one went in
+		Rest = 1, -- nights until the gate opens again after he won
+		King = { Health = { 3000, 1700 }, Weak = 5, Immune = 5.5, Chip = 0.15, Speed = 13, Harm = 34 },
+		Late = 1.2, -- how much faster he is below a third
+		Drop = { Every = { 8, 5.5 }, Warn = 1.3, Radius = 7, Damage = 26 },
+		Ring = { Warn = 1.3, Speed = 26, Reach = 40, Damage = 24, Clear = 4.6 },
+		Guard = { Sentinel = { 1, 0.5 }, Swarmer = { 2, 1 } }, -- at half of his health
+		Hearth = 9, -- so near to a fire bowl the lantern fills up
+		Seconds = 11, -- from his fall to the card
+	},
+}
+
 Config.DaySeconds = 180
 Config.NightSeconds = 75
 Config.BellWindow = 60 -- the bell can be rung during the last N seconds of the day
@@ -791,6 +854,8 @@ Config.Endings = {
 	RedAlpha = { "The Red Alpha got you", "It rests after every bite. Step aside, hit it then, and fight it beside a friend" },
 	KingsNight = { "The Hollow King got you", "Hold your lantern at him until he kneels. Strike then, and step back when he rises" },
 	Dead = { "The dead got you", "Keep your back to the fire. A shot makes a wraith jump behind you, so use a blade" },
+	Hall = { "The Hollow King threw you out of his hall", "Fill your lantern at the fire bowls. Jump over the ring, step out of the red circles, strike when he kneels" },
+	Won = { "The Hollow King has fallen", "Five new shards lie somewhere in the land" },
 	Other = { "You fell in the dark", "Stay in the light at night and keep a bandage in your bag" },
 }
 

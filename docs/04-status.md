@@ -1,9 +1,33 @@
-# Status: v0.28.0 (2026-12-28)
+# Status: v0.29.0 (2026-12-28)
 
-v0.28.0 (three surprises) is **public on Roblox since 2026-12-28**. v0.27.2 (a message for the slower of two at the anvil) went public the same day. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.29.0 (the Broken Crown) is **not public yet**. v0.28.0 (three surprises) is **public on Roblox since 2026-12-28**. v0.27.2 (a message for the slower of two at the anvil) went public the same day. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The Broken Crown (v0.29.0)
+Before this there were endless nights and no goal. Now a ride can look for one of the five shards of the Hollow King's crown.
+
+| Shard | What the ride is about |
+|---|---|
+| Mercy | bring the first lost child home |
+| War | strike down the captain of a raid. It comes in night 8 already, and again 3 nights later if he gets away |
+| Embers | light the Old Forge in the Crags (10 coal, 6 iron) and hold it for 80 s against three waves |
+| Silence | beat the Bellwarden. Two Oathbroken with sigils stand at the Old Shrine for it |
+| the Moon | lay 5 pelts and 4 raw meat on the altar of the Old Shrine, and live through a Blood Moon |
+
+- **In the camp:** an empty throne with the crown floating over it. It shows your shards. The host of a wagon picks who rides and for what. The first shard you miss is chosen already. The endless ride is still there.
+- **In the ride:** one line says what to do next, and the map marks the place. When it is done everyone who is there gets the shard for good, also if they fall later. A wagon waits by the fire: ride home, or stay for more nights.
+- **The King's Hall:** with all five shards the gate in the west opens (fire level 4). The door shuts behind you. He rests only when you raise the lantern at him, stones fall out of the ceiling, a ring runs over the floor, at half of his health his guard comes. Who falls in there is thrown out, and the gate opens again at dawn.
+- **It can be won.** The crown comes together, the ride ends, you wear the crown in the camp. Then it breaks again and he comes back with a new rule: longer nights, then raids every 8 nights, then stronger foes.
+- Whoever comes along to help and lacks shards gets the first one they miss.
+- Runs that an admin changed give no shards on Roblox.
+
+Code: `Crown.luau` (aims, rewards, rules), `OldForge.luau`, `Hall.luau`, `Raids.luau` (when raids come). Antigravity made `CrownKits.luau`, `CrownLook.luau`, `CrownView.client.luau`, `ThroneView.client.luau`, the choice in the wagon and the end card, and reviewed the server code. The task sheets are in `docs/tasks/ag-36` to `ag-40`.
+
+**Checked in Studio:** all five shards from start to end, the final fight won alone and by two, lost alone, one of two down while the other wins, the camp, the choice and the hall on a small phone in Greek.
+
+**Not checked:** a real phone, three to five players, a whole ride without admin commands (the time of 25 to 50 minutes is an estimate), the shards in the saved profile on Roblox (Studio writes nothing).
 
 ## Three surprises (v0.28.0)
 

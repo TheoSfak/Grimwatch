@@ -1,5 +1,5 @@
 -- What stays with a player for good: which things they have met (the "?" book, Tips) and their deeds
--- (Config.Deeds). A deed gives a badge on Roblox and a charm on the lantern, only for looks.
+-- (Config.Deeds), and the shards of the crown (Config.Crown). A deed gives a badge on Roblox and a charm on the lantern, only for looks.
 -- Also the language they chose, and how they last fell (Echo.luau). Clients read it from the attributes "Met", "Deeds" and "Lang". In Studio nothing is written.
 
 local BadgeService = game:GetService("BadgeService")
@@ -14,12 +14,13 @@ local Records = require(script.Parent.Records)
 
 local Profile = {}
 
-local KINDS = { "Met", "Deeds", "Given" } -- Given: deeds whose badge has been handed out
+local KINDS = { "Met", "Deeds", "Given", "Shards" } -- Given: deeds whose badge has been handed out. Shards: "2Forge" = that shard of the second crown, "1King" = the first crown was won
 local EVERY = 90 -- seconds between two savings of what was met
 
 local profiles = {} -- player -> { Met, Deeds, Given = { [id] = true }, New = true when something is not saved }
 local memory = {} -- in Studio: userId -> the same
 local waiting = {} -- player -> deeds done before the profile was there
+local late = {} -- player -> what to do once the profile is there (shards)
 local writing = 0
 
 local order = { Met = {}, Deeds = {} }
@@ -44,6 +45,18 @@ local function publish(player, kind)
 		end
 	end
 	player:SetAttribute(kind, table.concat(list, ","))
+end
+
+-- The shards of the crown they are after now, and how many they have won
+local function publishShards(player)
+	local own, list = Profile.shards(player), {}
+	for _, info in Config.Crown.List do
+		if own[info.Id] then
+			table.insert(list, info.Id)
+		end
+	end
+	player:SetAttribute("Crowns", Profile.crowns(player))
+	player:SetAttribute("Shards", table.concat(list, ","))
 end
 
 -- Only ever adds to what is written, so two servers can never take something away from each other
@@ -115,6 +128,54 @@ function Profile.setLast(player, last)
 	end
 end
 
+-- How many crowns this player has won
+function Profile.crowns(player)
+	local own, count = profiles[player] and profiles[player].Shards or {}, 0
+	while own[count + 1 .. "King"] do
+		count += 1
+	end
+	return count
+end
+
+-- { [id] = true } for the crown they are after now, or nil when the profile is not there
+function Profile.shards(player)
+	if not profiles[player] then
+		return nil
+	end
+	local own, crown = {}, Profile.crowns(player) + 1
+	for _, info in Config.Crown.List do
+		own[info.Id] = profiles[player].Shards[crown .. info.Id]
+	end
+	return own
+end
+
+-- Returns whether it is new, and how many of the five they have now
+function Profile.addShard(player, id)
+	local mine = profiles[player]
+	if not mine then
+		late[player] = late[player] or {}
+		table.insert(late[player], id)
+		return true, 1
+	end
+	local key = Profile.crowns(player) + 1 .. id
+	local new = not mine.Shards[key]
+	if new then
+		mine.Shards[key] = true
+		mine.New = true
+		publishShards(player)
+		task.spawn(save, player)
+	end
+	local count = 0
+	for _ in Profile.shards(player) do
+		count += 1
+	end
+	return new, count
+end
+
+function Profile.winCrown(player)
+	Profile.addShard(player, "King") -- and the next crown begins
+end
+
 function Profile.last(player)
 	return profiles[player] and profiles[player].Last
 end
@@ -141,7 +202,7 @@ function Profile.earn(player, id)
 end
 
 local function load(player)
-	local found = { Met = {}, Deeds = {}, Given = {} } -- and Lang: "el" or "en"
+	local found = { Met = {}, Deeds = {}, Given = {}, Shards = {} } -- and Lang: "el" or "en"
 	if RunService:IsStudio() then
 		found = memory[player.UserId] or found
 	else
@@ -179,6 +240,11 @@ local function load(player)
 	player:SetAttribute("Lang", player:GetAttribute("Lang") or found.Lang)
 	publish(player, "Deeds")
 	publish(player, "Met")
+	publishShards(player)
+	for _, id in late[player] or {} do
+		Profile.addShard(player, id)
+	end
+	late[player] = nil
 	giveBadges(player)
 	save(player)
 end
@@ -210,6 +276,7 @@ function Profile.start()
 		task.spawn(save, player) -- keeps its own hold of the profile
 		profiles[player] = nil
 		waiting[player] = nil
+		late[player] = nil
 	end)
 	game:BindToClose(function()
 		for player in profiles do

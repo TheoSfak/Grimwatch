@@ -20,6 +20,10 @@ local Specials = require(script.Parent.Specials)
 local FalseDawn = require(script.Parent.FalseDawn)
 local Stranger = require(script.Parent.Stranger)
 local Echo = require(script.Parent.Echo)
+local Raids = require(script.Parent.Raids)
+local Crown = require(script.Parent.Crown)
+local OldForge = require(script.Parent.OldForge)
+local Hall = require(script.Parent.Hall)
 
 local AdminRun = {}
 
@@ -150,6 +154,8 @@ function AdminRun.unstuck(player)
 		Home.putOut(player)
 	elseif not State.isBelow(root.Position) then
 		PlayerSystem.carryBody(player, freeSpot(root.Position) + Vector3.new(0, 3.2, 0))
+	elseif Hall.holds(root.Position) then
+		Hall.toDoor(player)
 	elseif not Catacombs.toStairs(player) then
 		return false, "The catacombs are gone"
 	end
@@ -179,6 +185,15 @@ end
 for _, name in { "falsedawn", "stranger", "traitor", "echo" } do
 	SCENES[name] = { Fire = 3, Table = 2, Stock = 30, Gun = "Crossbow", Gear = { "Sword", "Axe2", "Satchel2" }, ByDay = true }
 end
+-- The crown. All of them by day
+SCENES.captain = table.clone(SCENES.raid)
+SCENES.captain.ByDay = true
+SCENES.forge = table.clone(SCENES.raid)
+SCENES.forge.ByDay = true
+SCENES.altar = table.clone(SCENES.raid)
+SCENES.altar.ByDay = true
+SCENES.hall = table.clone(SCENES.late)
+SCENES.hall.ByDay = true
 local SCENE_BAG = { Bandage = 3, Medkit = 1, CookedMeat = 4 }
 
 local function setNight(number)
@@ -288,7 +303,7 @@ function AdminRun.addCommands(add)
 			return false, "There are enough creatures. Use clear first"
 		end
 		State.notify("The Oathbroken attack the keep!", "danger")
-		hooks.raid(math.max(State.get("Night") // Config.RaidEvery, 1))
+		hooks.raid(math.max(State.get("Night") // Raids.every(), 1))
 		return true
 	end)
 	command("World", "time", { "phase" }, "day or night, now", function(_, phase)
@@ -342,7 +357,7 @@ function AdminRun.addCommands(add)
 		name = string.lower(name)
 		local scene = SCENES[name]
 		if not scene then
-			return false, "raid, crypt, boss, late, blood, king, long, falsedawn, stranger, traitor or echo"
+			return false, "raid, crypt, boss, late, blood, king, long, falsedawn, stranger, traitor, echo, captain, forge, altar or hall"
 		elseif (scene.Night or scene.ByDay) and State.isNight() then
 			return false, "Wait for the morning"
 		end
@@ -382,10 +397,38 @@ function AdminRun.addCommands(add)
 			friend:SetAttribute("Cold", 0)
 			State.updateSpeed(friend)
 		end
+		if name == "captain" then
+			Crown.setAim("Raid")
+			setNight(Config.Crown.Raid.Night - 1)
+			hooks.skipPhase()
+			return true, "Night falls. The captain comes 25 seconds later"
+		elseif name == "forge" then
+			Crown.setAim("Forge")
+			OldForge.fill()
+			Items.take(player, "CookedMeat", 4) -- the bag may be full
+			Items.give(player, "Coal", 1)
+			PlayerSystem.carryBody(player, OldForge.front())
+			AdminRun.placed(player)
+			return true, "One coal and it burns"
+		elseif name == "altar" then
+			Crown.setAim("Blood")
+			Crown.fillAltar()
+			Items.take(player, "CookedMeat", 4) -- the bag may be full
+			Items.give(player, "Pelt", 1)
+			PlayerSystem.carryBody(player, Crown.altarFront())
+			AdminRun.placed(player)
+			return true, "Lay it all on the altar"
+		elseif name == "hall" then
+			Crown.setAim("King")
+			Hall.open()
+			PlayerSystem.carryBody(player, Hall.front())
+			AdminRun.placed(player)
+			return true, "The gate is open"
+		end
 		if name == "raid" then
 			-- The night before the next raid
-			local raid = State.get("Night") // Config.RaidEvery + 1
-			setNight(raid * Config.RaidEvery - 1)
+			local raid = State.get("Night") // Raids.every() + 1
+			setNight(raid * Raids.every() - 1)
 			if State.isNight() then
 				State.notify("The Oathbroken attack the keep!", "danger")
 				hooks.raid(raid)
@@ -401,7 +444,7 @@ function AdminRun.addCommands(add)
 			return true, "Night " .. State.get("Night") + 1 .. ", with the best gear"
 		end
 		if name == "falsedawn" then
-			if State.get("Night") % Config.RaidEvery >= Config.RaidEvery - 2 then
+			if Raids.left() <= 2 then
 				setNight(State.get("Night") + 3) -- not on the night of a raid
 			end
 			FalseDawn.force()
@@ -420,6 +463,12 @@ function AdminRun.addCommands(add)
 			return true, "Night " .. scene.Night + 1 .. " falls"
 		end
 		return true, name == "boss" and "Walk through the door and he wakes" or "Down you go"
+	end)
+	command("World", "aim", { "shard" }, "Child, Raid, Forge, Bell, Blood, King", function(_, id)
+		if Crown.setAim(id) then
+			return true, "This run looks for: " .. id
+		end
+		return false, "Child, Raid, Forge, Bell, Blood or King"
 	end)
 	command("World", "rain", {}, "Begin or stop", function()
 		return true, Wilds.toggleRain() and "It rains" or "It stops"

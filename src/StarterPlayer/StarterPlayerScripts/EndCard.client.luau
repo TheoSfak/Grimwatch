@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CrownLook = require(ReplicatedStorage:WaitForChild("CrownLook"))
 local Screen = require(ReplicatedStorage:WaitForChild("Screen"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RunEndedRemote = Remotes:WaitForChild("RunEnded") :: RemoteEvent
@@ -28,7 +29,10 @@ local COLORS = {
 	EMBER = Color3.fromRGB(240, 142, 52),
 	DANGER = Color3.fromRGB(255, 92, 80),
 	GOLD = Color3.fromRGB(245, 204, 92),
+	CROWN_WON = Color3.fromRGB(255, 214, 120),
 }
+
+local SHARD_ORDER = { "Child", "Raid", "Forge", "Bell", "Blood" }
 
 local ACTION_TIMEOUT_SECONDS = 12
 local OPEN_TWEEN_INFO = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -224,10 +228,97 @@ local tipBodyConstraint = Instance.new("UISizeConstraint")
 tipBodyConstraint.MaxSize = Vector2.new(10000, 36)
 tipBodyConstraint.Parent = tipBody
 
--- 4. Facts row (three equal columns)
+-- 4. Crown box
+local crownBox = Instance.new("Frame")
+crownBox.Name = "CrownBox"
+crownBox.LayoutOrder = 4
+crownBox.Size = UDim2.new(1, 0, 0, 0)
+crownBox.AutomaticSize = Enum.AutomaticSize.Y
+crownBox.BackgroundColor3 = COLORS.PANEL_LIGHT
+crownBox.BorderSizePixel = 0
+crownBox.Visible = false
+crownBox.Parent = card
+addCorner(crownBox, 6)
+
+local crownPadding = Instance.new("UIPadding")
+crownPadding.PaddingTop = UDim.new(0, 7)
+crownPadding.PaddingBottom = UDim.new(0, 7)
+crownPadding.PaddingLeft = UDim.new(0, 12)
+crownPadding.PaddingRight = UDim.new(0, 12)
+crownPadding.Parent = crownBox
+
+local crownLayout = Instance.new("UIListLayout")
+crownLayout.FillDirection = Enum.FillDirection.Vertical
+crownLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+crownLayout.SortOrder = Enum.SortOrder.LayoutOrder
+crownLayout.Padding = UDim.new(0, 3)
+crownLayout.Parent = crownBox
+
+local diamondsRow = Instance.new("Frame")
+diamondsRow.Name = "Diamonds"
+diamondsRow.LayoutOrder = 1
+diamondsRow.Size = UDim2.fromOffset(5 * 16 + 4 * 15, 26)
+diamondsRow.BackgroundTransparency = 1
+diamondsRow.Parent = crownBox
+
+local diamondEntries = {}
+local diamondById = {}
+for index, id in SHARD_ORDER do
+	local diamond = Instance.new("Frame")
+	diamond.Name = id
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = UDim2.fromOffset((index - 1) * (16 + 15) + 8, 13)
+	diamond.Size = UDim2.fromOffset(16, 16)
+	diamond.Rotation = 45
+	diamond.BackgroundColor3 = CrownLook.Colors[id] or COLORS.GOLD
+	diamond.BackgroundTransparency = 1
+	diamond.BorderSizePixel = 0
+	diamond.Parent = diamondsRow
+
+	local stroke = addStroke(diamond, COLORS.BORDER, 1.5, 0)
+	local entry = {
+		id = id,
+		frame = diamond,
+		stroke = stroke,
+		bgFade = { instance = diamond, property = "BackgroundTransparency", targetValue = 1 },
+		strokeFade = { instance = stroke, property = "Transparency", targetValue = 0 },
+	}
+	table.insert(diamondEntries, entry)
+	diamondById[id] = entry
+end
+
+local crownMissingHeader = Instance.new("TextLabel")
+crownMissingHeader.Name = "MissingHeader"
+crownMissingHeader.LayoutOrder = 2
+crownMissingHeader.Size = UDim2.new(1, 0, 0, 14)
+crownMissingHeader.BackgroundTransparency = 1
+crownMissingHeader.Font = Enum.Font.GothamMedium
+crownMissingHeader.TextSize = 13
+crownMissingHeader.TextColor3 = COLORS.DIM
+crownMissingHeader.Text = "It was still to do"
+crownMissingHeader.TextXAlignment = Enum.TextXAlignment.Center
+crownMissingHeader.Visible = false
+crownMissingHeader.Parent = crownBox
+
+local crownLine = Instance.new("TextLabel")
+crownLine.Name = "CrownLine"
+crownLine.LayoutOrder = 3
+crownLine.Size = UDim2.new(1, 0, 0, 0)
+crownLine.AutomaticSize = Enum.AutomaticSize.Y
+crownLine.BackgroundTransparency = 1
+crownLine.Font = Enum.Font.GothamMedium
+crownLine.TextSize = 15
+crownLine.TextColor3 = COLORS.TEXT
+crownLine.TextWrapped = true
+crownLine.Text = ""
+crownLine.TextXAlignment = Enum.TextXAlignment.Center
+crownLine.Visible = false
+crownLine.Parent = crownBox
+
+-- 5. Facts row (three equal columns)
 local factsRow = Instance.new("Frame")
 factsRow.Name = "FactsRow"
-factsRow.LayoutOrder = 4
+factsRow.LayoutOrder = 5
 factsRow.Size = UDim2.new(1, 0, 0, 0)
 factsRow.AutomaticSize = Enum.AutomaticSize.Y
 factsRow.BackgroundTransparency = 1
@@ -308,10 +399,10 @@ local bestValueLabel, bestSubLabel = createFactColumn(3, "Your best")
 bestSubLabel.TextColor3 = COLORS.GOLD
 bestSubLabel.Text = "New record!"
 
--- 5. Buttons
+-- 6. Buttons
 local buttonsBox = Instance.new("Frame")
 buttonsBox.Name = "Buttons"
-buttonsBox.LayoutOrder = 5
+buttonsBox.LayoutOrder = 6
 buttonsBox.Size = UDim2.new(1, 0, 0, 0)
 buttonsBox.AutomaticSize = Enum.AutomaticSize.Y
 buttonsBox.BackgroundTransparency = 1
@@ -370,6 +461,9 @@ local fadeTargets: { FadeTarget } = {
 	{ instance = tipBox, property = "BackgroundTransparency", targetValue = 0 },
 	{ instance = tipHeader, property = "TextTransparency", targetValue = 0 },
 	{ instance = tipBody, property = "TextTransparency", targetValue = 0 },
+	{ instance = crownBox, property = "BackgroundTransparency", targetValue = 0 },
+	{ instance = crownMissingHeader, property = "TextTransparency", targetValue = 0 },
+	{ instance = crownLine, property = "TextTransparency", targetValue = 0 },
 	{ instance = playAgainButton, property = "BackgroundTransparency", targetValue = 0 },
 	{ instance = playAgainButton, property = "TextTransparency", targetValue = 0 },
 	{ instance = lobbyButton, property = "BackgroundTransparency", targetValue = 0 },
@@ -390,6 +484,11 @@ for _, column in factsRow:GetChildren() do
 	end
 end
 
+for _, entry in diamondEntries do
+	table.insert(fadeTargets, entry.bgFade)
+	table.insert(fadeTargets, entry.strokeFade)
+end
+
 -- State
 local isCardOpen = false
 local lastInfo: { [string]: any }? = nil
@@ -400,6 +499,9 @@ local lobbyTimeoutToken = 0
 local activeTweens: { Tween } = {}
 local countdownConnection: RBXScriptConnection? = nil
 local lastRenderedSecond: number? = nil
+local isWonRun = false
+local kingFell = false -- also for who only came along to help
+local pulseToken = 0
 
 local function cancelActiveTweens()
 	for _, tween in activeTweens do
@@ -431,13 +533,72 @@ local function applyInfo(info: { [string]: any }?)
 		causeLabel.Visible = false
 	end
 
-	if type(data.Tip) == "string" and data.Tip ~= "" then
+	pulseToken += 1
+	local crown = if type(data.Crown) == "table" then data.Crown else nil
+	local showCrown = crown ~= nil
+	isWonRun = showCrown and crown.Won == true
+	kingFell = showCrown and crown.KingFell == true
+	cardStroke.Color = if isWonRun then COLORS.GOLD else COLORS.BORDER
+
+	if type(data.Tip) == "string" and data.Tip ~= "" and not (showCrown and Screen.phone(gui)) then
 		tipBody.Text = data.Tip
 		tipBox.Visible = true
 	else
 		tipBody.Text = ""
 		tipBox.Visible = false
 	end
+
+	local owned = {}
+	if crown and type(crown.Shards) == "table" then
+		for _, id in crown.Shards do
+			owned[id] = true
+		end
+	end
+
+	for _, entry in diamondEntries do
+		local id = entry.id
+		local filled = isWonRun or owned[id] == true or (crown ~= nil and crown.Got == id)
+		if isWonRun then
+			entry.frame.BackgroundColor3 = COLORS.CROWN_WON
+		elseif filled then
+			entry.frame.BackgroundColor3 = CrownLook.Colors[id] or COLORS.GOLD
+		end
+		entry.bgFade.targetValue = if filled then 0 else 1
+		entry.strokeFade.targetValue = if filled then 1 else 0
+		if isCardOpen then -- the news can come while the card still fades in: the later tween wins
+			for _, target in { entry.bgFade, entry.strokeFade } do
+				TweenService:Create(target.instance, OPEN_TWEEN_INFO, { [target.property] = target.targetValue }):Play()
+			end
+		else
+			entry.frame.BackgroundTransparency = entry.bgFade.targetValue
+			entry.stroke.Transparency = entry.strokeFade.targetValue
+		end
+		entry.frame.Size = UDim2.fromOffset(16, 16)
+	end
+
+	if isWonRun then
+		crownMissingHeader.Visible = false
+		crownLine.Text = "It breaks again, and he comes back stronger"
+		crownLine.TextColor3 = COLORS.TEXT
+		crownLine.Visible = true
+	elseif crown and type(crown.Got) == "string" and crown.Got ~= "" then
+		crownMissingHeader.Visible = false
+		crownLine.Text = "You carry a new shard home"
+		crownLine.TextColor3 = COLORS.GOLD
+		crownLine.Visible = true
+	elseif crown and type(crown.Missing) == "string" and crown.Missing ~= "" then
+		crownMissingHeader.Visible = true
+		crownLine.Text = crown.Missing
+		crownLine.TextColor3 = COLORS.TEXT
+		crownLine.Visible = true
+	else
+		crownMissingHeader.Visible = false
+		crownLine.Text = ""
+		crownLine.TextColor3 = COLORS.TEXT
+		crownLine.Visible = false
+	end
+
+	crownBox.Visible = showCrown
 
 	local nights = tonumber(data.Nights)
 	nightsValueLabel.Text = if nights ~= nil then tostring(math.floor(nights)) else "-"
@@ -479,6 +640,20 @@ local function refreshRunStateUI()
 	local phase = RunState:GetAttribute("Phase")
 	local againAt = tonumber(RunState:GetAttribute("AgainAt")) or 0
 
+	if phase == "Day" or phase == "Night" then
+		titleLabel.Text = "Your friends ride on"
+		titleLabel.TextColor3 = COLORS.TEXT
+	elseif isWonRun then
+		titleLabel.Text = "The crown is yours"
+		titleLabel.TextColor3 = COLORS.GOLD
+	elseif kingFell then
+		titleLabel.Text = "The crown is whole"
+		titleLabel.TextColor3 = COLORS.GOLD
+	else
+		titleLabel.Text = "The watch has fallen"
+		titleLabel.TextColor3 = COLORS.DANGER
+	end
+
 	if pressedAgain then
 		playAgainButton.Active = false
 		playAgainButton.AutoButtonColor = false
@@ -502,21 +677,17 @@ local function refreshRunStateUI()
 		playAgainStroke.Transparency = 1
 
 		if phase == "Day" or phase == "Night" then
-			titleLabel.Text = "Your friends ride on"
-			titleLabel.TextColor3 = COLORS.TEXT
 			playAgainButton.Text = "Join them"
 			lastRenderedSecond = nil
+		elseif againAt > 0 then
+			local secs = getRemainingSeconds(againAt)
+			lastRenderedSecond = secs
+			playAgainButton.Text = if isWonRun
+				then string.format("Ride again (%d)", secs)
+				else string.format("Play again (%d)", secs)
 		else
-			titleLabel.Text = "The watch has fallen"
-			titleLabel.TextColor3 = COLORS.DANGER
-			if againAt > 0 then
-				local secs = getRemainingSeconds(againAt)
-				lastRenderedSecond = secs
-				playAgainButton.Text = string.format("Play again (%d)", secs)
-			else
-				lastRenderedSecond = nil
-				playAgainButton.Text = "Play again"
-			end
+			lastRenderedSecond = nil
+			playAgainButton.Text = if isWonRun then "Ride again" else "Play again"
 		end
 	end
 
@@ -583,6 +754,45 @@ local function resetTransparencies()
 	card.Position = UDim2.fromScale(0.5, 0.5)
 end
 
+local function scheduleGotPulse()
+	pulseToken += 1
+	local token = pulseToken
+	local crown = if lastInfo and type(lastInfo.Crown) == "table" then lastInfo.Crown else nil
+	if not crown or crown.Won == true or type(crown.Got) ~= "string" then
+		return
+	end
+	local entry = diamondById[crown.Got]
+	if not entry then
+		return
+	end
+
+	-- Pulse the newly won shard once after the card opens
+	task.delay(0.5, function()
+		if not isCardOpen or pulseToken ~= token then
+			return
+		end
+		local growTween = TweenService:Create(
+			entry.frame,
+			TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = UDim2.fromOffset(22, 22) }
+		)
+		table.insert(activeTweens, growTween)
+		growTween.Completed:Once(function(state)
+			if state ~= Enum.PlaybackState.Completed or not isCardOpen or pulseToken ~= token then
+				return
+			end
+			local shrinkTween = TweenService:Create(
+				entry.frame,
+				TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(16, 16) }
+			)
+			table.insert(activeTweens, shrinkTween)
+			shrinkTween:Play()
+		end)
+		growTween:Play()
+	end)
+end
+
 local function openCard()
 	if isCardOpen then
 		return
@@ -599,6 +809,7 @@ local function openCard()
 
 	gui.Enabled = true
 	playOpenAnimation()
+	scheduleGotPulse()
 	updateGamepadSelection()
 end
 
@@ -610,6 +821,7 @@ local function closeCard()
 	againTimeoutToken += 1
 	lobbyTimeoutToken += 1
 	pressedAgain = false
+	pulseToken += 1
 	pressedLobby = false
 	lastInfo = nil
 
@@ -619,8 +831,8 @@ local function closeCard()
 		GuiService.SelectedObject = nil
 	end
 
-	resetTransparencies()
 	applyInfo(nil)
+	resetTransparencies()
 	refreshRunStateUI()
 	refreshLobbyButtonUI()
 end
@@ -686,6 +898,8 @@ RunEndedRemote.OnClientEvent:Connect(function(info)
 	end
 	if isCardOpen then
 		applyInfo(lastInfo)
+		refreshRunStateUI()
+		scheduleGotPulse()
 	end
 end)
 

@@ -175,9 +175,9 @@ local function updateLoops(dt)
 	local goals = {
 		DayLoop = (night or below) and 0 or lie == "Glow" and 1.6 or 1,
 		NightLoop = below and 0.12 or lie == "Dark" and 0 or night and 1 or 0.25,
-		HuntLoop = (player:GetAttribute("Hunted") or below and (run:GetAttribute("CryptState") == "Boss" or run:GetAttribute("CryptState") == "Collapse")) and 1 or 0,
+		HuntLoop = (player:GetAttribute("Hunted") or below and (run:GetAttribute("CryptState") == "Boss" or run:GetAttribute("CryptState") == "Collapse" or run:GetAttribute("HallState") == "Fight")) and 1 or 0,
 		FireLoop = 1,
-		RainLoop = run:GetAttribute("Raining") and 1 or 0,
+		RainLoop = run:GetAttribute("Raining") and not below and 1 or 0,
 	}
 	for name, entry in loops do
 		local goal = goals[name] * entry.Full

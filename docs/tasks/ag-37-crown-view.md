@@ -1,0 +1,42 @@
+# Task for Antigravity: what players see of the crown during a run
+
+Use no tools and run no commands. Everything you need is in this message. Reply with exactly ONE ```luau block: the complete `CrownView.client.luau`. No other text.
+
+The game: Grimwatch, a medieval co-op survival game on Roblox for 1 to 5 players, phone first, low-poly, dark but never gory. New: the crown of the Hollow King broke into five shards. Every ride looks for ONE shard (about 8 to 12 nights). Shards stay with a player for good. With all five a player can open the King's Gate, beat him in his hall and win. Then the crown breaks again and he comes back harder.
+Rules for the code: tabs, short comments, no type annotations unless the file already has them, no deprecated APIs, no images, no meshes other than the ones named here, no third-party assets, no emojis on the screen.
+
+The six aims (`Config.Crown.List` in ReplicatedStorage.Config, each with Id, Name, Task):
+Child "Shard of Mercy" - "Bring lost Wren home"; Raid "Shard of War" - "Strike down the raid's captain"; Forge "Shard of Embers" - "Light the old forge and hold it"; Bell "Shard of Silence" - "Beat the Bellwarden"; Blood "Shard of the Moon" - "Call the Blood Moon and live"; King "The Hollow Crown" - "Take the crown from the King". `Config.Crown.Endless` has Name "Endless watch" and Task "Hold out for as many nights as you can" (its id is the empty string).
+
+Shared module `ReplicatedStorage.CrownLook` (works on server and client, written in another task):
+- `CrownLook.Colors[id]` Color3: Child 255,226,150; Raid 235,84,70; Forge 255,150,60; Bell 90,200,170; Blood 190,120,255; King 120,235,245.
+- `CrownLook.shard(id, scale)` returns a Model of a jagged glowing splinter, about 2 tall at scale 1, centred on its PrimaryPart, anchored, no collisions, no queries.
+- `CrownLook.places(scale)` returns { [id] = CFrame } for the five shards: where each stands relative to the middle of the whole crown.
+- `CrownLook.ring(scale)` returns a Model: the broken dark iron band of the crown, PrimaryPart in its middle.
+
+LocalScript in StarterPlayerScripts. It starts with `if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then return end`. The server decides everything, this script only shows it. Attributes can be nil or set before the script starts. Texts are in English in the code; another script translates every TextLabel by its Text, so set whole sentences and never build one from pieces, except numbers. The screen must stay nearly empty: show things only while they matter.
+
+`ReplicatedStorage.RunState` (Folder) attributes:
+- `CrownAim` string, `CrownText` string (the next step, a ready sentence such as "Grow the fire to level 3"), `CrownX`, `CrownZ` numbers or nil (where to go), `CrownBeat` number that goes up when the line should be shown again (every dawn), `CrownWon` boolean.
+- `ForgeState` "" or "Burning", `ForgeHeat` 0 to 1 (changes about 5 times a second), `ForgeHeld` boolean (somebody stands close enough), `ForgeX`, `ForgeZ`.
+- `HallState` "", "Closing" (the door shuts at server time `HallClosesAt`, from workspace:GetServerTimeNow()), "Fight", "Won".
+- `Phase` "Day", "Night", "Ended", "Waiting"; `Special` string, not empty on special nights.
+LocalPlayer attributes: `Goal` string (when not empty, the line for newcomers is on the screen: then yours stays hidden and is shown for its full time once Goal turns empty), `Status` "Alive" / "Downed" / "Dead", `Below` boolean (in the catacombs or in the King's hall), `AtCard` boolean, `Shards` string with ids and commas, `Crowns` number.
+`ReplicatedStorage.Remotes.Crown` (RemoteEvent) OnClientEvent(name, data): `"Shard"` { Id, At = Vector3, New = boolean, Count = 0 to 5 }, `"Victory"` { At = Vector3 (where the crown floats), Seconds = 11 }, `"Begin"` { Id, Name, Task, Rule = string or nil }.
+
+## 1. The line
+The pill of the newcomers' line is a Frame in `PlayerGui.GrimwatchHud.HudRoot.TopStack` (WaitForChild each; it has a UIListLayout by LayoutOrder, centred). Make your own Frame "CrownPill" there with LayoutOrder -1: background 16,14,18 at transparency 0.35, height 26, AutomaticSize X, corner 13, padding 12 left and right, a small diamond in the colour of the aim (a 9 x 9 Frame turned 45 degrees; UIListLayout horizontal with padding 9), text GothamMedium 15 in 245,204,92, never wrapped, TextTruncate off. It fades in within 0.25 s, stays 11 s, fades out. It shows when CrownText changes to a new non-empty text, when CrownBeat goes up, and when Goal turns empty. Not while: Special is not empty and Phase is Night, Status is not "Alive", Phase is not Day or Night, HallState is "Fight" or "Won".
+While it is visible and CrownX and CrownZ are there and the place is more than 45 studs away and the player is not Below: a small gold arrow at the edge of an ellipse around the middle of the screen (0.38 of the width, 0.30 of the height) points to the place, or over the place when it is in view (12 studs above the ground at y = 0), with the distance under it (text 13). Never above the bottom edge of TopStack and never below 0.68 of the height. Same look as two short bars that make a chevron. ScreenGui "CrownArrow", IgnoreGuiInset true, ResetOnSpawn false, DisplayOrder 0.
+"Begin": for 5 s a calm title in the upper third: Name in Fondamento 34 in the colour of the aim, Task under it GothamMedium 16 in 232,220,196, Rule (when there is one) under it 14 in 255,176,166. Then the pill as usual. If Goal is not empty, still show it.
+
+## 2. The forge
+While ForgeState is "Burning", HallState is "" and the player is within 95 studs of ForgeX, ForgeZ: under TopStack (own Frame in TopStack, LayoutOrder 2, 250 x 30, same dark background, corner 8) a thin bar 226 x 8 that fills with ForgeHeat from 200,60,40 to 255,214,120, and a line above it 13 high: "Hold the forge" or, when ForgeHeld is false, "The fire dies! Go back to the forge" in 255,92,80 pulsing. A ring on the ground is not needed.
+
+## 3. A shard is won ("Shard")
+About 5 s, does not stop anybody from fighting: `CrownLook.shard(Id, 1.4)` appears at At with a flash (PointLight, 0.4 s) and a thin beam of light into the sky in its colour (Neon cylinder, 120 high, fades in 3 s), turns and rises 7 studs in 1.4 s, then flies in an arc to the local player's chest in 1.1 s and vanishes there in a burst of about 24 small sparks. At the same time a row of five diamonds (18 x 18 frames turned 45 degrees, 14 apart) in the upper third of the screen: owned ones filled in their colour, others only outlined; the new one starts empty and fills with a small bounce when the shard reaches the player. Under it Name of the shard (Fondamento 28), and under that "It is yours for good" (GothamMedium 15) or, when New is false, "You had this one already". When Count is 5 instead: "All five! The King's Gate waits for you". Use the ids from Shards plus the new Id. Fades out after 5 s. Also for players who are Downed or Below (then the shard starts 6 studs in front of the camera instead of At).
+
+## 4. Victory
+Seconds long (11). Letterbox: two black bars of 9% slide in; all ScreenGuis of PlayerGui except your own that are Enabled are hidden and put back exactly as they were at the end. Camera: Scriptable, starts from the current view, moves in 1.5 s to a slow circle (radius 17, 5 above At, half a turn) that looks at At; put back CameraType and CameraSubject at the end, also when the character respawns or the script errors (use one cleanup function, task.delay and pcall). The camera must not go through walls: raycast from At to the wanted position and stop 1 stud before a hit, ignoring characters.
+The five shards rise out of the floor around At (radius 9), circle faster and closer, at 4.2 s they snap one after the other (0.25 s apart) into `CrownLook.places(1.5)` around `CrownLook.ring(1.5)` at At, with a small flash each; at 6 s a white-gold flash, the colours of the shards turn to gold (255,214,120), a ring of light runs over the floor, warm light fills the hall (one PointLight, Range 60, up to 4, 1 s), slow golden motes. Text from 6.4 s in the lower third: "The crown is whole" (Fondamento 40, gold), below "The Hollow King has fallen" (GothamMedium 17). At the end fade to black in 0.8 s and, 1.2 s later or when AtCard turns true, fade back in 0.6 s and remove everything.
+
+Keep per-frame work small: a phone must hold 60 frames. One RenderStepped connection, only while something moves. Clean up every instance and connection you make.

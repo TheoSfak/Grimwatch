@@ -2,7 +2,7 @@
 
 ![The keep](docs/images/keep.jpg)
 
-A medieval co-op survival game for Roblox. Feed the Beacon to push back the Gloom, bring four lost children home and see how many nights you can last against the Hollow King. Every 50th night is a special one.
+A medieval co-op survival game for Roblox. Feed the Beacon to push back the Gloom, bring four lost children home and see how many nights you can last against the Hollow King. Every 50th night is a special one. Collect the five shards of his crown, and you can face him in his own hall.
 
 **Status:** playable MVP. See [docs/04-status.md](docs/04-status.md) for what is tested and what is missing.
 

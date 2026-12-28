@@ -15,6 +15,9 @@ Land.Regions = {
 }
 
 -- Chests: how many wait there. Guards: Oathbroken hold it
+-- The King's Hall floats high above this point, away from the catacombs
+Land.HallAt = Vector3.new(520, 0, 520)
+
 Land.Landmarks = {
 	Watchtower = { Name = "Watchtower", At = Vector3.new(-92, 0, -62) },
 	Cart = { Name = "Broken Cart", At = Vector3.new(72, 0, 86) },
@@ -23,6 +26,8 @@ Land.Landmarks = {
 	Fort = { Name = "Fallen Fort", At = Vector3.new(50, 0, -440), Guards = true },
 	Camp = { Name = "Raider Camp", At = Vector3.new(405, 0, 190), Guards = true },
 	Quarry = { Name = "Old Quarry", At = Vector3.new(-270, 0, -510) },
+	OldForge = { Name = "Old Forge", At = Vector3.new(150, 0, -325) },
+	Gate = { Name = "The King's Gate", At = Vector3.new(-405, 0, -215) },
 	Chapel = { Name = "Sunken Chapel", At = Vector3.new(390, 0, 420) },
 	Court = { Name = "Golden Court", At = Vector3.new(-430, 0, 390), Guards = true },
 }

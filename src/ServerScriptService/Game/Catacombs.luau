@@ -14,6 +14,7 @@ local Stashes = require(script.Parent.Stashes)
 local Models = require(script.Parent.Models)
 local PlayerSystem = require(script.Parent.PlayerSystem)
 local Enemies = require(script.Parent.Enemies)
+local Raids = require(script.Parent.Raids)
 local WorldBuilder = require(script.Parent.WorldBuilder)
 local CatacombKits = require(script.Parent.CatacombKits)
 
@@ -21,6 +22,7 @@ local Catacombs = {}
 
 local C = Config.Catacombs
 local ORIGIN = CFrame.new(WorldBuilder.Landmarks.Graveyard.X, State.CRYPT + 100, WorldBuilder.Landmarks.Graveyard.Z)
+local AROUND = 300 -- the King's Hall floats at the same height, further away (Hall.luau)
 local FADE = 0.45 -- the screens are dark after this many seconds (Base.client.luau)
 local ORDER = { "Bones", "Fork", "Choir" }
 local NAMES = { Stairs = "The Stairs", Bones = "Hall of Bones", Fork = "The Drowned Fork", Choir = "The Silent Choir", Sanctum = "The Sanctum" }
@@ -48,7 +50,7 @@ end
 
 local function isBelow(player)
 	local root = State.rootOf(player)
-	return root ~= nil and State.isBelow(root.Position)
+	return root ~= nil and State.isBelow(root.Position) and State.flatDistance(root.Position, ORIGIN.Position) < AROUND
 end
 
 local function below(alive)
@@ -441,7 +443,7 @@ local function stepBoss()
 			foe("Sentinel", CFrame.new(x, 3, visit.Spots.Middle.Z))
 		end
 	end
-	local target = Enemies.nearestBelow(boss.Root.Position)
+	local target = Enemies.nearestBelow(boss.Root.Position, AROUND)
 	if not target or now < (boss.ActUntil or 0) then
 		boss.Humanoid:MoveTo(boss.Root.Position)
 		return
@@ -557,10 +559,14 @@ end
 -- Coming back up ----------------------------------------------------------------------
 
 -- What lies on the floor down there ends up at the entrance, so that no bag is ever lost
+local function holds(position)
+	return State.isBelow(position) and State.flatDistance(position, ORIGIN.Position) < AROUND
+end
+
 local function saveThings()
 	local found = {}
 	for _, part in Items.folder:GetChildren() do
-		if part:IsA("BasePart") and State.isBelow(part.Position) then
+		if part:IsA("BasePart") and holds(part.Position) then
 			local id = part:GetAttribute("ItemId")
 			found[id] = (found[id] or 0) + 1
 			part:Destroy()
@@ -570,7 +576,7 @@ local function saveThings()
 	for id, amount in found do
 		Items.drop(id, at, amount)
 	end
-	Stashes.moveBags(State.isBelow, at)
+	Stashes.moveBags(holds, at)
 end
 
 local function clearVisit()
@@ -775,7 +781,7 @@ local function sigils(player)
 end
 
 local function raidIn()
-	return Config.RaidEvery - State.get("Night") % Config.RaidEvery
+	return Raids.left()
 end
 
 local function label()

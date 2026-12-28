@@ -695,7 +695,7 @@ local function updateTop()
 		color = C_EMBER
 	end
 	if getBoolAttr(RunState, "Sundial", false) then
-		local nights = Config.RaidEvery - night % Config.RaidEvery
+		local nights = getNumberAttr(RunState, "RaidIn", Config.RaidEvery)
 		if (near or nights <= 2) and not (nights == 1 and (night + 1) % Config.Special.Every == 0) then
 			table.insert(warnings, nights == 1 and "Raid in the next night" or "Raid in " .. nights .. " nights")
 		end

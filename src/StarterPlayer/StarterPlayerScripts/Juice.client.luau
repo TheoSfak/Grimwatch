@@ -239,8 +239,9 @@ roofParams.FilterType = Enum.RaycastFilterType.Include
 roofParams.RespectCanCollide = true
 
 local function updateRain(dt, camera, root)
-	local raining = run:GetAttribute("Raining") == true
-	local dark = raining and 1 or run:GetAttribute("RainComing") and 0.5 or 0
+	local below = player:GetAttribute("Below") == true -- no sky down there
+	local raining = run:GetAttribute("Raining") == true and not below
+	local dark = raining and 1 or run:GetAttribute("RainComing") and not below and 0.5 or 0
 	wet += (dark - wet) * math.min(dt * 0.8, 1)
 	grade.Brightness = -0.08 * wet
 	grade.Saturation = -0.35 * wet

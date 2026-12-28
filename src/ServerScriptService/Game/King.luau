@@ -45,7 +45,8 @@ local function create(at)
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local radius = State.get("SafeRadius") + 45
 	local ground = at or Items.groundAt(math.cos(angle) * radius, math.sin(angle) * radius)
-	model:PivotTo(CFrame.lookAt(ground + Vector3.new(0, FLOAT, 0), Vector3.new(0, FLOAT, 0)))
+	local facing = duel and duel.At and duel.At * Vector3.new(0, FLOAT, -10) or Vector3.new(0, FLOAT, 0)
+	model:PivotTo(CFrame.lookAt(ground + Vector3.new(0, FLOAT, 0), facing))
 
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = root
@@ -71,6 +72,8 @@ local function create(at)
 		model:SetAttribute("Kind", "Enemy")
 		model:SetAttribute("Boss", true)
 		model:SetAttribute("Life", 1)
+		model:SetAttribute("BossName", "The Hollow King")
+		model:SetAttribute("BossLine", "Raise your lantern at him")
 	end
 	model.Parent = duel and Enemies.folder or workspace
 	root:SetNetworkOwner(nil)
@@ -93,6 +96,9 @@ local function create(at)
 end
 
 function King.nightBegins(watchOnly, bellRung)
+	if King.inHall() then
+		return
+	end
 	duel = nil
 	if State.get("Night") < restUntil then
 		return
@@ -109,6 +115,9 @@ end
 
 -- He stands there at once. harm: his blow, grace: seconds before the first one
 function King.appear(position, harm, grace)
+	if King.inHall() then
+		return
+	end
 	King.leave()
 	duel, watching, enraged = nil, false, false
 	create(position)
@@ -117,14 +126,46 @@ function King.appear(position, harm, grace)
 	king.ImmuneUntil = os.clock() + grace / 2
 end
 
--- His own night
-function King.duel(settings, guards)
-	local friends = math.max(#State.playing() - 1, 0)
+-- His own night, or his hall (Hall.luau). Settings for the hall: At = where he stands, Floor = its height,
+-- Holds(position) = is somebody in it, Late = how much faster below a third, Harm, Cause, Beaten(where)
+function King.duel(settings, guards, people)
+	if King.inHall() and not settings.Floor then
+		return
+	end
+	King.leave(true)
+	local friends = math.max((people or #State.playing()) - 1, 0)
 	duel, callGuard = settings, guards
 	watching, enraged, guardCalled, beaten = false, false, false, false
-	fullHealth = (settings.Health[1] + settings.Health[2] * friends) * (1 + Config.Harder.Health * State.tier())
+	fullHealth = (settings.Health[1] + settings.Health[2] * friends) * (1 + Config.Harder.Health * State.tier()) * State.rules.Strong
 	health = fullHealth
-	spawnAt = os.clock() + 4
+	spawnAt = os.clock() + (settings.Floor and 2 or 4)
+end
+
+function King.inHall()
+	return duel ~= nil and duel.Floor ~= nil and not beaten
+end
+
+-- For Hall.luau: where he stands (nil before he is there), his health from 0 to 1, whether he kneels
+function King.where()
+	return king and king.Root.Position
+end
+
+function King.life()
+	return health / math.max(fullHealth, 1)
+end
+
+function King.isWeak()
+	return king ~= nil and os.clock() < king.StaggerUntil
+end
+
+-- He stands still and does not strike
+function King.hold(seconds)
+	if not king then
+		return
+	end
+	king.HoldUntil = os.clock() + seconds
+	king.NextAttack = math.max(king.NextAttack, king.HoldUntil + 0.4)
+	king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
 end
 
 function King.isBeaten()
@@ -132,7 +173,7 @@ function King.isBeaten()
 end
 
 function King.newRun()
-	King.leave()
+	King.leave(true)
 	duel, restUntil, beaten = nil, 0, false
 end
 
@@ -140,7 +181,14 @@ function King.isHere()
 	return king ~= nil or spawnAt ~= nil
 end
 
-function King.leave()
+-- At dawn. all: also out of his hall, where no dawn sends him away
+function King.leave(all)
+	if King.inHall() then
+		if not all then
+			return
+		end
+		duel = nil
+	end
 	spawnAt = nil
 	setHunted(nil)
 	if king then
@@ -155,7 +203,7 @@ local function glide(goal, speed, lookTarget)
 	local flat = Vector3.new(goal.X - root.Position.X, 0, goal.Z - root.Position.Z)
 	-- Aim a short way ahead so he follows the shape of the ground
 	local ahead = root.Position + (flat.Magnitude > 6 and flat.Unit * 6 or flat)
-	local ground = Items.groundAt(ahead.X, ahead.Z)
+	local ground = duel and duel.Floor and Vector3.new(ahead.X, duel.Floor, ahead.Z) or Items.groundAt(ahead.X, ahead.Z)
 	king.Position.MaxVelocity = speed
 	king.Position.Position = ground + Vector3.new(0, FLOAT, 0)
 	local look = (lookTarget or goal) - root.Position
@@ -214,6 +262,7 @@ local function stagger(from)
 		king.RetreatUntil = 0
 		king.ImmuneUntil = king.StaggerUntil + duel.Immune
 		king.Model:SetAttribute("Weak", true)
+		king.Model:SetAttribute("BossLine", "He kneels. Strike now!")
 		setHunted(nil)
 		State.fx("stagger", king.Root.Position)
 		return
@@ -273,6 +322,12 @@ function King.hurt(amount, attacker)
 	end
 	if health <= 0 then
 		beaten = true
+		if duel.Beaten then
+			local settings = duel
+			King.leave(true)
+			settings.Beaten()
+			return
+		end
 		restUntil = State.get("Night") + 1 + duel.Rest
 		local at = king.Root.Position
 		State.fx("crownBreak", at)
@@ -304,6 +359,11 @@ local function stepDuel()
 	end
 	if king.Model:GetAttribute("Weak") then
 		king.Model:SetAttribute("Weak", nil)
+		king.Model:SetAttribute("BossLine", "Raise your lantern at him")
+	end
+	if now < (king.HoldUntil or 0) then
+		glide(at, 1)
+		return
 	end
 	local holder = lanternHits()
 	if holder then
@@ -316,11 +376,21 @@ local function stepDuel()
 	for _, player in State.alivePlayers() do
 		local spot = State.rootOf(player).Position
 		local distance = State.flatDistance(spot, at)
-		if distance < best and not State.isHidden(spot) then
+		local there
+		if duel.Holds then
+			there = duel.Holds(spot)
+		else
+			there = not State.isHidden(spot)
+		end
+		if distance < best and there then
 			target, best = player, distance
 		end
 	end
 	setHunted(target)
+	if not target and duel.Floor then
+		glide(at, 1)
+		return
+	end
 	local house = not target and Enemies.refuge()
 	local goal = target and State.rootOf(target).Position or house and house:GetPivot().Position
 	if not goal then
@@ -330,7 +400,7 @@ local function stepDuel()
 	end
 	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
 	local stand = house and 10 or stats.Stand
-	glide(away.Magnitude > 0.1 and goal + away.Unit * stand or goal, duel.Speed or stats.Speed, goal)
+	glide(away.Magnitude > 0.1 and goal + away.Unit * stand or goal, (duel.Speed or stats.Speed) * (duel.Late and health < fullHealth / 3 and duel.Late or 1), goal)
 	if away.Magnitude > stand + 2 or now < king.NextAttack then
 		return
 	end
@@ -338,7 +408,7 @@ local function stepDuel()
 	king.Model:SetAttribute("Attack", (king.Model:GetAttribute("Attack") or 0) + 1)
 	local striker = king
 	task.delay(stats.Windup, function()
-		if king ~= striker or os.clock() < striker.StaggerUntil then
+		if king ~= striker or os.clock() < striker.StaggerUntil or os.clock() < (striker.HoldUntil or 0) then
 			return
 		end
 		if house then
@@ -349,7 +419,7 @@ local function stepDuel()
 		end
 		local root = State.isAlive(target) and State.rootOf(target)
 		if root and State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-			PlayerSystem.damage(target, stats.Damage * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "KingsNight")
+			PlayerSystem.damage(target, (duel and duel.Harm or stats.Damage) * (1 + Config.Harder.Damage * State.tier()) * State.rules.Strong, root.Position, striker.Root.Position, nil, duel and duel.Cause or "KingsNight")
 		end
 	end)
 end
@@ -357,7 +427,7 @@ end
 function King.step()
 	if spawnAt and os.clock() >= spawnAt then
 		spawnAt = nil
-		create()
+		create(duel and duel.At and duel.At.Position)
 	end
 	if not king then
 		return
@@ -418,7 +488,7 @@ function King.step()
 					return
 				end
 				if State.flatDistance(root.Position, striker.Root.Position) <= stats.Range + 1.5 then
-					PlayerSystem.damage(target, (striker.Harm or stats.Damage) * (1 + Config.Harder.Damage * State.tier()), root.Position, striker.Root.Position, nil, "King")
+					PlayerSystem.damage(target, (striker.Harm or stats.Damage) * (1 + Config.Harder.Damage * State.tier()) * State.rules.Strong, root.Position, striker.Root.Position, nil, "King")
 				end
 			end)
 		end

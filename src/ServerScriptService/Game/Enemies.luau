@@ -135,7 +135,7 @@ local makers = {
 function Enemies.spawn(kind, position, toughness, body)
 	local stats = Config.Enemies[kind]
 	local tier = State.tier()
-	local health = stats.Health * (toughness or 1) * (1 + Config.Harder.Health * tier)
+	local health = stats.Health * (toughness or 1) * (1 + Config.Harder.Health * tier) * State.rules.Strong
 	local model, humanoid = body, body and body:FindFirstChildOfClass("Humanoid")
 	if body then
 		humanoid.WalkSpeed = stats.Speed
@@ -172,7 +172,7 @@ function Enemies.spawn(kind, position, toughness, body)
 		Tier = tier,
 		Health = health,
 		MaxHealth = health,
-		Damage = stats.Damage * (1 + Config.Harder.Damage * tier),
+		Damage = stats.Damage * (1 + Config.Harder.Damage * tier) * State.rules.Strong,
 		Speed = stats.Speed,
 		Home = position,
 		Turn = turn,
@@ -206,7 +206,7 @@ function Enemies.harden()
 		enemy.Tier = tier
 		enemy.Health *= more
 		enemy.MaxHealth *= more
-		enemy.Damage = enemy.Stats.Damage * (1 + Config.Harder.Damage * tier) * (enemy.Fury or 1)
+		enemy.Damage = enemy.Stats.Damage * (1 + Config.Harder.Damage * tier) * State.rules.Strong * (enemy.Fury or 1)
 	end
 end
 
@@ -1423,6 +1423,15 @@ end
 -- Something that lives in an old house. It stays close to it
 function Enemies.spawnSquatter(kind, position, house)
 	Enemies.spawn(kind, position).Camp = house
+end
+
+-- How many live at this place
+function Enemies.campers(name)
+	local total = 0
+	for _, enemy in active do
+		total += enemy.Camp == name and 1 or 0
+	end
+	return total
 end
 
 -- Wolves that come to a loud noise. They run straight to it

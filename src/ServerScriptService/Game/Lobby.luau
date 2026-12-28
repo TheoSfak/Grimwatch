@@ -12,6 +12,7 @@ local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
 local Measure = require(script.Parent.Measure)
 local Records = require(script.Parent.Records)
+local Profile = require(script.Parent.Profile)
 
 local L = Config.Lobby
 local Lobby = {}
@@ -54,12 +55,14 @@ local function show(room)
 	model:SetAttribute("HostName", room.Host and room.Host.DisplayName or "")
 	model:SetAttribute("FriendsOnly", room.FriendsOnly)
 	model:SetAttribute("LeavesAt", room.LeavesAt)
+	model:SetAttribute("Aim", room.Aim)
 end
 
 local function empty(room)
 	room.State = "Empty"
 	room.Size = 0
 	room.Host = nil
+	room.Aim = "" -- the shard they ride for, "" = only nights
 	room.FriendsOnly = false
 	room.LeavesAt = 0
 	room.ChooseBy = 0
@@ -216,7 +219,7 @@ local function leave(room)
 		show(room)
 		return
 	end
-	local ok, problem = Travel.toKeep(riders, room.Size)
+	local ok, problem = Travel.toKeep(riders, room.Size, room.Aim, Profile.crowns(room.Host or riders[1]) + 1)
 	if ok then
 		-- They go one after the other. Whoever is still here after a while is let off
 		local patience = os.clock() + 25
@@ -234,9 +237,20 @@ local function leave(room)
 	show(room)
 end
 
+-- Every shard can be hunted by everyone. The crown itself only by who holds all five
+local function mayAim(player, aim)
+	local own = Profile.shards(player) or {}
+	local all, known = true, aim == ""
+	for _, info in Config.Crown.List do
+		known = known or info.Id == aim
+		all = all and (info.Id == "King" or own[info.Id] == true)
+	end
+	return known and (aim ~= "King" or all)
+end
+
 local actions = {}
 
-function actions.Open(player, room, size, friendsOnly)
+function actions.Open(player, room, size, friendsOnly, aim)
 	if room.Host ~= player or (room.State ~= "Choosing" and room.State ~= "Open") then
 		return
 	end
@@ -244,6 +258,7 @@ function actions.Open(player, room, size, friendsOnly)
 		return
 	end
 	room.Size = size
+	room.Aim = mayAim(player, aim) and aim or ""
 	room.FriendsOnly = friendsOnly == true and size > 1
 	room.State = "Open"
 	room.WaitUntil = now() + (room.FriendsOnly and L.FriendsSeconds or L.WaitSeconds)

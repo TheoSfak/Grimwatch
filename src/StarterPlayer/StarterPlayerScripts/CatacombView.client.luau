@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Land = require(ReplicatedStorage:WaitForChild("Land"))
 if require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 	return
 end
@@ -293,6 +294,14 @@ local function seesBelow(): boolean
 	return seen:GetAttribute("Below") == true
 end
 
+-- The King's Hall counts as below too, but it does not fall in with the catacombs
+local function inHall(): boolean
+	local id = localPlayer:GetAttribute("Spectating")
+	local seen = id and Players:GetPlayerByUserId(id) or localPlayer
+	local root = seen.Character and seen.Character.PrimaryPart
+	return root ~= nil and ((root.Position - Land.HallAt) * Vector3.new(1, 0, 1)).Magnitude < 150
+end
+
 local function refreshUiVisibility()
 	local isBelow = seesBelow()
 	if not isBelow then
@@ -303,13 +312,14 @@ local function refreshUiVisibility()
 	end
 
 	local cryptState = runState and runState:GetAttribute("CryptState")
-	local isCollapse = cryptState == "Collapse"
+	local hall = inHall()
+	local isCollapse = cryptState == "Collapse" and not hall
 	local hasBoss = currentBoss ~= nil and currentBoss.Parent ~= nil
 
 	collapseCard.Visible = isCollapse
 	bossCard.Visible = (not isCollapse) and hasBoss
 
-	if isCollapse or hasBoss then
+	if isCollapse or hasBoss or hall then
 		roomCard.Visible = false
 		return
 	end
@@ -348,7 +358,12 @@ local function updateBossContent()
 	bossTitle.Text = if typeof(bossName) == "string" and bossName ~= "" then bossName else currentBoss.Name
 
 	local ward = currentBoss:GetAttribute("Ward") == true
-	if ward then
+	local line = currentBoss:GetAttribute("BossLine") -- the King in his hall
+	if line then
+		barFill.BackgroundColor3 = COLOR_BOSS_RED
+		bossSubtitle.Text = line
+		bossSubtitle.TextColor3 = COLOR_EMBER
+	elseif ward then
 		barFill.BackgroundColor3 = COLOR_WARD_BRONZE
 		bossSubtitle.Text = "Light the braziers to break his ward"
 		bossSubtitle.TextColor3 = COLOR_DIM
@@ -969,7 +984,7 @@ RunService.PreRender:Connect(function(dt: number)
 	local now = os.clock()
 	local isBelow = seesBelow()
 	local cryptState = runState and runState:GetAttribute("CryptState")
-	local isCollapsing = isBelow and cryptState == "Collapse"
+	local isCollapsing = isBelow and cryptState == "Collapse" and not inHall()
 
 	-- 1. Update Collapse countdown, local quake every 3 s, and camera dust
 	if isCollapsing then

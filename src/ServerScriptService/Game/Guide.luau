@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local State = require(script.Parent.State)
 local Items = require(script.Parent.Items)
 local Measure = require(script.Parent.Measure)
+local Crown = require(script.Parent.Crown)
 local Records = require(script.Parent.Records)
 
 local Guide = {}
@@ -38,7 +39,7 @@ end
 
 -- A friend's work counts too: nobody has to do again what the team has done
 local function goalOf(player, done)
-	if not State.isAlive(player) or not State.isRunning() then
+	if not State.isAlive(player) or not State.isRunning() or player:GetAttribute("Below") then
 		return ""
 	end
 	if Items.count(player, "Log") > 0 or State.get("Stock_Log") > 0 or State.get("BeaconFed") > 0 then
@@ -111,7 +112,12 @@ function Guide.card(player)
 		player:SetAttribute("Best", nights)
 	end
 	Measure.event(player, "RunEnded", nights, fell ~= "" and fell or "Other")
+	local crown = Crown.card(player)
+	if crown and crown.KingFell then
+		ending = Config.Endings.Won
+	end
 	return {
+		Crown = crown,
 		Nights = State.get("Night"),
 		Cause = ending[1],
 		Tip = ending[2],
