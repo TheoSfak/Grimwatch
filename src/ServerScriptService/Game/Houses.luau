@@ -502,7 +502,9 @@ local function furnish(house)
 		local roll = rng:NextNumber()
 		if house.Ring >= 3 and roll < 0.35 then
 			Enemies.spawnSquatter("Oathbroken", (house.Base * house.Info.Den).Position, house.Name)
-		elseif house.Ring >= 3 and roll < 0.6 then
+		elseif roll < 0.48 then
+			Enemies.spawnSquatter("Spider", (house.Base * house.Info.Den).Position, house.Name)
+		elseif house.Ring >= 3 and roll < 0.65 then
 			local out = house.Base * CFrame.new(0, 0, -house.Size.Y / 2 - 16)
 			Enemies.spawnSquatter("Bear", Items.groundAt(out.X, out.Z), house.Name)
 		elseif roll > 0.8 then

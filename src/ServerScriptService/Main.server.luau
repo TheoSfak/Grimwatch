@@ -366,7 +366,7 @@ end
 local function startRaid(raid)
 	local earlier = raid - 1
 	local amount = #State.alivePlayers() * Config.RaidPerPlayer * (1 + Config.RaidGrowth * earlier)
-	Enemies.spawnRaid(math.floor(amount), 1 + Config.RaidHealthGrowth * earlier, raid)
+	Enemies.spawnRaid(math.ceil(amount - 0.01), 1 + Config.RaidHealthGrowth * earlier, raid, 1 + Config.RaidDamageGrowth * earlier)
 end
 
 AdminRun.setup({

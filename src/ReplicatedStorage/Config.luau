@@ -41,7 +41,7 @@ Config.Special = {
 			Dusk = "He is near. Only a lantern, a big gun or a keg stops him",
 			Sound = "kingDoom",
 			Seconds = 130,
-			Health = { 2800, 1800 },
+			Health = { 3500, 2200 },
 			Weak = 5, -- seconds he kneels
 			Immune = 6, -- seconds after that in which nothing stops him
 			Chip = 0.15, -- share of a blow that counts while he stands
@@ -178,10 +178,12 @@ Config.Items = {
 	Turnip = { Name = "Turnip", Color = Color3.fromRGB(196, 150, 190), Info = "Good in a stew" },
 	Bread = { Name = "Bread", Color = Color3.fromRGB(206, 156, 92), Info = "Old, but it fills you" },
 	Stew = { Name = "Stew", Color = Color3.fromRGB(214, 140, 70), Info = "The best food there is. Warms you up" },
+	Silk = { Name = "Spider Silk", Color = Color3.fromRGB(226, 232, 244), Info = "Light and very strong. Giant spiders drop it" },
+	SilkDressing = { Name = "Silk Dressing", Color = Color3.fromRGB(214, 226, 240), Info = "Heals 70 health and stops venom, or brings back a friend" },
 	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
 }
-Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil", "Bandage", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
-Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Powder", "Sigil" }
+Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
+Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "Powder", "Sigil" }
 
 -- The smithy. Ore and coal come from the stockpile, and the bars go back into it
 Config.Smithy = {
@@ -203,12 +205,12 @@ Config.Smithy = {
 }
 
 Config.Food = {
-	Berries = { Hunger = 10, Health = 0 },
-	RawMeat = { Hunger = 15, Health = -10 },
-	CookedMeat = { Hunger = 45, Health = 8, Warmth = 25 },
-	Turnip = { Hunger = 20, Health = 0 },
-	Bread = { Hunger = 35, Health = 0 },
-	Stew = { Hunger = 100, Health = 40, Warmth = 100 }, -- one meat and one turnip in the Cook Pot
+	Berries = { Hunger = 6, Health = 0 },
+	RawMeat = { Hunger = 9, Health = -10 },
+	CookedMeat = { Hunger = 28, Health = 5, Warmth = 25 },
+	Turnip = { Hunger = 12, Health = 0 },
+	Bread = { Hunger = 22, Health = 0 },
+	Stew = { Hunger = 60, Health = 25, Warmth = 100 }, -- one meat and one turnip in the Cook Pot
 }
 Config.EatOrder = { "Stew", "CookedMeat", "Bread", "Turnip", "Berries", "RawMeat" }
 -- Health for yourself, health of the friend you bring back, and how long that takes
@@ -216,9 +218,10 @@ Config.Candle = { Seconds = 45, Radius = 15 }
 
 Config.Heal = {
 	Bandage = { Health = 40, Revive = 35 },
+	SilkDressing = { Health = 70, Revive = 60 },
 	Medkit = { Health = 100, Revive = 85 },
 }
-Config.HealOrder = { "Bandage", "Medkit" }
+Config.HealOrder = { "Bandage", "SilkDressing", "Medkit" } -- each of them also stops venom
 Config.ReviveSeconds = 3.5
 
 -- Rising again alone, for Robux. The price is set on the Creator Dashboard, never here
@@ -288,6 +291,11 @@ Config.Recipes = {
 	{ Id = "Legs3", Level = 5, Kind = "Gear", After = "Legs2", Name = "Sunguard Leg Plates", Info = "Blows hurt 10% less", Cost = { IronBar = 2, GoldBar = 1 } },
 	{ Id = "Hands3", Level = 5, Kind = "Gear", After = "Hands2", Name = "Sunguard Gauntlets", Info = "Blows hurt 5% less, and you hit 15% harder", Cost = { IronBar = 1, CopperBar = 2 } },
 	{ Id = "Feet3", Level = 5, Kind = "Gear", After = "Feet2", Name = "Sunguard Boots", Info = "Blows hurt 5% less, and you run twice as long", Cost = { IronBar = 1, CopperBar = 2 } },
+	-- From the silk of giant spiders
+	{ Id = "SilkDressing", Level = 2, Kind = "Kit", Name = "Silk Dressing", Info = "Heals 70 and stops venom, or revives a friend", Cost = { Silk = 2 } },
+	{ Id = "WebSnare", Level = 2, Kind = "Place", Max = 8, Name = "Web Snare", Info = "What steps in it can only crawl, until it tears", Cost = { Log = 2, Silk = 2 } },
+	{ Id = "SilkString", Level = 3, Kind = "Gear", After = "Crossbow", Name = "Silk Bowstring", Info = "Your crossbow loads a third faster and hits harder", Cost = { Log = 1, Silk = 4 } },
+	{ Id = "Mantle", Level = 3, Kind = "Gear", Name = "Silk Mantle", Info = "Venom and webs cannot harm you. Blows hurt 5% less", Cost = { Pelt = 2, Silk = 6 } },
 	{ Id = "WarHorn", Level = 3, Kind = "Place", Max = 2, Name = "War Horn", Info = "Blow it: friends run faster, beasts and goblins flee", Cost = { Log = 4, CopperBar = 3, Pelt = 1 } },
 	{ Id = "StormRod", Level = 3, Kind = "Place", Max = 4, Name = "Storm Rod", Info = "Lightning strikes what attacks. Twice as fast in the rain", Cost = { Log = 4, CopperBar = 5 } },
 	{ Id = "Springboard", Level = 3, Kind = "Place", Max = 4, Name = "Springboard", Info = "Throws you high, over a wall or onto a roof", Cost = { Log = 5, IronBar = 2, Pelt = 1 } },
@@ -338,8 +346,8 @@ Config.PageOf = {}
 for page, ids in
 	{
 		Base = { "Map", "TorchStake", "BedStraw", "BedWood", "BedGood", "BedRoyal", "Snare", "Home", "RingLamps", "FarmPlot", "Larder", "Sundial", "Springboard", "Rooster", "CookPot", "Brazier", "Kiln", "SwiftStone", "Waystone", "Mine", "GreatBellows", "FeastTable", "MusicBox" },
-		Defence = { "AlarmBell", "Palisade", "Trap", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Rampart", "IronGate", "Banner", "IronKnight" },
-		Armour = { "Cloak", "Shield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
+		Defence = { "AlarmBell", "Palisade", "Trap", "WebSnare", "Gate", "Spikes", "StrawMan", "SmokePot", "WarHorn", "StormRod", "StrongWall", "ArcherTower", "EmberTrench", "PowderKeg", "Ballista", "Rampart", "IronGate", "Banner", "IronKnight" },
+		Armour = { "Cloak", "Mantle", "Shield", "SunCrown", "Head1", "Chest1", "Legs1", "Hands1", "Feet1", "Head2", "Chest2", "Legs2", "Hands2", "Feet2", "Head3", "Chest3", "Legs3", "Hands3", "Feet3" },
 	}
 do
 	for _, id in ids do
@@ -388,6 +396,11 @@ end
 Config.Swift = { Boost = 1.5, Seconds = 6 }
 Config.WaystoneRest = 6 -- seconds between two journeys
 Config.Trap = { Damage = 120, HoldSeconds = 4, Reach = 5 }
+Config.WebSnare = { Reach = 5, Share = 0.3, Seconds = 30 } -- how fast they still are, and how long it holds for one of them
+Config.Web = { Slow = 0.5, Seconds = 2.8 } -- spider web on the legs of a player
+Config.Venom = { Damage = 2, Seconds = 6 } -- health per second
+Config.Mantle = 0.95 -- share of a blow that gets through
+Config.SilkString = { Reload = 0.67, Damage = 1.25 }
 Config.TorchStake = { Radius = 14, Seconds = 180 }
 Config.BrazierRadius = 18
 Config.WallHealth = { Palisade = 120, Gate = 160, StrongWall = 360, Rampart = 720, IronGate = 500, StrawMan = 150, ArcherTower = 260, Ballista = 240, IronKnight = 500, StormRod = 140 }
@@ -414,7 +427,7 @@ Config.MasterMend = 26 -- how far the Master Hammer mends
 Config.WarHorn = { Reach = 60, Seconds = 12, Scare = 6, Rest = 45 }
 Config.StormRod = { Damage = 26, Every = 6, Reach = 30, Most = 3, Hold = 0.8 }
 Config.Springboard = { Up = 74, Forward = 36, Reach = 2.6, Rest = 1.2 }
-Config.FeastTable = { Reach = 18, Hunger = 40, Guard = 0.85 }
+Config.FeastTable = { Reach = 18, Hunger = 28, Guard = 0.85 }
 Config.SunCrown = { Radius = 13 }
 Config.MusicBox = { Reach = 26, Seconds = 14, Heal = 3, Rest = 60 }
 Config.IronKnight = { Damage = 60, Every = 2.2, Reach = 11, Most = 3, Sight = 20 }
@@ -446,7 +459,7 @@ Config.Home = {
 	{ Name = "Keep Manor", Health = 2500, Beds = 5, Gives = "5 beds, safe from thieves", Cost = { Log = 60, IronBar = 10, GoldBar = 2, Sigil = 3 } },
 }
 Config.HomeRepair = { Log = 8 }
-Config.HomeMeal = { Stew = { Hunger = 60, Health = 25 }, CookedMeat = { Hunger = 32, Health = 8 }, Bread = { Hunger = 22, Health = 0 } } -- for everyone inside
+Config.HomeMeal = { Stew = { Hunger = 40, Health = 18 }, CookedMeat = { Hunger = 20, Health = 5 }, Bread = { Hunger = 14, Health = 0 } } -- for everyone inside
 Config.Sleep = { Heal = 3.5, Seconds = 5, Hunger = 12 } -- health per second, how long all must sleep, hunger for a night slept through
 Config.HomeBandages = { Dawn = 2, Most = 4 }
 Config.StrawMan = { Reach = 32 } -- enemies this near go for it first
@@ -560,21 +573,25 @@ Config.Traps = {
 
 -- Stand = how far from you they stop to fight. Windup = seconds you see the blow coming
 Config.Enemies = {
-	Wolf = { Health = 48, Speed = 15.5, Damage = 11, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
-	AlphaWolf = { Health = 110, Speed = 16, Damage = 14, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
-	RedAlpha = { Health = 1500, Speed = 15, Damage = 32, Range = 11.5, Stand = 9, Windup = 0.7, Cooldown = 2, Sight = 400, Hop = 0.9, Wall = 60, Push = 30, Bar = 6 },
-	Bear = { Health = 210, Speed = 11.5, Damage = 20, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
+	Wolf = { Health = 68, Speed = 15.5, Damage = 14, Range = 6.4, Stand = 5.2, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	AlphaWolf = { Health = 155, Speed = 16, Damage = 18, Range = 7.8, Stand = 6.4, Windup = 0.4, Cooldown = 1.4, Sight = 45, Hop = 0.65 },
+	RedAlpha = { Health = 2000, Speed = 15, Damage = 38, Range = 11.5, Stand = 9, Windup = 0.7, Cooldown = 2, Sight = 400, Hop = 0.9, Wall = 60, Push = 30, Bar = 6 },
+	Bear = { Health = 300, Speed = 11.5, Damage = 26, Range = 8.4, Stand = 6.8, Windup = 0.6, Cooldown = 2.2, Sight = 42 },
 	-- Hop: jumps back after a blow. Flee: how fast it runs away. Bar: height of its health bar
-	Goblin = { Health = 30, Speed = 15.5, Damage = 6, Range = 5.4, Stand = 4, Windup = 0.32, Cooldown = 1.3, Sight = 42, Hop = 0.8, Flee = 15, Bar = 3 },
+	Goblin = { Health = 42, Speed = 15.5, Damage = 8, Range = 5.4, Stand = 4, Windup = 0.32, Cooldown = 1.3, Sight = 42, Hop = 0.8, Flee = 15, Bar = 3 },
 	-- Sweep: the blow hits everyone in front of it. Wall: damage to walls. Push: how far you fly
-	Orc = { Health = 200, Speed = 10, Damage = 26, Range = 8.4, Stand = 6.2, Windup = 0.95, Cooldown = 2.8, Sight = 44, Sweep = true, Wall = 70, Push = 46, Rage = 0.4, RageSpeed = 1.35, Bar = 5.6 },
-	Oathbroken = { Health = 70, Speed = 10.5, Damage = 12, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	Orc = { Health = 270, Speed = 10, Damage = 31, Range = 8.4, Stand = 6.2, Windup = 0.95, Cooldown = 2.8, Sight = 44, Sweep = true, Wall = 70, Push = 46, Rage = 0.4, RageSpeed = 1.35, Bar = 5.6 },
+	Oathbroken = { Health = 90, Speed = 10.5, Damage = 14, Range = 5.8, Stand = 4.4, Windup = 0.5, Cooldown = 1.6, Sight = 400 },
+	-- Charge: from this far it scrapes the ground, then runs in a straight line. Dizzy: how long a tree or a wall stuns it
+	Boar = { Health = 130, Speed = 13, Damage = 16, Range = 6.2, Stand = 4.8, Windup = 0.45, Cooldown = 1.9, Sight = 36, Wall = 45, Bar = 3.4, Charge = { From = 9, To = 36, Rest = 6.5, Scrape = 0.9, Speed = 34, Seconds = 1.25, Reach = 3.4, Damage = 30, Push = 54, Dizzy = 2.6 } },
+	-- Spit: web that flies to where you stood. Venom: its bite goes on hurting
+	Spider = { Health = 105, Speed = 14.5, Damage = 10, Range = 6.4, Stand = 5, Windup = 0.45, Cooldown = 1.6, Sight = 48, Hop = 0.6, Bar = 3.2, Venom = true, Spit = { From = 9, To = 32, Rest = 6, Windup = 0.55, Speed = 55, Reach = 3.2 } },
 	-- Only in the catacombs. Blink: rest before it jumps behind a shooter again. Guard: share of a shot from the front that gets through
-	Wraith = { Health = 55, Speed = 12.5, Damage = 12, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
-	Sentinel = { Health = 95, Speed = 8.5, Damage = 16, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
-	Swarmer = { Health = 28, Speed = 16, Damage = 7, Range = 5, Stand = 3.6, Windup = 0.3, Cooldown = 1.3, Sight = 70, Hop = 0.8, Douse = true, Bar = 2.8 },
-	Bellwarden = { Health = 900, Speed = 8.5, Damage = 26, Range = 10, Stand = 7.5, Windup = 1.2, Cooldown = 3, Sight = 200, Bar = 9 },
-	King = { Speed = 16.5, Damage = 45, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
+	Wraith = { Health = 75, Speed = 12.5, Damage = 15, Range = 6.2, Stand = 4.8, Windup = 0.5, Cooldown = 1.7, Sight = 70, Blink = 4, Bar = 4.4 },
+	Sentinel = { Health = 130, Speed = 8.5, Damage = 20, Range = 6.8, Stand = 5.2, Windup = 0.7, Cooldown = 2.1, Sight = 70, Guard = 0.2, Bar = 4.8 },
+	Swarmer = { Health = 38, Speed = 16, Damage = 9, Range = 5, Stand = 3.6, Windup = 0.3, Cooldown = 1.3, Sight = 70, Hop = 0.8, Douse = true, Bar = 2.8 },
+	Bellwarden = { Health = 900, Speed = 8.5, Damage = 32, Range = 10, Stand = 7.5, Windup = 1.2, Cooldown = 3, Sight = 200, Bar = 9 },
+	King = { Speed = 16.5, Damage = 55, Range = 8, Stand = 6, Windup = 0.5, Cooldown = 2.4, StaggerSeconds = 3.5, StaggerRange = 32 },
 }
 
 -- The catacombs under the graveyard
@@ -591,12 +608,12 @@ Config.Catacombs = {
 		Choir = { Sentinel = { 2, 0.5 }, Wraith = { 1, 0.5 }, Swarmer = { 3, 0.5 } },
 	},
 	Boss = {
-		Health = { 1500, 800 }, -- alone, and more for every friend. 900 fell in 14 seconds to a Knight's Blade
+		Health = { 2000, 1050 }, -- alone, and more for every friend. 900 fell in 14 seconds to a Knight's Blade
 		Rest = { 2.2, 1.4 }, -- seconds between two blows, and below half of his health
 		-- Warn: seconds in which everyone sees it coming. Clear: feet this high over the floor are over the ring
-		Ring = { Warn = 1.3, Speed = 26, Reach = 34, Damage = 22, Clear = 4.6 },
-		Arc = { Warn = 1.2, Radius = 16, Damage = 26 },
-		Drop = { Warn = 1.3, Radius = 7, Damage = 30 },
+		Ring = { Warn = 1.3, Speed = 26, Reach = 34, Damage = 27, Clear = 4.6 },
+		Arc = { Warn = 1.2, Radius = 16, Damage = 32 },
+		Drop = { Warn = 1.3, Radius = 7, Damage = 37 },
 		BraziersNeeded = 2,
 		WeakSeconds = 12,
 		WeakDamage = 1.5,
@@ -636,20 +653,25 @@ Config.WolfCount = { 8, 12, 17, 23, 29, 36 } -- by Beacon level
 Config.WolvesPerFriend = 2 -- more mouths need more meat
 Config.GuardsPerCamp = 2 -- Oathbroken who guard the far camps and drop sigils, plus 1 per extra player
 Config.GuardsReturn = 5 -- killed guards are back after this many nights
-Config.RaidEvery = 15 -- a raid on nights 15, 30, 45...
-Config.RaidPerPlayer = 3.5
+Config.RaidEvery = 12 -- a raid on nights 12, 24, 36...
+Config.RaidPerPlayer = 3
 Config.RaidGrowth = 0.25 -- every raid is this much bigger than the first
-Config.RaidHealthGrowth = 0.1 -- and its raiders are this much tougher
+Config.RaidHealthGrowth = 0.05 -- its raiders are this much tougher
+Config.RaidDamageGrowth = 0.03 -- and strike this much harder
 Config.RaidMost = 22 -- never more raiders than this at once. After that they only get tougher
 Config.RaidGoblins = 4 -- from the second raid on, every fourth raider is a goblin
 Config.RaidOrcs = 3 -- and one orc comes for every so many raids
+Config.RaidBoars = { From = 2, Every = 7 } -- war boars that charge the walls: from this raid on, every so many raiders
+Config.RaidSpiders = { From = 3, Every = 5 }
 
 -- Goblins roam in packs and orcs alone. Both fear the fire. How many packs and orcs, by Beacon level
 Config.Goblins = { From = 1, Pack = 3, Packs = { 1, 2, 2, 3, 4, 5 }, Courage = 26, ScaredSeconds = 5 }
 Config.Orcs = { From = 6, Count = { 0, 1, 2, 3, 4, 5 }, Inner = 130 }
+Config.Boars = { From = 1, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 90 }
+Config.Spiders = { From = 3, Count = { 1, 2, 3, 4, 5, 6 }, Inner = 120 }
 Config.Bears = { From = 3, Count = { 0, 1, 1, 2, 3, 4 }, Inner = 170 }
 -- Most of them live in one region (Land). The others are anywhere
-Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags" }
+Config.Haunts = { Goblin = "Fen", Bear = "Fen", Orc = "Crags", Spider = "Ruins", Boar = "Hearthwood" }
 Config.HauntShare = 0.7
 Config.Asleep = 190 -- beasts further than this from everybody stand still. Nobody sees them, and it saves work
 Config.Bog = 0.62 -- how fast people walk in the mud of the fen
@@ -680,6 +702,8 @@ Config.Endings = {
 	Wolf = { "A wolf got you", "Hit, step back, hit again. Use a bandage before the next fight" },
 	AlphaWolf = { "The pack leader got you", "Fight it beside the fire or with a friend" },
 	Bear = { "A bear got you", "Leave bears alone until you have a sword and armour" },
+	Boar = { "A boar ran you down", "It scrapes the ground first. Step aside, and strike when it hits a tree" },
+	Spider = { "A giant spider got you", "Step away when it rears up. A bandage stops the venom" },
 	Goblin = { "Goblins got you", "They come in groups. Keep your back to a wall" },
 	Orc = { "An orc got you", "It is slow. Step aside when it lifts its club, then hit" },
 	Oathbroken = { "Raiders got you", "Build walls and traps before the next raid" },

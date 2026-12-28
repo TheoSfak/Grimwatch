@@ -1,9 +1,25 @@
-# Status: v0.25.0 (2026-12-27)
+# Status: v0.26.0 (2026-12-28)
 
-v0.25.0 (special nights) is **public since 2026-12-28**. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.26.0 (a harder game, boars, spiders, silk) is on GitHub, **not yet on Roblox**. v0.25.0 (special nights) is **public since 2026-12-28**. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## Harder, with boars, spiders and silk (v0.26.0)
+
+- **Wild boar** (Hearthwood, from night 1). It scrapes the ground, then charges in a straight line and tramples whoever stands there. Step aside: when it hits a tree or a wall it is stunned for 2.6 s. Meat and a pelt.
+- **Giant spider** (Gilded Ruins, from night 3, sometimes in old houses). It spits web, which halves your speed, and its bite is venom: 2 health a second for 6 s. Any dressing stops it. It drops **spider silk**.
+- **Silk makes:** silk dressing (heals 70), web snare (what steps in it crawls, until it tears), silk bowstring (the crossbow loads a third faster, 25% more damage), silk mantle (no web, no venom, 5% less damage, seen on the player).
+- **Every creature** has about 30 to 40% more health and hits 20 to 25% harder. Each 50 nights add 30% health and 12% damage.
+- **Raids every 12 nights** instead of 15. Each has 25% more raiders than the first one, 5% more health and 3% more damage per raid. Boars come from the second raid, spiders from the third.
+- **Food fills about 40% less.** Cooked meat 28 instead of 45, stew 60 instead of 100.
+
+All numbers stand in `Config.luau`. The simulator (`tools/balance/simulate.mjs`, 250 runs, no walls, traps or guards): one player holds the first three raids, raid 4 fells him in 1 of 5 runs, raid 5 in about half. Without a base nobody outlives raid 7. That is the point: build.
+
+Antigravity made the plan ([task](tasks/ag-27-new-beasts.md)), the movements ([task](tasks/ag-28-boar-spider-moves.md)), web, mantle and pictures ([task](tasks/ag-29-silk-and-web.md)) and reviewed the server code: five mistakes found and fixed.
+
+**Checked in Studio:** charge, crash into a tree, web, venom and dressing, mantle, snare, silk on the ground, raids on nights 12, 36 and 60, the end card, the craft table in Greek. Two players in the raid of night 36: 60 frames per second, no script errors.
+**Not checked:** a real phone, three to five players.
 
 ## Special nights (v0.25.0)
 
@@ -643,7 +659,7 @@ Checked alone: every recipe and level lock, feeding, roasting, stew, turnips at 
 Checked with 3 simulated players: shared table, beds and map, own gear per player, Life Candle, raid size. No script errors.
 Days and nights were shortened and materials were given by script (the pace is measured in v0.9.0).
 Not checked: touch and gamepad.
-Guides describe raids in 99 Nights about every 4 nights. Ours come every 15 by choice: `Config.RaidEvery`.
+Guides describe raids in 99 Nights about every 4 nights. Ours come every 12 since v0.26.0: `Config.RaidEvery`.
 
 ## Visuals (v0.2.0)
 Generated 3D models for the keep, landmarks, trees, rocks, creatures, tools and most items.

@@ -241,7 +241,7 @@ function AdminRun.addCommands(add)
 
 	command("World", "spawn", { "creature", "amount" }, "In front of you", function(player, name, amount)
 		local kind
-		for _, known in { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" } do
+		for _, known in { "Wolf", "AlphaWolf", "Boar", "Spider", "Bear", "Goblin", "Orc", "Oathbroken" } do
 			if string.lower(known) == string.lower(name) then
 				kind = known
 			end

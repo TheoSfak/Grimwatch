@@ -169,6 +169,20 @@ return {
 	orcStep = { Clips = { THUMP }, Loud = 0.12, Speed = 0.7, Length = 0.7, Reach = 80 },
 	slam = { Clips = { THUMP }, Loud = 0.4, Speed = 0.5, Length = 1.4, Reach = 130 },
 
+	-- A boar grunts short and deep. A spider hisses, which is a drop on hot iron
+	boarGrunt = { Clips = { GROWL, clip(9120788992, 0.15, 0.203) }, Loud = 0.17, Speed = 1.35, Length = 0.7, Reach = 90 },
+	boarScrape = { Clips = { ROCK_SCRAPE }, Loud = 0.28, Speed = 1.1, Length = 0.8, Reach = 110, Again = 0.42, Also = "boarGrunt" },
+	boarCharge = { Clips = { SNARL }, Loud = 0.3, Speed = 0.8, Length = 1.2, Reach = 120 },
+	boarCrash = { Clips = { WOOD_THUD }, Loud = 0.36, Speed = 0.7, Length = 1.2, Reach = 120, Also = "chop" },
+	boarDown = { Clips = { SNARL }, Loud = 0.2, Speed = 0.7, Length = 1.1, Reach = 100 },
+	spiderHiss = { Clips = { SEAR_LONG }, Loud = 0.13, Speed = 1.7, Length = 0.8, Reach = 85 },
+	spiderSpit = { Clips = { SEAR_LONG }, Loud = 0.24, Speed = 1.3, Length = 0.7, Reach = 110 },
+	spiderDown = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 0.8, Length = 1.3, Reach = 100 },
+	webSpit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 1.7, Length = 0.5, Reach = 100 },
+	webHit = { Clips = { WHOOSH }, Loud = 0.2, Speed = 0.8, Length = 0.6, Reach = 70 },
+	webCut = { Clips = { WHOOSH }, Loud = 0.16, Speed = 2, Length = 0.4, Reach = 70 },
+	venom = { Clips = { SEAR_LONG }, Loud = 0.22, Speed = 0.9, Length = 1.4, Reach = 60 },
+
 	-- Things people build
 	-- Walls that grind over the ground to their new place
 	ringMove = { Clips = { ROCK_SCRAPE }, Loud = 0.24, Speed = 0.45, Length = 2.6, Everywhere = true, Again = 1.5, Also = "slam" },

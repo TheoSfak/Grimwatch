@@ -82,7 +82,9 @@ function Guns.shoot(player, aim)
 	end
 	way = way.Unit
 
+	local string = id == "Crossbow" and player:GetAttribute("Own_SilkString") and Config.SilkString
 	local function reload(share)
+		share *= string and string.Reload or 1
 		times[id] = now + gun.Reload * share
 		player:SetAttribute("ReloadFor", gun.Reload * share)
 		player:SetAttribute("ReloadEnds", workspace:GetServerTimeNow() + gun.Reload * share)
@@ -113,7 +115,7 @@ function Guns.shoot(player, aim)
 		State.fx(gun.Powder and "tracer" or "bolt", muzzle, from + line.LookVector * distance)
 		Structures.shot(from, line.LookVector, distance)
 		if model then
-			hits[model] = (hits[model] or 0) + gun.Damage
+			hits[model] = (hits[model] or 0) + gun.Damage * (string and string.Damage or 1)
 		end
 	end
 	for model, damage in hits do

@@ -159,6 +159,9 @@ local function wearArmour(player, character)
 	if player:GetAttribute("Own_Cloak") then
 		table.insert(ids, "Cloak")
 	end
+	if player:GetAttribute("Own_Mantle") then
+		table.insert(ids, "Mantle")
+	end
 	local look = table.concat(ids, " ")
 	local worn = character:FindFirstChild("WornArmour")
 	if worn and worn:GetAttribute("Look") == look then
@@ -460,6 +463,7 @@ local function revive(player, helper)
 	State.notify(helper.DisplayName .. " brought " .. player.DisplayName .. " back", "good")
 end
 
+local webUntil, venomUntil = {}, {} -- spider web and venom: player -> until when
 local shielded = {} -- player -> until when nothing hurts them
 
 function PlayerSystem.canRise(player)
@@ -531,6 +535,8 @@ local function down(player)
 	player:SetAttribute("Hunted", false)
 	player:SetAttribute("Sprinting", false)
 	player:SetAttribute("Held", false)
+	player:SetAttribute("Webbed", false)
+	player:SetAttribute("Venom", false)
 	State.set("LastFell", workspace:GetServerTimeNow())
 	local root = State.rootOf(player)
 	State.fx("fallen", root and root.Position)
@@ -587,6 +593,7 @@ function PlayerSystem.leave(player)
 	lastSeen[player] = nil
 	settling[player] = nil
 	shielded[player] = nil
+	webUntil[player], venomUntil[player] = nil, nil
 	removeSpirit(player)
 	if position and State.isRunning() then
 		dropAll(player, position)
@@ -623,6 +630,9 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 		if player:GetAttribute("Feasted") then
 			amount *= Config.FeastTable.Guard
 		end
+		if player:GetAttribute("Own_Mantle") then
+			amount *= Config.Mantle
+		end
 		if State.brave() then
 			amount *= Config.Banner.Guard
 		end
@@ -653,6 +663,54 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 		player:SetAttribute("FellTo", Config.Endings[cause] and cause or "Other")
 		down(player)
 	end
+end
+
+-- Spiders. The clients show the web on the legs and the green edge of the screen
+function PlayerSystem.web(player)
+	local root = State.rootOf(player)
+	if not State.isAlive(player) or player:GetAttribute("God") then
+		return
+	end
+	if player:GetAttribute("Own_Mantle") then
+		State.fx("webCut", root.Position)
+		return
+	end
+	local till = os.clock() + Config.Web.Seconds
+	webUntil[player] = till
+	player:SetAttribute("Webbed", true)
+	State.updateSpeed(player)
+	State.fx("webHit", root.Position)
+	State.notify("Web sticks to your legs. You are slow!", "danger", player)
+	task.delay(Config.Web.Seconds, function()
+		if webUntil[player] == till and player.Parent then
+			PlayerSystem.cleanWeb(player)
+		end
+	end)
+end
+
+function PlayerSystem.cleanWeb(player)
+	webUntil[player] = nil
+	if player:GetAttribute("Webbed") then
+		player:SetAttribute("Webbed", false)
+		State.updateSpeed(player)
+	end
+end
+
+function PlayerSystem.poison(player)
+	if not State.isAlive(player) or player:GetAttribute("God") or player:GetAttribute("Own_Mantle") or os.clock() < (shielded[player] or 0) then
+		return
+	end
+	if not player:GetAttribute("Venom") then
+		player:SetAttribute("Venom", true)
+		State.notify("Spider venom! You lose health. A bandage stops it", "danger", player)
+	end
+	venomUntil[player] = os.clock() + Config.Venom.Seconds
+	State.fx("venom", State.rootOf(player).Position)
+end
+
+local function endVenom(player)
+	venomUntil[player] = nil
+	player:SetAttribute("Venom", false)
 end
 
 function PlayerSystem.heal(player, amount)
@@ -690,6 +748,8 @@ function PlayerSystem.prepare(player)
 		Kit_Shot = 0,
 		Carrying = 0,
 		Hunted = false,
+		Webbed = false, -- spider web on the legs
+		Venom = false,
 		Feasted = false, -- at the feast table, until dawn
 		Status = "Dead",
 	}
@@ -891,11 +951,12 @@ function actions.Heal(player, id)
 	if not heal or Items.count(player, id) == 0 then
 		return
 	end
-	if player:GetAttribute("Health") >= P.MaxHealth then
+	if player:GetAttribute("Health") >= P.MaxHealth and not player:GetAttribute("Venom") then
 		State.notify("You are not hurt", "info", player)
 		return
 	end
 	Items.take(player, id, 1)
+	endVenom(player)
 	PlayerSystem.heal(player, heal.Health)
 	gesture(player, "Heal", id)
 	State.fx("bandage", State.rootOf(player).Position)
@@ -1052,6 +1113,13 @@ function PlayerSystem.step(dt)
 				PlayerSystem.heal(player, Config.Armour.Mend * dt)
 			end
 			stepCold(player, root, dt)
+			if player:GetAttribute("Venom") then
+				if os.clock() >= (venomUntil[player] or 0) then
+					endVenom(player)
+				else
+					PlayerSystem.damage(player, Config.Venom.Damage * dt, nil, nil, nil, "Spider")
+				end
+			end
 
 			local mired = root.Position.Y < 12 and Land.inBog(root.Position.X, root.Position.Z)
 			if mired ~= (player:GetAttribute("Mired") == true) then

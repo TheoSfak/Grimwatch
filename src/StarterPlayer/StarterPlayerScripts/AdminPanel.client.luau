@@ -19,7 +19,7 @@ local BUTTON_POS = UDim2.new(0, 8, 0.5, 0)
 local PANEL_W = 330
 local PANEL_H = 280
 local TAB_ORDER = { "People", "Me", "World", "Talk", "Admins" }
-local CREATURES = { "Wolf", "AlphaWolf", "Bear", "Goblin", "Orc", "Oathbroken" }
+local CREATURES = { "Wolf", "AlphaWolf", "Boar", "Spider", "Bear", "Goblin", "Orc", "Oathbroken" }
 local CONFIRM_SET = { ban = true, unadmin = true, clear = true, kick = true, test = true }
 local PICKER_ARGS = { item = true, creature = true, stock = true, phase = true, crypt = true, scene = true }
 local NUMBER_ARGS = { amount = true, level = true, night = true, minutes = true, days = true, speed = true }

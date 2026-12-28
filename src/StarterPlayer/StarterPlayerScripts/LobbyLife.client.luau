@@ -94,7 +94,7 @@ local ROLE_FAMILY = {
 -- True gameplay tips (exact facts only)
 local TIPS = {
 	"Feed the fire so light and walls grow!",
-	"Every 15 nights, the Oathbroken raid.",
+	"Every 12 nights, the Oathbroken raid.",
 	"Goblins love gold and rob the stockpile!",
 	"Smithy: 2 ore and 1 coal melt into 1 bar.",
 	"Pump the bellows together to melt faster!",

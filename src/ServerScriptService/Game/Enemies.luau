@@ -116,6 +116,8 @@ local makers = {
 		return Rigs.wolf(speed, "RedAlpha", 2, Color3.fromRGB(255, 70, 52))
 	end,
 	Bear = Rigs.bear,
+	Boar = Rigs.boar,
+	Spider = Rigs.spider,
 	Goblin = Rigs.goblin,
 	Orc = Rigs.orc,
 	Oathbroken = Rigs.oathbroken,
@@ -190,7 +192,7 @@ function Enemies.harden()
 		enemy.Tier = tier
 		enemy.Health *= more
 		enemy.MaxHealth *= more
-		enemy.Damage = enemy.Stats.Damage * (1 + Config.Harder.Damage * tier)
+		enemy.Damage = enemy.Stats.Damage * (1 + Config.Harder.Damage * tier) * (enemy.Fury or 1)
 	end
 end
 
@@ -222,7 +224,7 @@ local function die(enemy)
 end
 
 -- Meat and pelts from each animal
-local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, RedAlpha = { 5, 5 } }
+local LOOT = { Wolf = { 1, 1 }, AlphaWolf = { 2, 2 }, Bear = { 4, 2 }, Boar = { 3, 1 }, RedAlpha = { 5, 5 } }
 local POCKETS = { "Coal", "Iron", "Berries", "Copper", "Coal", "Powder" } -- what goblins carry around
 
 local function dropLoot(enemy, at)
@@ -240,6 +242,8 @@ local function dropLoot(enemy, at)
 		elseif rng:NextNumber() < 0.6 then
 			Items.drop(POCKETS[rng:NextInteger(1, #POCKETS)], at, 1)
 		end
+	elseif enemy.Kind == "Spider" then
+		Items.drop("Silk", at, rng:NextInteger(2, 3))
 	elseif enemy.Kind == "Wraith" then
 		Items.drop("Coal", at, rng:NextInteger(1, 2))
 		if rng:NextNumber() < 0.25 then
@@ -313,8 +317,8 @@ local function loseCourage(fallen)
 end
 
 local HURT = { Oathbroken = "hitMetal", Sentinel = "hitMetal", Bellwarden = "hitMetal" }
-local DOWN = { Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
-local WEIGHT = { Bear = 0.45, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
+local DOWN = { Boar = "boarDown", Spider = "spiderDown", Oathbroken = "raiderDown", Goblin = "goblinDown", Orc = "orcDown", Sentinel = "raiderDown", Wraith = "wraithDown", Swarmer = "goblinDown", Bellwarden = "orcDown" }
+local WEIGHT = { Bear = 0.45, Boar = 0.5, RedAlpha = 0.12, Orc = 0.2, Goblin = 1.35, Sentinel = 0.25, Swarmer = 1.4, Bellwarden = 0 } -- how far a blow throws them
 
 -- Something that is not on the list was struck: the King, on his night (King.luau)
 function Enemies.onOther() end
@@ -515,6 +519,9 @@ local function strike(enemy, target)
 					PlayerSystem.updateHeld(target)
 					State.notify("The swarmer put out your lantern!", "danger", target)
 				end
+				if stats.Venom then
+					PlayerSystem.poison(target)
+				end
 			end
 		end
 		if stats.Hop then
@@ -531,6 +538,113 @@ local function look(enemy, direction)
 	end
 end
 
+-- Charges ----------------------------------------------------------------------------------
+-- A boar scrapes the ground, then runs in a straight line. Whoever steps aside makes it miss, and a tree or
+-- a wall stuns it
+
+local function startRush(enemy, target)
+	local info = enemy.Stats.Charge
+	local now = os.clock()
+	enemy.NextRush = now + info.Rest
+	enemy.Rush = { Target = target, GoAt = now + info.Scrape, Hit = {} }
+	enemy.Model:SetAttribute("ScrapeFor", info.Scrape)
+	enemy.Model:SetAttribute("Scrape", (enemy.Model:GetAttribute("Scrape") or 0) + 1)
+	State.fx("boarScrape", enemy.Root.Position)
+end
+
+local function endRush(enemy, dizzy)
+	enemy.Rush = nil
+	look(enemy, nil)
+	enemy.Model:SetAttribute("Charging", false)
+	enemy.Humanoid.WalkSpeed = enemy.Speed
+	enemy.Humanoid:MoveTo(enemy.Root.Position)
+	if dizzy then
+		local info = enemy.Stats.Charge
+		enemy.HeldUntil = os.clock() + info.Dizzy
+		enemy.Model:SetAttribute("Dizzy", true)
+		State.fx("boarCrash", enemy.Root.Position)
+		task.delay(info.Dizzy, function()
+			enemy.Model:SetAttribute("Dizzy", false)
+		end)
+	end
+end
+
+local function stepRush(enemy)
+	local rush, info, at = enemy.Rush, enemy.Stats.Charge, enemy.Root.Position
+	local now = os.clock()
+	if now < rush.GoAt then
+		enemy.Humanoid:MoveTo(at)
+		local spot = spotOf(rush.Target)
+		if spot and (now < rush.GoAt - 0.25 or not rush.Way) then -- after that it no longer turns
+			local way = (spot - at) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 1 then
+				rush.Way = way.Unit
+				look(enemy, rush.Way)
+			end
+		end
+		return
+	elseif not rush.Way then
+		endRush(enemy)
+		return
+	end
+	if not rush.EndsAt then
+		rush.EndsAt, rush.From = now + info.Seconds, at
+		enemy.Model:SetAttribute("Charging", true)
+		State.fx("boarCharge", at)
+	end
+	-- Everyone it ran over since the last step
+	local passed = at - rush.From
+	rush.From = at
+	for _, player in State.alivePlayers() do
+		local spot = State.rootOf(player).Position
+		local back = math.clamp((at - spot):Dot(rush.Way), 0, passed.Magnitude)
+		if not rush.Hit[player] and math.abs(spot.Y - at.Y) < 5 and State.flatDistance(spot, at - rush.Way * back) < info.Reach then
+			rush.Hit[player] = true
+			PlayerSystem.damage(player, enemy.Damage * info.Damage / enemy.Stats.Damage, spot, spot - rush.Way * 4, info.Push, causeOf(enemy))
+		end
+	end
+	local hit = workspace:Spherecast(at + Vector3.new(0, 0.8, 0), 1, rush.Way * 5, sightParams)
+	if hit and math.abs(hit.Normal.Y) < 0.6 then
+		local wall = hit.Instance:FindFirstAncestorWhichIsA("Model")
+		if wall and wall.Parent == workspace.Built and wall:GetAttribute("Health") then
+			Enemies.hitWall(wall, enemy.Stats.Wall)
+		end
+		endRush(enemy, true)
+	elseif now > rush.EndsAt or not enemy.Raid and Beacon.isSafe(at) then
+		endRush(enemy)
+	else
+		enemy.Humanoid.WalkSpeed = info.Speed
+		enemy.Humanoid:MoveTo(at + rush.Way * 24)
+	end
+end
+
+-- A spider rears up and spits web to where its target stands at that moment
+local function spit(enemy, target)
+	local info = enemy.Stats.Spit
+	local now = os.clock()
+	enemy.NextSpit = now + info.Rest
+	enemy.BusyUntil = now + info.Windup + 0.3
+	enemy.Model:SetAttribute("Spit", (enemy.Model:GetAttribute("Spit") or 0) + 1)
+	State.fx("spiderSpit", enemy.Root.Position)
+	task.delay(info.Windup, function()
+		local spot = spotOf(target)
+		if active[enemy.Model] ~= enemy or os.clock() < math.max(enemy.HeldUntil or 0, enemy.ScaredUntil or 0) or not spot then
+			return
+		end
+		local from = enemy.Root.CFrame * Vector3.new(0, 1, -2.6)
+		local to = Items.floorAt(spot)
+		State.fx("webSpit", from, to)
+		task.delay((to - from).Magnitude / info.Speed, function()
+			for _, player in State.alivePlayers() do
+				local at = State.rootOf(player).Position
+				if State.flatDistance(at, to) < info.Reach and math.abs(at.Y - to.Y) < 7 then
+					PlayerSystem.web(player)
+				end
+			end
+		end)
+	end)
+end
+
 -- Runs up to the target, then stops at arm's length and fights from there.
 -- It never walks into them, and it steps back when they come too close
 local function fight(enemy, target)
@@ -538,7 +652,24 @@ local function fight(enemy, target)
 	local at, goal = enemy.Root.Position, spotOf(target)
 	local away = Vector3.new(at.X - goal.X, 0, at.Z - goal.Z)
 	local distance = away.Magnitude
-	if distance < 0.1 or distance > stats.Stand + 5 or workspace:Raycast(at, goal - at, sightParams) then
+	local far = distance > stats.Stand + 5
+	local now = os.clock()
+	if far and now < enemy.BusyUntil then
+		look(enemy, -away.Unit)
+		enemy.Humanoid:MoveTo(at)
+		return
+	end
+	local blocked = distance < 0.1 or workspace:Raycast(at, goal - at, sightParams) ~= nil
+	local trick = not blocked and now >= enemy.BusyUntil and target:IsA("Player") and (not enemy.CrawlUntil and stats.Charge or stats.Spit)
+	if trick and distance > trick.From and distance < trick.To and now >= (enemy.NextRush or 0) and now >= (enemy.NextSpit or 0) then
+		if stats.Charge then
+			startRush(enemy, target)
+		else
+			spit(enemy, target)
+		end
+		return
+	end
+	if far or blocked then
 		look(enemy, nil)
 		enemy.Humanoid.WalkSpeed = enemy.Speed
 		steer(enemy, goal)
@@ -546,7 +677,6 @@ local function fight(enemy, target)
 	end
 	away = away.Unit
 	look(enemy, -away)
-	local now = os.clock()
 	if now < enemy.BusyUntil then
 		enemy.Humanoid:MoveTo(at)
 		return
@@ -870,7 +1000,7 @@ function Enemies.fillWilds()
 			end
 		end
 	end
-	for kind, wild in { Orc = orcs, Bear = Config.Bears } do
+	for kind, wild in { Orc = orcs, Bear = Config.Bears, Boar = Config.Boars, Spider = Config.Spiders } do
 		if night >= wild.From then
 			for _ = 1, wild.Count[level] - Enemies.count(kind) do
 				local spot = wildSpot(wild.Inner, kind)
@@ -913,8 +1043,8 @@ function Enemies.spawnThieves()
 	State.fx("goblinLaugh", Vector3.new(math.cos(angle) * radius, 4, math.sin(angle) * radius))
 end
 
--- number: 1 for the first raid. Later ones bring goblins and orcs
-function Enemies.spawnRaid(amount, toughness, number)
+-- number: 1 for the first raid. Later ones bring goblins, war boars, spiders and orcs. fury: how much harder they strike
+function Enemies.spawnRaid(amount, toughness, number, fury)
 	if amount > Config.RaidMost then
 		toughness *= amount / Config.RaidMost
 		amount = Config.RaidMost
@@ -925,12 +1055,24 @@ function Enemies.spawnRaid(amount, toughness, number)
 	State.set("RaidGate", rng:NextInteger(0, 3))
 	local sides = amount >= Config.RaidTwoGates and 2 or 1
 	for i = 1, amount do
-		local kind = i <= orcs and "Orc" or (number >= 2 and i % Config.RaidGoblins == 0) and "Goblin" or "Oathbroken"
+		local kind = "Oathbroken"
+		if i <= orcs then
+			kind = "Orc"
+		elseif number >= Config.RaidBoars.From and i % Config.RaidBoars.Every == 3 then
+			kind = "Boar"
+		elseif number >= Config.RaidSpiders.From and i % Config.RaidSpiders.Every == Config.RaidSpiders.Every - 1 then
+			kind = "Spider"
+		elseif number >= 2 and i % Config.RaidGoblins == 0 then
+			kind = "Goblin"
+		end
 		local side = i % sides -- a big raid comes from two opposite gates
 		local row = math.ceil(i / sides)
 		local spread = (row - (math.ceil(amount / sides) + 1) / 2) * 7
 		local at = CFrame.Angles(0, (gate + side * 2) * math.pi / 2, 0) * Vector3.new(spread, 0, math.max(112, State.get("SafeRadius") + 12))
-		Enemies.spawn(kind, Items.groundAt(at.X, at.Z), toughness).Raid = true
+		local raider = Enemies.spawn(kind, Items.groundAt(at.X, at.Z), toughness)
+		raider.Raid = true
+		raider.Damage *= fury or 1
+		raider.Fury = fury
 	end
 end
 
@@ -1139,6 +1281,36 @@ function Enemies.spring(position, trap)
 	return false
 end
 
+-- Whatever stands in a web can only crawl. Returns how many
+function Enemies.snag(position, web)
+	local held = 0
+	for _, enemy in active do
+		if not enemy.Boss and not enemy.Named and enemy.Kind ~= "Spider" and State.flatDistance(enemy.Root.Position, position) < web.Reach then
+			held += 1
+			enemy.CrawlUntil, enemy.CrawlShare = os.clock() + 0.5, web.Share
+			if enemy.Rush then
+				endRush(enemy)
+			end
+			if not enemy.Model:GetAttribute("Caught") then
+				enemy.Model:SetAttribute("Caught", true)
+				State.fx("webHit", enemy.Root.Position)
+			end
+		end
+	end
+	return held
+end
+
+-- After its step, because that sets how fast it walks
+local function crawl(enemy)
+	if os.clock() < enemy.CrawlUntil then
+		enemy.Humanoid.WalkSpeed = math.min(enemy.Humanoid.WalkSpeed, enemy.Stats.Speed * enemy.CrawlShare)
+	else
+		enemy.CrawlUntil = nil
+		enemy.Humanoid.WalkSpeed = enemy.Speed
+		enemy.Model:SetAttribute("Caught", false)
+	end
+end
+
 -- Wounds everyone who touches the spikes. Returns how many
 function Enemies.prick(position, spikes)
 	local touched = {}
@@ -1246,12 +1418,24 @@ function Enemies.step()
 			active[model] = nil
 			model:Destroy()
 		elseif os.clock() < (enemy.HeldUntil or 0) then
+			if enemy.Rush then
+				endRush(enemy)
+			end
 			enemy.Humanoid:MoveTo(enemy.Root.Position)
 		elseif enemy.Boss then
 			continue -- Catacombs.luau moves him
+		elseif enemy.Rush then
+			if isScared(enemy) then
+				endRush(enemy)
+			else
+				stepRush(enemy)
+			end
 		elseif enemy.Crypt then
 			stepCrypt(enemy)
 		elseif not enemy.Raid and not enemy.Thief and not awake(enemy, people) then
+			if enemy.CrawlUntil then
+				crawl(enemy)
+			end
 			continue
 		elseif enemy.Camp or enemy.Keeper then
 			stepGuard(enemy)
@@ -1261,6 +1445,9 @@ function Enemies.step()
 			stepRaider(enemy)
 		else
 			stepBeast(enemy)
+		end
+		if enemy.CrawlUntil and active[model] then
+			crawl(enemy)
 		end
 	end
 end

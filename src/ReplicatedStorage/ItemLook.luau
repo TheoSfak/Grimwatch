@@ -77,6 +77,69 @@ function BLOCKS.Pelt()
 	return { part(Tube, Vector3.new(1.9, 1.1, 1.1), at(), Color3.fromRGB(150, 118, 92), M.Fabric) }
 end
 
+-- Spider silk and what is made of it
+local SILK_WHITE = Color3.fromRGB(240, 244, 252)
+local SILK_SHADOW = Color3.fromRGB(174, 192, 218)
+local SILK_SILVER = Color3.fromRGB(208, 218, 232)
+local WAX_RED = Color3.fromRGB(168, 42, 42)
+
+function BLOCKS.Silk()
+	return {
+		barrel(1.5, 0.5, at() * tilt(0, 14, 0), SILK_WHITE, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.76, 0.64, 0.94), at(0.08, 0.04, -0.44) * tilt(10, -18, 8), SILK_WHITE, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.76, 0.64, 0.94), at(-0.08, 0.04, 0.44) * tilt(-10, -18, -8), SILK_WHITE, M.SmoothPlastic),
+		barrel(1.38, 0.4, at(-0.14, -0.08, 0) * tilt(-6, -16, 0), SILK_SHADOW, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.56, 0.44, 0.82), at(0.14, -0.1, 0.36) * tilt(0, 16, 0), SILK_SHADOW, M.SmoothPlastic),
+		part(Ball, Vector3.new(0.56, 0.44, 0.82), at(-0.14, -0.1, -0.36) * tilt(0, 16, 0), SILK_SHADOW, M.SmoothPlastic),
+		barrel(0.22, 0.58, at(), Color3.fromRGB(145, 165, 196), M.SmoothPlastic),
+		part(Ball, Vector3.new(0.22, 0.18, 0.22), at(0, 0.27, 0), LINEN, M.SmoothPlastic),
+	}
+end
+
+function BLOCKS.SilkDressing()
+	return {
+		part(Block, Vector3.new(1.45, 0.34, 1.2), at(), SILK_WHITE, M.SmoothPlastic),
+		part(Block, Vector3.new(1.36, 0.16, 0.92), at(0, 0.22, -0.12) * tilt(3, 0, 0), Color3.fromRGB(248, 250, 255), M.SmoothPlastic),
+		barrel(1.36, 0.18, at(0, 0.22, 0.34) * tilt(0, 90, 0), SILK_SHADOW, M.SmoothPlastic),
+		part(Block, Vector3.new(0.24, 0.54, 1.24), at(-0.2, 0.04, 0), LINEN, M.SmoothPlastic),
+		part(Block, Vector3.new(0.54, 0.06, 0.82), at(0.32, 0.32, -0.04) * tilt(4, 28, -8), LEAF, M.SmoothPlastic),
+		part(Block, Vector3.new(0.34, 0.05, 0.4), at(0.48, 0.34, -0.42) * tilt(6, 28, -8), LEAF, M.SmoothPlastic),
+		barrel(0.3, 0.07, at(0.14, 0.3, 0.38) * tilt(0, 28, 0), Color3.fromRGB(76, 118, 52), M.Wood),
+		post(0.1, 0.38, at(-0.2, 0.33, 0.08), WAX_RED, M.SmoothPlastic),
+		post(0.13, 0.23, at(-0.2, 0.33, 0.08), Color3.fromRGB(138, 30, 30), M.SmoothPlastic),
+	}
+end
+
+function BLOCKS.SilkString()
+	return {
+		part(Block, Vector3.new(0.56, 0.2, 1.35), at(), WOOD, M.Wood),
+		part(Block, Vector3.new(0.96, 0.24, 0.24), at(0, 0, -0.62), WOOD, M.Wood),
+		part(Block, Vector3.new(0.96, 0.24, 0.24), at(0, 0, 0.62), WOOD, M.Wood),
+		part(Block, Vector3.new(0.72, 0.36, 0.72), at(), SILK_SILVER, M.SmoothPlastic),
+		barrel(0.55, 0.09, at(0.54, 0.06, -0.14) * tilt(0, 72, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(0.55, 0.09, at(0.54, 0.06, 0.14) * tilt(0, -72, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(0.26, 0.09, at(0.78, 0.06, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(0.55, 0.09, at(-0.54, 0.06, -0.14) * tilt(0, -72, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(0.55, 0.09, at(-0.54, 0.06, 0.14) * tilt(0, 72, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(0.26, 0.09, at(-0.78, 0.06, 0), SILK_WHITE, M.SmoothPlastic),
+	}
+end
+
+function BLOCKS.WebSnare()
+	return {
+		barrel(1.56, 0.13, at() * tilt(0, 45, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(1.56, 0.13, at() * tilt(0, -45, 0), SILK_WHITE, M.SmoothPlastic),
+		post(0.78, 0.14, at(0.6, 0.06, 0.6) * tilt(16, 0, -16), WOOD, M.Wood),
+		post(0.78, 0.14, at(-0.6, 0.06, 0.6) * tilt(16, 0, 16), WOOD, M.Wood),
+		post(0.78, 0.14, at(0.6, 0.06, -0.6) * tilt(-16, 0, -16), WOOD, M.Wood),
+		post(0.78, 0.14, at(-0.6, 0.06, -0.6) * tilt(-16, 0, 16), WOOD, M.Wood),
+		barrel(1.16, 0.12, at(0, 0.04, 0.58) * tilt(0, 90, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(1.16, 0.12, at(0, 0.04, -0.58) * tilt(0, 90, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(1.16, 0.12, at(0.58, 0.04, 0), SILK_WHITE, M.SmoothPlastic),
+		barrel(1.16, 0.12, at(-0.58, 0.04, 0), SILK_WHITE, M.SmoothPlastic),
+	}
+end
+
 function BLOCKS.Turnip()
 	return {
 		part(Ball, Vector3.new(1.2, 1.2, 1.2), at(), Color3.fromRGB(196, 150, 190)),
@@ -284,6 +347,9 @@ function BLOCKS.Cloak()
 end
 
 -- Armour is drawn where it is worn (Armour.luau)
+function BLOCKS.Mantle()
+	return Armour.parts("Mantle")
+end
 for _, slot in Armour.Slots do
 	for kind = 1, 3 do
 		BLOCKS[slot .. kind] = function()

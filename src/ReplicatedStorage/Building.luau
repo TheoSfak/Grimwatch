@@ -596,6 +596,46 @@ local function home(model, _, level)
 	end
 end
 
+-- A web between six stakes, low over the ground
+local function webSnare(model)
+	local stakeColor = Color3.fromRGB(118, 86, 58)
+	local webColor = Color3.fromRGB(242, 245, 250)
+	local stakeRadius = 3.35
+	local centerY = 0.22
+	local edgeY = 0.74
+	local step = math.pi / 3
+	local centerPos = Vector3.new(0, centerY, 0)
+
+	local function strand(name, p1, p2)
+		local len = (p2 - p1).Magnitude
+		local mid = (p1 + p2) * 0.5
+		block(model, name, Vector3.new(0.11, 0.11, len), CFrame.lookAt(mid, p2), webColor, Enum.Material.SmoothPlastic, false)
+	end
+
+	-- Stakes and spokes
+	for i = 1, 6 do
+		local angle = (i - 1) * step
+		local sx = math.cos(angle) * stakeRadius
+		local sz = math.sin(angle) * stakeRadius
+		local stakeCF = CFrame.new(sx, 0.5, sz) * CFrame.Angles(0, -angle, 0)
+		block(model, "Stake" .. i, Vector3.new(0.24, 1, 0.24), stakeCF, stakeColor, Enum.Material.Wood, false)
+		strand("Spoke" .. i, centerPos, Vector3.new(sx, edgeY, sz))
+	end
+
+	-- Two concentric web rings
+	for rIndex, frac in { 0.42, 0.78 } do
+		local r = stakeRadius * frac
+		local y = centerY + (edgeY - centerY) * frac
+		for i = 1, 6 do
+			local a1 = (i - 1) * step
+			local a2 = i * step
+			local p1 = Vector3.new(math.cos(a1) * r, y, math.sin(a1) * r)
+			local p2 = Vector3.new(math.cos(a2) * r, y, math.sin(a2) * r)
+			strand("Ring" .. rIndex .. "_" .. i, p1, p2)
+		end
+	end
+end
+
 -- Width runs left to right, Depth front to back. Wall: joins other walls end to end
 local PIECES = {
 	Home = { Width = HOUSE_WIDTH, Depth = HOUSE_DEPTH + 1.6, Make = home },
@@ -618,6 +658,7 @@ local PIECES = {
 	StrongWall = { Width = 10.4, Depth = 3, Wall = true, Make = wall("StrongWall", 10.8, 9.4, 3.2, 0.3) },
 	Spikes = { Width = 8, Depth = 3, Make = single("Spikes", 8, 3.6, 3.2, true, 0.1) },
 	Trap = { Width = 3.6, Depth = 3.6, Make = single("Trap", 3.8, 0.79, 3.8, false) },
+	WebSnare = { Width = 7, Depth = 7, Make = webSnare },
 	FarmPlot = { Width = 6.6, Depth = 5.4, Make = single("FarmPlot", 6.82, 1.56, 5.64, true) },
 	BedStraw = { Width = 4, Depth = 6, Make = single("StrawBed", 3.98, 2.43, 5.95, true) },
 	BedWood = { Width = 3.6, Depth = 5.6, Make = single("Bed", 3.42, 4.2, 5.42, true) },

@@ -178,6 +178,41 @@ function DRAW.Cloak(_, _, s, put)
 	put("UpperTorso", Ball, V(0.3, 0.3, 0.3) * u, at(0, t.Y * 0.4, -t.Z * 0.72), C(206, 160, 84), M.Metal)
 end
 
+-- Silk over the shoulders, with a spider of silver
+function DRAW.Mantle(_, _, s, put)
+	local t = s("UpperTorso")
+	local la = s("LeftUpperArm")
+	local ra = la
+	local u = t.X / 2
+	local pearl = C(226, 230, 238)
+	local hem = C(164, 184, 212)
+	local silver = C(204, 212, 224)
+
+	-- Neck scarf and front drape
+	put("UpperTorso", Block, V(t.X * 1.28, 0.32 * u, t.Z * 1.44), at(0, t.Y * 0.52, 0.02 * u), pearl, M.SmoothPlastic)
+	put("UpperTorso", Block, V(t.X * 0.5, 0.44 * u, 0.14 * u), at(0, t.Y * 0.32, -t.Z * 0.66 - 0.14 * u) * tilt(10, 0, 0), pearl, M.SmoothPlastic)
+	put("UpperTorso", Block, V(t.X * 0.5, 0.12 * u, 0.15 * u), at(0, t.Y * 0.08, -t.Z * 0.66 - 0.18 * u) * tilt(10, 0, 0), hem, M.SmoothPlastic)
+
+	-- Shoulder flaps on arms
+	put("LeftUpperArm", Block, V(la.X * 1.28, la.Y * 0.46, la.Z * 1.32), at(-la.X * 0.14, la.Y * 0.28, 0) * tilt(0, 0, -14), pearl, M.SmoothPlastic)
+	put("LeftUpperArm", Block, V(la.X * 1.3, la.Y * 0.12, la.Z * 1.34), at(-la.X * 0.2, la.Y * 0.02, 0) * tilt(0, 0, -14), hem, M.SmoothPlastic)
+	put("RightUpperArm", Block, V(ra.X * 1.28, ra.Y * 0.46, ra.Z * 1.32), at(ra.X * 0.14, ra.Y * 0.28, 0) * tilt(0, 0, 14), pearl, M.SmoothPlastic)
+	put("RightUpperArm", Block, V(ra.X * 1.3, ra.Y * 0.12, ra.Z * 1.34), at(ra.X * 0.2, ra.Y * 0.02, 0) * tilt(0, 0, 14), hem, M.SmoothPlastic)
+
+	-- Pointed short back ending at the belt
+	put("UpperTorso", Block, V(t.X * 1.18, 1.12 * u, 0.14 * u), at(0, t.Y * 0.44 - 0.54 * u, t.Z * 0.68 + 0.26 * u) * tilt(-10, 0, 0), pearl, M.SmoothPlastic)
+	put("UpperTorso", Block, V(t.X * 0.62, t.X * 0.62, 0.13 * u), at(0, t.Y * 0.44 - 0.92 * u, t.Z * 0.68 + 0.36 * u) * tilt(-10, 0, 45), pearl, M.SmoothPlastic)
+	put("UpperTorso", Block, V(t.X * 0.66, t.X * 0.66, 0.11 * u), at(0, t.Y * 0.44 - 1.0 * u, t.Z * 0.68 + 0.35 * u) * tilt(-10, 0, 45), hem, M.SmoothPlastic)
+
+	-- Silver spider brooch
+	local broochZ = -t.Z * 0.66 - 0.22 * u
+	local broochY = t.Y * 0.34
+	put("UpperTorso", Ball, V(0.2 * u, 0.26 * u, 0.12 * u), at(0, broochY, broochZ) * tilt(10, 0, 0), silver, M.Metal)
+	put("UpperTorso", Block, V(0.46 * u, 0.05 * u, 0.07 * u), at(0, broochY, broochZ) * tilt(10, 0, 36), silver, M.Metal)
+	put("UpperTorso", Block, V(0.48 * u, 0.05 * u, 0.07 * u), at(0, broochY, broochZ) * tilt(10, 0, 0), silver, M.Metal)
+	put("UpperTorso", Block, V(0.46 * u, 0.05 * u, 0.07 * u), at(0, broochY, broochZ) * tilt(10, 0, -36), silver, M.Metal)
+end
+
 -- "Chest2" -> "Chest", 2
 local function split(id)
 	local slot, kind = id:match("^(%a+)(%d)$")
@@ -191,7 +226,7 @@ end
 
 function Armour.isPiece(id)
 	local slot, kind = split(id)
-	return DRAW[slot] ~= nil and (kind == nil or KINDS[kind] ~= nil) and (kind ~= nil or slot == "Cloak")
+	return DRAW[slot] ~= nil and (kind == nil or KINDS[kind] ~= nil) and (kind ~= nil or slot == "Cloak" or slot == "Mantle")
 end
 
 local function make(shape, size, color, material)

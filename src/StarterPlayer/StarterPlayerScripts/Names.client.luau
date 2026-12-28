@@ -68,6 +68,7 @@ local EXCLUDED_BUILT = {
 	IronGate = true,
 	Spikes = true,
 	Trap = true,
+	WebSnare = true,
 	Snare = true,
 	Brazier = true,
 	EmberTrench = true,

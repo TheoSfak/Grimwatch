@@ -243,7 +243,7 @@ function play() {
     const late = () => used > seconds - 6;
     const missing = (item) => (cost[item] ?? 0) - run.stock[item] - bag[item];
 
-    if (!night && meals < options.players * 2) {
+    if (!night && meals < options.players * 3) {
       const pack = fight(player, "Wolf", 1, 1);
       used += goTo(Math.max(90, light() + 20)) + pack.seconds + speed.wolfSeconds;
       suffer(player, pack.hurt, "Wolf");
@@ -385,7 +385,8 @@ function play() {
     let nightWork = Config.NightSeconds;
     if (raid > Math.floor((number - 1) / Config.RaidEvery)) {
       // As in Enemies.spawnRaid: too many become fewer but tougher, and an orc takes the place of two
-      const wanted = Math.floor(options.players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * (raid - 1)));
+      const fury = 1 + Config.RaidDamageGrowth * (raid - 1);
+      const wanted = Math.ceil(-0.01 + options.players * Config.RaidPerPlayer * (1 + Config.RaidGrowth * (raid - 1)));
       const most = Math.min(wanted, Config.RaidMost);
       const tough = (1 + Config.RaidHealthGrowth * (raid - 1)) * (wanted / most);
       const orcs = Math.min(Math.floor(raid / Config.RaidOrcs) + (raid >= 2 ? 1 : 0), Math.floor(most / 3));
@@ -397,6 +398,7 @@ function play() {
         // The orcs strike all the time while the others are fought
         const orc = Config.Enemies.Orc;
         battle.hurt += brutes.hurt + (orcs / options.players) * (battle.seconds / orc.Cooldown) * speed.hitShare * orc.Damage * (1 + Config.Harder.Damage * tier()) * armour(player);
+        battle.hurt *= fury;
         battle.seconds += brutes.seconds;
         hurt += battle.hurt / options.players;
         falls += suffer(player, battle.hurt, `raid ${raid}`, options.players > 1) ? 1 : 0;

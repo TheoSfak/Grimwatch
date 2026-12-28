@@ -200,6 +200,9 @@ function State.updateSpeed(player)
 	if player:GetAttribute("Mired") then
 		speed *= Config.Bog
 	end
+	if player:GetAttribute("Webbed") then
+		speed *= Config.Web.Slow
+	end
 	speed *= player:GetAttribute("AdminSpeed") or 1
 	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
 	humanoid.WalkSpeed = stuck and 0 or speed

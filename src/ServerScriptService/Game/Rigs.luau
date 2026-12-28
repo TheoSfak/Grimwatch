@@ -131,6 +131,37 @@ function Rigs.bear(speed)
 	return model, addHumanoid(model, 2.1, speed)
 end
 
+function Rigs.boar(speed)
+	local model = newRig("Boar", Vector3.new(2.6, 2.2, 4.6), true)
+	dress(model, "Boar", 1.3, -2.2, {
+		["front left leg"] = { "Leg", 1, 0.9 },
+		["front right leg"] = { "Leg", -1, 0.9 },
+		["back left leg"] = { "Leg", -1, 0.9 },
+		["back right leg"] = { "Leg", 1, 0.9 },
+	})
+	return model, addHumanoid(model, 1.1, speed)
+end
+
+-- Two legs in each piece. They turn where they join the body
+function Rigs.spider(speed)
+	local scale, feet = 1.25, -1.8
+	local model = newRig("Spider", Vector3.new(2.8, 1.8, 4), true)
+	for _, piece in Models.pieces("Spider", scale) do
+		local part = piece.Part
+		local centre = piece.Offset + Vector3.new(0, feet, 0)
+		if part.Name == "body" then
+			join(model, part, centre, CFrame.new())
+		else
+			local side = part.Name:find("left") and -1 or 1
+			local front = part.Name:find("front") and -1 or 1
+			part.Name = "Leg"
+			local pivot = CFrame.new(0.55 * scale * side, 1.25 * scale + feet, 0.35 * scale * front)
+			join(model, part, pivot, pivot:ToObjectSpace(centre), side * front)
+		end
+	end
+	return model, addHumanoid(model, 0.9, speed)
+end
+
 -- Collar of a keeper, in the colour of the child it guards. Height, distance and width of the neck
 local NECKS = { Wolf = { 0.2, -1.15, 1.9 }, AlphaWolf = { 0.3, -1.62, 2.65 }, Bear = { 0.7, -1.9, 4.1 } }
 

@@ -11,7 +11,7 @@ Land.Regions = {
 	Hearthwood = { Name = "Hearthwood", Color = Color3.fromRGB(112, 136, 74), Soil = Enum.Material.Grass },
 	Crags = { Name = "The Ashen Crags", Color = Color3.fromRGB(126, 122, 126), Angle = -90, Label = Vector2.new(300, -350), Soil = Enum.Material.Basalt, Info = "Iron and coal. Orcs roam here" },
 	Fen = { Name = "The Sunken Fen", Color = Color3.fromRGB(84, 116, 100), Angle = 30, Label = Vector2.new(440, 40), Soil = Enum.Material.Mud, Info = "Copper. Goblins and bears. Mud slows you" },
-	Ruins = { Name = "The Gilded Ruins", Color = Color3.fromRGB(190, 160, 84), Angle = 150, Label = Vector2.new(-470, 270), Soil = Enum.Material.LeafyGrass, Info = "Gold. The Oathbroken guard it" },
+	Ruins = { Name = "The Gilded Ruins", Color = Color3.fromRGB(190, 160, 84), Angle = 150, Label = Vector2.new(-470, 270), Soil = Enum.Material.LeafyGrass, Info = "Gold. Spiders and the Oathbroken guard it" },
 }
 
 -- Chests: how many wait there. Guards: Oathbroken hold it

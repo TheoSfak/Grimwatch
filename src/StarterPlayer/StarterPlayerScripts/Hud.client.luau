@@ -896,18 +896,18 @@ local function updatePlayer()
 	mapSlot.Button.Visible = Screen.phone(screenGui) and getNumberAttr(RunState, "Built_Map", 0) >= 1
 
 	-- Food and bandages offer themselves when you need them
-	local food, healer = firstCarried(Config.EatOrder), firstCarried({ "Bandage", "Medkit" })
+	local food, healer = firstCarried(Config.EatOrder), firstCarried(Config.HealOrder)
 	eatSlot.Button.Visible = food ~= nil and hunger < 75
 	if food then
 		eatSlot.show(food)
 		eatSlot.Count.Text = tostring(carries(food))
 		eatSlot.lit(hunger < 25, C_DANGER_BRIGHT)
 	end
-	healSlot.Button.Visible = healer ~= nil and health < 85
+	healSlot.Button.Visible = healer ~= nil and (health < 85 or getBoolAttr(localPlayer, "Venom", false))
 	if healer then
 		healSlot.show(healer)
-		healSlot.Count.Text = tostring(carries("Bandage") + carries("Medkit"))
-		healSlot.lit(health < 35, C_DANGER_BRIGHT)
+		healSlot.Count.Text = tostring(carries("Bandage") + carries("SilkDressing") + carries("Medkit"))
+		healSlot.lit(health < 35 or getBoolAttr(localPlayer, "Venom", false), C_DANGER_BRIGHT)
 	end
 	runStroke.Color = getBoolAttr(localPlayer, "Sprinting", false) and C_EMBER or C_BORDER
 	runStroke.Thickness = getBoolAttr(localPlayer, "Sprinting", false) and 2 or 1

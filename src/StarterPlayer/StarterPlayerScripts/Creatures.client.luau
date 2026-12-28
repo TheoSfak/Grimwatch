@@ -316,6 +316,397 @@ local function cleaveAttackPose(attack)
 	return CFrame.new(0, 0, lerp(-1.1, 0, e)), CFrame.new(0, lerp(-0.5, 0, e), 0) * CFrame.Angles(lerp(-0.6, 0, e), 0, 0), lerp(0.5, 0, e), 0, 1 - e
 end
 
+local BOAR_HIND_Z = 1.8
+local BOAR_SCRAPE_FOR = 0.9
+local BOAR_SCRAPE_IN = 0.12
+local BOAR_SCRAPE_OUT = 0.15
+local BOAR_SCRAPE_PITCH = math.rad(16)
+local BOAR_SCRAPE_LEAN = 0.35
+local BOAR_SCRAPE_HEAD_PITCH = math.rad(6)
+local BOAR_SCRAPE_SHAKE_SPEED = 22
+local BOAR_SCRAPE_SHAKE_AMP = 0.12
+local BOAR_SCRAPE_BACK_SWING = 0.72
+local BOAR_SCRAPE_FWD_PREP = 0.22
+
+local BOAR_CHARGE_IN = 0.18
+local BOAR_CHARGE_OUT = 0.22
+local BOAR_GALLOP_RATE = 1.35
+local BOAR_GALLOP_FRONT = 0.72
+local BOAR_GALLOP_BACK = 0.68
+local BOAR_GALLOP_BOB = 0.22
+local BOAR_GALLOP_ROCK = 0.16
+local BOAR_CHARGE_HEAD_PITCH = math.rad(14)
+local BOAR_CHARGE_STRETCH = 0.16
+
+local BOAR_DIZZY_IN = 0.22
+local BOAR_DIZZY_OUT = 0.25
+local BOAR_DIZZY_SWAY_RATE = 0.9
+local BOAR_DIZZY_YAW = 0.16
+local BOAR_DIZZY_ROLL = 0.14
+local BOAR_DIZZY_CIRCLE_R = 0.18
+local BOAR_DIZZY_CROUCH = 0.14
+local BOAR_DIZZY_SPREAD = 0.32
+local BOAR_DIZZY_NOSE_LOW = math.rad(18)
+local BOAR_DIZZY_TWITCH = 0.09
+
+local BOAR_ATK_IN = 0.06
+local BOAR_ATK_OUT = 0.12
+local BOAR_ATK_DRAW_BACK = 0.25
+local BOAR_ATK_STEP_FWD = 1.25
+local BOAR_ATK_WIND_PITCH = math.rad(24)
+local BOAR_ATK_TOSS_PITCH = math.rad(28)
+local BOAR_ATK_TOSS_SPLIT = 0.25
+
+local BOAR_WALK_BOB = 0.04
+local BOAR_WALK_PITCH = 0.025
+
+local SPIDER_WALK_RATE = 1.45
+local SPIDER_WALK_STRIDE = 0.36
+local SPIDER_WALK_LIFT = 0.28
+local SPIDER_WALK_BOB = 0.045
+local SPIDER_BREATH_Y = 0.035
+local SPIDER_BREATH_PITCH = 0.025
+local SPIDER_TAP_RATE = 0.7
+local SPIDER_TAP_WINDOW = 0.45
+local SPIDER_TAP_LIFT = 0.14
+local SPIDER_TAP_YAW = 0.05
+
+local SPIDER_BACK_Z = 1.2
+local SPIDER_SPIT_REAR = 0.55
+local SPIDER_SPIT_SETTLE = 0.35
+local SPIDER_SPIT_IN = 0.08
+local SPIDER_SPIT_OUT = 0.12
+local SPIDER_SPIT_PITCH = math.rad(28)
+local SPIDER_SPIT_JERK_PITCH = math.rad(-8)
+local SPIDER_SPIT_JERK_Z = -0.6
+local SPIDER_SPIT_JERK_SPLIT = 0.25
+
+local SPIDER_ATK_IN = 0.05
+local SPIDER_ATK_OUT = 0.12
+local SPIDER_ATK_DRAW_Z = 0.6
+local SPIDER_ATK_LEAP_Z = -1.6
+local SPIDER_ATK_CROUCH = -0.32
+local SPIDER_ATK_ARC_Y = 0.35
+local SPIDER_ATK_LEAP_SPLIT = 0.3
+
+local SPIDER_CAUGHT_IN = 0.14
+local SPIDER_CAUGHT_OUT = 0.18
+local SPIDER_CAUGHT_CROUCH = -0.12
+local SPIDER_CAUGHT_LIFT = 0.28
+local SPIDER_CAUGHT_TUCK = 0.16
+local SPIDER_CAUGHT_TREMBLE = 0.055
+
+local function stepCounter(rig, model, attr, valKey, ageKey, dt)
+	local val = model:GetAttribute(attr)
+	if val == nil then
+		val = 0
+	end
+	local prev = rig[valKey]
+	if prev == nil then
+		rig[valKey] = val
+		return nil
+	end
+	if val ~= prev then
+		rig[valKey] = val
+		rig[ageKey] = 0
+	elseif rig[ageKey] ~= nil then
+		rig[ageKey] += dt
+	end
+	return rig[ageKey]
+end
+
+local function boarPose(rig, model, dt, move, feetY)
+	local dizzy = model:GetAttribute("Dizzy") == true
+	local charging = model:GetAttribute("Charging") == true and not dizzy
+	local scrapeFor = model:GetAttribute("ScrapeFor") or BOAR_SCRAPE_FOR
+	if scrapeFor <= 0 then
+		scrapeFor = BOAR_SCRAPE_FOR
+	end
+	local scrapeAge = stepCounter(rig, model, "Scrape", "BoarScrapeVal", "BoarScrapeAge", dt)
+	if scrapeAge == 0 then
+		rig.BoarScrapeSide = (rig.BoarScrapeSide == 1) and -1 or 1
+	end
+	local scrapeActive = scrapeAge ~= nil and scrapeAge < scrapeFor and not dizzy and not charging
+
+	local scrapeW = math.clamp((rig.BoarScrapeBlend or 0) + (scrapeActive and dt / BOAR_SCRAPE_IN or -dt / BOAR_SCRAPE_OUT), 0, 1)
+	local chargeW = math.clamp((rig.BoarChargeBlend or 0) + (charging and dt / BOAR_CHARGE_IN or -dt / BOAR_CHARGE_OUT), 0, 1)
+	local dizzyW = math.clamp((rig.BoarDizzyBlend or 0) + (dizzy and dt / BOAR_DIZZY_IN or -dt / BOAR_DIZZY_OUT), 0, 1)
+	local atk = rig.Attack
+	local atkActive = atk ~= nil and atk.Elapsed < atk.Windup + atk.Recover
+	local atkW = math.clamp((rig.BoarAtkBlend or 0) + (atkActive and dt / BOAR_ATK_IN or -dt / BOAR_ATK_OUT), 0, 1)
+	rig.BoarScrapeBlend = scrapeW
+	rig.BoarChargeBlend = chargeW
+	rig.BoarDizzyBlend = dizzyW
+	rig.BoarAtkBlend = atkW
+
+	local scrapeS = smooth(scrapeW)
+	local chargeS = smooth(chargeW)
+	local dizzyS = smooth(dizzyW)
+	local atkS = smooth(atkW)
+
+	-- Scrape around hind feet and hoof pawing
+	local scrapeAll = CFrame.identity
+	local scrapeUpper = CFrame.identity
+	local scrapeFront = 0.25
+	local scrapeBack = 0.22
+	local scrapeSide = 0
+	local scrapeLeg = 0
+	if scrapeS > 0.001 then
+		local t = scrapeAge or 0
+		local u = math.clamp(t / scrapeFor, 0, 1)
+		scrapeAll = CFrame.new(0, feetY, BOAR_HIND_Z) * CFrame.Angles(-BOAR_SCRAPE_PITCH * scrapeS, 0, 0) * CFrame.new(0, -feetY, -BOAR_HIND_Z) * CFrame.new(0, 0, BOAR_SCRAPE_LEAN * scrapeS)
+		local shake = math.sin(t * BOAR_SCRAPE_SHAKE_SPEED) * BOAR_SCRAPE_SHAKE_AMP * scrapeS
+		scrapeUpper = CFrame.Angles(-BOAR_SCRAPE_HEAD_PITCH * scrapeS, shake, shake * 0.6)
+		local wave = 0.5 - 0.5 * math.cos(u * math.pi * 6)
+		scrapeLeg = (-BOAR_SCRAPE_BACK_SWING * wave + BOAR_SCRAPE_FWD_PREP * math.sin(u * math.pi * 6)) * scrapeS
+		scrapeSide = rig.BoarScrapeSide or 1
+	end
+
+	-- Fast bounding gallop while charging
+	local gp = rig.Time * BOAR_GALLOP_RATE
+	local gs = math.sin(gp)
+	local chargeFront = gs * BOAR_GALLOP_FRONT
+	local chargeBack = -gs * BOAR_GALLOP_BACK
+	local chargeAllY = (BOAR_GALLOP_BOB * 0.5 + math.cos(gp) * BOAR_GALLOP_BOB) * chargeS
+	local chargeAllPitch = gs * BOAR_GALLOP_ROCK * chargeS
+
+	-- Dizzy circular sway and sporadic head twitch
+	local dp = rig.Breath * BOAR_DIZZY_SWAY_RATE
+	local twitch = (math.max(0, math.sin(dp * 2.9)) ^ 6) * math.sin(dp * 23) * BOAR_DIZZY_TWITCH
+	local dizzyX = math.sin(dp) * BOAR_DIZZY_CIRCLE_R * dizzyS
+	local dizzyZ = math.cos(dp) * BOAR_DIZZY_CIRCLE_R * 0.7 * dizzyS
+	local dizzyY = -BOAR_DIZZY_CROUCH * dizzyS
+	local dizzyYaw = math.sin(dp) * BOAR_DIZZY_YAW * dizzyS
+	local dizzyRoll = math.cos(dp) * BOAR_DIZZY_ROLL * dizzyS
+
+	-- Attack tusk toss with bounded forward step
+	local atkZ, atkY, atkHeadPitch, atkHeadZ, atkHeadY, atkHeadYaw = 0, 0, 0, 0, 0, 0
+	local atkFront, atkBack = 0, 0
+	if atk ~= nil and atkS > 0.001 then
+		local side = atk.Side or 0
+		if atk.Elapsed < atk.Windup then
+			local w = easeInOut(math.clamp(atk.Elapsed / math.max(atk.Windup, 0.001), 0, 1))
+			atkZ = BOAR_ATK_DRAW_BACK * w
+			atkHeadPitch = -BOAR_ATK_WIND_PITCH * w
+			atkHeadZ = 0.35 * w
+			atkHeadY = -0.12 * w
+			atkHeadYaw = -0.14 * side * w
+			atkFront = -0.2 * w
+			atkBack = 0.15 * w
+		else
+			local u = math.clamp((atk.Elapsed - atk.Windup) / math.max(atk.Recover, 0.001), 0, 1)
+			if u <= BOAR_ATK_TOSS_SPLIT then
+				local s = easeOut(u / BOAR_ATK_TOSS_SPLIT)
+				atkZ = lerp(BOAR_ATK_DRAW_BACK, -BOAR_ATK_STEP_FWD, s)
+				atkY = math.sin(s * math.pi) * 0.12
+				atkHeadPitch = lerp(-BOAR_ATK_WIND_PITCH, BOAR_ATK_TOSS_PITCH, s)
+				atkHeadZ = lerp(0.35, -0.35, s)
+				atkHeadY = lerp(-0.12, 0.25, s)
+				atkHeadYaw = lerp(-0.14 * side, 0.12 * side, s)
+				atkFront = lerp(-0.2, 0.55, s)
+				atkBack = lerp(0.15, -0.35, s)
+			else
+				local s = easeInOut((u - BOAR_ATK_TOSS_SPLIT) / (1 - BOAR_ATK_TOSS_SPLIT))
+				atkZ = lerp(-BOAR_ATK_STEP_FWD, 0, s)
+				atkHeadPitch = lerp(BOAR_ATK_TOSS_PITCH, 0, s)
+				atkHeadZ = lerp(-0.35, 0, s)
+				atkHeadY = lerp(0.25, 0, s)
+				atkHeadYaw = lerp(0.12 * side, 0, s)
+				atkFront = lerp(0.55, 0, s)
+				atkBack = lerp(-0.35, 0, s)
+			end
+		end
+	end
+
+	local totalS = scrapeS + chargeS + dizzyS + atkS
+	local idleWeight = math.max(0, 1 - math.min(1, totalS))
+	local walkBobY = math.sin(rig.Time * 2) * BOAR_WALK_BOB * move * idleWeight
+	local walkBobPitch = math.cos(rig.Time * 2) * BOAR_WALK_PITCH * move * idleWeight
+
+	local allOff = scrapeAll * CFrame.new(dizzyX, chargeAllY + dizzyY + atkY * atkS, dizzyZ + atkZ * atkS) * CFrame.Angles(chargeAllPitch, dizzyYaw, dizzyRoll)
+	local upperOff = scrapeUpper * CFrame.new(0, walkBobY + atkHeadY * atkS, -BOAR_CHARGE_STRETCH * chargeS + atkHeadZ * atkS) * CFrame.Angles(walkBobPitch - BOAR_CHARGE_HEAD_PITCH * chargeS + (-BOAR_DIZZY_NOSE_LOW + twitch * 0.5) * dizzyS + atkHeadPitch * atkS, (twitch * dizzyS) + atkHeadYaw * atkS, twitch * 0.7 * dizzyS)
+
+	local frontLeg, backLeg, blend = 0, 0, 0
+	if totalS > 0.0001 then
+		frontLeg = (scrapeFront * scrapeS + chargeFront * chargeS + BOAR_DIZZY_SPREAD * dizzyS + atkFront * atkS) / totalS
+		backLeg = (scrapeBack * scrapeS + chargeBack * chargeS - BOAR_DIZZY_SPREAD * dizzyS + atkBack * atkS) / totalS
+		blend = math.min(1, totalS)
+	end
+
+	return allOff, upperOff, frontLeg, backLeg, blend, scrapeSide, scrapeLeg
+end
+
+local function spiderPose(rig, model, root, dt, move, feetY)
+	local spitTotal = SPIDER_SPIT_REAR + SPIDER_SPIT_SETTLE
+	local spitAge = stepCounter(rig, model, "Spit", "SpiderSpitVal", "SpiderSpitAge", dt)
+	local spitActive = spitAge ~= nil and spitAge < spitTotal
+	local spitW = math.clamp((rig.SpiderSpitBlend or 0) + (spitActive and dt / SPIDER_SPIT_IN or -dt / SPIDER_SPIT_OUT), 0, 1)
+
+	local atk = rig.Attack
+	local atkActive = atk ~= nil and atk.Elapsed < atk.Windup + atk.Recover
+	local atkW = math.clamp((rig.SpiderAtkBlend or 0) + (atkActive and dt / SPIDER_ATK_IN or -dt / SPIDER_ATK_OUT), 0, 1)
+
+	local caught = model:GetAttribute("Caught") == true
+	local caughtW = math.clamp((rig.SpiderCaughtBlend or 0) + (caught and dt / SPIDER_CAUGHT_IN or -dt / SPIDER_CAUGHT_OUT), 0, 1)
+
+	rig.SpiderSpitBlend = spitW
+	rig.SpiderAtkBlend = atkW
+	rig.SpiderCaughtBlend = caughtW
+
+	local spitS = smooth(spitW)
+	local atkS = smooth(atkW)
+	local caughtS = smooth(caughtW)
+
+	-- Rear up around back legs then snap forward to spit
+	local spitPitch, spitZ = 0, 0
+	local spitFrontFwd, spitFrontLift, spitMidFwd, spitMidLift = 0, 0, 0, 0
+	if spitS > 0.001 then
+		local t = spitAge or 0
+		if t < SPIDER_SPIT_REAR then
+			local u = easeInOut(math.clamp(t / SPIDER_SPIT_REAR, 0, 1))
+			spitPitch = SPIDER_SPIT_PITCH * u
+			spitFrontFwd = 0.35 * u
+			spitFrontLift = 0.72 * u
+			spitMidFwd = -0.05 * u
+			spitMidLift = 0.52 * u
+		elseif t < spitTotal then
+			local v = math.clamp((t - SPIDER_SPIT_REAR) / SPIDER_SPIT_SETTLE, 0, 1)
+			if v <= SPIDER_SPIT_JERK_SPLIT then
+				local s = easeOut(v / SPIDER_SPIT_JERK_SPLIT)
+				spitPitch = lerp(SPIDER_SPIT_PITCH, SPIDER_SPIT_JERK_PITCH, s)
+				spitZ = lerp(0, SPIDER_SPIT_JERK_Z, s)
+				spitFrontFwd = lerp(0.35, 0.55, s)
+				spitFrontLift = lerp(0.72, 0.12, s)
+				spitMidFwd = lerp(-0.05, 0.12, s)
+				spitMidLift = lerp(0.52, 0.08, s)
+			else
+				local s = easeInOut((v - SPIDER_SPIT_JERK_SPLIT) / (1 - SPIDER_SPIT_JERK_SPLIT))
+				spitPitch = lerp(SPIDER_SPIT_JERK_PITCH, 0, s)
+				spitZ = lerp(SPIDER_SPIT_JERK_Z, 0, s)
+				spitFrontFwd = lerp(0.55, 0, s)
+				spitFrontLift = lerp(0.12, 0, s)
+				spitMidFwd = lerp(0.12, 0, s)
+				spitMidLift = lerp(0.08, 0, s)
+			end
+		end
+	end
+	rig.SpiderSpitS = spitS
+	rig.SpiderSpitFrontFwd = spitFrontFwd * spitS
+	rig.SpiderSpitFrontLift = spitFrontLift * spitS
+	rig.SpiderSpitMidFwd = spitMidFwd * spitS
+	rig.SpiderSpitMidLift = spitMidLift * spitS
+
+	-- Crouch draw-back wind-up then 1.6 stud leap and stab
+	local atkZ, atkY, atkPitch = 0, 0, 0
+	local atkFrontFwd, atkFrontLift, atkOtherFwd, atkOtherLift = 0, 0, 0, 0
+	if atk ~= nil and atkS > 0.001 then
+		if atk.Elapsed < atk.Windup then
+			local w = easeInOut(math.clamp(atk.Elapsed / math.max(atk.Windup, 0.001), 0, 1))
+			atkZ = SPIDER_ATK_DRAW_Z * w
+			atkY = SPIDER_ATK_CROUCH * w
+			atkPitch = 0.16 * w
+			atkFrontFwd = 0.25 * w
+			atkFrontLift = 0.85 * w
+			atkOtherFwd = -0.15 * w
+			atkOtherLift = 0.18 * w
+		else
+			local u = math.clamp((atk.Elapsed - atk.Windup) / math.max(atk.Recover, 0.001), 0, 1)
+			if u <= SPIDER_ATK_LEAP_SPLIT then
+				local s = easeOut(u / SPIDER_ATK_LEAP_SPLIT)
+				atkZ = lerp(SPIDER_ATK_DRAW_Z, SPIDER_ATK_LEAP_Z, s)
+				atkY = lerp(SPIDER_ATK_CROUCH, 0, s) + math.sin(s * math.pi) * SPIDER_ATK_ARC_Y
+				atkPitch = lerp(0.16, -0.16, s)
+				atkFrontFwd = lerp(0.25, 0.65, s)
+				atkFrontLift = lerp(0.85, -0.45, s)
+				atkOtherFwd = lerp(-0.15, -0.35, s)
+				atkOtherLift = lerp(0.18, 0, s)
+			else
+				local s = easeInOut((u - SPIDER_ATK_LEAP_SPLIT) / (1 - SPIDER_ATK_LEAP_SPLIT))
+				atkZ = lerp(SPIDER_ATK_LEAP_Z, 0, s)
+				atkPitch = lerp(-0.16, 0, s)
+				atkFrontFwd = lerp(0.65, 0, s)
+				atkFrontLift = lerp(-0.45, 0, s)
+				atkOtherFwd = lerp(-0.35, 0, s)
+			end
+		end
+	end
+	rig.SpiderAtkS = atkS
+	rig.SpiderAtkFrontFwd = atkFrontFwd * atkS
+	rig.SpiderAtkFrontLift = atkFrontLift * atkS
+	rig.SpiderAtkOtherFwd = atkOtherFwd * atkS
+	rig.SpiderAtkOtherLift = atkOtherLift * atkS
+	rig.SpiderCaughtS = caughtS
+
+	local walkY = math.abs(math.sin(rig.Time * SPIDER_WALK_RATE)) * SPIDER_WALK_BOB * move * (1 - caughtS)
+	local caughtX = math.sin(rig.Breath * 21) * 0.04 * caughtS
+	local caughtRoll = math.cos(rig.Breath * 25) * 0.05 * caughtS
+
+	local spitPivot = CFrame.new(0, feetY, SPIDER_BACK_Z) * CFrame.Angles(spitPitch * spitS, 0, 0) * CFrame.new(0, -feetY, -SPIDER_BACK_Z) * CFrame.new(0, 0, spitZ * spitS)
+	local allOff = spitPivot * CFrame.new(caughtX, walkY + atkY * atkS + SPIDER_CAUGHT_CROUCH * caughtS, atkZ * atkS) * CFrame.Angles(atkPitch * atkS, 0, caughtRoll)
+
+	local breathWeight = math.max(0, 1 - math.min(1, spitS + atkS))
+	local upperOff = CFrame.new(0, math.sin(rig.Breath) * SPIDER_BREATH_Y * breathWeight, 0) * CFrame.Angles(math.cos(rig.Breath) * SPIDER_BREATH_PITCH * breathWeight, 0, 0)
+	return allOff, upperOff
+end
+
+local function spiderLeg(rig, info, index, move)
+	local spitS = rig.SpiderSpitS or 0
+	local atkS = rig.SpiderAtkS or 0
+	local caughtS = rig.SpiderCaughtS or 0
+	local actionWeight = math.min(1, spitS + atkS + caughtS)
+	local locoWeight = math.max(0, 1 - actionWeight)
+
+	-- Alternating tetrapod gait: L1 R2 L3 R4 against R1 L2 R3 L4
+	local group = (index + (info.Side > 0 and 1 or 0)) % 2
+	local phase = rig.Time * SPIDER_WALK_RATE + group * math.pi
+	local walkFwd = -math.cos(phase) * SPIDER_WALK_STRIDE * move
+	local walkLift = math.max(0, math.sin(phase)) * SPIDER_WALK_LIFT * move
+
+	-- Single-leg nervous taps when standing
+	local tapFwd, tapLift = 0, 0
+	local idleWeight = math.clamp(1 - move * 3, 0, 1) * locoWeight
+	if idleWeight > 0.001 then
+		local legId = (index - 1) * 2 + (info.Side > 0 and 1 or 0)
+		local slotTick = rig.Breath * SPIDER_TAP_RATE
+		local slot = math.floor(slotTick)
+		local frac = slotTick - slot
+		if legId == (slot * 5 + 3) % 8 and frac < SPIDER_TAP_WINDOW then
+			local u = frac / SPIDER_TAP_WINDOW
+			local tap = (math.sin(u * math.pi) ^ 2) * (0.5 - 0.5 * math.cos(u * math.pi * 4))
+			tapLift = tap * SPIDER_TAP_LIFT
+			tapFwd = math.sin(u * math.pi * 2) * SPIDER_TAP_YAW
+		end
+	end
+
+	local fwd = (walkFwd * locoWeight) + (tapFwd * idleWeight)
+	local lift = (walkLift * locoWeight) + (tapLift * idleWeight)
+
+	if index == 1 then
+		fwd += rig.SpiderSpitFrontFwd or 0
+		lift += rig.SpiderSpitFrontLift or 0
+		fwd += rig.SpiderAtkFrontFwd or 0
+		lift += rig.SpiderAtkFrontLift or 0
+	elseif index == 2 then
+		fwd += rig.SpiderSpitMidFwd or 0
+		lift += rig.SpiderSpitMidLift or 0
+		fwd += rig.SpiderAtkOtherFwd or 0
+		lift += rig.SpiderAtkOtherLift or 0
+	else
+		fwd += rig.SpiderAtkOtherFwd or 0
+		lift += rig.SpiderAtkOtherLift or 0
+	end
+
+	if caughtS > 0.001 then
+		local tuckSign = (index <= 2) and -1 or 1
+		local tuckFactor = (index == 1 or index == 4) and 1 or 0.5
+		local tremble = math.sin(rig.Breath * 23 + index * 1.7 + info.Side * 2.1) * SPIDER_CAUGHT_TREMBLE
+		fwd += (tuckSign * tuckFactor * SPIDER_CAUGHT_TUCK + tremble) * caughtS
+		lift += (SPIDER_CAUGHT_LIFT + tremble * 0.8) * caughtS
+	end
+
+	return CFrame.Angles(0, info.Side * fwd, info.Side * lift)
+end
+
 local RAGE_TIME = 1.1
 
 -- What the arms of goblins and orcs do besides walking and striking. Returns angles for one arm, and how much
@@ -340,7 +731,8 @@ local function updateRig(rig, model, root, dt)
 	local isKing = rig.Kind == "HollowKing"
 	local isWolf = rig.Kind == "Wolf" or rig.Kind == "AlphaWolf" or rig.Kind == "RedAlpha"
 	local isBear = rig.Kind == "Bear"
-	local isQuad = isWolf or isBear
+	local isBoar, isSpider = rig.Kind == "Boar", rig.Kind == "Spider"
+	local isQuad = isWolf or isBear or isBoar
 	local isGoblin, isOrc = rig.Kind == "Goblin", rig.Kind == "Orc"
 	local feetY = if rig.Humanoid then -(rig.Humanoid.HipHeight + root.Size.Y * 0.5) else -3.2
 
@@ -427,10 +819,20 @@ local function updateRig(rig, model, root, dt)
 
 	local attackBlend = 0
 	local frontLeg, backLeg = 0, 0
+	local scrapeSide, scrapeLeg = 0, 0
 	local bearRear, bearRaise, bearSplay, bearSwipe = 0, 0, 0, 0
 	local armX, armZ = 0, 0
 	local swipeSide = rig.Attack and rig.Attack.Side
-	if rig.Attack then
+	if isBoar then
+		local aOff, uOff
+		aOff, uOff, frontLeg, backLeg, attackBlend, scrapeSide, scrapeLeg = boarPose(rig, model, dt, move, feetY)
+		allOff *= aOff
+		upperOff *= uOff
+	elseif isSpider then
+		local aOff
+		aOff, upperOff = spiderPose(rig, model, root, dt, move, feetY)
+		allOff *= aOff
+	elseif rig.Attack then
 		if isWolf then
 			local aOff, uOff
 			aOff, uOff, frontLeg, backLeg, attackBlend = wolfAttackPose(rig.Attack, size)
@@ -461,8 +863,13 @@ local function updateRig(rig, model, root, dt)
 		local swing = info.Swing
 		local walk = if swing then math.sin(rig.Time) * swing * amount else 0
 		local localRot = CFrame.identity
-		if isWolf and info.Name == "Leg" and swing then
+		if isSpider and info.Name == "Leg" then
+			localRot = spiderLeg(rig, info, if info.Front then 1 else 4, move) -- each piece is a pair of legs
+		elseif (isWolf or isBoar) and info.Name == "Leg" and swing then
 			local target = if info.Front then frontLeg else backLeg
+			if info.Front and info.Side == scrapeSide then
+				target = scrapeLeg
+			end
 			localRot = CFrame.Angles(lerp(walk, target, attackBlend), 0, 0)
 		elseif isBear and info.Name == "Leg" and swing then
 			if info.Front then

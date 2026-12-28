@@ -147,6 +147,20 @@ function step.Trap(piece)
 	end
 end
 
+-- It holds for so many seconds, shared by all that crawl in it
+function step.WebSnare(piece, now)
+	local held = Enemies.snag(piece.At, Config.WebSnare)
+	local passed = math.min(now - (piece.Seen or now), 0.5)
+	piece.Seen = now
+	if held > 0 then
+		piece.Left = (piece.Left or Config.WebSnare.Seconds) - passed * held
+		if piece.Left <= 0 then
+			State.fx("webCut", piece.At + Vector3.new(0, 1, 0))
+			piece.Model:Destroy()
+		end
+	end
+end
+
 function setup.Spikes(piece)
 	piece.Uses = Config.Spikes.Uses
 	piece.Next = 0
@@ -553,7 +567,7 @@ end
 -- apart from the Beacon by the same factor, and where one becomes too wide, another one rises.
 
 local EDGE = {
-	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true,
+	Palisade = true, Gate = true, StrongWall = true, Rampart = true, IronGate = true, Spikes = true, Trap = true, WebSnare = true,
 	AlarmBell = true, StrawMan = true, TorchStake = true, Brazier = true, PowderKeg = true, ArcherTower = true,
 	Ballista = true, EmberTrench = true, StormRod = true, IronKnight = true, Springboard = true,
 }
