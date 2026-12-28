@@ -31,13 +31,15 @@ Endless nights. One fire.
 >
 > 🐺 FIGHT & RESCUE
 > • Face wolves, bears, goblins, orcs and the Hollow King
-> • Every 15 nights: RAID NIGHT!
+> • Every 12 nights: RAID NIGHT!
 > • Find 4 lost children and carry them home
 > • Friend down? Get them back up with a bandage or medkit
 >
 > 🏆 There is no last night. Climb the boards for nights, kills and gold.
 >
 > 📱 Phone, tablet and computer. Early version: tell us what to add next!
+
+The text can be changed without the website: open the published place in Studio, then `PATCH /cloud/v2/universes/{universe}/places/{place}?updateMask=description` with the Studio tool for Open Cloud. With the local file open it is refused.
 
 ## Pictures (in `docs/store`)
 - Icon: `icon.png`, the Red Alpha and a hero under the blood moon, with the words "Best survival game". Uploaded on 2026-12-28
