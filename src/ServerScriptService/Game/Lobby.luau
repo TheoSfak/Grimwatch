@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local OrderLook = require(ReplicatedStorage:WaitForChild("OrderLook"))
 local Boards = require(script.Parent.Boards)
 local LobbyBuilder = require(script.Parent.LobbyBuilder)
 local Travel = require(script.Parent.Travel)
@@ -357,6 +358,9 @@ function Lobby.run()
 
 	local function arrive(player)
 		player:SetAttribute("Wagon", 0)
+		player:GetAttributeChangedSignal("Order"):Connect(function()
+			OrderLook.wear(player.Character, player:GetAttribute("Order"))
+		end)
 		task.spawn(function()
 			if Records.of(player.UserId, "Nights") == 0 and player.Parent then
 				Measure.begin(player, Measure.Steps.Lobby)
@@ -366,6 +370,8 @@ function Lobby.run()
 			if rides[player] then
 				climbOff(player, true)
 			end
+			character:WaitForChild("UpperTorso", 10)
+			OrderLook.wear(character, player:GetAttribute("Order"))
 			character:WaitForChild("Humanoid").Died:Once(function()
 				task.wait(3)
 				if player.Parent then

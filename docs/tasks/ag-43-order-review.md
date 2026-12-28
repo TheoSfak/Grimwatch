@@ -1,0 +1,5 @@
+# Task for Antigravity: review of the six orders
+
+Use no tools and run no commands. Everything you need is in this message. You are the second pair of eyes for Grimwatch (Roblox, co-op survival, 1 to 5 players, phones first). Below: the diff of the server and the new module Orders.luau. The six orders are described by Config.Orders in the diff. In the lobby the player chooses, then a wagon teleports the riders to a reserved server where the run is played.
+Look for real bugs only: counting twice or never, a choice or progress that gets lost or can be cheated, an order that stays active or keeps its gift when it should not, the wolf (stuck, left over, in the wrong place: catacombs, houses, the King's hall, at the end card, when its friend has fallen or left), nil errors, a gift that makes one order clearly the best choice, a price that costs nothing. Reply with a short numbered list, the worst first, at most 10: where, what happens to the player, the smallest fix. Say plainly when you are not sure. No praise, no style remarks.
+

@@ -221,6 +221,9 @@ local function hand(player, id, amount)
 		if player:GetAttribute("Own_" .. id) then
 			State.notify("You have this already. Leave it for a friend", "info", player)
 			return 0, false
+		elseif Config.orderBars(player, id) then
+			State.notify(Config.orderBars(player, id), "info", player)
+			return 0, false
 		end
 		Stashes.giveGear(player, id)
 		State.notify("You took: " .. gear[id].Name, "good", player)

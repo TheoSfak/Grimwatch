@@ -283,6 +283,9 @@ local function sell(ware, spot)
 		elseif ware.Gear and player:GetAttribute("Own_" .. ware.Id) then
 			State.notify("You have this already. Leave it for a friend", "info", player)
 			return
+		elseif ware.Gear and Config.orderBars(player, ware.Id) then
+			State.notify(Config.orderBars(player, ware.Id), "info", player)
+			return
 		elseif not State.pay(player, ware.Cost) then
 			return
 		end

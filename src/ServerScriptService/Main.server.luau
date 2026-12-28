@@ -52,6 +52,7 @@ local Stranger = require(modules.Stranger)
 local Echo = require(modules.Echo)
 local Raids = require(modules.Raids)
 local Crown = require(modules.Crown)
+local Orders = require(modules.Orders)
 
 -- Only what is near is sent to a player. A creature, a tree or a house then comes whole, never in pieces
 for _, name in { "Enemies", "Resources", "Houses", "Children", "Built", "Guests" } do
@@ -199,6 +200,15 @@ local function honour(id)
 	end
 end
 
+-- For the orders: everyone who is there gets one more
+local function credit(kind)
+	for _, player in Players:GetPlayers() do
+		if ready[player] and not player:GetAttribute("AtCard") and player:GetAttribute("Status") ~= "Dead" then
+			Profile.count(player, kind)
+		end
+	end
+end
+
 State.run:GetAttributeChangedSignal("BeaconLevel"):Connect(function()
 	if State.isRunning() and State.get("BeaconLevel") >= 3 then
 		honour("BrightFire")
@@ -208,6 +218,7 @@ for index in Config.Children do
 	State.run:GetAttributeChangedSignal("Child" .. index):Connect(function()
 		if State.isRunning() and State.isHome(index) then
 			honour("NotAlone")
+			credit("Children")
 		end
 	end)
 end
@@ -333,6 +344,7 @@ local function runPhase(name, seconds, onStep)
 		guard("Wilds", Wilds.step, dt)
 		guard("Crafting", Crafting.step)
 		guard("Children", Children.step)
+		guard("Orders", Orders.step)
 		guard("Guide", Guide.step)
 		if Crown.isOver() or runIsOver() then -- the King has fallen, or everyone else has
 			return false
@@ -506,9 +518,11 @@ local function dawn()
 	guard("Records", Records.nights, State.get("Night"))
 	guard("Guide", Guide.dawn)
 	guard("Deeds", honour, "FirstNight")
+	guard("Orders", credit, "Nights")
 	if raidHeld then
 		raidHeld = false
 		guard("Deeds", honour, "TheWallHeld")
+		guard("Orders", credit, "Raids")
 	end
 end
 
@@ -627,6 +641,7 @@ local function finish()
 	end
 end
 
+Orders.setup()
 Beacon.setup()
 Camp.setup()
 Ring.setup()

@@ -12,6 +12,8 @@ local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local Models = require(script.Parent.Models)
 local Stashes = require(script.Parent.Stashes)
 local Armour = require(ReplicatedStorage:WaitForChild("Armour"))
+local OrderLook = require(ReplicatedStorage:WaitForChild("OrderLook"))
+local Profile = require(script.Parent.Profile)
 
 local PlayerSystem = {}
 
@@ -285,6 +287,7 @@ local function updateHeld(player)
 		end
 	end
 	wearArmour(player, character)
+	OrderLook.wear(character, player:GetAttribute("Order") or "")
 	if player:GetAttribute("Status") == "Downed" then
 		return -- it lies on the ground. The clients show it
 	end
@@ -471,6 +474,7 @@ local function revive(player, helper)
 	Items.take(helper, id, 1)
 	helper:SetAttribute("Kneeling", false)
 	getUp(player, Config.Heal[id].Revive)
+	Profile.count(helper, "Care")
 	State.notify(helper.DisplayName .. " brought " .. player.DisplayName .. " back", "good")
 end
 
@@ -653,14 +657,17 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 		if State.brave() then
 			amount *= Config.Banner.Guard
 		end
+		if player:GetAttribute("Order") == "Lamplighter" then
+			amount *= Config.Order.Hurt
+		end
 		local root = State.rootOf(player)
 		local buckler = player:GetAttribute("Own_Buckler")
 		if from and (buckler or player:GetAttribute("Own_Shield")) and player:GetAttribute("Equipped") ~= "Gun" then
 			local way = (from - root.Position) * Vector3.new(1, 0, 1)
 			if way.Magnitude > 0.1 and way.Unit:Dot(root.CFrame.LookVector) > 0.2 then
 				amount *= buckler and Config.Buckler.Guard or player:GetAttribute("Own_GiltShield") and Config.GiltShield or Config.Shield
-				if buckler and PlayerSystem.onBlock then
-					PlayerSystem.onBlock(from) -- Enemies.luau: it stuns who struck
+				if (buckler or player:GetAttribute("Order") == "Shieldbearer") and PlayerSystem.onBlock then
+					PlayerSystem.onBlock(from, player:GetAttribute("Order") == "Shieldbearer" and Config.Order.Stun or Config.Buckler.Stun) -- Enemies.luau: it stuns who struck
 				end
 				player:SetAttribute("Blocks", (player:GetAttribute("Blocks") or 0) + 1)
 				State.fx("hitMetal", root.Position + root.CFrame.LookVector * 1.5)
@@ -784,7 +791,17 @@ function PlayerSystem.prepare(player)
 	for name, value in defaults do
 		player:SetAttribute(name, value)
 	end
+	PlayerSystem.onPrepare(player)
 	Items.give(player, "Bandage", 1)
+end
+
+-- Orders.luau: what an order brings along
+function PlayerSystem.onPrepare() end
+
+-- By the best satchel. An Outrider carries less
+function PlayerSystem.sizeBag(player)
+	local tier = player:GetAttribute("Own_Satchel3") and 3 or player:GetAttribute("Own_Satchel2") and 2 or 1
+	player:SetAttribute("SatchelCap", Config.SatchelTiers[tier] - (player:GetAttribute("Order") == "Outrider" and Config.Order.Bag or 0))
 end
 
 local before = { Buckler = "GiltShield", WardenLantern = "Lantern2" } -- what a better piece replaces
@@ -809,10 +826,8 @@ function PlayerSystem.giveGear(player, id)
 		player:SetAttribute(ammo, (player:GetAttribute(ammo) or 0) + 5)
 		player:SetAttribute("Gun", id)
 		player:SetAttribute("Equipped", "Gun")
-	elseif id == "Satchel2" then
-		player:SetAttribute("SatchelCap", Config.SatchelTiers[2])
-	elseif id == "Satchel3" then
-		player:SetAttribute("SatchelCap", Config.SatchelTiers[3])
+	elseif id == "Satchel2" or id == "Satchel3" then
+		PlayerSystem.sizeBag(player)
 	end
 	updateHeld(player)
 end
@@ -978,7 +993,8 @@ function actions.Heal(player, id)
 	end
 	Items.take(player, id, 1)
 	endVenom(player)
-	PlayerSystem.heal(player, heal.Health)
+	PlayerSystem.heal(player, heal.Health * (player:GetAttribute("Order") == "Healer" and Config.Order.Heal or 1))
+	Profile.count(player, "Care")
 	gesture(player, "Heal", id)
 	State.fx("bandage", State.rootOf(player).Position)
 end
@@ -1070,7 +1086,7 @@ local function stepStamina(player, root, dt)
 	local stamina = player:GetAttribute("Stamina") or 100
 	local velocity = root.AssemblyLinearVelocity
 	local sprinting = player:GetAttribute("Sprinting") and Vector2.new(velocity.X, velocity.Z).Magnitude > 4
-	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (Config.Armour.Run[Config.armourKind(player, "Feet")] or 1) or Config.Sprint.Gain) * dt, 0, 100)
+	local after = math.clamp(stamina + (sprinting and -Config.Sprint.Drain * (Config.Armour.Run[Config.armourKind(player, "Feet")] or 1) * (player:GetAttribute("Order") == "Outrider" and Config.Order.Breath or 1) or Config.Sprint.Gain) * dt, 0, 100)
 	if after ~= stamina then
 		player:SetAttribute("Stamina", after)
 	end
@@ -1156,7 +1172,11 @@ function PlayerSystem.step(dt)
 			if candle ~= (player:GetAttribute("ByCandle") == true) then
 				player:SetAttribute("ByCandle", candle)
 			end
-			if not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") then
+			local gloom = not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius")
+			if gloom ~= (player:GetAttribute("InGloom") == true) then
+				player:SetAttribute("InGloom", gloom)
+			end
+			if gloom and not (player:GetAttribute("Order") == "Lamplighter" and player:GetAttribute("LanternOn")) then
 				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt, nil, nil, nil, "Fog")
 			end
 

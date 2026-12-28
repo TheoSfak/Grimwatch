@@ -700,6 +700,9 @@ end
 
 local function isRecipeVisible(recipe: { [string]: any }): boolean
 	if recipe.Kind == "Gear" then
+		if Config.orderBars(localPlayer, recipe.Id) then
+			return false -- not for this order
+		end
 		if localPlayer:GetAttribute("Own_" .. recipe.Id) == true then
 			return false
 		end

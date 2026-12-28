@@ -42,7 +42,11 @@ function Travel.toKeep(players, size, aim, crown)
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
 	local home = game.PrivateServerOwnerId ~= 0 and game.PrivateServerId or nil -- somebody's private lobby
-	options:SetTeleportData({ Keep = true, Size = size, Riders = #players, Home = home, Aim = aim, Crown = crown })
+	local orders = {} -- what each of them chose (Profile.luau)
+	for _, player in players do
+		orders[tostring(player.UserId)] = player:GetAttribute("Order") or ""
+	end
+	options:SetTeleportData({ Keep = true, Size = size, Riders = #players, Home = home, Aim = aim, Crown = crown, Orders = orders })
 	return send(players, options)
 end
 

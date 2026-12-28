@@ -263,8 +263,9 @@ local function sortPrompts()
 		local prompt = body and body:FindFirstChild("RevivePrompt")
 		if prompt and other == player then
 			enable(prompt, false) -- nobody can revive themselves
-		elseif prompt and near(prompt) then
-			friendDown = true
+		elseif prompt then
+			prompt.HoldDuration = Config.ReviveSeconds * (player:GetAttribute("Order") == "Healer" and Config.Order.Hold or 1)
+			friendDown = friendDown or near(prompt)
 		end
 	end
 

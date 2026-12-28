@@ -217,6 +217,11 @@ function State.updateSpeed(player)
 	if player:GetAttribute("Webbed") then
 		speed *= Config.Web.Slow
 	end
+	if player:GetAttribute("Order") == "Shieldbearer" then
+		speed *= Config.Order.Walk
+	elseif player:GetAttribute("Order") == "Outrider" and player:GetAttribute("Sprinting") and (player:GetAttribute("Carrying") or 0) == 0 then
+		speed *= Config.Order.Run
+	end
 	speed *= player:GetAttribute("AdminSpeed") or 1
 	local stuck = player:GetAttribute("Status") == "Downed" or player:GetAttribute("Held")
 	humanoid.WalkSpeed = stuck and 0 or speed

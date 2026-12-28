@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Land = require(ReplicatedStorage:WaitForChild("Land"))
 local State = require(script.Parent.State)
 local Records = require(script.Parent.Records)
+local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
 local Beacon = require(script.Parent.Beacon)
 local PlayerSystem = require(script.Parent.PlayerSystem)
@@ -442,6 +443,9 @@ function Enemies.damage(model, amount, attacker, force)
 		local at = enemy.Root.Position
 		if enemy.LastFoe and enemy.LastFoe.Parent then
 			Records.kill(enemy.LastFoe) -- also when a trap or a tower finished it
+			if string.find(enemy.Kind, "Wolf") or enemy.Kind == "RedAlpha" then
+				Profile.count(enemy.LastFoe, "Wolves")
+			end
 			if enemy.LastFoe:GetAttribute("Own_Charm") then
 				enemy.LastFoe:SetAttribute("Stamina", math.min((enemy.LastFoe:GetAttribute("Stamina") or 0) + Config.Charm.Stamina, 100))
 			end
@@ -1205,10 +1209,10 @@ function Enemies.face(enemy, spot)
 end
 
 -- The Bell-Bronze Buckler rings, and whoever struck it is stunned
-function PlayerSystem.onBlock(from)
+function PlayerSystem.onBlock(from, seconds)
 	for model, enemy in active do
 		if not enemy.Boss and (enemy.Root.Position - from).Magnitude < 1.5 then
-			Enemies.stun(model, Config.Buckler.Stun)
+			Enemies.stun(model, seconds)
 		end
 	end
 end
@@ -1460,6 +1464,21 @@ function Enemies.threat(position, reach)
 	local best, bestDistance = nil, reach
 	for model, enemy in active do
 		if enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") then
+			local distance = State.flatDistance(enemy.Root.Position, position)
+			if distance < bestDistance then
+				best, bestDistance = model, distance
+			end
+		end
+	end
+	return best
+end
+
+-- For the wolf of a Wolf-Friend: the nearest that hunts, or that its friend has struck
+function Enemies.prey(position, reach, owner)
+	local best, bestDistance = nil, reach
+	for model, enemy in active do
+		local fights = enemy.Raid or enemy.Thief or model:GetAttribute("Hunting") or (enemy.Angry == owner and os.clock() < (enemy.AngryUntil or 0))
+		if fights and not enemy.High and math.abs(enemy.Root.Position.Y - position.Y) < 14 then
 			local distance = State.flatDistance(enemy.Root.Position, position)
 			if distance < bestDistance then
 				best, bestDistance = model, distance

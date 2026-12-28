@@ -271,7 +271,7 @@ local function giveBack(player)
 	local best, bestLevel = nil, 0
 	for _, id in echo.Last.Gear do
 		local level = gear[id].Level
-		if level <= State.get("TableLevel") + 1 and level > bestLevel and not player:GetAttribute("Own_" .. id) and not (id == "Sword" and player:GetAttribute("HasSword")) then
+		if level <= State.get("TableLevel") + 1 and level > bestLevel and not Config.orderBars(player, id) and not player:GetAttribute("Own_" .. id) and not (id == "Sword" and player:GetAttribute("HasSword")) then
 			best, bestLevel = id, level
 		end
 	end

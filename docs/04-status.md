@@ -1,9 +1,35 @@
-# Status: v0.29.0 (2026-12-28)
+# Status: v0.30.0 (2026-12-28)
 
-v0.29.0 (the Broken Crown) is **not public yet**. v0.28.0 (three surprises) is **public on Roblox since 2026-12-28**. v0.27.2 (a message for the slower of two at the anvil) went public the same day. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
+v0.30.0 (the Orders) and v0.29.0 (the Broken Crown) are **not public yet**. v0.28.0 (three surprises) is **public on Roblox since 2026-12-28**. v0.27.2 (a message for the slower of two at the anvil) went public the same day. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
 Open `Grimwatch.rbxlx` in Roblox Studio and press Play. You arrive in the lobby. To test a run instead, give Workspace the attribute
 `StudioMode` = `"Match"` (string), and remove it before saving.
+
+## The Orders (v0.30.0)
+
+Six roles. Each has one gift and one price, there are no levels, and they are opened only by playing, never with Robux. Whoever wants none rides without one. Numbers: `Config.Orders`, `Config.Order`.
+
+| Order | Gift | Price | Opens with |
+|---|---|---|---|
+| Woodsman | trees fall in half the blows | blows hurt foes 30% less | 1 night lived through |
+| Healer | brings friends back in half the time, bandages heal half as much again | no gunpowder weapons (a crossbow is fine) | 10 bandages used or friends brought back |
+| Wolf-Friend | an own wolf that walks and fights along | no armour better than leather | 25 wolves struck down |
+| Shieldbearer | starts with a shield, who strikes it is stunned | walks 10% slower | 3 raids lived through |
+| Lamplighter | the Gloom does no harm while the lantern burns | blows hurt 20% more | 3 lost children brought home |
+| Outrider | runs 15% faster and twice as long | 3 slots less in the bag | 2 shards of the crown |
+
+- **In the camp:** six banners and a book between the inn and the throne, and a round button under the "?". Both open the same window. A gold dot shows that something is open and nothing is chosen.
+- **In the ride:** everybody sees the order on the shoulders of a player. A short message tells when a new one opens. The end card shows the order you are nearest to.
+- **The wolf** wakes nobody up: it goes only for what hunts already, or what its friend has struck. No enemy looks at it. It walks through players, stays near the fallen, and comes along into the catacombs.
+- What somebody did before (first night, a raid, a child, shards) counts. Runs that an admin changed count nothing. Admins: `/a order <player> <order>` or `none`, for that run only.
+
+Code: `Orders.luau` (the wolf, what an order brings), `Profile.luau` (counting, choice), `Config.orderBars` (what an order may not carry). Antigravity made `OrderLook.luau`, `OrderKits.luau` and `OrderView.client.luau`, and reviewed the server code. The task sheets are in `docs/tasks/ag-41` to `ag-43`.
+
+**Checked in Studio.** One player: every gift and every price (a wolf that bit 8 times in 12 s against a shield bites 5 times against a Shieldbearer), the wolf on the way out of the keep, in a fight, in the catacombs, in the King's hall and gone at the end card. The Woodsman opened after a night without admin commands, the Healer with the tenth bandage. The window, the book in the camp and the end card on a small phone in Greek. Two players: a Healer brought a friend back in 1.8 s instead of 3.5 s, and saw the friend's wolf and crest. No script errors.
+
+**Found on the way:** the stun of a shield was 0.9 s, but a wolf waits 1.5 s between two bites, so it changed nothing. It is 2.4 s for a Shieldbearer. The Bell-Bronze Buckler still has 0.9 s (its guard of 45% works).
+
+**Not checked:** a real phone, three to five players, the choice and the counts in the saved profile on Roblox and on the way through the teleport (Studio does neither), whether one order is too strong over a long run.
 
 ## The Broken Crown (v0.29.0)
 Before this there were endless nights and no goal. Now a ride can look for one of the five shards of the Hollow King's crown.

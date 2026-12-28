@@ -59,17 +59,18 @@ local function land(player, weapon)
 		end
 	end
 	Echo.struck(centre, weapon.Range * 0.5)
+	local woodsman = player:GetAttribute("Order") == "Woodsman"
 	if #enemies > 0 then -- enemies first
 		table.sort(enemies, function(a, b)
 			return a.Distance < b.Distance
 		end)
 		local gloves = Config.Armour.Swing[Config.armourKind(player, "Hands")] or 1
 		for i = 1, math.min(#enemies, weapon.Cleave or 1) do
-			Enemies.damage(enemies[i].Model, weapon.Enemy * gloves, player)
+			Enemies.damage(enemies[i].Model, weapon.Enemy * gloves * (woodsman and Config.Order.Blow or 1), player)
 		end
 	elseif work then
 		Wilds.noise(root.Position, work:GetAttribute("Kind") == "Tree" and Config.Noise.Chop or Config.Noise.Mine, 70)
-		Resources.hit(work, weapon.Tree, player)
+		Resources.hit(work, weapon.Tree * (woodsman and work:GetAttribute("Kind") == "Tree" and Config.Order.Tree or 1), player)
 	end
 end
 

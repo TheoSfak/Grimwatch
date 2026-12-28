@@ -247,6 +247,18 @@ function AdminRun.addCommands(add)
 			State.updateSpeed(player)
 		end)
 	end)
+	command("People", "order", { "player", "order" }, "For this run only, also one that is still closed", function(_, list, id)
+		local chosen = string.lower(id) == "none" and "" or nil
+		for _, info in Config.Orders do
+			chosen = string.lower(info.Id) == string.lower(id) and info.Id or chosen
+		end
+		if not chosen then
+			return false, "There is no order " .. id
+		end
+		return each(list, function(player)
+			player:SetAttribute("Order", chosen)
+		end)
+	end)
 	command("People", "revive", { "player" }, "Get up again", function(_, list)
 		local count = 0
 		for _, player in list do

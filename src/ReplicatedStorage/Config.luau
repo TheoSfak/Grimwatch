@@ -829,6 +829,41 @@ Config.Deeds = {
 	{ Id = "TheWallHeld", Name = "The Wall Held", Info = "Survive a raid", Charm = "an iron shield", Color = Color3.fromRGB(176, 186, 202), Badge = 4419944034965174 },
 }
 
+-- The orders (Orders.luau, OrderView.client.luau): one gift and one price each, opened only by playing.
+-- Open: what is counted (Profile.luau), never on a run that an admin changed
+Config.Orders = {
+	{ Id = "Woodsman", Name = "Woodsman", Ability = "Trees fall in half the blows", Price = "Your blows hurt foes 30% less", Open = { Kind = "Nights", Count = 1, Text = "Live through a night" }, Color = Color3.fromRGB(122, 160, 84) },
+	{ Id = "Healer", Name = "Healer", Ability = "Friends rise twice as fast. Bandages heal half as much again", Price = "Carries no gunpowder weapons", Open = { Kind = "Care", Count = 10, Text = "Use bandages, or bring friends back" }, Color = Color3.fromRGB(226, 222, 206) },
+	{ Id = "WolfFriend", Name = "Wolf-Friend", Ability = "A wolf walks and fights at your side", Price = "Wears no armour better than leather", Open = { Kind = "Wolves", Count = 25, Text = "Strike down wolves" }, Color = Color3.fromRGB(150, 150, 164) },
+	{ Id = "Shieldbearer", Name = "Shieldbearer", Ability = "Rides out with a shield. Who strikes it is stunned", Price = "Walks 10% slower", Open = { Kind = "Raids", Count = 3, Text = "Live through raids" }, Color = Color3.fromRGB(90, 132, 200) },
+	{ Id = "Lamplighter", Name = "Lamplighter", Ability = "The Gloom cannot hurt you while your lantern burns", Price = "Blows hurt you 20% more", Open = { Kind = "Children", Count = 3, Text = "Bring lost children home" }, Color = Color3.fromRGB(245, 190, 90) },
+	{ Id = "Outrider", Name = "Outrider", Ability = "Runs faster, and twice as long", Price = "3 slots less in the bag", Open = { Kind = "Shards", Count = 2, Text = "Win shards of the crown" }, Color = Color3.fromRGB(200, 96, 70) },
+}
+Config.Order = {
+	Tree = 2, Blow = 0.7, -- Woodsman
+	Hold = 0.5, Heal = 1.5, -- Healer: share of the time it takes to bring somebody back, and what a bandage or a medkit gives
+	Walk = 0.9, Stun = 2.4, -- Shieldbearer. Stun: longer than a wolf (1.5) waits between two bites, else it changes nothing
+	Hurt = 1.2, LampWarn = 30, -- Lamplighter. LampWarn: a warning in the Gloom when the lantern has less than this
+	Run = 1.15, Breath = 0.5, Bag = 3, -- Outrider
+	-- Damage by the level of the craft table, Reach from its friend, Lost: from there it jumps back to them
+	Wolf = { Damage = { 10, 14, 20, 28, 38 }, Cooldown = 1.6, Windup = 0.35, Bite = 6, Reach = 26, Speed = 25, Lost = 70, Collar = Vector3.new(0, 0.35, -1.05) },
+}
+
+-- Why somebody of this order cannot have this piece of gear, or nil
+function Config.orderBars(player, id)
+	local order = player:GetAttribute("Order")
+	if order == "Healer" and Config.Guns[id] and Config.Guns[id].Powder then
+		return "A Healer carries no gunpowder weapons"
+	elseif order == "WolfFriend" then
+		for _, slot in Config.Armour.Slots do
+			if id == slot .. 2 or id == slot .. 3 then
+				return "A Wolf-Friend wears nothing heavier than leather"
+			end
+		end
+	end
+	return nil
+end
+
 -- The first goals of a newcomer (Guide.luau), and what the card at the end of a run says
 Config.Guide = { MapLogs = 3 }
 Config.Endings = {

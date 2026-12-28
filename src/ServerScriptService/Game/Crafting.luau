@@ -120,6 +120,10 @@ function Crafting.craft(player, id)
 		return
 	end
 	if recipe.Kind == "Gear" then
+		if Config.orderBars(player, id) then
+			State.notify(Config.orderBars(player, id), "info", player)
+			return
+		end
 		if player:GetAttribute("Own_" .. id) or (recipe.After and not player:GetAttribute("Own_" .. recipe.After)) then
 			return
 		end

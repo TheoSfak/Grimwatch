@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local Models = require(script.Parent.Models)
 local Boards = require(script.Parent.Boards)
 local CrownKits = require(script.Parent.CrownKits)
+local OrderKits = require(script.Parent.OrderKits)
 local Villagers = require(script.Parent.Villagers)
 
 local LobbyBuilder = {}
@@ -105,7 +106,7 @@ local function buildGround(rng)
 	terrain:FillCylinder(spot(118, 45) * CFrame.new(0, -GROUND - 4, 0), 8, 12, Enum.Material.Ground)
 	terrain:FillCylinder(spot(-122, 41) * CFrame.new(0, -GROUND - 4, 0), 8, 13, Enum.Material.Ground)
 	-- The boards, the dance floor and where the children run
-	for _, yard in { { 78, 42, 13 }, { 96, 42, 13 }, { -82, 43, 17 }, { -112, 44, 13 }, { 134, 40, 13 }, { 150, 42, 11 } } do
+	for _, yard in { { 78, 42, 13 }, { 96, 42, 13 }, { -82, 43, 17 }, { -112, 44, 13 }, { 134, 40, 13 }, { 153, 47, 14 } } do
 		local at = spot(yard[1], yard[2]).Position
 		terrain:FillCylinder(CFrame.new(at.X, -4, at.Z), 8, yard[3], Enum.Material.Ground)
 	end
@@ -359,7 +360,7 @@ local function buildMarket(parent)
 		{ "Crate", -141, 48, 1 },
 		{ "Barrel", -138, 47, 1 },
 		{ "Hay", 137, 60, 1.2 },
-		{ "Tent", 152, 62, 1.35 },
+		{ "Tent", 155, 70, 1.35 },
 		{ "Barrel", 143, 54, 1 },
 	} do
 		Models.place(parent, info[1], spot(info[2], info[3]), info[4], true)
@@ -431,6 +432,7 @@ end
 
 -- Boards for the best players, a dance floor with a stage, and a pot of stew
 local DANCE = -82
+local ORDERS = 153
 local function buildVillage(parent)
 	Boards.build(parent, {
 		Nights = spot(68, 45),
@@ -559,6 +561,19 @@ function LobbyBuilder.build()
 	local throne = CrownKits.throne(lobby, spot(180, 53))
 	throne.Model.Name = "Throne"
 	throne.Crown.Name = "CrownPoint"
+	-- The banners of the orders. The book opens the same window as the button (OrderView.client.luau)
+	local camp = OrderKits.camp(lobby, spot(ORDERS, 46))
+	camp.Model.Name = "Orders"
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "OrderPrompt"
+	prompt.ActionText = "Choose your order"
+	prompt.ObjectText = "The Book of Orders"
+	prompt.RequiresLineOfSight = false
+	prompt.MaxActivationDistance = 11
+	prompt.Triggered:Connect(function(player)
+		game:GetService("ReplicatedStorage").Order:FireClient(player, "Show")
+	end)
+	prompt.Parent = camp.Prompt
 	-- Beside the fire, with all wagons and their rings in view: nobody has to look for the way in
 	for _, spot in { Vector2.new(18, -1), Vector2.new(22, -3), Vector2.new(20, 4), Vector2.new(24, 2), Vector2.new(15, 6) } do
 		local at = Vector3.new(spot.X, GROUND + 0.1, spot.Y)
