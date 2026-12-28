@@ -136,7 +136,7 @@ local function refresh()
 	for _, row in rows do
 		local ore = row.Melt.Ore
 		row.Cost.Text = amount(ore, S.Ore) .. "   " .. amount("Coal", S.Coal)
-		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"SourceSans\" size=\"13\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) .. "</font>"
+		row.Title.Text = Config.Items[row.Melt.Bar].Name .. "  <font face=\"SourceSans\" size=\"13\" color=\"#" .. DIM:ToHex() .. "\">you have " .. stock(row.Melt.Bar) + (player:GetAttribute("Inv_" .. row.Melt.Bar) or 0) .. "</font>"
 		row.Title.RichText = true
 		local able = stock(ore) >= S.Ore and stock("Coal") >= S.Coal and inside < S.Most
 		for _, entry in row.Buttons do
@@ -146,7 +146,7 @@ local function refresh()
 			entry.Button.Active, entry.Button.AutoButtonColor = able, able
 		end
 	end
-	foot.Text = busy and `{inside} of {S.Most} in the furnace. Pump the bellows to melt faster!`
+	foot.Text = busy and `{inside} of {S.Most} in the furnace. Take the hot bars from the anvil. The rest go to the stockpile`
 		or "Ore comes from the rocks: iron near, copper farther, gold far away in the dark."
 end
 
@@ -179,6 +179,12 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
 end)
 run.AttributeChanged:Connect(function(name)
 	if name:sub(1, 6) == "Stock_" or name:sub(1, 5) == "Smelt" then
+		refresh()
+	end
+end)
+
+player.AttributeChanged:Connect(function(name)
+	if name:sub(1, 4) == "Inv_" then
 		refresh()
 	end
 end)

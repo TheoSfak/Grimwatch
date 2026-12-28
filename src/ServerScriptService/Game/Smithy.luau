@@ -1,5 +1,6 @@
 -- The smithy in the keep: ore and coal from the stockpile become bars. Pumping the bellows melts them
--- faster, and a bar that is struck while it glows on the anvil brings a free one every few strikes.
+-- faster, and a bar that is struck while it glows on the anvil goes into the bag of whoever struck it.
+-- Every few strikes bring a free one. What nobody takes lies in the stockpile.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,6 +8,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local ItemLook = require(ReplicatedStorage:WaitForChild("ItemLook"))
 local State = require(script.Parent.State)
 local Records = require(script.Parent.Records)
+local Items = require(script.Parent.Items)
 
 local S = Config.Smithy
 local Smithy = {}
@@ -19,6 +21,7 @@ local queue = {} -- ores that wait, the first one melts
 local left = 0 -- seconds until it has melted
 local last = nil
 local hot = nil -- { Part, Bar, Until }
+local untaken = 0 -- bars of this batch that went to the stockpile
 local nextPump = {}
 local forge, base, mouth, strikePrompt, bellows
 
@@ -64,9 +67,24 @@ local function cool()
 	end
 end
 
--- The bar is in the stockpile at once. What glows on the anvil is there to be struck
+-- Nobody took it from the anvil in time. After the last one everybody hears where the bars are
+local function leave()
+	if hot then
+		untaken += 1
+		cool()
+	end
+	if untaken > 0 and not queue[1] then
+		State.notify("Bars put in the stockpile: " .. untaken, "good")
+		untaken = 0
+	end
+end
+
+-- The bar is in the stockpile at once, so it is never lost. A strike moves it into the bag
 local function cast(bar)
-	cool()
+	if hot then
+		untaken += 1
+		cool()
+	end
 	store(bar, 1)
 	local part = ItemLook.make(bar)
 	part.CFrame = forge.ForgeCore.CFrame * CFrame.new(0, 0.35 + part.Size.Y / 2, 0)
@@ -91,6 +109,12 @@ local function strike(player)
 	end
 	local bar, at = hot.Bar, hot.Part.Position
 	cool()
+	local name = Config.Items[bar].Name
+	local stocked = State.get("Stock_" .. bar)
+	local taken = stocked > 0 and Items.give(player, bar, 1) == 1
+	if taken then
+		State.set("Stock_" .. bar, stocked - 1)
+	end
 	local strikes = State.get("Strikes") + 1
 	State.fx("strike", at)
 	player:SetAttribute("Crafts", (player:GetAttribute("Crafts") or 0) + 1)
@@ -98,12 +122,17 @@ local function strike(player)
 		strikes = 0
 		store(bar, 1)
 		State.fx("levelBar", at)
-		State.notify("A perfect strike! One more " .. Config.Items[bar].Name, "good")
-	else
-		local more = S.Strikes - strikes
-		State.notify("Good strike. " .. more .. " more for a free bar", "good", player)
+		State.notify("A perfect strike! One more in the stockpile: " .. name, "good")
+	elseif taken then
+		State.notify("In your bag: " .. name .. ". Free bar in " .. S.Strikes - strikes, "good", player)
+	end
+	if not taken and stocked > 0 then
+		State.notify("Your bag is full. In the stockpile: " .. name, "info", player)
 	end
 	State.set("Strikes", strikes)
+	if not queue[1] then
+		leave()
+	end
 end
 
 local function pump(player)
@@ -157,7 +186,7 @@ function Smithy.step()
 	local dt = math.min(now - (last or now), 1)
 	last = now
 	if hot and now > hot.Until then
-		cool()
+		leave()
 	end
 	if not queue[1] then
 		return
@@ -246,7 +275,7 @@ function Smithy.setup()
 	block("BellowsGrip", Vector3.new(0.3, 0.3, 1.2), side * CFrame.new(0, 2.98, 2), WOOD, Enum.Material.Wood)
 	prompt(bellows, "PumpPrompt", "Pump", "Bellows", pump)
 
-	strikePrompt = prompt(forge.ForgeCore, "StrikePrompt", "Strike!", "Hot bar", strike)
+	strikePrompt = prompt(forge.ForgeCore, "StrikePrompt", "Strike and take", "Hot bar", strike)
 	strikePrompt.KeyboardKeyCode = Enum.KeyCode.T
 	strikePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	strikePrompt.MaxActivationDistance = 13
@@ -273,6 +302,7 @@ end
 function Smithy.reset()
 	table.clear(queue)
 	left = 0
+	untaken = 0
 	cool()
 	State.set("Strikes", 0)
 	Smithy.dress()
