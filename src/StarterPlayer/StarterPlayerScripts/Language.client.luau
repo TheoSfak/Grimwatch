@@ -1,6 +1,5 @@
--- The game in Greek (Greek.luau). Roblox itself has no Greek, so most Greek players have an English
--- account: the language of the device counts too. The button in the book changes it, and the server
--- keeps the choice (attribute "Lang", Profile.luau).
+-- The game in Greek (Greek.luau). It starts in English for everyone. The button in the book changes
+-- it, and the server keeps the choice (attribute "Lang", Profile.luau).
 
 local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
@@ -12,7 +11,6 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local locale = player.LocaleId
-local ours = locale:sub(1, 2) == "el" or LocalizationService.SystemLocaleId:sub(1, 2) == "el"
 
 -- The words ------------------------------------------------------------------------------
 
@@ -115,7 +113,7 @@ local function askAgain(gui)
 end
 
 local function apply()
-	local wanted = player:GetAttribute("Lang") or (ours and "el") or "en"
+	local wanted = player:GetAttribute("Lang") or "en"
 	if wanted == shown then
 		return
 	end

@@ -259,8 +259,16 @@ end
 
 local bookButton = Instance.new("TextButton")
 bookButton.Name = "BookButton"
-bookButton.Position = UDim2.fromOffset(10, 8)
-bookButton.Size = UDim2.fromOffset(38, 38)
+-- At the right end of the strip of Roblox's own buttons: the chat window never lies over that
+local helpStrip = Instance.new("ScreenGui")
+helpStrip.Name = "HelpButton"
+helpStrip.ResetOnSpawn = false
+helpStrip.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+helpStrip.DisplayOrder = 6
+helpStrip.Parent = playerGui
+bookButton.AnchorPoint = Vector2.new(1, 0.5)
+bookButton.Position = UDim2.new(1, -8, 0.5, 0)
+bookButton.Size = UDim2.fromOffset(40, 40)
 bookButton.BackgroundColor3 = COLOR_IRON
 bookButton.BackgroundTransparency = 0.25
 bookButton.AutoButtonColor = false
@@ -269,7 +277,7 @@ bookButton.Text = "?"
 bookButton.TextSize = 22
 bookButton.TextColor3 = COLOR_GOLD
 bookButton.Visible = false
-bookButton.Parent = root
+bookButton.Parent = helpStrip
 addCorner(bookButton, UDim.new(0.5, 0))
 addStroke(bookButton, COLOR_BORDER, 1)
 

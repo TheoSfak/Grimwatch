@@ -466,6 +466,13 @@ local function updateArrow()
 		return
 	end
 
+	-- Far from home at night, the mark of the fire (Effects) shows the way: not two arrows
+	local home = targetKind == "Fire" and playerGui:FindFirstChild("HomeMark")
+	if home and home.TextLabel.Visible then
+		arrowRoot.Visible = false
+		return
+	end
+
 	local dist = flatDistance(hrp.Position, targetPos)
 	if dist <= HIDE_DISTANCE then
 		arrowRoot.Visible = false

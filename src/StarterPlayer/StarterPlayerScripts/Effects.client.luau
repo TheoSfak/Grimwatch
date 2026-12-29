@@ -478,6 +478,99 @@ local function updateWatch()
 	end
 end
 
+-- The way home: a column of light over the fire, and at dusk and night a mark that points to it ---
+
+local showHome
+do
+	local HOME = Vector3.new(0, 14, 0) -- over the fire
+	local MARK = Vector3.new(0, 48, 0) -- where the mark hangs: above the trees and one's own head
+	local NEAR = 90 -- studs: closer than this, the fire itself is seen
+
+	local foot = anchor:Clone()
+	foot:ClearAllChildren()
+	foot.Name = "HomeColumn"
+	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
+	low.Position = HOME
+	high.Position = Vector3.new(0, 420, 0)
+	low.Parent, high.Parent = foot, foot
+	local column = Instance.new("Beam")
+	column.Attachment0, column.Attachment1 = low, high
+	column.Color = ColorSequence.new(Color3.fromRGB(255, 176, 90))
+	column.LightEmission = 1
+	column.LightInfluence = 0
+	column.Width0, column.Width1 = 6, 3
+	column.FaceCamera = true
+	column.Segments = 1
+	column.Parent = foot
+	foot.Parent = lightFolder
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HomeMark"
+	gui.IgnoreGuiInset = true -- the same pixels as the camera
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 2
+	local mark = Instance.new("TextLabel")
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Size = UDim2.fromOffset(58, 44)
+	mark.BackgroundColor3 = Color3.fromRGB(24, 18, 16)
+	mark.BackgroundTransparency = 0.35
+	mark.Font = Enum.Font.GothamBold
+	mark.TextSize = 14
+	mark.TextColor3 = Color3.fromRGB(255, 206, 140)
+	mark.Visible = false
+	mark.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = mark
+	local rim = Instance.new("UIStroke")
+	rim.Color = EMBER
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = mark
+	gui.Parent = player.PlayerGui
+
+	local shownColumn = -1
+	function showHome()
+		local below = player:GetAttribute("Below") == true
+		local strength = below and 0 or 0.3 + 0.5 * nightAmount -- faint by day
+		if math.abs(strength - shownColumn) > 0.004 then
+			shownColumn = strength
+			column.Enabled = strength > 0
+			column.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1 - strength),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local far = root and Vector2.new(root.Position.X, root.Position.Z).Magnitude or 0
+		mark.Visible = not below and nightAmount > 0.25 and far > NEAR and not player:GetAttribute("Filming")
+		if not mark.Visible then
+			return
+		end
+		mark.Text = "\u{1F525}\n" .. math.floor(far)
+		local view = camera.ViewportSize
+		local at, onScreen = camera:WorldToViewportPoint(MARK)
+		local left, right, top, bottom = 50, view.X - 50, 130, view.Y - 170
+		if onScreen and at.X > left and at.X < right and at.Y > top and at.Y < bottom then
+			mark.Position = UDim2.fromOffset(at.X, at.Y)
+			return
+		end
+		-- Out of sight: at the edge of the screen, on the side where the fire is
+		local way = camera.CFrame:PointToObjectSpace(MARK)
+		local flat = Vector2.new(way.X, -way.Y)
+		if way.Z > 0 and math.abs(flat.X) < 1 then
+			flat = Vector2.new(0, 1) -- right behind
+		elseif way.Z > 0 then
+			flat = Vector2.new(flat.X, math.abs(flat.Y)) -- behind: the sides and the bottom
+		end
+		local middle = view / 2
+		local reach = math.min(
+			(flat.X > 0 and right - middle.X or middle.X - left) / math.max(math.abs(flat.X), 0.001),
+			(flat.Y > 0 and bottom - middle.Y or middle.Y - top) / math.max(math.abs(flat.Y), 0.001)
+		)
+		mark.Position = UDim2.fromOffset(middle.X + flat.X * reach, middle.Y + flat.Y * reach)
+	end
+end
+
 -- Loop -------------------------------------------------------------------------------
 
 RunService.PreRender:Connect(function(dt)
@@ -486,5 +579,6 @@ RunService.PreRender:Connect(function(dt)
 	updateLight(dt)
 	shineBeacon()
 	updateScreen(dt)
+	showHome()
 	updateCaves()
 end)
