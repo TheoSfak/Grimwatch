@@ -10,7 +10,6 @@ return {
 	{ Id = "Berries", Title = "Berries", Text = "A small bite. Bushes grow new ones every night", Picture = { Item = "Berries" } },
 	{ Id = "Cold", Title = "Cold", Text = "Nights and rain freeze you. Get to a fire or under a roof", Picture = { Sign = "❄️" }, Urgent = true },
 	{ Id = "Rain", Title = "Rain", Text = "It makes you cold, and powder guns may fail", Picture = { Sign = "🌧️" } },
-	{ Id = "Fog", Title = "Deadly fog", Text = "It eats your health. Turn back. A bigger fire pushes it away", Picture = { Sign = "🌫️" }, Urgent = true },
 	{ Id = "Friend", Title = "A fallen friend", Text = "Go to the body with a bandage or a medkit and hold the button", Picture = { Item = "Bandage" }, Urgent = true },
 	{ Id = "Pelt", Title = "Pelt", Text = "One pelt makes a bandage at the craft table", Picture = { Item = "Pelt" } },
 	{ Id = "Iron", Title = "Iron ore", Text = "For tools at the craft table. The smithy melts two into one bar", Picture = { Item = "Iron" } },

@@ -1,4 +1,4 @@
-# Status: v0.30.0 (2026-12-28)
+# Status: v0.31.0 (2026-12-29, not yet public)
 
 v0.30.0 (the Orders) is **public on Roblox since 2026-12-28**, together with v0.29.0 (the Broken Crown). v0.28.0 (three surprises) went public the same day. v0.27.2 (a message for the slower of two at the anvil) went public the same day. v0.27.1 (bars go into the bag) went public the same day. v0.27.0 (cinder rook, ruin gargoyle) and v0.26.0 (a harder game, boars, spiders, silk) went public the same day. v0.25.0 (special nights) was the public version before. v0.24.1 was the version before: the four deeds give badges on Roblox. v0.24.0 is **public since 2026-12-27** (clear at a glance, deeds, Greek). v0.23.0 brought the first night and the action button on phones the same day. v0.22.0 brought free private servers. v0.21.2 brought a global message every 5 s. v0.21.1 had two fixes, see below. v0.21.0 brought more admin commands and a revive button for admins. v0.20.0 went public the same day with v0.18.0, v0.18.1 and v0.19.0. The server size is 50.
 
@@ -788,3 +788,10 @@ and going quiet when the Beacon is out, wolves, raiders, King hunting and stagge
 After changing `WorldBuilder.luau`, run `require(game.ServerScriptService.Game.WorldBuilder).build()` in the Studio command bar and save.
 `src/` is the source. Save and close the place in Studio, then run `node tools/sync.mjs`.
 `tools/build.mjs` makes a new place WITHOUT the map and settings, so do not use it for normal edits.
+
+## No more deadly fog, and a fire that grows (v0.31.0)
+- The Gloom is gone: no damage, wall, warnings or tip. The whole map is open up to the grey wall, and the map shows all of it. You can build anywhere inside it.
+- `WorldRadius` stays, only for how far out creatures and events appear.
+- The Lamplighter's gift is now: the lantern lasts twice as long.
+- The fireplace has 6 looks, one for each fire level, and gets bigger (`Beacon.luau`).
+- Seen in Studio: no damage far out, fire levels 1, 3 and 6. Not seen: levels 2, 4, 5, a phone, Greek.

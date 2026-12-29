@@ -218,10 +218,6 @@ return {
 	zapTail = { Clips = { SEAR_LONG }, Loud = 0.12, Speed = 2, Length = 0.6, Reach = 90 },
 	spring = { Clips = { WOOD_THUD }, Loud = 0.2, Speed = 1.7, Length = 0.6, Reach = 80, Also = "pump" },
 	toast = { Clips = { BELL }, Loud = 0.12, Speed = 2.6, Length = 1.6, Reach = 70 },
-	-- While the Gloom takes your health, every two seconds, and once softly when you come close
-	gloomHurt = { Clips = { BELL }, Loud = 0.17, Speed = 0.8, Length = 1.7, Everywhere = true, Also = "gloomHit" },
-	gloomHit = { Clips = { THUMP }, Loud = 0.2, Speed = 0.7, Length = 1, Everywhere = true },
-	gloomNear = { Clips = { BELL }, Loud = 0.08, Speed = 0.65, Length = 3, Everywhere = true },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },

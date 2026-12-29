@@ -19,7 +19,6 @@ local O = Config.Order
 local W = O.Wolf
 local rng = Random.new()
 local wolves = {} -- player -> { Model, Root, Humanoid, NextBite, Side }
-local warned = {} -- player -> true: has heard that the lantern gets weak in the Gloom
 
 PhysicsService:RegisterCollisionGroup("Friends")
 PhysicsService:RegisterCollisionGroup("Companions")
@@ -166,11 +165,6 @@ function Orders.step()
 		else
 			sendOff(player)
 		end
-		local weak = order == "Lamplighter" and here and player:GetAttribute("InGloom") == true and player:GetAttribute("LanternOn") == true and player:GetAttribute("Lantern") < O.LampWarn
-		if weak and not warned[player] then
-			State.notify("Your lantern is almost spent. Get out of the Gloom!", "danger", player)
-		end
-		warned[player] = weak or nil
 	end
 end
 
@@ -207,7 +201,6 @@ function Orders.setup()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		sendOff(player)
-		warned[player] = nil
 	end)
 end
 

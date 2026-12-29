@@ -163,7 +163,7 @@ Config.Beacon = {
 	TeamNeed = 0.6,
 	TeamNeedMax = 3.4,
 	-- Fed = total fuel ever fed that is needed to reach the level.
-	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
+	-- SafeRadius = how far the light reaches, WorldRadius = how far out creatures and events appear
 	Levels = {
 		{ Fed = 0, SafeRadius = 32, WorldRadius = 200 },
 		{ Fed = 72, SafeRadius = 50, WorldRadius = 300 },
@@ -172,7 +172,6 @@ Config.Beacon = {
 		{ Fed = 1500, SafeRadius = 108, WorldRadius = 590 },
 		{ Fed = 2700, SafeRadius = 126, WorldRadius = 680 }, -- all of it, up to the wall (Land)
 	},
-	GloomDamage = 6, -- per second outside WorldRadius
 }
 
 Config.Fuel = { Log = 12, Coal = 30 }
@@ -245,7 +244,7 @@ Config.Items = {
 	SilkDressing = { Name = "Silk Dressing", Color = Color3.fromRGB(214, 226, 240), Info = "Heals 70 health and stops venom, or brings back a friend" },
 	AshQuill = { Name = "Ash Quill", Color = Color3.fromRGB(70, 60, 62), Info = "Still hot. Cinder rooks drop it. For fire bolts" },
 	StoneShard = { Name = "Gilded Stone", Color = Color3.fromRGB(150, 146, 130), Info = "Gargoyles leave it. For the gilt shield and the stone watcher" },
-	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
+	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light anywhere", Rare = true },
 }
 Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
 Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil" }
@@ -836,14 +835,14 @@ Config.Orders = {
 	{ Id = "Healer", Name = "Healer", Ability = "Friends rise twice as fast. Bandages heal half as much again", Price = "Carries no gunpowder weapons", Open = { Kind = "Care", Count = 10, Text = "Use bandages, or bring friends back" }, Color = Color3.fromRGB(226, 222, 206) },
 	{ Id = "WolfFriend", Name = "Wolf-Friend", Ability = "A wolf walks and fights at your side", Price = "Wears no armour better than leather", Open = { Kind = "Wolves", Count = 25, Text = "Strike down wolves" }, Color = Color3.fromRGB(150, 150, 164) },
 	{ Id = "Shieldbearer", Name = "Shieldbearer", Ability = "Rides out with a shield. Who strikes it is stunned", Price = "Walks 10% slower", Open = { Kind = "Raids", Count = 3, Text = "Live through raids" }, Color = Color3.fromRGB(90, 132, 200) },
-	{ Id = "Lamplighter", Name = "Lamplighter", Ability = "The Gloom cannot hurt you while your lantern burns", Price = "Blows hurt you 20% more", Open = { Kind = "Children", Count = 3, Text = "Bring lost children home" }, Color = Color3.fromRGB(245, 190, 90) },
+	{ Id = "Lamplighter", Name = "Lamplighter", Ability = "Your lantern lasts twice as long", Price = "Blows hurt you 20% more", Open = { Kind = "Children", Count = 3, Text = "Bring lost children home" }, Color = Color3.fromRGB(245, 190, 90) },
 	{ Id = "Outrider", Name = "Outrider", Ability = "Runs faster, and twice as long", Price = "3 slots less in the bag", Open = { Kind = "Shards", Count = 2, Text = "Win shards of the crown" }, Color = Color3.fromRGB(200, 96, 70) },
 }
 Config.Order = {
 	Tree = 2, Blow = 0.7, -- Woodsman
 	Hold = 0.5, Heal = 1.5, -- Healer: share of the time it takes to bring somebody back, and what a bandage or a medkit gives
 	Walk = 0.9, Stun = 2.4, -- Shieldbearer. Stun: longer than a wolf (1.5) waits between two bites, else it changes nothing
-	Hurt = 1.2, LampWarn = 30, -- Lamplighter. LampWarn: a warning in the Gloom when the lantern has less than this
+	Hurt = 1.2, LampDrain = 0.5, -- Lamplighter. LampDrain: share of the oil that the lantern burns
 	Run = 1.15, Breath = 0.5, Bag = 3, -- Outrider
 	-- Damage by the level of the craft table, Reach from its friend, Lost: from there it jumps back to them
 	Wolf = { Damage = { 10, 14, 20, 28, 38 }, Cooldown = 1.6, Windup = 0.35, Bite = 6, Reach = 26, Speed = 25, Lost = 70, Collar = Vector3.new(0, 0.35, -1.05) },
@@ -868,7 +867,6 @@ end
 Config.Guide = { MapLogs = 3 }
 Config.Endings = {
 	Hunger = { "You starved", "Pick berries by day and roast meat over the fire. Eat before the food bar is empty" },
-	Fog = { "The deadly fog took you", "Turn back when the air gets thick. A bigger fire pushes the fog away" },
 	Cold = { "You froze", "Stay near a fire, or keep your lantern lit in the cold" },
 	Trap = { "A trap got you", "Look at the floor before you walk into an old house" },
 	Keg = { "A powder keg blew up beside you", "Light a keg and run. Nobody should stand close to it" },

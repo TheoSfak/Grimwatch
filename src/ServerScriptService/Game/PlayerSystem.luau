@@ -485,15 +485,12 @@ function PlayerSystem.canRise(player)
 	return player:GetAttribute("Status") == "Downed" and State.isRunning() and State.rootOf(player) ~= nil
 end
 
--- Paid for (Rise). They stand up where they fell, or at the keep if that place is in the Gloom now
+-- Paid for (Rise). They stand up where they fell
 function PlayerSystem.rise(player)
 	if not PlayerSystem.canRise(player) then
 		return false
 	end
 	local root = State.rootOf(player)
-	if not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
-		player.Character:PivotTo(CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3, 0)))
-	end
 	shielded[player] = os.clock() + Config.Rise.Shield
 	getUp(player, Config.Rise.Health)
 	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), Config.Rise.Hunger))
@@ -642,7 +639,7 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 	if from and position and math.abs(from.Y - position.Y) > 60 then
 		return -- the rooms of the house are far above the ground
 	end
-	if position then -- a blow. Armour does not help against hunger or the Gloom
+	if position then -- a blow. Armour does not help against hunger
 		local guard, set = Config.armourOf(player)
 		amount *= 1 - guard
 		if set >= 2 then
@@ -1168,21 +1165,12 @@ function PlayerSystem.step(dt)
 				end
 			end
 
-			local candle = Beacon.byCandle(root.Position)
-			if candle ~= (player:GetAttribute("ByCandle") == true) then
-				player:SetAttribute("ByCandle", candle)
-			end
-			local gloom = not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius")
-			if gloom ~= (player:GetAttribute("InGloom") == true) then
-				player:SetAttribute("InGloom", gloom)
-			end
-			if gloom and not (player:GetAttribute("Order") == "Lamplighter" and player:GetAttribute("LanternOn")) then
-				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt, nil, nil, nil, "Fog")
-			end
-
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
 				local share = player:GetAttribute("Own_WardenLantern") and 1 / 3 or player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				if player:GetAttribute("Order") == "Lamplighter" then
+					share *= Config.Order.LampDrain
+				end
 				if player:GetAttribute("Own_Dawnglass") then
 					share *= Config.Dawnglass.Drain
 				end

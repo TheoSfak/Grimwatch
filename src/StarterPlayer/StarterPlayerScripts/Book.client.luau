@@ -994,10 +994,6 @@ local function isTipConditionMet(id)
 		local king = workspace:FindFirstChild("HollowKing") or workspace.Enemies:FindFirstChild("HollowKing")
 		local kPos = getModelPosition(king)
 		return pos ~= nil and kPos ~= nil and (pos - kPos).Magnitude < 90
-	elseif id == "Fog" then
-		local pos = getOwnPos()
-		local radius = getRunState("WorldRadius")
-		return pos ~= nil and type(radius) == "number" and flatDist(pos, Vector3.zero) > (radius - 25)
 	elseif id == "Bell" then
 		local pos = getOwnPos()
 		-- Not on the first day: a newcomer should not call the night
@@ -1128,10 +1124,6 @@ local function scanConditions()
 	local pos = getOwnPos()
 	if not pos then
 		return
-	end
-
-	if not isTracked("Fog") and isTipConditionMet("Fog") then
-		enqueueTip("Fog")
 	end
 
 	if not isTracked("Bell") and isTipConditionMet("Bell") then

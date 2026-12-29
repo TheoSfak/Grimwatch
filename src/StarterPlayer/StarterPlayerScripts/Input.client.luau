@@ -55,7 +55,7 @@ local function aimPoint()
 		end
 		ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.45)
 	end
-	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("GroundItems") }
 	if player:GetAttribute("Mount") then -- not at the ballista itself
 		for _, model in workspace.Built:GetChildren() do
 			if model.Name == "Ballista" then
@@ -114,7 +114,7 @@ local function touchStash(ray)
 	if not root or player:GetAttribute("Status") ~= "Alive" or player:GetAttribute("Building") or player:GetAttribute("Mount") then
 		return false
 	end
-	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("GroundItems") }
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 200, aimParams)
 	local object = hit and hit.Instance
 	while object and object ~= workspace do

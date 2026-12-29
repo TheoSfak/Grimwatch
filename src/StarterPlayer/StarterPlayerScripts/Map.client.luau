@@ -617,7 +617,7 @@ local function updateMap()
 		return
 	end
 
-	local worldRadius = math.max(0, getNumberAttribute(runState, "WorldRadius", 0))
+	local worldRadius = Config.Beacon.Levels[#Config.Beacon.Levels].WorldRadius -- all of the land, up to the wall
 	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
 	local lightOn = safeRadius > 0
 

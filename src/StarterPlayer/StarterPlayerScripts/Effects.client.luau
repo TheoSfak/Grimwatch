@@ -1,4 +1,4 @@
--- Everything the player sees that is not HUD: time of day, the Gloom, creature
+-- Everything the player sees that is not HUD: time of day, creature
 -- movement, particles and screen effects. No gameplay here. Sound is in Audio.
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -105,10 +105,6 @@ local function mixNight(dt, below)
 end
 
 local nightAmount = 0
-local gloomAmount = 0
--- By day a grey mist, not a black wall: whoever walks in must still see the way back
-local GLOOM_DAY = Color3.fromRGB(104, 108, 116)
-local GLOOM_NIGHT = Color3.fromRGB(10, 10, 16)
 local golden = 0
 
 local function updateLight(dt)
@@ -143,89 +139,18 @@ local function updateLight(dt)
 	mixNight(dt, below)
 	nightAmount += (target - nightAmount) * math.min(dt * (lie == "Dark" and 5 or 1.2), 1)
 
-	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
-	-- 0 = far from it, 1 = close, 2 = in it and losing health. "GloomDepth" = steps back to the edge
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	-- The last fire level opens all the land, up to the wall
-	local gloom, zone = 0, 0
-	if root and not player:GetAttribute("Below") and not player:GetAttribute("ByCandle") and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
-		local edge = run:GetAttribute("WorldRadius") or 140
-		local distance = Vector2.new(root.Position.X, root.Position.Z).Magnitude
-		gloom = math.clamp((distance - edge + 28) / 40, 0, 1)
-		if player:GetAttribute("Status") == "Alive" and (phase == "Day" or phase == "Night") and distance > edge - 28 then
-			zone = distance > edge and not player:GetAttribute("God") and 2 or 1
-			player:SetAttribute("GloomDepth", math.ceil(math.max(distance - edge, 0)))
-		end
-	end
-	if player:GetAttribute("Gloom") ~= zone then
-		player:SetAttribute("Gloom", zone)
-	end
-	gloomAmount += (gloom - gloomAmount) * math.min(dt * 3, 1)
-
 	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(dark.Ambient, nightAmount)
 	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(dark.Outdoor, nightAmount)
 	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
 	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
 	golden = lie == "Glow" and 1.5 or phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
-	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
+	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
-	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
-	atmosphere.Haze = 1.5 + gloomAmount * 6
+	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount, 0.9)
+	atmosphere.Haze = 1.5
 end
-
--- The Gloom: a dark wall around the explored land -----------------------------
-
-local gloomFolder = Instance.new("Folder")
-gloomFolder.Name = "Gloom"
-gloomFolder.Parent = workspace
-local SEGMENTS = 40
-local gloomParts = {}
-for layer = 1, 2 do
-	for i = 1, SEGMENTS do
-		local part = Instance.new("Part")
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Material = Enum.Material.SmoothPlastic
-		part.Color = Color3.fromRGB(12, 11, 18)
-		part.Transparency = layer == 1 and 0.45 or 0.2
-		part.Parent = gloomFolder
-		table.insert(gloomParts, { Part = part, Layer = layer, Angle = i / SEGMENTS * math.pi * 2 })
-	end
-end
-local gloomRadius = Instance.new("NumberValue")
-local function placeGloom()
-	for _, entry in gloomParts do
-		local radius = gloomRadius.Value + (entry.Layer - 1) * 14 + 4
-		local width = 2 * radius * math.tan(math.pi / SEGMENTS) -- edges meet, no overlap stripes
-		entry.Part.Size = Vector3.new(width, 90, 0.05) -- thin, so neighbours do not overlap at the seams
-		entry.Part.CFrame = CFrame.Angles(0, entry.Angle, 0) * CFrame.new(0, 34, radius)
-	end
-end
-gloomRadius.Changed:Connect(placeGloom)
-
--- Thinner by day, so the forest is not in dusk all the time
-local shownGloom = -1
-local function shadeGloom()
-	if math.abs(nightAmount - shownGloom) < 0.01 then
-		return
-	end
-	shownGloom = nightAmount
-	for _, entry in gloomParts do
-		entry.Part.Transparency = entry.Layer == 1 and 0.93 - 0.43 * nightAmount or 0.8 - 0.5 * nightAmount
-		entry.Part.Color = Color3.fromRGB(92, 106, 116):Lerp(Color3.fromRGB(12, 11, 18), math.min(nightAmount * 1.6, 1))
-	end
-end
-gloomRadius.Value = run:GetAttribute("WorldRadius") or 140
-run:GetAttributeChangedSignal("WorldRadius"):Connect(function()
-	TweenService:Create(gloomRadius, TweenInfo.new(4, Enum.EasingStyle.Sine), {
-		Value = run:GetAttribute("WorldRadius"),
-	}):Play()
-end)
 
 -- The light of the Beacon: how far it reaches is how far you are safe -------------------
 
@@ -377,8 +302,7 @@ local function updateScreen(dt)
 	end
 	local weak = health < 30 and player:GetAttribute("Status") == "Alive"
 	local cold = player:GetAttribute("Status") == "Alive" and math.clamp(((player:GetAttribute("Cold") or 0) - 45) / 55, 0, 1) or 0
-	local drained = player:GetAttribute("Gloom") == 2 and 0.5 + math.sin(os.clock() * 6) * 0.14 or 0
-	local pain = math.max(hurtFlash, drained, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
+	local pain = math.max(hurtFlash, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
 	if cold * 0.75 > strength then
 		color, strength = Color3.fromRGB(196, 228, 255), cold * 0.75 -- frost creeps in from the edges
 	end
@@ -391,7 +315,7 @@ local function updateScreen(dt)
 	end
 	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount)):Lerp(dark.Tint, nightAmount)
 	grade.Brightness = whiteFlash * 0.5
-	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0) - gloomAmount * 0.4
+	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0)
 	grade.Contrast = 0.06 + 0.06 * nightAmount
 	if shake > 0 then
 		camera.CFrame *= CFrame.Angles(
@@ -560,7 +484,6 @@ RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
 	updateWatch()
 	updateLight(dt)
-	shadeGloom()
 	shineBeacon()
 	updateScreen(dt)
 	updateCaves()

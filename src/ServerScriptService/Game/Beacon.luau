@@ -38,9 +38,103 @@ function Beacon.isSafe(position, reach)
 	return false
 end
 
+-- The fireplace itself grows with the fire: the whole brazier gets bigger, and every level
+-- adds something of its own. Level 1 is a plain bowl, level 6 a great altar of fire.
+local SIZE = { 0.8, 0.9, 1, 1.12, 1.24, 1.38 } -- of the brazier that stands in the saved place
+local STONE = Color3.fromRGB(98, 98, 106)
+local STONE_DARK = Color3.fromRGB(70, 70, 78)
+local IRON = Color3.fromRGB(52, 52, 58)
+local GOLD = Color3.fromRGB(214, 168, 72)
+local RUNE = Color3.fromRGB(255, 140, 50)
+local base = {} -- part -> { Size, CFrame } of level 3, as built by WorldBuilder
+local middle = Vector3.zero -- on the ground under the fire: what everything grows from
+local shown -- the level that the fireplace looks like
+
+local function piece(folder, name, size, cframe, color, material, shape)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Parent = folder
+	return part
+end
+
+-- count places in a circle, facing the middle. The first is turned by "from"
+local function around(count, radius, from, make)
+	for i = 1, count do
+		make(CFrame.new(middle) * CFrame.Angles(0, from + i / count * math.pi * 2, 0) * CFrame.new(0, 0, radius), i)
+	end
+end
+
+local function decorate(level, s)
+	local old = model:FindFirstChild("Look")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Look"
+	if level >= 2 then -- a ring of hearth stones
+		around(14, 7.4 * s, 0, function(at, i)
+			local high = i % 2 == 0 and 1.3 or 1
+			piece(folder, "HearthStone", Vector3.new(2.2, high, 1.4) * s, at * CFrame.new(0, high * s / 2, 0), STONE, Enum.Material.Cobblestone)
+		end)
+	end
+	-- The four corners lie between the gates, so the paths stay free
+	if level >= 3 and level < 6 then -- iron torches, taller from level 5
+		local high = level >= 5 and 8 or 5
+		around(4, 8.8 * s, math.pi / 4, function(at)
+			piece(folder, "Post", Vector3.new(0.6, high, 0.6), at * CFrame.new(0, high / 2, 0), IRON, Enum.Material.Metal)
+			piece(folder, "Cup", Vector3.new(1.5, 0.6, 1.5), at * CFrame.new(0, high, 0), IRON, Enum.Material.Metal)
+			Models.flame(folder, "PostFlame", at * CFrame.new(0, high + 0.6, 0), 14, 0.8)
+		end)
+	end
+	if level >= 4 then -- iron claws that hold the bowl
+		around(6, 4.9 * s, 0, function(at)
+			piece(folder, "Claw", Vector3.new(0.45, 6, 0.45) * s, at * CFrame.new(0, 7.6 * s, 0) * CFrame.Angles(math.rad(14), 0, 0), IRON, Enum.Material.Metal)
+		end)
+	end
+	if level >= 5 then -- a golden crown around the rim
+		around(12, 4.7 * s, math.pi / 12, function(at, i)
+			local high = i % 2 == 0 and 2.2 or 1.3
+			piece(folder, "Spike", Vector3.new(0.45, high, 0.45) * s, at * CFrame.new(0, (9.4 + high / 2) * s, 0), GOLD, Enum.Material.Metal)
+		end)
+	end
+	if level >= 6 then -- four standing stones with burning runes
+		around(4, 8.8 * s, math.pi / 4, function(at)
+			piece(folder, "Plinth", Vector3.new(3, 1.2, 3), at * CFrame.new(0, 0.6, 0), STONE_DARK, Enum.Material.Slate)
+			piece(folder, "Obelisk", Vector3.new(1.8, 13, 1.8), at * CFrame.new(0, 7.7, 0), STONE_DARK, Enum.Material.Slate).CanCollide = true
+			piece(folder, "Rune", Vector3.new(0.4, 8, 0.15), at * CFrame.new(0, 7.5, -0.95), RUNE, Enum.Material.Neon)
+			piece(folder, "Cap", Vector3.new(2.6, 0.7, 2.6), at * CFrame.new(0, 14.5, 0), GOLD, Enum.Material.Metal)
+			Models.flame(folder, "ObeliskFlame", at * CFrame.new(0, 15.3, 0), 24, 1.2)
+		end)
+	end
+	folder.Parent = model
+end
+
+local function shape(level)
+	if shown == level then
+		return
+	end
+	shown = level
+	local s = SIZE[level] or SIZE[#SIZE]
+	for part, was in base do
+		part.Size = was.Size * s
+		part.CFrame = was.CFrame.Rotation + middle + (was.CFrame.Position - middle) * s
+	end
+	decorate(level, s)
+end
+
 local function updateLook()
 	-- Every level makes the fire visibly bigger
 	local level = State.get("BeaconLevel")
+	shape(level)
 	fire.Size = 7 + 3.6 * level
 	fire.Heat = 12 + level * 2
 	glow.Range = math.min(36 + 6 * level, 60)
@@ -199,7 +293,7 @@ local function cook(player)
 	State.fx("cook", workspace.World.Cauldron.CookCore.Position)
 end
 
--- Sun-tallow candles: the only light that also holds back the Gloom
+-- Sun-tallow candles: a safe light that can be set down anywhere
 local candles = {}
 function Beacon.lightCandle(position)
 	local model = Instance.new("Model")
@@ -223,16 +317,6 @@ function Beacon.lightCandle(position)
 	end)
 end
 
-function Beacon.byCandle(position)
-	for _, candle in candles do
-		if (candle.At - position).Magnitude < Config.Candle.Radius then
-			return true
-		end
-	end
-	return false
-end
-
--- A placed light that keeps the King away for as long as its model stands
 function Beacon.addLight(model, position, radius)
 	table.insert(lights, { Model = model, Position = position, Radius = radius })
 end
@@ -262,6 +346,13 @@ function Beacon.setup()
 	flame = model.Flame
 	glow = flame.Glow
 	fire = flame.Fire
+	middle = Vector3.yAxis * (model.Step.Position.Y - model.Step.Size.X / 2) -- the step lies on its side
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			-- A ball or a cylinder keeps its form, because all sides grow by the same
+			base[part] = { Size = part.Size, CFrame = part.CFrame }
+		end
+	end
 	local fireplace = prompt(model.Bowl, "Feed (hold) / roast meat", "Fire", 0, function(player)
 		if not feeding[player] then
 			feed(player)

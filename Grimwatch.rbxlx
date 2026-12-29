@@ -139131,7 +139131,7 @@ C4wMggaAC4ITgAuCE4ALghOAC4ITgAuCE4ALghOAC4ITgP+Aiw==]]></BinaryString>
 			</Properties>
 			<Item class="LocalScript" referent="RBX18">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- Everything the player sees that is not HUD: time of day, the Gloom, creature
+					<ProtectedString name="Source"><![CDATA[-- Everything the player sees that is not HUD: time of day, creature
 -- movement, particles and screen effects. No gameplay here. Sound is in Audio.
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -139238,10 +139238,6 @@ local function mixNight(dt, below)
 end
 
 local nightAmount = 0
-local gloomAmount = 0
--- By day a grey mist, not a black wall: whoever walks in must still see the way back
-local GLOOM_DAY = Color3.fromRGB(104, 108, 116)
-local GLOOM_NIGHT = Color3.fromRGB(10, 10, 16)
 local golden = 0
 
 local function updateLight(dt)
@@ -139276,89 +139272,18 @@ local function updateLight(dt)
 	mixNight(dt, below)
 	nightAmount += (target - nightAmount) * math.min(dt * (lie == "Dark" and 5 or 1.2), 1)
 
-	-- The air thickens near the edge of the explored land. Hud and Audio warn by the attribute "Gloom":
-	-- 0 = far from it, 1 = close, 2 = in it and losing health. "GloomDepth" = steps back to the edge
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	-- The last fire level opens all the land, up to the wall
-	local gloom, zone = 0, 0
-	if root and not player:GetAttribute("Below") and not player:GetAttribute("ByCandle") and (run:GetAttribute("BeaconLevel") or 1) < #Config.Beacon.Levels then
-		local edge = run:GetAttribute("WorldRadius") or 140
-		local distance = Vector2.new(root.Position.X, root.Position.Z).Magnitude
-		gloom = math.clamp((distance - edge + 28) / 40, 0, 1)
-		if player:GetAttribute("Status") == "Alive" and (phase == "Day" or phase == "Night") and distance > edge - 28 then
-			zone = distance > edge and not player:GetAttribute("God") and 2 or 1
-			player:SetAttribute("GloomDepth", math.ceil(math.max(distance - edge, 0)))
-		end
-	end
-	if player:GetAttribute("Gloom") ~= zone then
-		player:SetAttribute("Gloom", zone)
-	end
-	gloomAmount += (gloom - gloomAmount) * math.min(dt * 3, 1)
-
 	Lighting.Ambient = below and Color3.fromRGB(66, 76, 92) or DAY.Ambient:Lerp(dark.Ambient, nightAmount)
 	Lighting.OutdoorAmbient = DAY.Outdoor:Lerp(dark.Outdoor, nightAmount)
 	Lighting.Brightness = DAY.Brightness + (dark.Brightness - DAY.Brightness) * nightAmount
 	Lighting.ExposureCompensation = DAY.Exposure + (dark.Exposure - DAY.Exposure) * nightAmount
 	-- Golden light in the first and last hours of the day
 	golden = lie == "Glow" and 1.5 or phase == "Day" and math.clamp(math.abs(clock - 12.4) - 3.2, 0, 2) / 2 or 0
-	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount):Lerp(GLOOM_DAY:Lerp(GLOOM_NIGHT, math.min(nightAmount * 1.6, 1)), gloomAmount)
+	local fog = DAY.Fog:Lerp(dark.Fog, nightAmount)
 	atmosphere.Color = fog
 	atmosphere.Decay = fog
-	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount + gloomAmount * 0.42, 0.9)
-	atmosphere.Haze = 1.5 + gloomAmount * 6
+	atmosphere.Density = math.min(DAY.Density + (dark.Density - DAY.Density) * nightAmount, 0.9)
+	atmosphere.Haze = 1.5
 end
-
--- The Gloom: a dark wall around the explored land -----------------------------
-
-local gloomFolder = Instance.new("Folder")
-gloomFolder.Name = "Gloom"
-gloomFolder.Parent = workspace
-local SEGMENTS = 40
-local gloomParts = {}
-for layer = 1, 2 do
-	for i = 1, SEGMENTS do
-		local part = Instance.new("Part")
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Material = Enum.Material.SmoothPlastic
-		part.Color = Color3.fromRGB(12, 11, 18)
-		part.Transparency = layer == 1 and 0.45 or 0.2
-		part.Parent = gloomFolder
-		table.insert(gloomParts, { Part = part, Layer = layer, Angle = i / SEGMENTS * math.pi * 2 })
-	end
-end
-local gloomRadius = Instance.new("NumberValue")
-local function placeGloom()
-	for _, entry in gloomParts do
-		local radius = gloomRadius.Value + (entry.Layer - 1) * 14 + 4
-		local width = 2 * radius * math.tan(math.pi / SEGMENTS) -- edges meet, no overlap stripes
-		entry.Part.Size = Vector3.new(width, 90, 0.05) -- thin, so neighbours do not overlap at the seams
-		entry.Part.CFrame = CFrame.Angles(0, entry.Angle, 0) * CFrame.new(0, 34, radius)
-	end
-end
-gloomRadius.Changed:Connect(placeGloom)
-
--- Thinner by day, so the forest is not in dusk all the time
-local shownGloom = -1
-local function shadeGloom()
-	if math.abs(nightAmount - shownGloom) < 0.01 then
-		return
-	end
-	shownGloom = nightAmount
-	for _, entry in gloomParts do
-		entry.Part.Transparency = entry.Layer == 1 and 0.93 - 0.43 * nightAmount or 0.8 - 0.5 * nightAmount
-		entry.Part.Color = Color3.fromRGB(92, 106, 116):Lerp(Color3.fromRGB(12, 11, 18), math.min(nightAmount * 1.6, 1))
-	end
-end
-gloomRadius.Value = run:GetAttribute("WorldRadius") or 140
-run:GetAttributeChangedSignal("WorldRadius"):Connect(function()
-	TweenService:Create(gloomRadius, TweenInfo.new(4, Enum.EasingStyle.Sine), {
-		Value = run:GetAttribute("WorldRadius"),
-	}):Play()
-end)
 
 -- The light of the Beacon: how far it reaches is how far you are safe -------------------
 
@@ -139510,8 +139435,7 @@ local function updateScreen(dt)
 	end
 	local weak = health < 30 and player:GetAttribute("Status") == "Alive"
 	local cold = player:GetAttribute("Status") == "Alive" and math.clamp(((player:GetAttribute("Cold") or 0) - 45) / 55, 0, 1) or 0
-	local drained = player:GetAttribute("Gloom") == 2 and 0.5 + math.sin(os.clock() * 6) * 0.14 or 0
-	local pain = math.max(hurtFlash, drained, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
+	local pain = math.max(hurtFlash, weak and 0.35 + math.sin(os.clock() * 4) * 0.1 or 0)
 	if cold * 0.75 > strength then
 		color, strength = Color3.fromRGB(196, 228, 255), cold * 0.75 -- frost creeps in from the edges
 	end
@@ -139524,7 +139448,7 @@ local function updateScreen(dt)
 	end
 	grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 226, 188), golden * (1 - nightAmount)):Lerp(dark.Tint, nightAmount)
 	grade.Brightness = whiteFlash * 0.5
-	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0) - gloomAmount * 0.4
+	grade.Saturation = 0.08 * (1 - nightAmount) - 0.12 * nightAmount - cold * 0.3 - (hunted and 0.35 or 0)
 	grade.Contrast = 0.06 + 0.06 * nightAmount
 	if shake > 0 then
 		camera.CFrame *= CFrame.Angles(
@@ -139693,7 +139617,6 @@ RunService.PreRender:Connect(function(dt)
 	camera = workspace.CurrentCamera
 	updateWatch()
 	updateLight(dt)
-	shadeGloom()
 	shineBeacon()
 	updateScreen(dt)
 	updateCaves()
@@ -140013,33 +139936,6 @@ local warnLabel = outlined(makeLabel(topStack, {
 	Font = FONT_HEAD, TextSize = 18, LayoutOrder = 1, XAlign = Enum.TextXAlignment.Center,
 	AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Visible = false,
 }))
-
--- Close to the Gloom, and in it: what takes the health, how far back, and how to push it away
-local gloomCard, gloomStroke = makePanel(topStack, {
-	Size = UDim2.fromOffset(300, 46), LayoutOrder = 0, Transparency = 0.15, StrokeColor = C_DANGER_BRIGHT, StrokeThickness = 2, Visible = false,
-})
-addPadding(gloomCard, 4, 10, 4, 10)
-local gloomTitle = makeLabel(gloomCard, {
-	Font = FONT_HEAD, TextSize = 18, XAlign = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 20),
-})
-local gloomHint = makeLabel(gloomCard, {
-	TextSize = 13, XAlign = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 21), Size = UDim2.new(1, 0, 0, 16),
-})
-local function updateGloom()
-	local zone = getNumberAttr(localPlayer, "Gloom", 0)
-	gloomCard.Visible = zone > 0
-	if zone == 2 then
-		gloomTitle.Text = "The deadly fog drains your health!"
-		gloomTitle.TextColor3 = C_DANGER_BRIGHT
-		gloomStroke.Color = C_DANGER_BRIGHT
-		gloomHint.Text = string.format("Turn back to the fire: %d steps", getNumberAttr(localPlayer, "GloomDepth", 0) + 1)
-	elseif zone == 1 then
-		gloomTitle.Text = "Deadly fog ahead: the Gloom"
-		gloomTitle.TextColor3 = C_EMBER
-		gloomStroke.Color = C_EMBER
-		gloomHint.Text = "It takes your health. Feed the fire to push it back"
-	end
-end
 
 local fireCard = makePanel(topStack, {
 	Size = UDim2.fromOffset(230, 40), LayoutOrder = 2, Transparency = 0.35, StrokeTransparency = 1, Visible = false,
@@ -140791,9 +140687,6 @@ RunState:GetAttributeChangedSignal("BeaconFed"):Connect(function()
 end)
 RunState.AttributeChanged:Connect(drawRun)
 localPlayer.AttributeChanged:Connect(drawPlayer)
-for _, name in { "Gloom", "GloomDepth" } do
-	localPlayer:GetAttributeChangedSignal(name):Connect(updateGloom)
-end
 for _, name in { "Status", "Watching", "AtCard" } do
 	localPlayer:GetAttributeChangedSignal(name):Connect(updateStatusOverlay)
 end
@@ -140898,7 +140791,7 @@ local function aimPoint()
 		end
 		ray = camera:ViewportPointToRay(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.45)
 	end
-	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("GroundItems") }
 	if player:GetAttribute("Mount") then -- not at the ballista itself
 		for _, model in workspace.Built:GetChildren() do
 			if model.Name == "Ballista" then
@@ -140957,7 +140850,7 @@ local function touchStash(ray)
 	if not root or player:GetAttribute("Status") ~= "Alive" or player:GetAttribute("Building") or player:GetAttribute("Mount") then
 		return false
 	end
-	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("Gloom"), workspace:FindFirstChild("GroundItems") }
+	aimParams.FilterDescendantsInstances = { character, workspace:FindFirstChild("GroundItems") }
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 200, aimParams)
 	local object = hit and hit.Instance
 	while object and object ~= workspace do
@@ -141381,53 +141274,9 @@ local function updateLoops(dt)
 	end
 end
 
--- The Gloom: a bell and a voice, so that nobody loses health there without knowing why -----------
+-- The stomach, when hunger gets worse --------------------------------------------
 
-local lines = {}
--- Made early, so that it speaks at once. One after the other: Roblox takes only a few a second
-local function say(name, words, after)
-	task.delay(after, function()
-		local voice = Instance.new("AudioTextToSpeech")
-		voice.Name = name
-		voice.VoiceId = "1"
-		voice.Pitch = -3
-		voice.Volume = 1.2
-		voice.Text = words
-		wire(voice, output)
-		voice.Parent = SoundService
-		lines[name] = voice
-		pcall(voice.LoadAsync, voice)
-	end)
-end
 if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
-	say("GloomIn", "Turn back! The deadly fog is draining your life.", 3)
-	say("GloomNear", "Careful. Deadly fog is near.", 6)
-
-	local spoken = {}
-	local function speak(name, pause)
-		if not lines[name] or os.clock() - (spoken[name] or -1000) < pause then
-			return
-		end
-		spoken[name] = os.clock()
-		for other, voice in lines do
-			if other ~= name then
-				voice:Pause()
-			end
-		end
-		lines[name].TimePosition = 0
-		lines[name]:Play()
-	end
-	local before, bell = 0, 0
-	player:GetAttributeChangedSignal("Gloom"):Connect(function()
-		local zone = player:GetAttribute("Gloom")
-		if zone == 1 and before == 0 and os.clock() - (spoken.GloomNear or -1000) >= 25 then
-			play("gloomNear")
-			speak("GloomNear", 25)
-		elseif zone == 2 then
-			speak("GloomIn", 4)
-		end
-		before = zone
-	end)
 	local hungry = 0
 	player:GetAttributeChangedSignal("Hungry"):Connect(function()
 		local stage = player:GetAttribute("Hungry") or 0
@@ -141435,13 +141284,6 @@ if not require(ReplicatedStorage:WaitForChild("Mode")).isLobby() then
 			play("stomach")
 		end
 		hungry = stage
-	end)
-	RunService.Heartbeat:Connect(function()
-		if player:GetAttribute("Gloom") == 2 and os.clock() - bell > 2 then
-			bell = os.clock()
-			play("gloomHurt")
-			speak("GloomIn", 9)
-		end
 	end)
 end
 
@@ -143302,7 +143144,7 @@ local function updateMap()
 		return
 	end
 
-	local worldRadius = math.max(0, getNumberAttribute(runState, "WorldRadius", 0))
+	local worldRadius = Config.Beacon.Levels[#Config.Beacon.Levels].WorldRadius -- all of the land, up to the wall
 	local safeRadius = math.max(0, getNumberAttribute(runState, "SafeRadius", 0))
 	local lightOn = safeRadius > 0
 
@@ -162221,10 +162063,6 @@ local function isTipConditionMet(id)
 		local king = workspace:FindFirstChild("HollowKing") or workspace.Enemies:FindFirstChild("HollowKing")
 		local kPos = getModelPosition(king)
 		return pos ~= nil and kPos ~= nil and (pos - kPos).Magnitude < 90
-	elseif id == "Fog" then
-		local pos = getOwnPos()
-		local radius = getRunState("WorldRadius")
-		return pos ~= nil and type(radius) == "number" and flatDist(pos, Vector3.zero) > (radius - 25)
 	elseif id == "Bell" then
 		local pos = getOwnPos()
 		-- Not on the first day: a newcomer should not call the night
@@ -162355,10 +162193,6 @@ local function scanConditions()
 	local pos = getOwnPos()
 	if not pos then
 		return
-	end
-
-	if not isTracked("Fog") and isTipConditionMet("Fog") then
-		enqueueTip("Fog")
 	end
 
 	if not isTracked("Bell") and isTipConditionMet("Bell") then
@@ -171960,7 +171794,7 @@ Config.Beacon = {
 	TeamNeed = 0.6,
 	TeamNeedMax = 3.4,
 	-- Fed = total fuel ever fed that is needed to reach the level.
-	-- SafeRadius = how far the light reaches, WorldRadius = how far the map is open
+	-- SafeRadius = how far the light reaches, WorldRadius = how far out creatures and events appear
 	Levels = {
 		{ Fed = 0, SafeRadius = 32, WorldRadius = 200 },
 		{ Fed = 72, SafeRadius = 50, WorldRadius = 300 },
@@ -171969,7 +171803,6 @@ Config.Beacon = {
 		{ Fed = 1500, SafeRadius = 108, WorldRadius = 590 },
 		{ Fed = 2700, SafeRadius = 126, WorldRadius = 680 }, -- all of it, up to the wall (Land)
 	},
-	GloomDamage = 6, -- per second outside WorldRadius
 }
 
 Config.Fuel = { Log = 12, Coal = 30 }
@@ -172042,7 +171875,7 @@ Config.Items = {
 	SilkDressing = { Name = "Silk Dressing", Color = Color3.fromRGB(214, 226, 240), Info = "Heals 70 health and stops venom, or brings back a friend" },
 	AshQuill = { Name = "Ash Quill", Color = Color3.fromRGB(70, 60, 62), Info = "Still hot. Cinder rooks drop it. For fire bolts" },
 	StoneShard = { Name = "Gilded Stone", Color = Color3.fromRGB(150, 146, 130), Info = "Gargoyles leave it. For the gilt shield and the stone watcher" },
-	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light, also in the Gloom", Rare = true },
+	Candle = { Name = "Sun-Tallow Candle", Color = Color3.fromRGB(255, 206, 110), Info = "Burns 45 seconds. Safe light anywhere", Rare = true },
 }
 Config.ItemOrder = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil", "Bandage", "SilkDressing", "Medkit", "Berries", "RawMeat", "CookedMeat", "Turnip", "Bread", "Stew", "Candle" }
 Config.StockItems = { "Log", "Coal", "Iron", "Copper", "Gold", "IronBar", "CopperBar", "GoldBar", "Pelt", "Silk", "AshQuill", "StoneShard", "Powder", "Sigil" }
@@ -172633,14 +172466,14 @@ Config.Orders = {
 	{ Id = "Healer", Name = "Healer", Ability = "Friends rise twice as fast. Bandages heal half as much again", Price = "Carries no gunpowder weapons", Open = { Kind = "Care", Count = 10, Text = "Use bandages, or bring friends back" }, Color = Color3.fromRGB(226, 222, 206) },
 	{ Id = "WolfFriend", Name = "Wolf-Friend", Ability = "A wolf walks and fights at your side", Price = "Wears no armour better than leather", Open = { Kind = "Wolves", Count = 25, Text = "Strike down wolves" }, Color = Color3.fromRGB(150, 150, 164) },
 	{ Id = "Shieldbearer", Name = "Shieldbearer", Ability = "Rides out with a shield. Who strikes it is stunned", Price = "Walks 10% slower", Open = { Kind = "Raids", Count = 3, Text = "Live through raids" }, Color = Color3.fromRGB(90, 132, 200) },
-	{ Id = "Lamplighter", Name = "Lamplighter", Ability = "The Gloom cannot hurt you while your lantern burns", Price = "Blows hurt you 20% more", Open = { Kind = "Children", Count = 3, Text = "Bring lost children home" }, Color = Color3.fromRGB(245, 190, 90) },
+	{ Id = "Lamplighter", Name = "Lamplighter", Ability = "Your lantern lasts twice as long", Price = "Blows hurt you 20% more", Open = { Kind = "Children", Count = 3, Text = "Bring lost children home" }, Color = Color3.fromRGB(245, 190, 90) },
 	{ Id = "Outrider", Name = "Outrider", Ability = "Runs faster, and twice as long", Price = "3 slots less in the bag", Open = { Kind = "Shards", Count = 2, Text = "Win shards of the crown" }, Color = Color3.fromRGB(200, 96, 70) },
 }
 Config.Order = {
 	Tree = 2, Blow = 0.7, -- Woodsman
 	Hold = 0.5, Heal = 1.5, -- Healer: share of the time it takes to bring somebody back, and what a bandage or a medkit gives
 	Walk = 0.9, Stun = 2.4, -- Shieldbearer. Stun: longer than a wolf (1.5) waits between two bites, else it changes nothing
-	Hurt = 1.2, LampWarn = 30, -- Lamplighter. LampWarn: a warning in the Gloom when the lantern has less than this
+	Hurt = 1.2, LampDrain = 0.5, -- Lamplighter. LampDrain: share of the oil that the lantern burns
 	Run = 1.15, Breath = 0.5, Bag = 3, -- Outrider
 	-- Damage by the level of the craft table, Reach from its friend, Lost: from there it jumps back to them
 	Wolf = { Damage = { 10, 14, 20, 28, 38 }, Cooldown = 1.6, Windup = 0.35, Bite = 6, Reach = 26, Speed = 25, Lost = 70, Collar = Vector3.new(0, 0.35, -1.05) },
@@ -172665,7 +172498,6 @@ end
 Config.Guide = { MapLogs = 3 }
 Config.Endings = {
 	Hunger = { "You starved", "Pick berries by day and roast meat over the fire. Eat before the food bar is empty" },
-	Fog = { "The deadly fog took you", "Turn back when the air gets thick. A bigger fire pushes the fog away" },
 	Cold = { "You froze", "Stay near a fire, or keep your lantern lit in the cold" },
 	Trap = { "A trap got you", "Look at the floor before you walk into an old house" },
 	Keg = { "A powder keg blew up beside you", "Light a keg and run. Nobody should stand close to it" },
@@ -172928,10 +172760,6 @@ return {
 	zapTail = { Clips = { SEAR_LONG }, Loud = 0.12, Speed = 2, Length = 0.6, Reach = 90 },
 	spring = { Clips = { WOOD_THUD }, Loud = 0.2, Speed = 1.7, Length = 0.6, Reach = 80, Also = "pump" },
 	toast = { Clips = { BELL }, Loud = 0.12, Speed = 2.6, Length = 1.6, Reach = 70 },
-	-- While the Gloom takes your health, every two seconds, and once softly when you come close
-	gloomHurt = { Clips = { BELL }, Loud = 0.17, Speed = 0.8, Length = 1.7, Everywhere = true, Also = "gloomHit" },
-	gloomHit = { Clips = { THUMP }, Loud = 0.2, Speed = 0.7, Length = 1, Everywhere = true },
-	gloomNear = { Clips = { BELL }, Loud = 0.08, Speed = 0.65, Length = 3, Everywhere = true },
 	alarm = { Clips = { BELL }, Loud = 0.24, Speed = 1.9, Length = 2.2, Everywhere = true, Again = 0.5 },
 	smokePot = { Clips = { FLAME_LICK }, Loud = 0.2, Speed = 0.6, Length = 2, Reach = 80 },
 	fuse = { Clips = { SEAR_LONG }, Loud = 0.2, Speed = 1.4, Length = 3, Reach = 90 },
@@ -198790,7 +198618,7 @@ function Building.find(id, position, turn)
 	local fromBeacon = flat(ground).Magnitude
 	if fromBeacon < BEACON_GAP then
 		return cframe, false, "Too close to the fire"
-	elseif fromBeacon > (ReplicatedStorage.RunState:GetAttribute("WorldRadius") or 0) then
+	elseif fromBeacon > Config.Beacon.Levels[#Config.Beacon.Levels].WorldRadius then
 		return cframe, false, "Too far out in the dark"
 	end
 	if built then
@@ -200192,7 +200020,6 @@ return {
 	{ Id = "Berries", Title = "Berries", Text = "A small bite. Bushes grow new ones every night", Picture = { Item = "Berries" } },
 	{ Id = "Cold", Title = "Cold", Text = "Nights and rain freeze you. Get to a fire or under a roof", Picture = { Sign = "❄️" }, Urgent = true },
 	{ Id = "Rain", Title = "Rain", Text = "It makes you cold, and powder guns may fail", Picture = { Sign = "🌧️" } },
-	{ Id = "Fog", Title = "Deadly fog", Text = "It eats your health. Turn back. A bigger fire pushes it away", Picture = { Sign = "🌫️" }, Urgent = true },
 	{ Id = "Friend", Title = "A fallen friend", Text = "Go to the body with a bandage or a medkit and hold the button", Picture = { Item = "Bandage" }, Urgent = true },
 	{ Id = "Pelt", Title = "Pelt", Text = "One pelt makes a bandage at the craft table", Picture = { Item = "Pelt" } },
 	{ Id = "Iron", Title = "Iron ore", Text = "For tools at the craft table. The smithy melts two into one bar", Picture = { Item = "Iron" } },
@@ -200378,7 +200205,7 @@ Greek.Texts = {
 	["Stew"] = "Στιφάδο",
 	["The best food there is. Warms you up"] = "Το καλύτερο φαγητό. Σε ζεσταίνει κιόλας",
 	["Sun-Tallow Candle"] = "Κερί του ήλιου",
-	["Burns 45 seconds. Safe light, also in the Gloom"] = "Καίει 45 δευτερόλεπτα. Ασφαλές φως, και μέσα στην ομίχλη",
+	["Burns 45 seconds. Safe light anywhere"] = "Καίει 45 δευτερόλεπτα. Ασφαλές φως παντού",
 	["Lantern"] = "Φανάρι",
 	["Bag"] = "Σάκος",
 	["Axe"] = "Τσεκούρι",
@@ -200695,10 +200522,7 @@ Greek.Texts = {
 	["No bolts. Make some at the Craft Table"] = "Δεν έχεις βέλη. Φτιάξε στον πάγκο",
 	["No shot. Make some at the Craft Table"] = "Δεν έχεις βόλια. Φτιάξε στον πάγκο",
 	["The powder is wet! Shoot from under a roof"] = "Το μπαρούτι είναι βρεγμένο! Ρίξε κάτω από στέγη",
-	["The deadly fog drains your health!"] = "Η θανατηφόρα ομίχλη σου τρώει ζωή!",
 	["Turn back to the fire: {1} steps"] = "Γύρνα προς τη φωτιά: {1} βήματα",
-	["Deadly fog ahead: the Gloom"] = "Μπροστά: θανατηφόρα ομίχλη",
-	["It takes your health. Feed the fire to push it back"] = "Σου παίρνει ζωή. Τάισε τη φωτιά για να τη διώξεις",
 	["You arrive with the dawn"] = "Φτάνεις με την αυγή",
 	["Watching {1}"] = "Βλέπεις: {1}",
 	["Run"] = "Τρέξιμο",
@@ -200749,8 +200573,6 @@ Greek.Texts = {
 	["The road back is blocked. Try again"] = "Ο δρόμος πίσω είναι κλειστός. Δοκίμασε ξανά",
 	["You starved"] = "Πέθανες από την πείνα",
 	["Pick berries by day and roast meat over the fire. Eat before the food bar is empty"] = "Μάζευε μούρα τη μέρα και ψήνε κρέας στη φωτιά. Φάε πριν αδειάσει η μπάρα",
-	["The deadly fog took you"] = "Σε πήρε η θανατηφόρα ομίχλη",
-	["Turn back when the air gets thick. A bigger fire pushes the fog away"] = "Γύρνα πίσω όταν πυκνώνει ο αέρας. Μια μεγαλύτερη φωτιά διώχνει την ομίχλη",
 	["You froze"] = "Πάγωσες",
 	["Stay near a fire, or keep your lantern lit in the cold"] = "Μείνε κοντά σε φωτιά ή κράτα το φανάρι αναμμένο στο κρύο",
 	["A trap got you"] = "Σε έπιασε παγίδα",
@@ -201092,8 +200914,6 @@ Greek.Texts = {
 	["Nights and rain freeze you. Get to a fire or under a roof"] = "Η νύχτα και η βροχή σε παγώνουν. Πήγαινε σε φωτιά ή κάτω από στέγη",
 	["Rain"] = "Βροχή",
 	["It makes you cold, and powder guns may fail"] = "Σε κρυώνει, και τα όπλα με μπαρούτι μπορεί να μην πάρουν",
-	["Deadly fog"] = "Θανατηφόρα ομίχλη",
-	["It eats your health. Turn back. A bigger fire pushes it away"] = "Σου τρώει τη ζωή. Γύρνα πίσω. Μια μεγαλύτερη φωτιά τη διώχνει",
 	["A fallen friend"] = "Ένας πεσμένος φίλος",
 	["Go to the body with a bandage or a medkit and hold the button"] = "Πήγαινε κοντά με επίδεσμο ή φαρμακείο και κράτα το κουμπί",
 	["One pelt makes a bandage at the craft table"] = "Μία γούνα γίνεται επίδεσμος στον πάγκο",
@@ -201274,7 +201094,7 @@ Greek.Texts = {
 	["Wears no armour better than leather"] = "Δεν φορά πανοπλία καλύτερη από δέρμα",
 	["Rides out with a shield. Who strikes it is stunned"] = "Ξεκινά με ασπίδα. Όποιος τη χτυπά ζαλίζεται",
 	["Walks 10% slower"] = "Περπατά 10% πιο αργά",
-	["The Gloom cannot hurt you while your lantern burns"] = "Η Ομίχλη δεν σε πειράζει όσο καίει το φανάρι σου",
+	["Your lantern lasts twice as long"] = "Το φανάρι σου κρατάει διπλάσια ώρα",
 	["Blows hurt you 20% more"] = "Τα χτυπήματα σε πονάνε 20% παραπάνω",
 	["Runs faster, and twice as long"] = "Τρέχει πιο γρήγορα και για διπλάσια ώρα",
 	["3 slots less in the bag"] = "3 θέσεις λιγότερες στην τσάντα",
@@ -201286,7 +201106,6 @@ Greek.Texts = {
 	["Win shards of the crown"] = "Κέρδισε θραύσματα του στέμματος",
 	["A Healer carries no gunpowder weapons"] = "Ο Θεραπευτής δεν κρατά όπλα με μπαρούτι",
 	["A Wolf-Friend wears nothing heavier than leather"] = "Ο Λυκόφιλος δεν φορά τίποτα βαρύτερο από δέρμα",
-	["Your lantern is almost spent. Get out of the Gloom!"] = "Το φανάρι σου τελειώνει. Βγες από την Ομίχλη!",
 	["Choose your order"] = "Διάλεξε το τάγμα σου",
 	["The Book of Orders"] = "Το Βιβλίο των Ταγμάτων",
 	["One gift, one price. Only what you live through opens them"] = "Ένα χάρισμα, ένα τίμημα. Ανοίγουν μόνο με όσα ζεις",
@@ -202381,9 +202200,103 @@ function Beacon.isSafe(position, reach)
 	return false
 end
 
+-- The fireplace itself grows with the fire: the whole brazier gets bigger, and every level
+-- adds something of its own. Level 1 is a plain bowl, level 6 a great altar of fire.
+local SIZE = { 0.8, 0.9, 1, 1.12, 1.24, 1.38 } -- of the brazier that stands in the saved place
+local STONE = Color3.fromRGB(98, 98, 106)
+local STONE_DARK = Color3.fromRGB(70, 70, 78)
+local IRON = Color3.fromRGB(52, 52, 58)
+local GOLD = Color3.fromRGB(214, 168, 72)
+local RUNE = Color3.fromRGB(255, 140, 50)
+local base = {} -- part -> { Size, CFrame } of level 3, as built by WorldBuilder
+local middle = Vector3.zero -- on the ground under the fire: what everything grows from
+local shown -- the level that the fireplace looks like
+
+local function piece(folder, name, size, cframe, color, material, shape)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Parent = folder
+	return part
+end
+
+-- count places in a circle, facing the middle. The first is turned by "from"
+local function around(count, radius, from, make)
+	for i = 1, count do
+		make(CFrame.new(middle) * CFrame.Angles(0, from + i / count * math.pi * 2, 0) * CFrame.new(0, 0, radius), i)
+	end
+end
+
+local function decorate(level, s)
+	local old = model:FindFirstChild("Look")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Look"
+	if level >= 2 then -- a ring of hearth stones
+		around(14, 7.4 * s, 0, function(at, i)
+			local high = i % 2 == 0 and 1.3 or 1
+			piece(folder, "HearthStone", Vector3.new(2.2, high, 1.4) * s, at * CFrame.new(0, high * s / 2, 0), STONE, Enum.Material.Cobblestone)
+		end)
+	end
+	-- The four corners lie between the gates, so the paths stay free
+	if level >= 3 and level < 6 then -- iron torches, taller from level 5
+		local high = level >= 5 and 8 or 5
+		around(4, 8.8 * s, math.pi / 4, function(at)
+			piece(folder, "Post", Vector3.new(0.6, high, 0.6), at * CFrame.new(0, high / 2, 0), IRON, Enum.Material.Metal)
+			piece(folder, "Cup", Vector3.new(1.5, 0.6, 1.5), at * CFrame.new(0, high, 0), IRON, Enum.Material.Metal)
+			Models.flame(folder, "PostFlame", at * CFrame.new(0, high + 0.6, 0), 14, 0.8)
+		end)
+	end
+	if level >= 4 then -- iron claws that hold the bowl
+		around(6, 4.9 * s, 0, function(at)
+			piece(folder, "Claw", Vector3.new(0.45, 6, 0.45) * s, at * CFrame.new(0, 7.6 * s, 0) * CFrame.Angles(math.rad(14), 0, 0), IRON, Enum.Material.Metal)
+		end)
+	end
+	if level >= 5 then -- a golden crown around the rim
+		around(12, 4.7 * s, math.pi / 12, function(at, i)
+			local high = i % 2 == 0 and 2.2 or 1.3
+			piece(folder, "Spike", Vector3.new(0.45, high, 0.45) * s, at * CFrame.new(0, (9.4 + high / 2) * s, 0), GOLD, Enum.Material.Metal)
+		end)
+	end
+	if level >= 6 then -- four standing stones with burning runes
+		around(4, 8.8 * s, math.pi / 4, function(at)
+			piece(folder, "Plinth", Vector3.new(3, 1.2, 3), at * CFrame.new(0, 0.6, 0), STONE_DARK, Enum.Material.Slate)
+			piece(folder, "Obelisk", Vector3.new(1.8, 13, 1.8), at * CFrame.new(0, 7.7, 0), STONE_DARK, Enum.Material.Slate).CanCollide = true
+			piece(folder, "Rune", Vector3.new(0.4, 8, 0.15), at * CFrame.new(0, 7.5, -0.95), RUNE, Enum.Material.Neon)
+			piece(folder, "Cap", Vector3.new(2.6, 0.7, 2.6), at * CFrame.new(0, 14.5, 0), GOLD, Enum.Material.Metal)
+			Models.flame(folder, "ObeliskFlame", at * CFrame.new(0, 15.3, 0), 24, 1.2)
+		end)
+	end
+	folder.Parent = model
+end
+
+local function shape(level)
+	if shown == level then
+		return
+	end
+	shown = level
+	local s = SIZE[level] or SIZE[#SIZE]
+	for part, was in base do
+		part.Size = was.Size * s
+		part.CFrame = was.CFrame.Rotation + middle + (was.CFrame.Position - middle) * s
+	end
+	decorate(level, s)
+end
+
 local function updateLook()
 	-- Every level makes the fire visibly bigger
 	local level = State.get("BeaconLevel")
+	shape(level)
 	fire.Size = 7 + 3.6 * level
 	fire.Heat = 12 + level * 2
 	glow.Range = math.min(36 + 6 * level, 60)
@@ -202542,7 +202455,7 @@ local function cook(player)
 	State.fx("cook", workspace.World.Cauldron.CookCore.Position)
 end
 
--- Sun-tallow candles: the only light that also holds back the Gloom
+-- Sun-tallow candles: a safe light that can be set down anywhere
 local candles = {}
 function Beacon.lightCandle(position)
 	local model = Instance.new("Model")
@@ -202566,16 +202479,6 @@ function Beacon.lightCandle(position)
 	end)
 end
 
-function Beacon.byCandle(position)
-	for _, candle in candles do
-		if (candle.At - position).Magnitude < Config.Candle.Radius then
-			return true
-		end
-	end
-	return false
-end
-
--- A placed light that keeps the King away for as long as its model stands
 function Beacon.addLight(model, position, radius)
 	table.insert(lights, { Model = model, Position = position, Radius = radius })
 end
@@ -202605,6 +202508,13 @@ function Beacon.setup()
 	flame = model.Flame
 	glow = flame.Glow
 	fire = flame.Fire
+	middle = Vector3.yAxis * (model.Step.Position.Y - model.Step.Size.X / 2) -- the step lies on its side
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			-- A ball or a cylinder keeps its form, because all sides grow by the same
+			base[part] = { Size = part.Size, CFrame = part.CFrame }
+		end
+	end
 	local fireplace = prompt(model.Bowl, "Feed (hold) / roast meat", "Fire", 0, function(player)
 		if not feeding[player] then
 			feed(player)
@@ -205811,15 +205721,12 @@ function PlayerSystem.canRise(player)
 	return player:GetAttribute("Status") == "Downed" and State.isRunning() and State.rootOf(player) ~= nil
 end
 
--- Paid for (Rise). They stand up where they fell, or at the keep if that place is in the Gloom now
+-- Paid for (Rise). They stand up where they fell
 function PlayerSystem.rise(player)
 	if not PlayerSystem.canRise(player) then
 		return false
 	end
 	local root = State.rootOf(player)
-	if not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius") - 10 then
-		player.Character:PivotTo(CFrame.new(Items.groundAt(0, 14) + Vector3.new(0, 3, 0)))
-	end
 	shielded[player] = os.clock() + Config.Rise.Shield
 	getUp(player, Config.Rise.Health)
 	player:SetAttribute("Hunger", math.max(player:GetAttribute("Hunger"), Config.Rise.Hunger))
@@ -205968,7 +205875,7 @@ function PlayerSystem.damage(player, amount, position, from, push, cause)
 	if from and position and math.abs(from.Y - position.Y) > 60 then
 		return -- the rooms of the house are far above the ground
 	end
-	if position then -- a blow. Armour does not help against hunger or the Gloom
+	if position then -- a blow. Armour does not help against hunger
 		local guard, set = Config.armourOf(player)
 		amount *= 1 - guard
 		if set >= 2 then
@@ -206494,21 +206401,12 @@ function PlayerSystem.step(dt)
 				end
 			end
 
-			local candle = Beacon.byCandle(root.Position)
-			if candle ~= (player:GetAttribute("ByCandle") == true) then
-				player:SetAttribute("ByCandle", candle)
-			end
-			local gloom = not candle and not State.isBelow(root.Position) and State.flatDistance(root.Position, Vector3.zero) > State.get("WorldRadius")
-			if gloom ~= (player:GetAttribute("InGloom") == true) then
-				player:SetAttribute("InGloom", gloom)
-			end
-			if gloom and not (player:GetAttribute("Order") == "Lamplighter" and player:GetAttribute("LanternOn")) then
-				PlayerSystem.damage(player, Config.Beacon.GloomDamage * dt, nil, nil, nil, "Fog")
-			end
-
 			local charge = player:GetAttribute("Lantern")
 			if player:GetAttribute("LanternOn") then
 				local share = player:GetAttribute("Own_WardenLantern") and 1 / 3 or player:GetAttribute("Own_Lantern2") and 0.5 or 1
+				if player:GetAttribute("Order") == "Lamplighter" then
+					share *= Config.Order.LampDrain
+				end
 				if player:GetAttribute("Own_Dawnglass") then
 					share *= Config.Dawnglass.Drain
 				end
@@ -224753,7 +224651,6 @@ local O = Config.Order
 local W = O.Wolf
 local rng = Random.new()
 local wolves = {} -- player -> { Model, Root, Humanoid, NextBite, Side }
-local warned = {} -- player -> true: has heard that the lantern gets weak in the Gloom
 
 PhysicsService:RegisterCollisionGroup("Friends")
 PhysicsService:RegisterCollisionGroup("Companions")
@@ -224900,11 +224797,6 @@ function Orders.step()
 		else
 			sendOff(player)
 		end
-		local weak = order == "Lamplighter" and here and player:GetAttribute("InGloom") == true and player:GetAttribute("LanternOn") == true and player:GetAttribute("Lantern") < O.LampWarn
-		if weak and not warned[player] then
-			State.notify("Your lantern is almost spent. Get out of the Gloom!", "danger", player)
-		end
-		warned[player] = weak or nil
 	end
 end
 
@@ -224941,7 +224833,6 @@ function Orders.setup()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		sendOff(player)
-		warned[player] = nil
 	end)
 end
 
